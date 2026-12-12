@@ -5,7 +5,7 @@ This revision answers every issue from the latest critic round. Blockers and maj
 - **Workspace:** `D:\Work\Coding\tamagotchi`. The new firmware project goes in `firmware/`, next to the existing `board_test/`.
 - **Internal name only:** the folder is called "tamagotchi" for internal use. That word never appears on screen, in firmware strings or in a public repo name.
 - **Toolchain baseline:** an unpinned `platform = espressif32` currently resolves to **platform 9.0.0**, which ships **Arduino-ESP32 4.0.0 on ESP-IDF 6.1.1**. Every API note in this plan refers to that core. Both `board_test` and `firmware` pin `espressif32@9.0.0`.
-- **Pins:** verified on the board on 2026-12-11: display, all 3 buttons, MPU9250 + AK8963, LED, **speaker on GPIO25** (GPIO26 is silent, so it is free) and the **microSD slot** (a card was detected and its size shown). Still unknown: MPU INT, the VBAT ADC pin, amp enable, and LED/backlight polarity. Every pin-dependent decision goes through `include/board_pins.h`. M0a and M0 can start now.
+- **Pins:** verified on the board on 2026-12-11: display, all 3 buttons, MPU9250 + AK8963, LED, **speaker on GPIO25** (GPIO26 is silent, so it is free) and the **microSD slot** (a card was detected and its size shown). Still unknown: MPU INT, the VBAT ADC pin, amp enable, and LED polarity. The **backlight is wired always-on** (check 7, 2026-12-12; see 4.9). Every pin-dependent decision goes through `include/board_pins.h`. M0a and M0 can start now.
 
 ## Decisions from the user (2026-12-12)
 
@@ -203,7 +203,7 @@ Further rules:
 | Mend | stitched leaf | warm tea; the first one is free; cures Sniffles after one rest | M1a/M1c |
 | Play | kite | mini-game picker, filtered by stage | M1b (Three Leaves), M3b (Echo Song), M5b (Drip Catch) |
 | Status | open book with a pebble | meters, lived age, stage, warmth glyph | M1c |
-| Settings | pebble cog | volume, brightness, clock, quiet hours, **Pause**, Start a new Dewstone (adults only), about | M1c / M2 / M3 |
+| Settings | pebble cog | volume, clock, quiet hours, **Pause**, Start a new Dewstone (adults only), about | M1c / M2 / M3 |
 | Nuzzle | not in the carousel: hold LEFT on Home | Joy +3, Bond +1 (max 5/day) | M1b |
 
 ### 2.5 Sleep, bedtime, auto-nap and clock states
@@ -308,7 +308,7 @@ There is a 2 px safe margin on every edge. The soft-key bar always shows what ea
        ├─ Bed ........ tuck in; any press -> "Wake Pebblit?" (L no / M yes)
        ├─ Mend ....... warm tea
        ├─ Status ..... Needs | Life (lived age, stage, warmth) | Traits (M6) | Journal (M8c)
-       └─ Settings ... Volume | Brightness | Clock | Quiet hours | Pause | New Dewstone (adult) |
+       └─ Settings ... Volume | Clock | Quiet hours | Pause | New Dewstone (adult) |
                        WiFi/NTP (M7) | About
 [Hatch]  touch the Dewstone -> it surfaces -> Name picker (one big letter slot, L/R cycle, M accept, M long delete)
 [Clock set]  first boot and after a cold boot: PRE-FILLED with the last saved time.
@@ -413,8 +413,8 @@ lib_ldf_mode = chain
 namespace pins {
 constexpr int TFT_SCLK = 5, TFT_MOSI = 23, TFT_CS = 16, TFT_DC = 17;  // CONFIRMED; no MISO (-1)
 constexpr int TFT_RST  = 9;    // CONFIRMED (flash pin -> DIO)
-constexpr int TFT_BL   = 27;   // CONFIRMED pin
-constexpr int TFT_BL_ON_LEVEL = 1;  // PENDING check 7 (assumed active-high)
+constexpr int TFT_BL   = -1;   // CONFIRMED 2026-12-12: backlight wired ALWAYS-ON (27 and 4/14/21/26/32/33 have no effect)
+constexpr int TFT_BL_ON_LEVEL = 1;  // only for a hardware mod (transistor driven from GPIO27)
 constexpr int BTN_LEFT = 35, BTN_MID = 34, BTN_RIGHT = 39; // CONFIRMED, active-low, input-only
 constexpr int I2C_SDA = 19, I2C_SCL = 18; constexpr int MPU_ADDR = 0x68; // CONFIRMED
 constexpr int MPU_INT  = -1;   // PENDING (check 18)
@@ -571,6 +571,12 @@ struct PetState {               // serialised field by field, little-endian; nev
 - **Safety habits:** `save dump` / `save load` (base64). **Never** erase flash or change the partition table without a dump.
 
 ### 4.9 Power
+> **Always-on backlight (check 7, 2026-12-12).** The MCU cannot dim or switch off the backlight on this board. Consequences:
+> - Brightness is fixed. The Settings "Brightness" entry and "dim at 15 s" are dropped; LEDC ch0 stays free.
+> - "Screen off" = panel `DISPOFF` + `SLPIN` only. A TN panel with its pixels off shows **white** with the light behind it, so before sleeping the firmware fills the panel black, then sends `DISPOFF`/`SLPIN`, and checks on the device which looks darker (check 12).
+> - Everything in this section that holds GPIO27 off, fades the backlight in, or avoids a "backlight flash" no longer applies; it stays only for the optional mod below.
+> - **Battery (M4) is hit hard:** the backlight LED keeps drawing current in deep sleep, likely tens of mA, so days of battery become hours. Before M4: measure the backlight current (check 13), then decide between (a) accepting it, (b) a hardware mod: a small transistor/MOSFET in the backlight path driven from GPIO27, or (c) staying a USB desk pet. This is a user decision; it does not block v0.9 (USB).
+
 | State | Entered | CPU | Display / LED | Wake |
 |---|---|---|---|---|
 | Active | any input | 80 / (160) / 240 MHz | backlight ch0 20 kHz/10-bit, default 40% | n/a |
@@ -753,7 +759,7 @@ An "evening" is about 2-3 focused hours. Every milestone ends with something cha
 | 4 | Panel 128x160 vs 132x162, offsets (**done: 132x162 RAM, col 2 row 1**), RGB order (**BGR**), invert (**off**); full push **13.0 ms at 80 MHz**; 26.67 vs 40 MHz; **push time at 80 and 240 MHz CPU** | swatch and border test, timed push | M0 |
 | 5 | Free heap and largest block after the framebuffer | log | M0 |
 | 6 | Button bounce; external pull-ups on 34/35/39 | edge log | M0 |
-| 7 | Backlight: **`TFT_BL_ON_LEVEL`**, lowest usable level, 20 kHz/10-bit whine | LEDC sweep on ch0 | M0 |
+| 7 | ~~Backlight level and polarity~~ **Done 2026-12-12: the backlight is wired always-on.** LEDC on GPIO27 (2-100 %) and plain GPIO27 low/high change nothing; free pins 4, 14, 21, 26, 32, 33 driven low change nothing. See "Always-on backlight" in 4.9 | LEDC sweep, GPIO toggle, pin probe | M0 |
 | 8 | LEDC isolation: log the timer per channel; tone sweep on ch8 with the backlight at 15% and the LED pulsing; no flicker or whine | look, listen, log | M1b |
 | 9 | LED: **`LED_ON_LEVEL`**, PWM range | quick test | M1a |
 | 10 | Reset behaviour: monitor reset with dtr/rts = 0; reasons reported (flash, monitor, switch, crash, WDT, any new IDF 6 values) | boot log | M2b |
@@ -793,7 +799,7 @@ An "evening" is about 2-3 focused hours. Every milestone ends with something cha
   - Checks 3-7.
   - Hand-written Pebbling (flat river stone, crack-eyes, glow-seam): a breathing bob and a random blink at ~8 fps on the riverbank.
   - Three-zone layout; soft-key cells light while a button is held.
-  - Backlight on ch0.
+  - ~~Backlight on ch0~~ (not possible: always-on backlight, check 7).
   - Serial log of fps, push time, heap and largest block.
   - **Silhouette freeze and the first silhouette check** against the named list (1.6).
   - Art ownership decided.
@@ -833,10 +839,10 @@ An "evening" is about 2-3 focused hours. Every milestone ends with something cha
 ### M1c "Scenes and packer" (4-5 evenings)
 - **Features:**
   - `pack_assets.py` with the Art A frames moved to PNG.
-  - Scenes: Home (bubble, one-press MIDDLE, L peek, R menu), Carousel, Pantry, Brush, Bed, Mend, Status, Settings (brightness, volume placeholder).
+  - Scenes: Home (bubble, one-press MIDDLE, L peek, R menu), Carousel, Pantry, Brush, Bed, Mend, Status, Settings (volume placeholder).
   - Mood cues: posture and eyes, then seam pulse, then seam colour.
   - Animations from the 10-frame set plus overlays (sick tint, Dormant blanket).
-  - Dim at 15 s, backlight off at 30 s.
+  - Screen off (black + DISPOFF/SLPIN) at 30 s; no dimming (always-on backlight, 4.9).
 - **Done when**, in 20 minutes of real play, all of these are observed:
   - eat, refuse when full, a moss event, a brush clear;
   - a hungry call and a bored call in priority order;

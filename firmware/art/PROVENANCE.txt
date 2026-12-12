@@ -1,0 +1,3 @@
+palette.gpl      Claude (AI), 2026-12-12, original palette for Pebblit, made from scratch
+m0_preview.png   Claude (AI), 2026-12-12, drawn from scratch procedurally by tools/gen_m0_art.py
+                 (Pebbling idle/puff/blink frames, riverbank, waterline). No external assets.

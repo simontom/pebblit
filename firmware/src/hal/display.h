@@ -21,6 +21,11 @@ bool inverted();
 void setFlipped(bool flip);   // 180 degree turn (diagnostics)
 bool flipped();
 
+// Text into the framebuffer (built-in 6x8 font), colour = palette index.
+// align: 0 left, 1 centre on x, 2 right edge at x. Returns the width in pixels.
+int text(int x, int y, const char* s, uint8_t colour, int align = 0);
+int textWidth(const char* s);
+
 // Direct text overlay drawn on the panel (debug screens only; not part of the frame path).
 void debugText(int x, int y, const char* s, uint16_t fg565, uint16_t bg565);
 

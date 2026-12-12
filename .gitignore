@@ -3,4 +3,4 @@
 *.jpeg
 !docs/**/*.jpeg
 __pycache__/
-graft/
+/graft/

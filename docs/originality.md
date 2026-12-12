@@ -30,7 +30,27 @@ All art is drawn from scratch for this project (by Claude, at the user's request
 sheet in `firmware/art/PROVENANCE.txt`. All melodies are generated from the pet seed or composed
 from scratch. No downloaded sprite or sound packs.
 
+## Silhouette check 1 - Pebbling frozen (M0, 2026-12-12)
+Reference: `firmware/art/m0_preview.png` (scene, 4 frames, black silhouette).
+Silhouette: a flat, wide pebble (about 1.6 : 1), scalloped fuzzy top edge, smooth flat underside,
+sitting half in water. Nothing on the head, no limbs, no ears, no tail.
+
+| Name | Comparison (Claude, written) |
+|---|---|
+| Bandai virtual-pet baby/toddler roster | Those babies are small round or bean-shaped blobs with dot eyes, often with ears or a tuft, standing upright. Pebbling is a wide, flat horizontal stone with crack/crescent eyes and no head features. No close match seen. |
+| Sega's Chao | Chao: upright toddler body, big head, floating ball above the head, limbs and wings. Pebbling has none of these. No match. |
+| Pikmin | Upright stick body with a leaf or bud on top. Pebbling is horizontal with nothing on top. No match. |
+| Geodude / Roggenrola / Nosepass | Geodude: round rock with arms; Roggenrola: hexagonal body with an orange crystal ear-shape; Nosepass: tall with a large red nose. Pebbling: no arms, no nose, flat. Its amber seam is a thin diagonal line on the flank, not a crystal shape; keep it thin so it never reads as Roggenrola's. Watch item. |
+| Sumikko Gurashi | Soft pastel corner creatures with dot eyes and blush; some are blob-shaped. Pebbling shares the pastel softness but has crescent crack-eyes, no blush, and a wide stone shape. Closest in mood, not in shape. Watch item for future forms. |
+| Pet Rock | A plain rock in a box, no face. Pebbling is an animated character with a face; the "stone pet" idea is generic. No sprite to match. |
+| Generic kawaii mascots | The happy closed crescent eyes plus a tiny "v" mouth are a very common kawaii face. This is a generic convention, not a specific character. Acceptable; the stone body, seam and waterline carry the identity. |
+
+Still to do (user): (2) one friend who has not seen the design looks at the black silhouette and
+says what it reminds them of; (3) Google Lens and TinEye on the silhouette and the coloured sprite.
+Pass rule: nobody names a specific character, no close match on the first 2 result pages.
+
 ## Log
 | Date | Check | Result |
 |---|---|---|
 | 2026-12-11 | Design revision 2 | Head sprout and dot-eyes removed after a critic flagged Chao/Pikmin likeness; replaced by crack-eyes and a glow-seam |
+| 2026-12-12 | Silhouette check 1 (written part) | No specific match; watch items: keep the seam thin (Roggenrola), keep the shape stone-like (Sumikko Gurashi). Friend test and reverse-image search pending |

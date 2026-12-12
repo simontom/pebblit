@@ -1,26 +1,36 @@
-// Pebblit - M0a "Foundation": boot, pin hygiene, LEDC timer map, display gate (check 0).
-// Screen: mirror-symmetric colour bars + edge frames. LEFT = toggle RGB/BGR, RIGHT = toggle invert,
-// MIDDLE = turn the picture 180 degrees and time a full push at 80 and 240 MHz.
+// Pebblit - M0 "It breathes": Pebbling on the riverbank, breathing and blinking at ~8 fps.
+// Buttons (M0 only): LEFT = blink, MIDDLE = happy hop, RIGHT = turn around.
+// Hold LEFT at boot = palette screen (48 swatches) for the photo check.
 #include <Arduino.h>
 #include <esp32-hal-periman.h>
 #include <esp_system.h>
 
 #include "board_pins.h"
+#include "gen/m0_art.h"
+#include "hal/backlight.h"
+#include "hal/buttons.h"
 #include "hal/display.h"
+#include "pcg32.h"
+#include "ui/gfx.h"
 
 namespace {
 
-struct Swatch {
-  const char* name;
-  uint8_t r, g, b;
-};
-// Index 0..15 = palette bank 0 for this test.
-const Swatch kSwatches[16] = {
-    {"blk", 0, 0, 0},       {"wht", 255, 255, 255}, {"RED", 255, 0, 0},     {"GRN", 0, 255, 0},
-    {"BLU", 0, 0, 255},     {"yel", 255, 255, 0},   {"cyn", 0, 255, 255},   {"mag", 255, 0, 255},
-    {"gry", 128, 128, 128}, {"org", 255, 128, 0},   {"pnk", 255, 160, 200}, {"pur", 128, 0, 192},
-    {"brn", 120, 70, 20},   {"dgn", 0, 100, 0},     {"nvy", 0, 0, 110},     {"lgy", 200, 200, 200},
-};
+constexpr uint32_t kFrameMs = 125;  // ~8 fps idle (PLAN.md 3.5)
+constexpr uint8_t SEAM = 32 + 10;   // creature bank, seam amber: animated through the LUT
+
+// UI bank colours
+constexpr uint8_t C_BLACK = 0, C_TEXT = 1, C_CELL = 2, C_CELL_HELD = 3, C_DIM = 6, C_STRIP = 7, C_BORDER = 8;
+
+pet::Pcg32 rng(esp_random(), 0x9e3779b97f4a7c15ULL);
+bool facingLeft = false;
+
+struct Anim {
+  uint32_t frame = 0;
+  uint32_t nextBlinkMs = 3000;
+  uint32_t blinkUntilMs = 0;
+  bool doubleBlink = false;
+  int hopFrame = -1;  // -1 = not hopping
+} anim;
 
 const char* resetReasonName(esp_reset_reason_t r) {
   switch (r) {
@@ -33,7 +43,6 @@ const char* resetReasonName(esp_reset_reason_t r) {
     case ESP_RST_WDT: return "other-wdt";
     case ESP_RST_DEEPSLEEP: return "deep-sleep";
     case ESP_RST_BROWNOUT: return "brownout";
-    case ESP_RST_SDIO: return "sdio";
     default: return "other";
   }
 }
@@ -41,119 +50,176 @@ const char* resetReasonName(esp_reset_reason_t r) {
 void logLedc(const char* what, int pin) {
   auto* h = static_cast<ledc_channel_handle_t*>(perimanGetPinBus(pin, ESP32_BUS_TYPE_LEDC));
   if (!h) {
-    Serial.printf("  %-9s pin %2d: NOT attached\n", what, pin);
+    Serial.printf("  %-9s pin %2d: not attached\n", what, pin);
     return;
   }
-  Serial.printf("  %-9s pin %2d: channel %2u group %u timer %u  %lu Hz  %u bits\n", what, pin, h->channel,
-                h->channel / 8, h->timer_num, (unsigned long)h->freq_hz, h->channel_resolution);
+  Serial.printf("  %-9s pin %2d: channel %2u timer %u  %lu Hz  %u bits\n", what, pin, h->channel, h->timer_num,
+                (unsigned long)h->freq_hz, h->channel_resolution);
 }
 
-void drawTestFrame() {
-  using namespace display;
-  memset(fb, 0, sizeof(fb));
-  auto hline = [](int y, uint8_t c) { for (int x = 0; x < W; ++x) fb[y * W + x] = c; };
-  auto vline = [](int x, uint8_t c) { for (int y = 0; y < H; ++y) fb[y * W + x] = c; };
-  // Mirror-symmetric pattern: row y and row H-1-y hold the SAME colour, so any top/bottom
-  // difference on the glass comes from the panel or the push, not from the picture.
-  // Outer white frame, red frame inside it.
-  hline(0, 1); hline(H - 1, 1); vline(0, 1); vline(W - 1, 1);
-  for (int x = 1; x < W - 1; ++x) fb[W + x] = fb[(H - 2) * W + x] = 2;
-  for (int y = 1; y < H - 1; ++y) fb[y * W + 1] = fb[y * W + W - 2] = 2;
-  // 6 px bars from the edge inwards: red, green, blue, white, grey - mirrored top and bottom.
-  const uint8_t bars[5] = {2, 3, 4, 1, 8};
-  for (int i = 0; i < 5; ++i)
-    for (int k = 0; k < 6; ++k) {
-      int y = 4 + i * 8 + k;
-      for (int x = 4; x < W - 4; ++x) fb[y * W + x] = fb[(H - 1 - y) * W + x] = bars[i];
-    }
+void logHeap(const char* when) {
+  Serial.printf("heap %s: free %lu, largest block %lu, min ever %lu\n", when, (unsigned long)ESP.getFreeHeap(),
+                (unsigned long)heap_caps_get_largest_free_block(MALLOC_CAP_8BIT), (unsigned long)ESP.getMinFreeHeap());
 }
 
-void drawLabels(uint32_t pushUs) {
-  char s[40];
-  snprintf(s, sizeof(s), " %s %s %s %lums ", display::rgbOrder() ? "BGR" : "RGB",
-           display::inverted() ? "INV" : "nrm", display::flipped() ? "FLIP" : "up", (unsigned long)(pushUs / 1000));
-  display::debugText(26, 60, s, 0xFFFF, 0x0000);
+// ---------------------------------------------------------------- screens
+void drawStatusStrip() {
+  gfx::fillRect(0, 0, display::W, 12, C_STRIP);
+  display::text(3, 2, "--:--", C_DIM);
+  display::text(display::W - 3, 2, "Pebblit", C_DIM, 2);
 }
 
-uint32_t redraw() {
-  drawTestFrame();
-  uint32_t us = display::push();
-  drawLabels(us);
-  return us;
-}
-
-bool pressed(int pin) {  // simple poll + 20 ms debounce; the real input layer comes in M0
-  static uint32_t lastMs[40];
-  static bool last[40];
-  bool down = digitalRead(pin) == LOW;
-  if (down != last[pin] && millis() - lastMs[pin] > 20) {
-    last[pin] = down;
-    lastMs[pin] = millis();
-    return down;
+void drawSoftKeys() {
+  static const char* kLabels[3] = {"blink", "hop!", "turn"};
+  static const int kX[3] = {0, 53, 107}, kW[3] = {53, 54, 53};
+  gfx::fillRect(0, 108, display::W, 20, C_BLACK);
+  for (int i = 0; i < 3; ++i) {
+    bool held = buttons::held(static_cast<buttons::Id>(i));
+    gfx::fillRect(kX[i] + 2, 110, kW[i] - 4, 16, held ? C_CELL_HELD : C_CELL);
+    gfx::frameRect(kX[i] + 2, 110, kW[i] - 4, 16, C_BORDER);
+    display::text(kX[i] + kW[i] / 2, 114, kLabels[i], C_TEXT, 1);
   }
-  return false;
+}
+
+void animateSeam(uint32_t nowMs) {
+  // Glow-seam "breathes" with the pet: amber, 70-100 % brightness, 4 s period.
+  uint32_t t = nowMs % 4000;
+  uint32_t tri = t < 2000 ? t : 4000 - t;            // 0..2000
+  uint32_t k = 700 + tri * 300 / 2000;               // 700..1000
+  gfx::setColour(SEAM, 255 * k / 1000, 184 * k / 1000, 92 * k / 1000);
+}
+
+void drawHome(uint32_t nowMs) {
+  const uint32_t f = anim.frame;
+  // Breathing: 3.2 s cycle = rest for ~1.4 s, puffed for ~1.4 s (squash-and-stretch of the fuzz).
+  bool puff = (nowMs % 3200) >= 1600;
+
+  // Random blink every 2.5-6.5 s; one in four is a double blink.
+  if (nowMs >= anim.nextBlinkMs) {
+    anim.blinkUntilMs = nowMs + 140;
+    if (anim.doubleBlink) {
+      anim.doubleBlink = false;
+      anim.nextBlinkMs = nowMs + 2500 + rng.below(4000);
+    } else if (rng.below(4) == 0) {
+      anim.doubleBlink = true;
+      anim.nextBlinkMs = nowMs + 300;
+    } else {
+      anim.nextBlinkMs = nowMs + 2500 + rng.below(4000);
+    }
+  }
+  bool blink = nowMs < anim.blinkUntilMs;
+
+  // Happy hop: crouch (puff) -> up 2 -> up 4 -> up 2 -> land squashed (puff).
+  static const int8_t kHopY[] = {0, -2, -4, -4, -2, 0, 0};
+  static const bool kHopPuff[] = {true, false, false, false, false, true, true};
+  int dy = 0;
+  if (anim.hopFrame >= 0) {
+    dy = kHopY[anim.hopFrame];
+    puff = kHopPuff[anim.hopFrame];
+    if (++anim.hopFrame >= (int)sizeof(kHopY)) anim.hopFrame = -1;
+  }
+
+  const art::Sprite& body = puff ? (blink ? art::pebbling_puff_blink : art::pebbling_puff)
+                                 : (blink ? art::pebbling_rest_blink : art::pebbling_rest);
+  gfx::blitStage(art::riverbank, 0, 0);
+  gfx::blitStage(body, (gfx::STAGE_LW - body.w) / 2, 40 - 24 + dy, facingLeft);
+  gfx::blitStage((f / 4) % 2 ? art::waterline1 : art::waterline0, (gfx::STAGE_LW - 48) / 2, 38);
+  drawStatusStrip();
+  drawSoftKeys();
+  animateSeam(nowMs);
+}
+
+void paletteScreen() {
+  memset(display::fb, 0, sizeof(display::fb));
+  // 3 banks x 16, each swatch 10x30 with a 1 px gap, labelled by bank.
+  for (int b = 0; b < 3; ++b)
+    for (int i = 0; i < 16; ++i) gfx::fillRect(i * 10, 14 + b * 38, 9, 30, b * 16 + i);
+  display::text(2, 2, "palette  (M = continue)", C_TEXT);
+  display::text(2, 46, "UI", C_TEXT);
+  display::text(2, 84, "env", C_TEXT);
+  display::text(2, 122 - 8, "creature", C_TEXT);
+  display::push();
+}
+
+uint32_t benchPush() {
+  uint32_t a = display::push();
+  setCpuFrequencyMhz(240);
+  uint32_t b = display::push();
+  setCpuFrequencyMhz(80);
+  Serial.printf("full push: %lu us @80 MHz, %lu us @240 MHz (SPI 26.67 MHz)\n", (unsigned long)a, (unsigned long)b);
+  return a;
 }
 
 }  // namespace
 
 void setup() {
-  // Pin hygiene first: the amplifier input must not float before the audio driver exists.
-  pinMode(pins::SPEAKER, INPUT_PULLDOWN);
-  pinMode(pins::BTN_LEFT, INPUT);
-  pinMode(pins::BTN_MID, INPUT);
-  pinMode(pins::BTN_RIGHT, INPUT);
-
+  pinMode(pins::SPEAKER, INPUT_PULLDOWN);  // amp input must not float until the audio driver exists
+  buttons::begin();
   Serial.begin(115200);
   delay(50);
-  Serial.printf("\n\nPebblit M0a hello\n");
-  Serial.printf("reset reason: %s (%d)\n", resetReasonName(esp_reset_reason()), (int)esp_reset_reason());
-  Serial.printf("cpu %lu MHz, apb %lu Hz\n", (unsigned long)getCpuFrequencyMhz(), (unsigned long)getApbFrequency());
-  Serial.printf("heap before fb use: free %lu, largest block %lu\n", (unsigned long)ESP.getFreeHeap(),
-                (unsigned long)heap_caps_get_largest_free_block(MALLOC_CAP_8BIT));
+  Serial.printf("\n\nPebblit M0 \"It breathes\"\n");
+  Serial.printf("reset reason: %s, cpu %lu MHz\n", resetReasonName(esp_reset_reason()),
+                (unsigned long)getCpuFrequencyMhz());
 
-  bool okBl = ledcAttachChannel(pins::TFT_BL, ledc::BL_FREQ, ledc::BL_BITS, ledc::CH_BACKLIGHT);
-  bool okLed = ledcAttachChannel(pins::LED, ledc::LED_FREQ, ledc::LED_BITS, ledc::CH_LED);
-  ledcWrite(pins::TFT_BL, pins::TFT_BL_ON_LEVEL ? (1 << ledc::BL_BITS) - 1 : 0);
-  Serial.printf("LEDC attach: backlight %s, led %s\n", okBl ? "ok" : "FAIL", okLed ? "ok" : "FAIL");
+  backlight::begin(0);  // dark until the first frame is in the panel
+  ledcAttachChannel(pins::LED, ledc::LED_FREQ, ledc::LED_BITS, ledc::CH_LED);
+  ledcWrite(pins::LED, pins::LED_ON_LEVEL ? 0 : (1 << ledc::LED_BITS) - 1);  // content = LED off
   Serial.println("LEDC timer map:");
   logLedc("backlight", pins::TFT_BL);
   logLedc("led", pins::LED);
-  logLedc("speaker", pins::SPEAKER);
 
-  bool okLcd = display::begin();
-  Serial.printf("display (LovyanGFX 1.3.1): %s\n", okLcd ? "ok" : "FAIL");
-  for (int i = 0; i < 16; ++i) display::setLut(i, kSwatches[i].r, kSwatches[i].g, kSwatches[i].b);
-  uint32_t us = redraw();
-  Serial.printf("full push @%lu MHz: %lu us\n", (unsigned long)getCpuFrequencyMhz(), (unsigned long)us);
-  Serial.printf("heap after display: free %lu, largest block %lu, min ever %lu\n", (unsigned long)ESP.getFreeHeap(),
-                (unsigned long)heap_caps_get_largest_free_block(MALLOC_CAP_8BIT), (unsigned long)ESP.getMinFreeHeap());
+  bool ok = display::begin();
+  Serial.printf("display: %s\n", ok ? "ok" : "FAIL");
+  gfx::loadPalette();
+  logHeap("after display");
+
+  if (digitalRead(pins::BTN_LEFT) == LOW) {
+    paletteScreen();
+    Serial.println("palette screen: press MIDDLE to continue");
+    while (digitalRead(pins::BTN_MID) == HIGH) delay(10);
+    while (digitalRead(pins::BTN_MID) == LOW) delay(10);
+  }
+
+  drawHome(millis());
+  benchPush();
+  backlight::set(100);
 }
 
 void loop() {
-  // LED breathing on ch2 (2 s period) - proves LEDC + the LED pin.
-  uint32_t t = millis() % 2000;
-  uint32_t tri = t < 1000 ? t : 2000 - t;  // 0..1000..0
-  uint32_t duty = (tri * tri / 1000) * ((1 << ledc::LED_BITS) - 1) / 1000;
-  ledcWrite(pins::LED, pins::LED_ON_LEVEL ? duty : ((1 << ledc::LED_BITS) - 1) - duty);
+  static uint32_t nextPollMs = 0, nextFrameMs = 0, nextLogMs = 5000;
+  static uint32_t frames = 0, pushes = 0, pushUsSum = 0, pushUsMax = 0;
+  uint32_t now = millis();
 
-  if (pressed(pins::BTN_LEFT)) {
-    display::setRgbOrder(!display::rgbOrder());
-    redraw();
-    Serial.printf("rgb_order -> %s\n", display::rgbOrder() ? "BGR" : "RGB");
+  if ((int32_t)(now - nextPollMs) >= 0) {
+    nextPollMs = now + 5;
+    buttons::poll(now);
+    if (buttons::pressedEdge(buttons::LEFT)) anim.blinkUntilMs = now + 400;  // a slow, deliberate wink
+    if (buttons::pressedEdge(buttons::RIGHT)) facingLeft = !facingLeft;
+    if (buttons::pressedEdge(buttons::MID) && anim.hopFrame < 0) anim.hopFrame = 0;
+    for (int i = 0; i < buttons::COUNT; ++i)
+      if (buttons::releasedEdge(static_cast<buttons::Id>(i)))
+        Serial.printf("button %c released, raw level changes %u (2 = clean)\n", "LMR"[i],
+                      buttons::lastBounce(static_cast<buttons::Id>(i)));
   }
-  if (pressed(pins::BTN_RIGHT)) {
-    display::setInvert(!display::inverted());
-    redraw();
-    Serial.printf("invert -> %d\n", display::inverted());
+
+  if ((int32_t)(now - nextFrameMs) >= 0) {
+    nextFrameMs += kFrameMs;
+    if ((int32_t)(now - nextFrameMs) > 0) nextFrameMs = now + kFrameMs;  // never try to catch up
+    ++anim.frame;
+    drawHome(now);
+    uint32_t us = display::push();
+    ++frames;
+    ++pushes;
+    pushUsSum += us;
+    if (us > pushUsMax) pushUsMax = us;
   }
-  if (pressed(pins::BTN_MID)) {
-    display::setFlipped(!display::flipped());
-    Serial.printf("flipped -> %d\n", display::flipped());
-    uint32_t a = redraw();
-    setCpuFrequencyMhz(240);
-    uint32_t b = redraw();
-    setCpuFrequencyMhz(80);
-    Serial.printf("full push: %lu us @80 MHz, %lu us @240 MHz\n", (unsigned long)a, (unsigned long)b);
+
+  if ((int32_t)(now - nextLogMs) >= 0) {
+    Serial.printf("fps %.1f, push avg %lu us max %lu us, ", frames / 5.0f,
+                  (unsigned long)(pushes ? pushUsSum / pushes : 0), (unsigned long)pushUsMax);
+    logHeap("now");
+    nextLogMs = now + 5000;
+    frames = pushes = pushUsSum = pushUsMax = 0;
   }
-  delay(5);
+  delay(1);
 }

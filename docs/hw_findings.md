@@ -10,7 +10,8 @@ Facts verified on this exact board. Every pin-dependent decision goes through
 ## Verified (date, how)
 | Item | Result | How |
 |---|---|---|
-| Display | ST7735, `INITR_BLACKTAB` colours correct; backlight GPIO27 | board_test RGB bars, 2026-12-11 |
+| Display | ST7735, `INITR_BLACKTAB` colours correct | board_test RGB bars, 2026-12-11 |
+| Backlight | **wired always-on, not controllable.** LEDC duty 2-100 % on GPIO27, and GPIO27 plain low/high (read back OK), change nothing. Free pins 4, 14, 21, 26, 32, 33 driven low change nothing; all of them float (follow the internal pull-up/down) | M0 tests, user observation, 2026-12-12 |
 | Display offset | controller RAM 132x162, visible 128x160 at **col 2, row 1** (native portrait). Whole RAM must be cleared at init or random dots show at the bottom/right edges | board_test offset test, 2026-12-12 |
 | Buttons | LEFT 35, MIDDLE 34, RIGHT 39; active-low, board pull-ups | board_test, 2026-12-11 |
 | LED | GPIO22, toggles | board_test, 2026-12-11 |
@@ -43,5 +44,10 @@ Facts verified on this exact board. Every pin-dependent decision goes through
 - Opening the port with DTR = 0 and RTS = 0: **no reset**, the board keeps running (0 boot bytes). So `monitor_dtr = 0` / `monitor_rts = 0` in platformio.ini are correct.
 - A reset pulsed on RTS (EN) is reported as `rst:0x1 POWERON_RESET`, esp_reset_reason = power-on, not "external": an EN-pin reset cannot be told apart from a real power-on.
 
+## M0 measurements (2026-12-12)
+- Home scene: **8.0 fps** steady; full push 12.9 ms avg (max 12.9 ms) at 80 MHz, 12.5 ms at 240 MHz. The push is wire-bound (SPI 26.67 MHz), so Home stays at 80 MHz; no dirty-rect work needed.
+- Heap with the scene running: free 300,520 B, largest block 110,580 B, min ever 270,976 B; stable over time.
+- User: no flicker; all 48 palette swatches distinguishable; buttons light the right cells.
+
 ## Still unknown
-MPU INT wiring (check 18), VBAT ADC pin (19), amp enable, LED and backlight polarity (7, 9).
+MPU INT wiring (check 18), VBAT ADC pin (19), amp enable, LED polarity (9). Untested backlight candidates: 0, 2, 12, 13, 15 (boot/flash/SD pins; not probed on purpose).

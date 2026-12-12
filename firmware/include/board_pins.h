@@ -9,8 +9,11 @@
 namespace pins {
 constexpr int TFT_SCLK = 5, TFT_MOSI = 23, TFT_CS = 16, TFT_DC = 17;  // CONFIRMED; no MISO (-1)
 constexpr int TFT_RST  = 9;    // CONFIRMED (flash pin -> flash mode must be DIO)
-constexpr int TFT_BL   = 27;   // CONFIRMED pin
-constexpr int TFT_BL_ON_LEVEL = 1;  // PENDING check 7 (assumed active-high)
+// Backlight: NOT controllable on this board (check 7, 2026-12-12). GPIO27 (LilyGO's label) and the
+// free pins 4, 14, 21, 26, 32, 33 driven low do not change it: the LED is wired always-on.
+// Brightness is fixed; "screen off" = panel sleep only (the backlight keeps drawing current).
+constexpr int TFT_BL   = -1;
+constexpr int TFT_BL_ON_LEVEL = 1;  // kept for a possible hardware mod (transistor on GPIO27)
 // Panel: controller RAM 132x162, visible 128x160. CONFIRMED 2026-12-12: offset col 2, row 1
 // in native portrait. Clear the whole RAM at init, or random dots show at the edges.
 constexpr int TFT_MEM_W = 132, TFT_MEM_H = 162, TFT_OFS_COL = 2, TFT_OFS_ROW = 1;
@@ -33,7 +36,7 @@ namespace ledc {
 // Arduino 4.0 picks timers by matching (freq, bits) or by taking a free timer. Channel numbers
 // alone do NOT guarantee independent timers. Rules: unique (freq, bits) per channel in group 0;
 // the speaker sits ALONE in group 1 (channels 8-15) because its frequency changes per note.
-constexpr int CH_BACKLIGHT = 0;  constexpr int BL_FREQ = 20000, BL_BITS = 10;   // 2^10*20k <= 80 MHz
+constexpr int CH_BACKLIGHT = 0;  constexpr int BL_FREQ = 20000, BL_BITS = 10;   // unused unless TFT_BL >= 0
 constexpr int CH_LED       = 2;  constexpr int LED_FREQ = 5000, LED_BITS = 12;
 constexpr int CH_SPEAKER   = 8;  constexpr int SPK_BITS = 10;                   // group 1, alone
 }  // namespace ledc

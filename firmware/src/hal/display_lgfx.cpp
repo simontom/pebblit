@@ -74,6 +74,7 @@ class Lgfx : public lgfx::LGFX_Device {
 Lgfx lcd;
 lgfx::swap565_t lut[256];   // stored in panel byte order -> DMA sends it untouched
 lgfx::swap565_t strip[2][W * STRIP_H];
+lgfx::LGFX_Sprite textSpr;  // 1-bit scratch: font rasteriser for fb text
 bool g_bgr = pins::TFT_BGR, g_inv = false, g_flip = false;
 
 void applyConfig() {
@@ -90,6 +91,10 @@ bool begin() {
   lcd.fillScreen(TFT_BLACK);  // all 132x162 pixels
   applyConfig();
   for (int i = 0; i < 256; ++i) lut[i] = lgfx::swap565_t(0, 0, 0);
+  textSpr.setColorDepth(1);
+  if (!textSpr.createSprite(W, 8)) return false;
+  textSpr.setFont(&fonts::Font0);
+  textSpr.setTextColor(1, 0);
   return true;
 }
 
@@ -115,6 +120,27 @@ bool rgbOrder() { return g_bgr; }
 bool inverted() { return g_inv; }
 void setFlipped(bool flip) { g_flip = flip; applyConfig(); }
 bool flipped() { return g_flip; }
+
+int textWidth(const char* s) { return textSpr.textWidth(s); }
+
+int text(int x, int y, const char* s, uint8_t colour, int align) {
+  int w = textSpr.textWidth(s);
+  if (w > W) w = W;
+  if (align == 1) x -= w / 2;
+  if (align == 2) x -= w;
+  textSpr.fillSprite(0);
+  textSpr.drawString(s, 0, 0);
+  for (int py = 0; py < 8; ++py) {
+    int fy = y + py;
+    if (fy < 0 || fy >= H) continue;
+    for (int px = 0; px < w; ++px) {
+      int fx = x + px;
+      if (fx < 0 || fx >= W) continue;
+      if (textSpr.readPixelValue(px, py)) fb[fy * W + fx] = colour;
+    }
+  }
+  return w;
+}
 
 void debugText(int x, int y, const char* s, uint16_t fg, uint16_t bg) {
   lcd.setTextColor(fg, bg);
