@@ -509,6 +509,13 @@ Reaction Pet::canPlay() const {
   return Reaction::Ok;
 }
 
+Reaction Pet::shaken() {
+  Reaction b = blocked(s);
+  if (b != Reaction::Ok) return b;
+  if (s.joy > 30) s.joy = clampAdd(s.joy, s.joy - 5 < 30 ? 30 - s.joy : -5);
+  return Reaction::Ok;
+}
+
 void Pet::gameResult(bool won) {
   s.joy = clampAdd(s.joy, won ? 15 : 8);
   s.energy = clampAdd(s.energy, -10);

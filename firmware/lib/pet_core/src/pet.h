@@ -111,6 +111,7 @@ class Pet {
   Reaction nuzzle();
   Reaction canPlay() const;
   void gameResult(bool won);
+  Reaction shaken();             // dizzy: Joy -5, never below 30 and never harmful
   void hatch();                  // Dewstone -> Pebbling
   void seed(uint64_t seed, uint64_t seq);  // new pet: RNG state + motif seed
   uint32_t rand(uint32_t bound);  // deterministic, from the saved RNG state

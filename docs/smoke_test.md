@@ -4,7 +4,7 @@ Serial console at 115200 baud (`pio device monitor` in `firmware/`): `help` list
 Useful: `stat`, `set full 10`, `set clean 15`, `set joy 10`, `set dormant 1`, `warp 120`, `time <epoch>`, `save`, `reset`.
 
 ## Buttons
-- **Home:** LEFT short = peek at the needs (2 s), LEFT hold = nuzzle, MIDDLE = act on the bubble (or open the menu),
+- **Home:** LEFT short = peek at the needs (2 s), LEFT hold = nuzzle, MIDDLE = act on the bubble (or "Hi!" when nothing is needed),
   MIDDLE long = put the screen to sleep, RIGHT = menu.
 - **Menu (carousel):** LEFT/RIGHT browse, MIDDLE open, MIDDLE long = back.
 - Any press while the screen is off only wakes it. The screen sleeps after 30 s.
@@ -23,4 +23,9 @@ Useful: `stat`, `set full 10`, `set clean 15`, `set joy 10`, `set dormant 1`, `w
 | 9 | `set dormant 1` | Leaf blanket, z's, "sleeping deeply". Three gentle presses (L nuzzle / M tea / R brush) -> wakes. |
 | 10 | Menu > Bed | Moss bed, z's; any press asks "Wake it up?". |
 | 11 | Settings | Quiet from/until hours, Pause (II in the status strip), Clock. |
-| 12 | Unplug, replug | Same pet comes back after the clock screen; no time passed while unplugged. |
+| 12 | Settings > Motion setup | Follow the 4 prompts (flat, left, right, face down), MIDDLE each time. "motion learned!" |
+| 13 | Tilt the board left/right | Pebblit rolls toward the low side and back when level. |
+| 14 | Shake the board | Dizzy stars, "whoa... dizzy" (small Joy cost, never below 30). |
+| 15 | Lay it face down 2 s | Tucked into the moss bed, screen goes to sleep. |
+| 16 | Menu > Play (from the child stage on) | Picker: Three Leaves or Echo Glow (repeat the glowing stones with L/M/R). |
+| 17 | Unplug, replug | Same pet comes back after the clock screen; no time passed while unplugged. |
