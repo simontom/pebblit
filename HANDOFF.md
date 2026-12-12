@@ -1,0 +1,115 @@
+# Pebblit — project status and handoff (2026-12-12)
+
+An original virtual pet ("Pebblit", a fluffy living river stone) for the **LilyGO TTGO TS v1.4**
+(ESP32-D0WDQ6, 1.8" ST7735 160x128, MPU9250, 3 buttons, microSD). Written in C++ with PlatformIO.
+This file is the entry point for anyone (human or AI) continuing the work.
+
+- **Full design and plan:** [PLAN.md](PLAN.md) (vision, rules, balancing contract, milestones; the
+  "Decisions from the user" and "Progress" sections at the top are the most current).
+- **Hardware facts verified on this board:** [docs/hw_findings.md](docs/hw_findings.md).
+- **World / art bible:** [docs/world_bible.md](docs/world_bible.md). **Originality rules + log:** [docs/originality.md](docs/originality.md).
+- **Play-test checklist:** [docs/smoke_test.md](docs/smoke_test.md).
+- **Git:** local repo in this folder, every milestone committed (`git log --oneline`).
+
+## 1. Build, flash, test
+
+Tools: PlatformIO at `%USERPROFILE%\.platformio\penv\Scripts\pio.exe` (platform `espressif32@9.0.0`
+= Arduino-ESP32 4.0.0 / ESP-IDF 6.1.1, pinned). Host gcc (WinLibs) is on the user PATH for native tests.
+
+```powershell
+cd D:\Work\Coding\tamagotchi\firmware
+pio run -e ttgo                                # build
+pio run -e ttgo -t upload --upload-port COM4   # flash (board = CP210x on COM4)
+pio test -e native                             # 112 unit tests on the PC (rules, contracts, gestures, motion)
+pio device monitor                             # serial console 115200 (type: help)
+C:/Python314/python tools/gen_art.py           # regenerate all art -> src/gen/art.*, art/preview.png
+```
+Build output lives in `%USERPROFILE%\.pio-ws\pebblit` (short path: avoids the Windows 260-char limit).
+
+Other projects in the repo: `board_test/` (hardware test sketch, Adafruit lib), `blink_test/`
+(LED-only sanity sketch).
+
+## 2. Hardware facts that matter (all verified)
+| Thing | Fact |
+|---|---|
+| Display | ST7735, `Panel_ST7735S` in LovyanGFX 1.3.1, **BGR**, no invert, RAM 132x162 with **offset col 2 / row 1**; clear the whole RAM at init |
+| SPI | **26.67 MHz** (40 MHz glitches). Full frame push 12.5 ms. CPU 240 MHz |
+| Backlight | **wired always-on**, not controllable (GPIO27 and 6 free pins tried). "Screen off" = paint black (a sleeping TN panel shows white) |
+| Buttons | LEFT 35, MIDDLE 34, RIGHT 39, active-low, input-only |
+| LED | GPIO22 (LEDC ch2), the only "notification" light |
+| Speaker | **removed by the user** → no sound anywhere; GPIO25 kept INPUT_PULLDOWN |
+| IMU | MPU9250 0x68 on SDA 19 / SCL 18; accel only, gyro off, AK8963 powered down |
+| SD | HSPI CS13 MOSI15 SCK14 MISO2 (unused) |
+| Flash | 4 MB, DIO mode (TFT RST is on GPIO9). Partitions `huge_app.csv` (3 MB app, no OTA); NVS at 0x9000 |
+| Pins map | `firmware/include/board_pins.h` is the single source of truth |
+
+## 3. Code map (firmware/)
+| Path | What |
+|---|---|
+| `lib/pet_core/src/pet.h/.cpp` | **All game rules**, pure C++17, no Arduino: stats/decay, burrs, naps, bedtime/quiet hours, need calls (seen/answered/unanswered), Sniffles, Dormant/revive, bond, stages + Brightstone/Cobble branching, Send-off, routine histogram, glow motif, time zone + EU summer time, clock rebase (`onClockStepped`) |
+| `lib/pet_core/src/gestures.*` | Button gestures (short/long/repeat/nuzzle) from debounced levels |
+| `lib/pet_core/src/motion.*` | Accelerometer gestures: tilt (lean), shake, face-down (4 s) |
+| `lib/pet_core/src/pcg32.*` | Deterministic RNG |
+| `test/test_*` | Unity tests: core, rules (70+), contracts (the 8 balancing contracts of PLAN 2.9), gestures, motion |
+| `src/main.cpp` | Boot: pins, display, load save, clock, `app::begin`, serial console |
+| `src/ui/app.cpp` | **All scenes** (one big state machine): Home, Carousel, Pantry, Brush, Bed, Mend, Status, Settings, Clock set, Name, Hatch, Three Leaves, Echo Glow, Play picker, Send-off, Motion setup, WiFi setup; animations; mood dot; LED policy; save policy; console commands |
+| `src/ui/gfx.*` | 8bpp framebuffer drawing: 4bpp sprite blitter (2x), clip, ellipse, LUT night/sick tints |
+| `src/hal/display_lgfx.cpp` | LovyanGFX panel, own framebuffer → LUT → DMA strips, fb text via 1-bit sprite |
+| `src/hal/save.*` | NVS A/B pet record, CRC32, **schema 2** (schema 1 migrates), `past` send-off lines |
+| `src/hal/net.*` | WiFi setup AP + captive page, NTP over UDP in a background task, radio off afterwards |
+| `src/hal/imu.*` | MPU9250 driver + `imucal` (axis mapping) in NVS |
+| `src/hal/led.*`, `buttons.*`, `backlight.*` | LED patterns, debounced buttons, backlight (no-op on this board) |
+| `src/gen/art.*` | **Generated** sprites + palette (do not edit by hand; edit `tools/gen_art.py`) |
+| `art/preview.png` | Picture of every sprite/scene; `art/PROVENANCE.txt` (all art made from scratch by Claude) |
+
+## 4. What works today (v0.9 "desk pet on USB")
+- Dewstone hatch (~4 min) → name picker → Pebbling (24 h lived) → Pebblit child (96 h) → adult
+  **Brightstone** (attentive) or **Cobble** (uneven) with an evolution flash; child dreams of its leaning form.
+- Home: need bubble (priority sick > hungry > tired > burrs > bored, "+" when more), mood dot +
+  glow-seam colour/pulse, posture by mood, burrs in the fluff, night palette in quiet hours.
+- Buttons on Home: L = Look (labelled meters), hold L = nuzzle, M = act on the bubble or "Hi!",
+  M long = screen off, R = menu.
+- Care: Pantry (cracker / rain drop), Brush (alternate L/R), Bed, Mend (tea), Status (Needs/Life),
+  Settings (clock, time zone, summer time, quiet hours, pause, WiFi setup, sync time, motion setup,
+  new Dewstone, about).
+- Games: Three Leaves (track the pebble under swapping leaves), Echo Glow (repeat light sequences,
+  from the child stage).
+- Motion: tilt → it rolls; shake → dizzy (Joy -5, floor 30); face-down 4 s → bed. Needs Settings →
+  Motion setup once.
+- Kindness: never dies; Dormant (leaf blanket) revived by 3 gentle actions; Sniffles cured by tea + rest.
+- Send-off after 10 adult days ("not yet" asks again after 3 days); next Dewstone inherits 2 glow-motif steps.
+- Saves to flash (A/B), survives unplugging/reflashing; time while unplugged is NOT simulated.
+- Clock: set by hand at boot (pre-filled; 3 presses) or by **WiFi NTP** at boot and daily (untested
+  on the user's network yet).
+- Screen sleeps after 30 s (black). LED pulses softly for needs / sick while the screen is off.
+
+## 5. Rule decisions made during implementation (all documented in PLAN.md "Progress")
+- Joy does not fall while asleep (needed for contract 3: fed 3x + brushed 1x never gets sick).
+- Nuzzle gives Joy only for the first 5 nuzzles a day (no spamming).
+- Bedtime (19:00-07:00 quiet hours) decays at 3/8 rate so a 12 h night costs what a 9.5 h night did.
+- Bed rest lasts at least 30 min; Energy 0 forces a nap in the same minute.
+- First `advanceTo()` on an unanchored pet just anchors (no 72 h catch-up).
+
+## 6. Serial console (115200, `help`)
+`stat`, `set full|joy|clean|energy|health|bond|sick|dormant|stage|adultdays <v>`, `warp <min>`,
+`heap`, `time <epoch>`, `led on|need|sick|off`, `save`, `save dump`, `hatch`, `reset` (erases the pet!),
+`imu`, `wifi <ssid> <pass>`, `ntp`.
+
+## 7. Known gaps / next steps (in suggested order)
+1. **User tests pending:** WiFi setup + NTP on the real network; Motion setup + gestures; new
+   animations and icons on the device; the 20-min smoke test. Fix whatever they find.
+2. **Personality (M6):** traits from how the pet is raised (playful/calm/foodie/...), shown in Status.
+3. **Journal / souvenirs (M8c), Elder (M8a), second branching axis Skimmer/Driftle (M8b).**
+4. **Battery (M4/M7):** light/deep sleep and VBAT reading. Blocked by the always-on backlight
+   (it drains the battery); needs a hardware mod (transistor on the backlight from GPIO27) or acceptance.
+5. **RGB mood LED** (planned SK6812 on GPIO26) via the `MoodLight` interface.
+6. Originality: the friend silhouette test + reverse image search (user task).
+7. Code health: `src/ui/app.cpp` is ~1800 lines; split scenes into files when it grows further.
+8. Save format: any new field → bump `kSchema` in `src/hal/save.cpp` and gate it like schema 2.
+
+## 8. Gotchas
+- Never call `Wire.begin()`/`SPI.begin()` without explicit pins (core defaults collide with our pins).
+- Don't use `ledcWriteTone`; don't put the panel to sleep (white screen).
+- The board sometimes drops off USB (loose cable?) — check `pio device list` before flashing.
+- Opening the serial port with DTR/RTS low does not reset the board; the helper resets via RTS.
+- `pet.tick()` doesn't move `lastSimEpoch`; use `advanceTo()` (console `warp` uses `tick()` on purpose).
