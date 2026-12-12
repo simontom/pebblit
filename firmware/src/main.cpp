@@ -1,6 +1,6 @@
 // Pebblit - M0a "Foundation": boot, pin hygiene, LEDC timer map, display gate (check 0).
-// Screen: 16-colour swatch + edge frames. LEFT = toggle RGB/BGR, RIGHT = toggle invert,
-// MIDDLE = time a full push at 80 and 240 MHz.
+// Screen: mirror-symmetric colour bars + edge frames. LEFT = toggle RGB/BGR, RIGHT = toggle invert,
+// MIDDLE = turn the picture 180 degrees and time a full push at 80 and 240 MHz.
 #include <Arduino.h>
 #include <esp32-hal-periman.h>
 #include <esp_system.h>
@@ -51,29 +51,28 @@ void logLedc(const char* what, int pin) {
 void drawTestFrame() {
   using namespace display;
   memset(fb, 0, sizeof(fb));
-  // 16 swatches, 4x4 grid inside a 2 px safe margin, leaving the top 16 px for status text.
-  const int cw = 36, ch = 24, x0 = 8, y0 = 18;
-  for (int i = 0; i < 16; ++i) {
-    int sx = x0 + (i % 4) * cw, sy = y0 + (i / 4) * ch;
-    for (int y = sy; y < sy + ch - 2; ++y)
-      for (int x = sx; x < sx + cw - 2; ++x) fb[y * W + x] = i;
-  }
-  // White frame on the outermost pixels, red frame just inside (edge/offset check).
-  for (int x = 0; x < W; ++x) fb[x] = fb[(H - 1) * W + x] = 1;
-  for (int y = 0; y < H; ++y) fb[y * W] = fb[y * W + W - 1] = 1;
+  auto hline = [](int y, uint8_t c) { for (int x = 0; x < W; ++x) fb[y * W + x] = c; };
+  auto vline = [](int x, uint8_t c) { for (int y = 0; y < H; ++y) fb[y * W + x] = c; };
+  // Mirror-symmetric pattern: row y and row H-1-y hold the SAME colour, so any top/bottom
+  // difference on the glass comes from the panel or the push, not from the picture.
+  // Outer white frame, red frame inside it.
+  hline(0, 1); hline(H - 1, 1); vline(0, 1); vline(W - 1, 1);
   for (int x = 1; x < W - 1; ++x) fb[W + x] = fb[(H - 2) * W + x] = 2;
   for (int y = 1; y < H - 1; ++y) fb[y * W + 1] = fb[y * W + W - 2] = 2;
+  // 6 px bars from the edge inwards: red, green, blue, white, grey - mirrored top and bottom.
+  const uint8_t bars[5] = {2, 3, 4, 1, 8};
+  for (int i = 0; i < 5; ++i)
+    for (int k = 0; k < 6; ++k) {
+      int y = 4 + i * 8 + k;
+      for (int x = 4; x < W - 4; ++x) fb[y * W + x] = fb[(H - 1 - y) * W + x] = bars[i];
+    }
 }
 
 void drawLabels(uint32_t pushUs) {
   char s[40];
-  snprintf(s, sizeof(s), "%s %s push %lums  ", display::rgbOrder() ? "BGR" : "RGB",
-           display::inverted() ? "INV" : "nrm", (unsigned long)(pushUs / 1000));
-  display::debugText(4, 5, s, 0xFFFF, 0x0000);
-  for (int i = 2; i <= 4; ++i) {  // name the primaries so a wrong order is obvious
-    int sx = 8 + (i % 4) * 36, sy = 18 + (i / 4) * 24;
-    display::debugText(sx + 7, sy + 8, kSwatches[i].name, 0xFFFF, 0x0000);
-  }
+  snprintf(s, sizeof(s), " %s %s %s %lums ", display::rgbOrder() ? "BGR" : "RGB",
+           display::inverted() ? "INV" : "nrm", display::flipped() ? "FLIP" : "up", (unsigned long)(pushUs / 1000));
+  display::debugText(26, 60, s, 0xFFFF, 0x0000);
 }
 
 uint32_t redraw() {
@@ -148,6 +147,8 @@ void loop() {
     Serial.printf("invert -> %d\n", display::inverted());
   }
   if (pressed(pins::BTN_MID)) {
+    display::setFlipped(!display::flipped());
+    Serial.printf("flipped -> %d\n", display::flipped());
     uint32_t a = redraw();
     setCpuFrequencyMhz(240);
     uint32_t b = redraw();

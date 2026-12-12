@@ -18,6 +18,8 @@ void setRgbOrder(bool bgr);
 void setInvert(bool invert);
 bool rgbOrder();
 bool inverted();
+void setFlipped(bool flip);   // 180 degree turn (diagnostics)
+bool flipped();
 
 // Direct text overlay drawn on the panel (debug screens only; not part of the frame path).
 void debugText(int x, int y, const char* s, uint16_t fg565, uint16_t bg565);

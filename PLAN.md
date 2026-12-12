@@ -391,7 +391,7 @@ monitor_speed = 115200
 monitor_dtr = 0
 monitor_rts = 0
 build_flags = -DPET_DEBUG=1
-lib_deps = lovyan03/LovyanGFX@<exact latest release, pinned in M0a after check 0 passes>
+lib_deps = lovyan03/LovyanGFX@1.3.1   ; check 0 passed 2026-12-12
 ; extra_scripts = pre:tools/pack_assets.py   (from M1c)
 
 [env:native]
@@ -502,7 +502,7 @@ struct PetState {               // serialised field by field, little-endian; nev
 - **Bus config (LovyanGFX):** `spi_host` set explicitly, `pin_sclk = 5`, `pin_mosi = 23`, **`pin_miso = -1`**, `pin_dc = 17`, CS 16, RST 9. The library's default pins are never used.
 - **Panel config:**
   - **Verified:** memory 132x162, offset col 2 / row 1 in portrait (LovyanGFX `memory_width=132, memory_height=162, offset_x=2, offset_y=1`, then rotation for landscape). Clear the whole RAM at init. Re-check the frame once after porting to LovyanGFX, since its offset handling under rotation differs from Adafruit's.
-  - Find `rgb_order` and `invert` against a 16-swatch screen.
+  - **Verified (M0a):** `rgb_order = true` (BGR), `invert = false`; check 0 passed, LovyanGFX 1.3.1 kept.
 - **Palette:** three 16-colour banks (UI and effects / environment / creature). Assets are 4bpp in flash. A custom blitter draws at 2x with a bank offset, transparency (local index 0) and horizontal flip. Night, dusk, sick tint and the evolution flash are **LUT rewrites of banks 1 and 2 only**.
 - **Frame budget:**
   - A full push is 40,960 bytes. At **26.67 MHz (80/3)** that is about **12.3 ms** of wire time. At 40 MHz it is about 8.2 ms. TFT SCLK on GPIO5 goes through the GPIO matrix, so 40 MHz is the ceiling.
@@ -750,7 +750,7 @@ An "evening" is about 2-3 focused hours. Every milestone ends with something cha
 | 1 | ~~Speaker pin~~ **GPIO25, confirmed**. Still to check: amp enable, boot pop, idle hiss, amp idle current | `board_test` beep | M1b |
 | 2 | Flash size and mode, **chip revision and package** as esptool reports them | `pio pkg exec -p tool-esptool -- esptool --port COM4 flash-id` (and `chip-id`) | M0a |
 | 3 | Orientation: long edge above the buttons | arrow test | M0 |
-| 4 | Panel 128x160 vs 132x162, offsets (**done: 132x162 RAM, col 2 row 1**), RGB order, invert; 26.67 vs 40 MHz; **push time at 80 and 240 MHz CPU** | swatch and border test, timed push | M0 |
+| 4 | Panel 128x160 vs 132x162, offsets (**done: 132x162 RAM, col 2 row 1**), RGB order (**BGR**), invert (**off**); full push **13.0 ms at 80 MHz**; 26.67 vs 40 MHz; **push time at 80 and 240 MHz CPU** | swatch and border test, timed push | M0 |
 | 5 | Free heap and largest block after the framebuffer | log | M0 |
 | 6 | Button bounce; external pull-ups on 34/35/39 | edge log | M0 |
 | 7 | Backlight: **`TFT_BL_ON_LEVEL`**, lowest usable level, 20 kHz/10-bit whine | LEDC sweep on ch0 | M0 |

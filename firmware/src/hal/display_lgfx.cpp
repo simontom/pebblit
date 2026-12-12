@@ -74,11 +74,11 @@ class Lgfx : public lgfx::LGFX_Device {
 Lgfx lcd;
 lgfx::swap565_t lut[256];   // stored in panel byte order -> DMA sends it untouched
 lgfx::swap565_t strip[2][W * STRIP_H];
-bool g_bgr = false, g_inv = false;
+bool g_bgr = pins::TFT_BGR, g_inv = false, g_flip = false;
 
 void applyConfig() {
   lcd.panel.config(lcd.visibleConfig(g_bgr, g_inv));
-  lcd.setRotation(1);       // landscape, long edge above the buttons (check 3)
+  lcd.setRotation(g_flip ? 3 : 1);  // landscape, long edge above the buttons (check 3)
   lcd.invertDisplay(g_inv);
 }
 
@@ -113,6 +113,8 @@ void setRgbOrder(bool bgr) { g_bgr = bgr; applyConfig(); }
 void setInvert(bool invert) { g_inv = invert; applyConfig(); }
 bool rgbOrder() { return g_bgr; }
 bool inverted() { return g_inv; }
+void setFlipped(bool flip) { g_flip = flip; applyConfig(); }
+bool flipped() { return g_flip; }
 
 void debugText(int x, int y, const char* s, uint16_t fg, uint16_t bg) {
   lcd.setTextColor(fg, bg);

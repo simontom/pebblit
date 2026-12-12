@@ -14,6 +14,7 @@ constexpr int TFT_BL_ON_LEVEL = 1;  // PENDING check 7 (assumed active-high)
 // Panel: controller RAM 132x162, visible 128x160. CONFIRMED 2026-12-12: offset col 2, row 1
 // in native portrait. Clear the whole RAM at init, or random dots show at the edges.
 constexpr int TFT_MEM_W = 132, TFT_MEM_H = 162, TFT_OFS_COL = 2, TFT_OFS_ROW = 1;
+constexpr bool TFT_BGR = true;      // CONFIRMED 2026-12-12 under LovyanGFX (Panel_ST7735S rgb_order = true)
 constexpr int BTN_LEFT = 35, BTN_MID = 34, BTN_RIGHT = 39;  // CONFIRMED, active-low, input-only
 constexpr int I2C_SDA = 19, I2C_SCL = 18;                   // CONFIRMED
 constexpr int MPU_ADDR = 0x68;                              // CONFIRMED (WHO_AM_I 0x71, AK8963 0x48)

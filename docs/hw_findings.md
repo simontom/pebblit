@@ -20,17 +20,28 @@ Facts verified on this exact board. Every pin-dependent decision goes through
 
 ## Check 0 - display library gate (M0a)
 - **LovyanGFX 1.3.1 compiles on espressif32 9.0.0 / IDF 6.1.1** with `Panel_ST7735S`, `Bus_SPI` on SPI3_HOST, DMA auto (2026-12-12).
-- On-device result (swatch, DMA push, frame clean on all 4 edges): _pending flash_.
-- Decision: _pending on-device result_. Fallbacks in PLAN.md 4.6.
+- On device (2026-12-12): `init()` ok, DMA strip push works. **Full 160x128 push = 13.0 ms at 80 MHz CPU, SPI 26.67 MHz** (target <= 15 ms). 240 MHz timing: middle button on the M0a screen.
+- Under LovyanGFX `Panel_ST7735S` the panel needs **rgb_order = true (BGR)**, invert = false (user check, 2026-12-12). Offset col 2 / row 1 also holds under LovyanGFX, in rotation 1 and 3: frames and mirror-symmetric bars look identical top and bottom.
+- Lesson: the first test pattern (bright swatches at the top, dark at the bottom) made the bottom look faint. Use mirror-symmetric patterns for uniformity checks.
+- **Decision: LovyanGFX 1.3.1** (check 0 passed). Fallbacks in PLAN.md 4.6 not needed.
 
-## Check 2 - flash and chip
-_pending (esptool flash-id / chip-id)_
+## Check 2 - flash and chip (2026-12-12, esptool v5.4.0)
+- eFuse reports **ESP32-D0WDQ6, revision v1.0** (the package is marked D0WDQ5); dual core, 240 MHz, 40 MHz crystal, coding scheme None.
+- Flash: Winbond (mfr 0xEF, device 0x4016), **4 MB**, 3.3 V set by strapping pin. Flash mode DIO (TFT RST on GPIO9).
+- The default 4 MB partition table leaves the app 1.25 MB (M0a uses 29%).
 
-## LEDC timer map (M0a boot log)
-_pending_
+## LEDC timer map (M0a boot log, 2026-12-12)
+- backlight GPIO27: channel 0, group 0, **timer 0**, 20 kHz, 10 bits
+- LED GPIO22: channel 2, group 0, **timer 1**, 5 kHz, 12 bits
+- speaker GPIO25: not attached yet (INPUT_PULLDOWN until the audio driver, M1b)
+- Separate timers as intended.
 
-## Monitor reset behaviour
-_pending_ (monitor_dtr = 0, monitor_rts = 0 should NOT reset the board when the monitor opens)
+## Heap (M0a)
+- Boot at 80 MHz: free 303,680 B, largest block 110,580 B. After the display (20 KB static framebuffer in .bss): free 301,268 B, min ever 271,256 B. Static RAM 52.6 KB of 320 KB.
+
+## Monitor reset behaviour (2026-12-12)
+- Opening the port with DTR = 0 and RTS = 0: **no reset**, the board keeps running (0 boot bytes). So `monitor_dtr = 0` / `monitor_rts = 0` in platformio.ini are correct.
+- A reset pulsed on RTS (EN) is reported as `rst:0x1 POWERON_RESET`, esp_reset_reason = power-on, not "external": an EN-pin reset cannot be told apart from a real power-on.
 
 ## Still unknown
 MPU INT wiring (check 18), VBAT ADC pin (19), amp enable, LED and backlight polarity (7, 9).
