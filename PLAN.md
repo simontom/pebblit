@@ -9,6 +9,12 @@ This revision answers every issue from the latest critic round. Blockers and maj
 
 ## Decisions from the user (2026-12-12)
 
+- **No speaker (user, 2026-12-12): the beeper has been removed from the board.** There is no sound anywhere in v1:
+  - Every cue that was a chirp or motif becomes **light**: the green LED (soft fades) plus a **mood dot**, a coloured dot in the status strip that shows the seam colour and pulse (amber content, coral hungry, lavender sleepy, pale blue bored, flicker sick). The planned RGB LED later mirrors the mood dot.
+  - The pet's 5-note **motif becomes a 5-step glow motif** (colour + duration pattern from the pet seed), shown on the seam and the mood dot at greetings and hatching.
+  - **Echo Song (M3b) becomes "Echo Glow":** repeat growing sequences of left/middle/right glows.
+  - `ISound` is dropped from the core boundary; `MoodLight` carries all signalling. GPIO25 is a free pin (kept as `INPUT_PULLDOWN`). Checks 1 and 8 (speaker parts) and the sound pipeline (5.2) no longer apply; the mute chord is dropped.
+
 These override anything below that disagrees.
 
 - **Names:** Pebblit, Dewstone, Pebbling, Brightstone, Cobble, Skimmer and Driftle are accepted. **Pebblit** is also the game's title.
@@ -20,6 +26,11 @@ These override anything below that disagrees.
 - **Display edges:** the user saw coloured dots along the bottom and right edges. The cause is the ST7735's 132x162 RAM being larger than the 128x160 panel: the unused RAM keeps random power-on content, and the panel may also sit at an offset. `board_test` now clears the whole RAM and has an interactive offset test. **Result (2026-12-12, verified on hardware): offset col=2 row=1** (native portrait, before `setRotation(1)`) gives a clean white frame on all 4 edges with no dots. The firmware display init must clear the whole 132x162 RAM first, then use this offset.
 
 ---
+
+## Progress (2026-12-12)
+- **Done:** M0a, M0, Art A (`tools/gen_art.py`, preview `firmware/art/preview.png`), M1a core + 100 native tests (all 8 contracts pass), and most of M1c/M1b/M2: scenes (Home with bubble and mood dot, carousel, Pantry, Brush, Bed, Mend, Status, Settings), Three Leaves, Dewstone hatch, name picker, clock-set screen with rebase, NVS A/B saves, screen sleep after 30 s, LED call patterns, serial console.
+- **Rule decisions made while implementing (2026-12-12):** Joy does not fall while asleep (needed by contract 3); nuzzle Joy only counts for the first 5 nuzzles a day; bedtime (19:00-07:00) decays at 3/8 rate so a 12 h night costs what the planned 9.5 h night did; bed rest lasts at least 30 min; Energy 0 naps in the same minute.
+- **Not yet:** asset packer from PNG (the generator emits C directly instead), routine histogram, Send-off, Art B / M3 growth art (child and adult forms reuse Pebbling frames for now), light/deep sleep (USB desk pet), glow motif, Echo Glow.
 
 ## 1. Vision and original creature concept
 

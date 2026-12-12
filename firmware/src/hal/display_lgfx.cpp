@@ -118,6 +118,14 @@ void setRgbOrder(bool bgr) { g_bgr = bgr; applyConfig(); }
 void setInvert(bool invert) { g_inv = invert; applyConfig(); }
 bool rgbOrder() { return g_bgr; }
 bool inverted() { return g_inv; }
+void sleep(bool on) {
+  if (on) {
+    lcd.fillScreen(TFT_BLACK);
+    lcd.sleep();
+  } else {
+    lcd.wakeup();
+  }
+}
 uint32_t spiHz() { return lcd.bus.config().freq_write; }
 void setFlipped(bool flip) { g_flip = flip; applyConfig(); }
 bool flipped() { return g_flip; }

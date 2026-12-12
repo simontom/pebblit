@@ -1,0 +1,145 @@
+// Pebblit game rules (PLAN.md 1.5, 2.2-2.6, 4.7). Pure C++17: no Arduino, no hardware.
+// One deterministic 1-minute tick serves live play, catch-up, time-warp and the native tests.
+#pragma once
+#include <cstdint>
+
+#include "pcg32.h"
+
+namespace pet {
+
+enum class Stage : uint8_t { Dewstone, Pebbling, Child, Brightstone, Cobble };
+enum class Need : uint8_t { None, Sick, Hungry, Tired, Mossy, Bored };  // in priority order
+enum class Sleep : uint8_t { Awake, Bed, Nap, Bedtime };
+enum class ClockState : uint8_t { None, Approx, Known };
+
+// Result of a player action, for the UI to animate.
+enum class Reaction : uint8_t { Ok, Refused, Full, TooManySnacks, TooSleepy, Asleep, Dormant, Revived, Cured };
+
+namespace rules {
+constexpr uint32_t kCatchUpCapSec = 72u * 3600u;
+constexpr uint8_t kCallBelow = 25, kTiredBelow = 20;
+constexpr uint16_t kUnansweredAfterMin = 90;
+constexpr uint32_t kPebblingMin = 24u * 60u, kChildMin = 96u * 60u;
+constexpr uint32_t kDewstoneMin = 4;  // 3-5 min for the first pet (hatch scene can end it earlier)
+constexpr uint16_t kImmunityMin = 18u * 60u;
+constexpr uint16_t kSnifflesLowCleanMin = 4u * 60u;
+constexpr uint16_t kReviveWindowMin = 60;
+constexpr uint8_t kFullRefuse = 95;
+constexpr uint16_t kBedMinRestMin = 30;  // a bed rest is never shorter (cure rest, 1.5)
+}  // namespace rules
+
+struct Settings {
+  ClockState clock = ClockState::None;
+  int32_t tzOffsetSec = 3600;        // CET; DST handling comes with the TZ string (M7)
+  uint16_t quietStartMin = 19 * 60;  // 19:00 (user decision)
+  uint16_t quietEndMin = 7 * 60;     // 07:00 (assumed)
+  bool paused = false;
+};
+
+struct Ledger {
+  uint16_t answered = 0, unanswered = 0;
+  uint32_t sampleSum = 0;  // hourly samples of the mean visible stat
+  uint16_t samples = 0;
+  void reset() { *this = Ledger(); }
+};
+
+struct Call {
+  bool active = false;
+  bool shown = false;       // displayed while the screen was on (2.3 "seen")
+  bool counted = false;     // already logged as unanswered
+  uint8_t occasions = 0;    // separate screen-on occasions it was shown on
+  uint16_t ageMin = 0;      // minutes since first shown; pauses asleep / quiet hours / paused
+};
+
+struct PetState {
+  Stage stage = Stage::Dewstone;
+  char name[9] = "";
+  uint8_t full = 80, joy = 80, clean = 100, energy = 90, health = 80;
+  uint8_t bond = 0;
+  Sleep sleep = Sleep::Awake;
+  bool sick = false, dormant = false, armed = true, teaGiven = false, groggy = false;
+  uint16_t immunityMin = 0;
+  uint16_t lowCleanMin = 0;      // consecutive minutes with Clean < 20
+  uint16_t restMin = 0;          // current continuous rest
+  uint16_t idleMin = 0;          // minutes since the last input
+  uint16_t mossTimer[2] = {0, 0};  // lived minutes until a pending burr event (0 = none)
+  uint32_t snackAt[3] = {0, 0, 0};  // lived minute of the last 3 snacks (0 = none)
+  uint8_t reviveActions = 0;
+  uint32_t reviveStartTick = 0;
+  uint8_t nuzzleToday = 0, bondToday = 0;
+  uint32_t bondDay = 0;
+  uint8_t routine[24] = {};
+  // decay accumulators, in 1/8-minute units (see Pet::tick)
+  uint16_t accFull = 0, accJoy = 0, accEnergy = 0, accHealth = 0;
+  Call calls[6];                 // indexed by Need
+  Ledger ledger;
+  uint32_t lastSimEpoch = 0;     // wall epoch up to which the sim has run
+  uint32_t tick = 0;             // every simulated minute (incl. dormant)
+  uint32_t stageLivedMin = 0, totalLivedMin = 0;
+  uint64_t rngState = 0, rngInc = 1;
+  uint32_t motifSeed = 0;
+  Settings settings;
+};
+
+class Pet {
+ public:
+  PetState s;
+
+  // --- time
+  // Run the sim up to wall time `now` (whole minutes; remainder carried). Returns ticks run.
+  uint32_t advanceTo(uint32_t now);
+  void tick();  // exactly one simulated minute
+  // The wall clock was set or stepped: the correction itself is never simulated (4.7).
+  void onClockStepped(uint32_t oldNow, uint32_t newNow) { s.lastSimEpoch += (newNow - oldNow); }
+
+  // --- context from the UI
+  void setScreenOn(bool on);
+  bool screenOn() const { return screenOn_; }
+  void input();                  // any button press: resets idle, wakes a nap (groggy)
+  void markShown(Need n);        // the bubble for `n` is on screen right now
+
+  // --- actions
+  Reaction feedCracker();
+  Reaction feedRaindrop();
+  Reaction brushSweep();
+  Reaction tuckIntoBed();
+  Reaction wake();
+  Reaction mend();
+  Reaction nuzzle();
+  Reaction canPlay() const;
+  void gameResult(bool won);
+  void hatch();                  // Dewstone -> Pebbling
+  void seed(uint64_t seed, uint64_t seq);  // new pet: RNG state + motif seed
+  uint32_t rand(uint32_t bound);  // deterministic, from the saved RNG state
+
+  // --- queries
+  Need topNeed() const;          // highest-priority pending need (bubble)
+  uint8_t needCount() const;     // pending needs (the "+" dot)
+  bool needActive(Need n) const;
+  bool asleep() const { return s.sleep != Sleep::Awake; }
+  bool inQuietHours(uint32_t epoch) const;
+  uint8_t burrs() const;         // visible burrs (0-4), from Clean
+  bool attentive() const;        // current branch lean (2.6)
+
+ private:
+  bool screenOn_ = false;
+  bool stayUp_ = false;          // woken during quiet hours: stays up until idle 20 min
+  bool shownThisOccasion_[6] = {};
+  uint32_t epochAtTick() const { return s.lastSimEpoch; }
+  void decay();
+  void updateCalls();
+  void updateHealthStates();
+  void updateSleep();
+  void updateStage();
+  void sampleLedger();
+  void resolveCall(Need n);
+  void gentle();
+  void addBond(uint8_t n);
+  bool halfRate() const;
+  uint32_t lived() const { return s.totalLivedMin; }
+};
+
+const char* needName(Need n);
+const char* stageName(Stage st);
+
+}  // namespace pet

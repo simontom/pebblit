@@ -1,0 +1,26 @@
+# Pebblit smoke test (play on the device, ~20 min)
+
+Serial console at 115200 baud (`pio device monitor` in `firmware/`): `help` lists the commands.
+Useful: `stat`, `set full 10`, `set clean 15`, `set joy 10`, `set dormant 1`, `warp 120`, `time <epoch>`, `save`, `reset`.
+
+## Buttons
+- **Home:** LEFT short = peek at the needs (2 s), LEFT hold = nuzzle, MIDDLE = act on the bubble (or open the menu),
+  MIDDLE long = put the screen to sleep, RIGHT = menu.
+- **Menu (carousel):** LEFT/RIGHT browse, MIDDLE open, MIDDLE long = back.
+- Any press while the screen is off only wakes it. The screen sleeps after 30 s.
+
+## Checklist
+| # | Do | Expect |
+|---|---|---|
+| 1 | Power on | Clock screen pre-filled; MIDDLE x3 accepts (hour, minute, day). MIDDLE long = skip ("~" clock). |
+| 2 | First boot only | Dewstone in the shallows; any press = nudge + ripple; seam brightens over ~4 min; it rises, opens its eyes; name picker. |
+| 3 | Name picker | LEFT/RIGHT letters, MIDDLE adds, MIDDLE long deletes, `[done]` finishes. |
+| 4 | Menu > Pantry > cracker | Eat animation, crumbs. Feed again when nearly full -> refuses, "too full". |
+| 5 | `set clean 30` | Burrs appear in the fluff; bubble shows the brush; MIDDLE opens Brush; alternate L/R sweeps; burrs go. |
+| 6 | `set full 10` then `set joy 10` | Bubble shows hungry first (priority), "+" dot; LED pulses softly while the screen is off. |
+| 7 | Menu > Play | Three Leaves: watch the glinting pebble, follow the swaps, pick L/M/R. 3 rounds. |
+| 8 | `set sick 1` | Shivers, tinted, seam flickers. Menu > Mend (tea), then Menu > Bed and `warp 40` -> cured. |
+| 9 | `set dormant 1` | Leaf blanket, z's, "sleeping deeply". Three gentle presses (L nuzzle / M tea / R brush) -> wakes. |
+| 10 | Menu > Bed | Moss bed, z's; any press asks "Wake it up?". |
+| 11 | Settings | Quiet from/until hours, Pause (II in the status strip), Clock. |
+| 12 | Unplug, replug | Same pet comes back after the clock screen; no time passed while unplugged. |

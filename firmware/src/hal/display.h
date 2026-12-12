@@ -19,6 +19,7 @@ void setInvert(bool invert);
 bool rgbOrder();
 bool inverted();
 uint32_t spiHz();
+void sleep(bool on);          // panel DISPOFF+SLPIN / wake (backlight stays lit: always-on)
 void setFlipped(bool flip);   // 180 degree turn (diagnostics)
 bool flipped();
 

@@ -22,7 +22,7 @@ constexpr int BTN_LEFT = 35, BTN_MID = 34, BTN_RIGHT = 39;  // CONFIRMED, active
 constexpr int I2C_SDA = 19, I2C_SCL = 18;                   // CONFIRMED
 constexpr int MPU_ADDR = 0x68;                              // CONFIRMED (WHO_AM_I 0x71, AK8963 0x48)
 constexpr int MPU_INT  = -1;   // PENDING (check 18)
-constexpr int SPEAKER  = 25;   // CONFIRMED 2026-12-11 (GPIO26 silent -> free header pin)
+constexpr int SPEAKER  = 25;   // speaker REMOVED by the user (2026-12-12): no sound; GPIO25 kept INPUT_PULLDOWN
 constexpr int AMP_EN   = -1;   // PENDING
 constexpr int LED      = 22;   // CONFIRMED pin; NOT an RTC pin
 constexpr int LED_ON_LEVEL = 1;     // PENDING check 9

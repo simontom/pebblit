@@ -2,7 +2,7 @@
 #pragma once
 #include <cstdint>
 
-#include "gen/m0_art.h"
+#include "gen/art.h"
 
 namespace gfx {
 
@@ -13,7 +13,14 @@ void loadPalette();                                            // all 3 banks in
 void setColour(uint8_t index, uint8_t r, uint8_t g, uint8_t b);  // LUT animation
 // Draw at logical stage coords (2x). Local index 0 is transparent. hflip mirrors.
 void blitStage(const art::Sprite& s, int lx, int ly, bool hflip = false);
+// Draw at screen coords with integer scale, clipped to the clip rect (default whole screen).
+void blit(const art::Sprite& s, int x, int y, int scale = 2, bool hflip = false);
+void setClip(int x, int y, int w, int h);
+void resetClip();
 void fillRect(int x, int y, int w, int h, uint8_t colour);      // screen pixels
+void fillEllipse(int cx, int cy, int rx, int ry, uint8_t colour);
+void nightPalette(bool night);   // LUT swap of the environment bank (16-31)
+void sickTint(bool sick);        // damp-dark tint of the creature bank (33-47), seam excluded
 void frameRect(int x, int y, int w, int h, uint8_t colour);
 
 constexpr uint8_t bankBase(uint8_t bank) { return bank * 16; }

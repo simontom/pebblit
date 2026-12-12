@@ -1,0 +1,518 @@
+#include "pet.h"
+
+namespace pet {
+
+namespace {
+
+uint8_t clampAdd(uint8_t v, int d, int hi = 100) {
+  int r = int(v) + d;
+  if (r < 0) r = 0;
+  if (r > hi) r = hi;
+  return uint8_t(r);
+}
+
+// Decay accumulators count in 1/32 minute: awake = 32 per minute, half rate (bed, auto-nap) = 16,
+// bedtime in quiet hours = 12 (3/8 rate), Sniffles x1.25. 1/32 keeps every product an integer.
+constexpr uint16_t kUnit = 32;
+// Quiet hours are 19:00-07:00 (user decision): 12 h at 3/8 rate costs the same as the 9.5 h night
+// at half rate (21:30-07:00) that the 2.9 worked checks were balanced on.
+constexpr uint16_t kBedtimeUnit = kUnit * 3 / 8;
+
+uint16_t fullnessPeriod(Stage st) {
+  switch (st) {
+    case Stage::Pebbling: return 10;
+    case Stage::Child: return 11;
+    default: return 12;
+  }
+}
+
+}  // namespace
+
+const char* needName(Need n) {
+  switch (n) {
+    case Need::Sick: return "sick";
+    case Need::Hungry: return "hungry";
+    case Need::Tired: return "tired";
+    case Need::Mossy: return "burrs";
+    case Need::Bored: return "bored";
+    default: return "none";
+  }
+}
+
+const char* stageName(Stage st) {
+  switch (st) {
+    case Stage::Dewstone: return "Dewstone";
+    case Stage::Pebbling: return "Pebbling";
+    case Stage::Child: return "Pebblit";
+    case Stage::Brightstone: return "Brightstone";
+    case Stage::Cobble: return "Cobble";
+  }
+  return "?";
+}
+
+// ---------------------------------------------------------------- time
+
+uint32_t Pet::advanceTo(uint32_t now) {
+  if (s.lastSimEpoch == 0) {  // a new pet that was never anchored to wall time: start here, simulate nothing
+    s.lastSimEpoch = now;
+    return 0;
+  }
+  if (now <= s.lastSimEpoch) return 0;  // negative or zero gap never runs (4.7)
+  uint32_t elapsed = now - s.lastSimEpoch;
+  if (s.settings.paused) {  // Pause: time passes, nothing is simulated
+    s.lastSimEpoch = now - elapsed % 60;
+    return 0;
+  }
+  if (elapsed > rules::kCatchUpCapSec) {
+    s.lastSimEpoch = now - rules::kCatchUpCapSec;
+    elapsed = rules::kCatchUpCapSec;
+  }
+  uint32_t n = elapsed / 60;
+  for (uint32_t i = 0; i < n; ++i) {
+    s.lastSimEpoch += 60;
+    tick();
+  }
+  return n;
+}
+
+bool Pet::inQuietHours(uint32_t epoch) const {
+  if (s.settings.clock == ClockState::None) return false;
+  int64_t local = int64_t(epoch) + s.settings.tzOffsetSec;
+  uint32_t m = uint32_t(((local % 86400) + 86400) % 86400) / 60;
+  uint16_t a = s.settings.quietStartMin, b = s.settings.quietEndMin;
+  if (a == b) return false;
+  return a < b ? (m >= a && m < b) : (m >= a || m < b);
+}
+
+bool Pet::halfRate() const { return s.sleep != Sleep::Awake; }
+
+void Pet::tick() {
+  ++s.tick;
+  if (s.stage == Stage::Dewstone) {  // nothing decays before the hatch
+    ++s.totalLivedMin;
+    ++s.stageLivedMin;
+    return;
+  }
+  if (s.dormant) {  // frozen: no decay, no aging; only the revive window expires
+    if (s.reviveActions && s.tick - s.reviveStartTick > rules::kReviveWindowMin) s.reviveActions = 0;
+    return;
+  }
+  ++s.totalLivedMin;
+  ++s.stageLivedMin;
+  if (s.idleMin < 0xFFFF) ++s.idleMin;
+  if (s.immunityMin) --s.immunityMin;
+
+  updateSleep();
+  decay();
+  // Reaching Energy 0 forces the auto-nap in the same minute (2.2), not one minute later.
+  if (s.sleep == Sleep::Awake && s.energy == 0) s.sleep = Sleep::Nap;
+
+  for (auto& t : s.mossTimer) {  // burr events scheduled by meals
+    if (t && --t == 0) s.clean = clampAdd(s.clean, -20);
+  }
+
+  updateHealthStates();
+  updateCalls();
+  if (s.totalLivedMin % 60 == 0) sampleLedger();
+  updateStage();
+}
+
+void Pet::updateSleep() {
+  const bool quiet = inQuietHours(s.lastSimEpoch);
+  if (!quiet) stayUp_ = false;
+
+  switch (s.sleep) {
+    case Sleep::Awake:
+      if (s.energy == 0 || (s.energy < 30 && s.idleMin >= 20)) {
+        s.sleep = Sleep::Nap;
+      } else if (quiet && (!stayUp_ || s.idleMin >= 20)) {
+        s.sleep = Sleep::Bedtime;
+        stayUp_ = false;
+      }
+      break;
+    case Sleep::Nap:
+      if (s.energy >= 70) s.sleep = Sleep::Awake;
+      else if (quiet) s.sleep = Sleep::Bedtime;
+      break;
+    case Sleep::Bed:
+      // A bed rest always lasts at least kBedMinRestMin, so a sick pet that is not tired can still
+      // complete the cure rest (1.5); after that it sleeps until Energy 90.
+      if (s.energy >= 90 && s.restMin >= rules::kBedMinRestMin) s.sleep = quiet ? Sleep::Bedtime : Sleep::Awake;
+      break;
+    case Sleep::Bedtime:
+      if (!quiet) s.sleep = Sleep::Awake;
+      break;
+  }
+  if (s.sleep != Sleep::Awake) {
+    if (s.restMin < 0xFFFF) ++s.restMin;
+  } else {
+    s.restMin = 0;
+  }
+}
+
+void Pet::decay() {
+  uint16_t u = s.sleep == Sleep::Bedtime ? kBedtimeUnit : halfRate() ? kUnit / 2 : kUnit;
+  if (s.sick) u = u * 5 / 4;  // Sniffles: decay runs 25 % faster
+
+  // Fullness
+  s.accFull += u;
+  uint16_t pf = fullnessPeriod(s.stage) * kUnit;
+  while (s.accFull >= pf) {
+    s.accFull -= pf;
+    s.full = clampAdd(s.full, -1);
+  }
+  // Joy: faster while dirty, half rate while daydreaming (awake, screen off, idle >= 30 min),
+  // and it does not fall at all while asleep: a sleeping pet is not bored. Decision 2026-12-12,
+  // needed by contract 3 (fed 3x, brushed 1x, never Sniffles).
+  uint16_t uj = s.sleep == Sleep::Awake ? u : 0;
+  bool daydreaming = s.sleep == Sleep::Awake && !screenOn_ && s.idleMin >= 30;
+  if (daydreaming) uj = uj / 2;
+  s.accJoy += uj;
+  uint16_t pj = (s.clean < 40 ? 9 : 11) * kUnit;
+  while (s.accJoy >= pj) {
+    s.accJoy -= pj;
+    s.joy = clampAdd(s.joy, -1);
+  }
+  // Energy: -1/8 min awake, +1/2 min asleep
+  if (s.sleep == Sleep::Awake) {
+    s.accEnergy += u;
+    while (s.accEnergy >= 8 * kUnit) {
+      s.accEnergy -= 8 * kUnit;
+      s.energy = clampAdd(s.energy, -1);
+    }
+  } else {
+    s.accEnergy += kUnit;
+    while (s.accEnergy >= 2 * kUnit) {
+      s.accEnergy -= 2 * kUnit;
+      s.energy = clampAdd(s.energy, +1);
+    }
+  }
+  // Health (hidden)
+  bool low = s.full < 20 || s.joy < 20 || s.clean < 20;
+  bool good = s.full >= 50 && s.joy >= 50 && s.clean >= 50 && s.energy >= 50;
+  if (low) {
+    s.accHealth += kUnit;
+    if (s.accHealth >= 15 * kUnit) {
+      s.accHealth = 0;
+      s.health = clampAdd(s.health, -1);
+    }
+  } else if (good) {
+    s.accHealth += kUnit;
+    if (s.accHealth >= 30 * kUnit) {
+      s.accHealth = 0;
+      s.health = clampAdd(s.health, +1);
+    }
+  } else {
+    s.accHealth = 0;
+  }
+}
+
+void Pet::updateHealthStates() {
+  s.lowCleanMin = s.clean < 20 ? (s.lowCleanMin < 0xFFFF ? s.lowCleanMin + 1 : s.lowCleanMin) : 0;
+
+  if (s.sick && s.teaGiven && s.restMin >= 30) {  // cure: tea + one completed rest
+    s.sick = false;
+    s.teaGiven = false;
+    s.health = clampAdd(s.health, 15);
+    s.immunityMin = rules::kImmunityMin;
+    s.armed = false;
+  }
+  if (!s.sick && !s.armed && s.health > 45) s.armed = true;  // hysteresis
+  if (!s.sick && s.armed && s.immunityMin == 0 &&
+      (s.lowCleanMin >= rules::kSnifflesLowCleanMin || s.health < 30)) {
+    s.sick = true;
+    s.teaGiven = false;
+    s.armed = false;
+  }
+  if (s.health == 0) {  // Dormant: a deep hibernating sleep, never death
+    s.dormant = true;
+    s.sleep = Sleep::Awake;
+    s.reviveActions = 0;
+    for (auto& c : s.calls) c = Call();
+  }
+}
+
+bool Pet::needActive(Need n) const {
+  if (s.dormant || s.stage == Stage::Dewstone) return false;
+  switch (n) {
+    case Need::Sick: return s.sick;
+    case Need::Hungry: return s.full < rules::kCallBelow;
+    case Need::Tired: return s.energy < rules::kTiredBelow && s.sleep == Sleep::Awake;
+    case Need::Mossy: return s.clean < rules::kCallBelow;
+    case Need::Bored: return s.joy < rules::kCallBelow;
+    default: return false;
+  }
+}
+
+void Pet::updateCalls() {
+  const bool ageable = s.sleep == Sleep::Awake && !inQuietHours(s.lastSimEpoch) && !s.settings.paused;
+  for (int i = 1; i < 6; ++i) {
+    Need n = Need(i);
+    Call& c = s.calls[i];
+    bool active = needActive(n);
+    if (active && !c.active) {
+      c = Call();
+      c.active = true;
+    } else if (!active && c.active) {
+      resolveCall(n);
+    }
+    if (c.active && c.shown && n != Need::Tired && ageable) {
+      if (c.ageMin < 0xFFFF) ++c.ageMin;
+      if (c.ageMin >= rules::kUnansweredAfterMin && !c.counted) {
+        c.counted = true;
+        ++s.ledger.unanswered;
+      }
+    }
+  }
+}
+
+void Pet::resolveCall(Need n) {
+  Call& c = s.calls[int(n)];
+  if (c.shown && !c.counted && n != Need::Tired) {
+    ++s.ledger.answered;
+    addBond(2);
+  }
+  c = Call();
+}
+
+void Pet::sampleLedger() {
+  s.ledger.sampleSum += (s.full + s.joy + s.clean + s.energy) / 4;
+  ++s.ledger.samples;
+}
+
+bool Pet::attentive() const {
+  const Ledger& l = s.ledger;
+  uint32_t calls = l.answered + l.unanswered;
+  bool ratioOk = calls == 0 || l.answered * 4 >= calls * 3;  // >= 0.75
+  bool statsOk = l.samples == 0 || l.sampleSum / l.samples >= 55;
+  return ratioOk && statsOk;
+}
+
+void Pet::updateStage() {
+  if (s.stage == Stage::Pebbling && s.stageLivedMin >= rules::kPebblingMin) {
+    s.stage = Stage::Child;
+    s.stageLivedMin = 0;
+  } else if (s.stage == Stage::Child && s.stageLivedMin >= rules::kChildMin) {
+    s.stage = attentive() ? Stage::Brightstone : Stage::Cobble;
+    s.stageLivedMin = 0;
+  }
+}
+
+void Pet::hatch() {
+  if (s.stage != Stage::Dewstone) return;
+  s.stage = Stage::Pebbling;
+  s.stageLivedMin = 0;
+  s.full = 70;
+  s.joy = 80;
+  s.clean = 100;
+  s.energy = 90;
+  s.health = 80;
+  s.ledger.reset();
+}
+
+// ---------------------------------------------------------------- UI context
+
+void Pet::setScreenOn(bool on) {
+  if (on && !screenOn_)
+    for (bool& b : shownThisOccasion_) b = false;
+  screenOn_ = on;
+}
+
+void Pet::input() {
+  s.idleMin = 0;
+  if (s.sleep == Sleep::Nap) {  // input ends an auto-nap, a little groggy
+    s.sleep = Sleep::Awake;
+    s.groggy = true;
+  }
+}
+
+void Pet::markShown(Need n) {
+  if (!screenOn_ || n == Need::None) return;
+  Call& c = s.calls[int(n)];
+  if (!c.active) return;
+  c.shown = true;
+  if (!shownThisOccasion_[int(n)]) {
+    shownThisOccasion_[int(n)] = true;
+    if (c.occasions < 255) ++c.occasions;
+  }
+}
+
+Need Pet::topNeed() const {
+  if (s.dormant || s.stage == Stage::Dewstone) return Need::None;
+  if (s.sleep != Sleep::Awake) return s.sick ? Need::Sick : Need::None;
+  for (int i = 1; i < 6; ++i)
+    if (needActive(Need(i))) return Need(i);
+  return Need::None;
+}
+
+uint8_t Pet::needCount() const {
+  uint8_t k = 0;
+  for (int i = 1; i < 6; ++i) k += needActive(Need(i));
+  return k;
+}
+
+uint8_t Pet::burrs() const {
+  if (s.clean >= 90) return 0;
+  if (s.clean >= 70) return 1;
+  if (s.clean >= 50) return 2;
+  if (s.clean >= 30) return 3;
+  return 4;
+}
+
+// ---------------------------------------------------------------- actions
+
+uint32_t Pet::rand(uint32_t bound) {
+  Pcg32 r;
+  r.restore(s.rngState, s.rngInc);
+  uint32_t v = r.below(bound);
+  s.rngState = r.state();
+  return v;
+}
+
+void Pet::seed(uint64_t seed, uint64_t seq) {
+  Pcg32 r(seed, seq);
+  s.rngState = r.state();
+  s.rngInc = r.inc();
+  s.motifSeed = r.next();
+  s.rngState = r.state();
+}
+
+void Pet::addBond(uint8_t n) {
+  uint32_t day = s.tick / 1440;
+  if (day != s.bondDay) {
+    s.bondDay = day;
+    s.bondToday = 0;
+    s.nuzzleToday = 0;
+  }
+  if (s.bondToday >= 15) return;
+  if (s.bondToday + n > 15) n = 15 - s.bondToday;
+  s.bondToday += n;
+  s.bond = uint8_t(s.bond + n > 255 ? 255 : s.bond + n);
+}
+
+void Pet::gentle() {
+  if (!s.reviveActions || s.tick - s.reviveStartTick > rules::kReviveWindowMin) {
+    s.reviveActions = 1;
+    s.reviveStartTick = s.tick;
+  } else {
+    ++s.reviveActions;
+  }
+  if (s.reviveActions >= 3) {
+    s.dormant = false;
+    s.reviveActions = 0;
+    s.health = 50;
+    s.full = 60;
+    s.joy = 50;
+    s.energy = 60;
+    if (s.clean < 60) s.clean = 60;
+    s.sick = false;
+    s.teaGiven = false;
+    s.immunityMin = rules::kImmunityMin;
+    s.lowCleanMin = 0;
+    s.sleep = Sleep::Awake;
+    s.idleMin = 0;
+  }
+}
+
+static Reaction blocked(const PetState& s) {
+  if (s.dormant) return Reaction::Dormant;
+  if (s.sleep != Sleep::Awake) return Reaction::Asleep;
+  return Reaction::Ok;
+}
+
+Reaction Pet::feedCracker() {
+  Reaction b = blocked(s);
+  if (b != Reaction::Ok) return b;
+  if (s.full >= rules::kFullRefuse) return Reaction::Full;
+  s.full = clampAdd(s.full, 30);
+  for (auto& t : s.mossTimer) {  // each meal schedules one burr event 2-3 h later (max 2)
+    if (!t) {
+      t = uint16_t(120 + rand(61));
+      break;
+    }
+  }
+  return Reaction::Ok;
+}
+
+Reaction Pet::feedRaindrop() {
+  Reaction b = blocked(s);
+  if (b != Reaction::Ok) return b;
+  if (s.full >= rules::kFullRefuse) return Reaction::Full;
+  uint8_t recent = 0;
+  for (uint32_t t : s.snackAt)
+    if (t && lived() - t < 240) ++recent;
+  if (recent >= 3) return Reaction::TooManySnacks;
+  s.full = clampAdd(s.full, 8);
+  s.joy = clampAdd(s.joy, 10);
+  s.snackAt[0] = s.snackAt[1];
+  s.snackAt[1] = s.snackAt[2];
+  s.snackAt[2] = lived() ? lived() : 1;
+  return Reaction::Ok;
+}
+
+Reaction Pet::brushSweep() {
+  if (s.dormant) {
+    gentle();
+    return s.dormant ? Reaction::Ok : Reaction::Revived;
+  }
+  if (s.sleep != Sleep::Awake) return Reaction::Asleep;
+  bool wasBelow = s.clean < 100;
+  s.clean = clampAdd(s.clean, 10);
+  if (wasBelow && s.clean == 100) s.joy = clampAdd(s.joy, 2);
+  return Reaction::Ok;
+}
+
+Reaction Pet::tuckIntoBed() {
+  if (s.dormant) return Reaction::Dormant;
+  s.sleep = Sleep::Bed;
+  return Reaction::Ok;
+}
+
+Reaction Pet::wake() {
+  if (s.dormant) return Reaction::Dormant;
+  if (s.sleep == Sleep::Awake) return Reaction::Ok;
+  if (inQuietHours(s.lastSimEpoch)) stayUp_ = true;
+  s.sleep = Sleep::Awake;
+  s.groggy = true;
+  s.idleMin = 0;
+  return Reaction::Ok;
+}
+
+Reaction Pet::mend() {
+  if (s.dormant) {
+    gentle();
+    return s.dormant ? Reaction::Ok : Reaction::Revived;
+  }
+  if (s.sick) s.teaGiven = true;
+  return Reaction::Ok;
+}
+
+Reaction Pet::nuzzle() {
+  if (s.dormant) {  // the daily cap does not apply to revive
+    gentle();
+    return s.dormant ? Reaction::Ok : Reaction::Revived;
+  }
+  if (s.sleep != Sleep::Awake) return Reaction::Asleep;
+  addBond(0);  // rolls the day over
+  if (s.nuzzleToday < 5) {  // Joy and Bond both count only for the first 5 nuzzles a day
+    ++s.nuzzleToday;
+    s.joy = clampAdd(s.joy, 3);
+    addBond(1);
+  }
+  return Reaction::Ok;
+}
+
+Reaction Pet::canPlay() const {
+  Reaction b = blocked(s);
+  if (b != Reaction::Ok) return b;
+  if (s.energy < 15) return Reaction::TooSleepy;
+  return Reaction::Ok;
+}
+
+void Pet::gameResult(bool won) {
+  s.joy = clampAdd(s.joy, won ? 15 : 8);
+  s.energy = clampAdd(s.energy, -10);
+  addBond(2);
+}
+
+}  // namespace pet

@@ -12,12 +12,12 @@ Columns: 16
  26  22  48	bank0_7
  60  52 100	bank0_8
 255 214 120	bank0_9
-  0   0   0	bank0_10
-  0   0   0	bank0_11
-  0   0   0	bank0_12
-  0   0   0	bank0_13
-  0   0   0	bank0_14
-  0   0   0	bank0_15
+132  86 104	bank0_10
+212 156 112	bank0_11
+250 220 166	bank0_12
+ 92 170 128	bank0_13
+176 226 164	bank0_14
+214 202 255	bank0_15
   0   0   0	bank1_0
  74  62 132	bank1_1
 150 104 168	bank1_2
@@ -50,3 +50,19 @@ Columns: 16
 204 164 255	bank2_13
 140 242 218	bank2_14
  66  50 104	bank2_15
+  0   0   0	night_env_0
+ 20  18  52	night_env_1
+ 34  30  80	night_env_2
+ 54  46 112	night_env_3
+ 30  28  66	night_env_4
+ 16  40  54	night_env_5
+ 30  74  82	night_env_6
+ 56 112 108	night_env_7
+ 12  20  52	night_env_8
+ 22  38  86	night_env_9
+ 70  96 160	night_env_10
+150 170 222	night_env_11
+255 240 150	night_env_12
+ 60  48 110	night_env_13
+ 22  54  58	night_env_14
+150 160 220	night_env_15

@@ -1,0 +1,22 @@
+// Persistence (PLAN.md 4.8): pet record in NVS slots petA/petB, alternated, newest valid seq wins.
+// Record = header 'PBLT', schema, seq, length | explicit little-endian fields | CRC32.
+#pragma once
+#include <cstddef>
+#include <cstdint>
+
+#include "pet.h"
+
+namespace save {
+
+enum class LoadResult : uint8_t { Ok, Empty, Corrupt };
+
+void begin();
+LoadResult load(pet::PetState& out);   // Corrupt: both slots bad, the bad blob is kept in `corrupt`
+bool store(const pet::PetState& st);  // writes the older slot
+void erase();                         // new pet (keeps `corrupt`)
+// base64 dump of the current record for `save dump`
+size_t encode(const pet::PetState& st, uint8_t* buf, size_t cap);
+bool decode(const uint8_t* buf, size_t len, pet::PetState& out);
+uint32_t lastSeq();
+
+}  // namespace save

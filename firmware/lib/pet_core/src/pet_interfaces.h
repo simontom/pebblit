@@ -55,7 +55,11 @@ class MoodLight {
 };
 
 enum class Button : uint8_t { Left, Mid, Right };
-enum class Press : uint8_t { Down, Up, Short, Long, Repeat };
+// Down/Up: debounced edges. Short: released before any Long/Repeat. Long: MIDDLE held 600 ms (once).
+// Repeat: LEFT/RIGHT held 400 ms, then every 125 ms. NuzzleStart/NuzzleEnd: LEFT held > 300 ms / its
+// release (the UI decides by context whether a LEFT hold is a nuzzle or a repeat). DevMenu: MIDDLE+RIGHT
+// already held at the first sample after boot (button = Mid). See gestures.h.
+enum class Press : uint8_t { Down, Up, Short, Long, Repeat, NuzzleStart, NuzzleEnd, DevMenu };
 
 struct InputEvent {
   Button button;

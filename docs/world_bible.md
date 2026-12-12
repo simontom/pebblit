@@ -1,0 +1,62 @@
+# Pebblit world bible (one page)
+
+## The nook
+A quiet bend of a river, seen from the water. Behind it: a mossy far bank with reeds, soft violet
+hills and a dusk sky that runs from violet to mauve to peach, with a low warm sun glow. In front:
+two plump moss mounds in the bottom corners, with tiny glow-specks in them. The pet lives in the
+shallows in the middle, always half in the water, with small ripples lapping at its base.
+After bedtime the same nook turns night: indigo sky, dark water with moonlit glitter, and
+glow-specks drifting over the water. The scene is framed by the plain screen rectangle (never an
+egg shape).
+
+## Who it is
+**Pebbling** is a small, plump river stone that came alive. It is wider than tall, covered in a
+soft felt-like lichen fuzz, pastel lavender with blue-violet outlines (never black). Its face is
+two **crack-eyes**: short cracks that curl into happy crescents with one glint pixel when content,
+narrow when tired, droop when sad, squeeze shut when it refuses something. There are no dot eyes,
+no blush cheeks and nothing on its head. On its right flank runs a thin diagonal **glow-seam**.
+
+Personality: **slow, stubborn, food-motivated and secretly affectionate.** It takes its time,
+refuses things with its eyes squeezed shut and its face turned away, perks up instantly for a
+cracker, and pretends it does not care for attention while its seam warms when you stay.
+
+## How it starts: the Dewstone
+Life starts as a **Dewstone**: a smooth, plain, wet stone sitting half-sunk at the waterline, its
+seam dark. Touch it and ripples spread and the seam flickers. Over a few minutes the seam brightens
+(that is the progress bar), then the stone rises, shakes off droplets and opens its crack-eyes.
+Nothing cracks open and nothing hatches out of a shell.
+
+## What it eats
+- **Mineral crackers** (a meal): small sand-coloured squares with docking dots. Crumbs fly.
+- **Rain drops** (a snack): glossy pale-blue drops caught from the sky.
+
+## Keeping it clean
+Grit and seed **burrs** get stuck in its fluff and are brushed off with the bristle leaf.
+Fluffy and dirty never look the same: the fuzz is the body, burrs are small brown spiky extras.
+There are no droppings.
+
+## Sleep and rest
+It is **tucked into the moss bed** (never "lights out"): a soft moss cushion it settles into,
+with a little lavender "zz". When its health runs out it does not die; it falls into a deep
+hibernating sleep under a big leaf blanket, seam pulsing faintly, until gentle care wakes it.
+
+## The glow-seam: mood in light
+| Seam colour | Mood |
+|---|---|
+| warm **amber** | content |
+| **coral** | hungry |
+| **lavender** | sleepy |
+| **pale blue** | bored or lonely |
+
+Posture and eyes come first (TN panels shift colour with angle), then the seam's pulse rate
+(slow steady = content, faster = a need, irregular flicker = unwell), then its colour.
+
+## No sound
+The board has no speaker. Every signal is light: the seam, the eyes, posture, little particles
+(sparkles, droplets, zz) and the green LED, which is framed as the seam glow seen through the
+shell of the device. It fades softly and never blinks harshly.
+
+## Never
+No egg, no heart, no syringe, fork-and-knife, light-bulb or duck pictograms, no head sprouts,
+stalks or ornaments, no dot eyes, no blush cheeks. Bond uses the **warmth** ember glyph.
+See `docs/originality.md`.
