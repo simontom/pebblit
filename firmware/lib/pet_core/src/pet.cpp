@@ -413,6 +413,7 @@ void Pet::addBond(uint8_t n) {
     s.bondDay = day;
     s.bondToday = 0;
     s.nuzzleToday = 0;
+    s.exerciseToday = 0;
   }
   if (s.bondToday >= 15) return;
   if (s.bondToday + n > 15) n = 15 - s.bondToday;
@@ -561,6 +562,14 @@ void Pet::gameResult(bool won, Game g) {
   gameResult(won);
   if (g == favouriteGame()) s.joy = clampAdd(s.joy, 5);
   nudge(Trait::Playful, 2);
+  if (g == Game::Lift || g == Game::Dance) {  // a workout: hungrier, a bit sweaty, fitter
+    s.full = clampAdd(s.full, -4);
+    s.clean = clampAdd(s.clean, -4);
+    s.energy = clampAdd(s.energy, -5);
+    if (s.exerciseToday < 2 && !s.sick) s.health = clampAdd(s.health, 3);
+    if (s.exerciseToday < 255) ++s.exerciseToday;
+    nudge(g == Game::Lift ? Trait::HungryHearted : Trait::Playful, 1);
+  }
   if (g == Game::Echo) nudge(Trait::Curious, 1);
 }
 

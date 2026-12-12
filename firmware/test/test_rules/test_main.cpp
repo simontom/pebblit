@@ -1132,6 +1132,20 @@ static void test_pause_never_counts_toward_wandering() {
   TEST_ASSERT_FALSE(P.s.wanderedOff);
 }
 
+static void test_exercise_costs_and_health_cap() {
+  freshPet(P);
+  P.s.full = P.s.clean = P.s.energy = 90;
+  P.s.health = 70;
+  P.gameResult(true, pet::Game::Lift);
+  TEST_ASSERT_EQUAL_UINT8(86, P.s.full);
+  TEST_ASSERT_EQUAL_UINT8(86, P.s.clean);
+  TEST_ASSERT_EQUAL_UINT8(75, P.s.energy);  // -10 game, -5 workout
+  TEST_ASSERT_EQUAL_UINT8(73, P.s.health);
+  P.gameResult(false, pet::Game::Dance);
+  P.gameResult(false, pet::Game::Dance);
+  TEST_ASSERT_EQUAL_UINT8(76, P.s.health);  // only the first 2 workouts a day help
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_fullness_decay_by_stage);
@@ -1208,6 +1222,7 @@ int main(int, char**) {
   RUN_TEST(test_graduate_inherits_trait);
   RUN_TEST(test_wanders_off_after_48h_dormant_and_returns_with_souvenir);
   RUN_TEST(test_pause_never_counts_toward_wandering);
+  RUN_TEST(test_exercise_costs_and_health_cap);
   RUN_TEST(test_routine_histogram_marks_usual_hours);
   RUN_TEST(test_glow_motif_deterministic_and_seed_dependent);
   RUN_TEST(test_eu_summer_time_boundaries);

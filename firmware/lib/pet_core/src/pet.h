@@ -14,7 +14,7 @@ enum class ClockState : uint8_t { None, Approx, Known };
 // Personality (M6). A trait is "dominant" when it is the highest and at least 60.
 enum class Trait : uint8_t { Curious, Playful, Shy, HungryHearted, Calm, None };
 enum class Food : uint8_t { Cracker, Raindrop };
-enum class Game : uint8_t { Leaves, Echo };
+enum class Game : uint8_t { Leaves, Echo, Lift, Dance };  // Lift/Dance = exercise
 
 // Result of a player action, for the UI to animate.
 enum class Reaction : uint8_t { Ok, Refused, Full, TooManySnacks, TooSleepy, Asleep, Dormant, Revived, Cured };
@@ -97,7 +97,9 @@ struct PetState {
   // the usual 3 gentle actions call it home, and it brings back a souvenir.
   uint16_t dormantMin = 0;
   bool wanderedOff = false;
-  uint16_t souvenirs = 0;                   // bitmask of souvenirs collected   // 0x100 | first two glow-motif steps of the parent (Send-off)  // adult stage minute of the next Send-off question (0 = default)
+  uint16_t souvenirs = 0;                   // bitmask of souvenirs collected
+  // Exercise: Health +3 for the first 2 workouts a day; personal bests
+  uint8_t exerciseToday = 0, liftBest = 0, danceBest = 0;   // 0x100 | first two glow-motif steps of the parent (Send-off)  // adult stage minute of the next Send-off question (0 = default)
   Settings settings;
 };
 

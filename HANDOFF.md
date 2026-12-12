@@ -20,7 +20,7 @@ Tools: PlatformIO at `%USERPROFILE%\.platformio\penv\Scripts\pio.exe` (platform 
 cd D:\Work\Coding\tamagotchi\firmware
 pio run -e ttgo                                # build
 pio run -e ttgo -t upload --upload-port COM4   # flash (board = CP210x on COM4)
-pio test -e native                             # 119 unit tests on the PC (rules, contracts, gestures, motion)
+pio test -e native                             # 120 unit tests on the PC (rules, contracts, gestures, motion)
 pio device monitor                             # serial console 115200 (type: help)
 C:/Python314/python tools/gen_art.py           # regenerate all art -> src/gen/art.*, art/preview.png
 ```
@@ -55,7 +55,7 @@ Other projects in the repo: `board_test/` (hardware test sketch, Adafruit lib), 
 | `src/ui/app.cpp` | **All scenes** (one big state machine): Home, Carousel, Pantry, Brush, Bed, Mend, Status, Settings, Clock set, Name, Hatch, Three Leaves, Echo Glow, Play picker, Send-off, Motion setup, WiFi setup; animations; mood dot; LED policy; save policy; console commands |
 | `src/ui/gfx.*` | 8bpp framebuffer drawing: 4bpp sprite blitter (2x), clip, ellipse, LUT night/sick tints |
 | `src/hal/display_lgfx.cpp` | LovyanGFX panel, own framebuffer → LUT → DMA strips, fb text via 1-bit sprite |
-| `src/hal/save.*` | NVS A/B pet record, CRC32, **schema 5** (schemas 1-4 migrate), `past` send-off lines |
+| `src/hal/save.*` | NVS A/B pet record, CRC32, **schema 6** (schemas 1-5 migrate), `past` send-off lines |
 | `src/hal/net.*` | WiFi setup AP + captive page, NTP over UDP in a background task, radio off afterwards |
 | `src/hal/imu.*` | MPU9250 driver + `imucal` (axis mapping) in NVS |
 | `src/hal/led.*`, `buttons.*`, `backlight.*` | LED patterns, debounced buttons, backlight (no-op on this board) |
@@ -72,8 +72,11 @@ Other projects in the repo: `board_test/` (hardware test sketch, Adafruit lib), 
 - Care: Pantry (cracker / rain drop), Brush (alternate L/R), Bed, Mend (tea), Status (Needs/Life),
   Settings (clock, time zone, summer time, quiet hours, pause, WiFi setup, sync time, motion setup,
   new Dewstone, about).
-- Games: Three Leaves (track the pebble under swapping leaves), Echo Glow (repeat light sequences,
-  from the child stage).
+- Games (R → Play): Three Leaves (track the pebble under swapping leaves), Echo Glow (repeat light sequences,
+  from the child stage), and **exercise**: **Pebble Lift** (stop the swinging marker in the green zone to lift an
+  acorn, a pebble, a river stone on a twig barbell; zone shrinks each lift) and **River Dance** (16 notes L/M/R
+  glide into a ring, press the matching button; the pet dances on the beat). A workout also costs Fullness 4,
+  Clean 4, Energy 5 extra, and gives Health +3 for the first 2 workouts a day; personal bests saved (schema 6).
 - Motion: tilt → it rolls; shake → dizzy (Joy -5, floor 30); face-down 4 s → bed. Needs Settings →
   Motion setup once.
 - Kindness: never dies; Dormant (leaf blanket) revived by 3 gentle actions; Sniffles cured by tea + rest.
