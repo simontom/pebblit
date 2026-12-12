@@ -100,6 +100,7 @@ void Pet::tick() {
   ++s.totalLivedMin;
   ++s.stageLivedMin;
   if (s.idleMin < 0xFFFF) ++s.idleMin;
+  if (s.idleMin == 6 * 60) nudge(Trait::Shy, 1);  // left alone a long time: a little shyer
   if (s.immunityMin) --s.immunityMin;
 
   updateSleep();
@@ -153,9 +154,12 @@ void Pet::updateSleep() {
 void Pet::decay() {
   uint16_t u = s.sleep == Sleep::Bedtime ? kBedtimeUnit : halfRate() ? kUnit / 2 : kUnit;
   if (s.sick) u = u * 5 / 4;  // Sniffles: decay runs 25 % faster
+  // Personality: the dominant trait shifts one rate by 10 % (PLAN M6 allows up to 15 %).
+  const Trait dom = dominant();
+  auto mod = [&](uint16_t x, Trait t, int pct) { return dom == t ? uint16_t(x * (100 + pct) / 100) : x; };
 
   // Fullness
-  s.accFull += u;
+  s.accFull += mod(u, Trait::HungryHearted, +10);
   uint16_t pf = fullnessPeriod(s.stage) * kUnit;
   while (s.accFull >= pf) {
     s.accFull -= pf;
@@ -164,7 +168,7 @@ void Pet::decay() {
   // Joy: faster while dirty, half rate while daydreaming (awake, screen off, idle >= 30 min),
   // and it does not fall at all while asleep: a sleeping pet is not bored. Decision 2026-12-12,
   // needed by contract 3 (fed 3x, brushed 1x, never Sniffles).
-  uint16_t uj = s.sleep == Sleep::Awake ? u : 0;
+  uint16_t uj = s.sleep == Sleep::Awake ? mod(mod(u, Trait::Playful, +10), Trait::Calm, -10) : 0;
   bool daydreaming = s.sleep == Sleep::Awake && !screenOn_ && s.idleMin >= 30;
   if (daydreaming) uj = uj / 2;
   s.accJoy += uj;
@@ -175,7 +179,7 @@ void Pet::decay() {
   }
   // Energy: -1/8 min awake, +1/2 min asleep
   if (s.sleep == Sleep::Awake) {
-    s.accEnergy += u;
+    s.accEnergy += mod(u, Trait::Curious, +10);
     while (s.accEnergy >= 8 * kUnit) {
       s.accEnergy -= 8 * kUnit;
       s.energy = clampAdd(s.energy, -1);
@@ -308,6 +312,8 @@ void Pet::hatch() {
   s.energy = 90;
   s.health = 80;
   s.ledger.reset();
+  for (uint8_t& t : s.traits) t = uint8_t(40 + rand(21));  // 40-60
+  s.traits[rand(5)] = 65;                                  // every pet hatches with a leaning
 }
 
 // ---------------------------------------------------------------- UI context
@@ -425,6 +431,8 @@ Reaction Pet::feedCracker() {
   if (b != Reaction::Ok) return b;
   if (s.full >= rules::kFullRefuse) return Reaction::Full;
   s.full = clampAdd(s.full, 30);
+  if (favouriteFood() == Food::Cracker) s.joy = clampAdd(s.joy, 5);
+  nudge(Trait::HungryHearted, 1);
   for (auto& t : s.mossTimer) {  // each meal schedules one burr event 2-3 h later (max 2)
     if (!t) {
       t = uint16_t(120 + rand(61));
@@ -443,7 +451,8 @@ Reaction Pet::feedRaindrop() {
     if (t && lived() - t < 240) ++recent;
   if (recent >= 3) return Reaction::TooManySnacks;
   s.full = clampAdd(s.full, 8);
-  s.joy = clampAdd(s.joy, 10);
+  s.joy = clampAdd(s.joy, favouriteFood() == Food::Raindrop ? 15 : 10);
+  nudge(Trait::HungryHearted, 1);
   s.snackAt[0] = s.snackAt[1];
   s.snackAt[1] = s.snackAt[2];
   s.snackAt[2] = lived() ? lived() : 1;
@@ -464,6 +473,7 @@ Reaction Pet::brushSweep() {
 
 Reaction Pet::tuckIntoBed() {
   if (s.dormant) return Reaction::Dormant;
+  if (s.sleep == Sleep::Awake) nudge(Trait::Calm, 1);
   s.sleep = Sleep::Bed;
   return Reaction::Ok;
 }
@@ -496,6 +506,7 @@ Reaction Pet::nuzzle() {
   addBond(0);  // rolls the day over
   if (s.nuzzleToday < 5) {  // Joy and Bond both count only for the first 5 nuzzles a day
     ++s.nuzzleToday;
+    nudge(Trait::Shy, -1);
     s.joy = clampAdd(s.joy, 3);
     addBond(1);
   }
@@ -514,6 +525,52 @@ Reaction Pet::shaken() {
   if (b != Reaction::Ok) return b;
   if (s.joy > 30) s.joy = clampAdd(s.joy, s.joy - 5 < 30 ? 30 - s.joy : -5);
   return Reaction::Ok;
+}
+
+void Pet::gameResult(bool won, Game g) {
+  gameResult(won);
+  if (g == favouriteGame()) s.joy = clampAdd(s.joy, 5);
+  nudge(Trait::Playful, 2);
+  if (g == Game::Echo) nudge(Trait::Curious, 1);
+}
+
+void Pet::nudge(Trait t, int d) {
+  if (t == Trait::None) return;
+  uint8_t& v = s.traits[int(t)];
+  v = clampAdd(v, d);
+}
+
+Trait Pet::dominant() const {
+  int best = 0;
+  for (int i = 1; i < 5; ++i)
+    if (s.traits[i] > s.traits[best]) best = i;
+  return s.traits[best] >= 60 ? Trait(best) : Trait::None;
+}
+
+Food Pet::favouriteFood() const {
+  switch (dominant()) {
+    case Trait::Curious:
+    case Trait::Playful:
+    case Trait::Shy: return Food::Raindrop;
+    default: return Food::Cracker;  // Hungry-hearted, Calm, easygoing
+  }
+}
+
+Game Pet::favouriteGame() const {
+  switch (dominant()) {
+    case Trait::Curious:
+    case Trait::Calm: return Game::Echo;
+    default: return Game::Leaves;
+  }
+}
+
+bool Pet::earlyBird() const {
+  uint32_t sum = 0, w = 0;
+  for (int h = 0; h < 24; ++h) {
+    sum += uint32_t(s.routine[h]) * h;
+    w += s.routine[h];
+  }
+  return w == 0 || sum / w < 13;  // average check-in hour before 13:00
 }
 
 void Pet::gameResult(bool won) {

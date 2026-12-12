@@ -8,7 +8,7 @@ namespace save {
 namespace {
 
 constexpr uint32_t kMagic = 0x544C4250;  // 'PBLT' little-endian
-constexpr uint16_t kSchema = 2;  // 2: + zoneHours, euSummer (schema 1 loads with defaults)
+constexpr uint16_t kSchema = 3;  // 2: + zoneHours, euSummer; 3: + traits (older schemas load with defaults)
 constexpr size_t kMax = 512;
 
 Preferences prefs;
@@ -79,6 +79,8 @@ void fields(IOW& io, pet::PetState& s, uint16_t schema) {
   if (schema >= 2) {
     io.b(s.settings.zoneHours); io.b(s.settings.euSummer);
   }
+  if (schema >= 3)
+    for (uint8_t& t : s.traits) io.b(t);
 }
 
 }  // namespace

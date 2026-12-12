@@ -11,6 +11,10 @@ enum class Stage : uint8_t { Dewstone, Pebbling, Child, Brightstone, Cobble };
 enum class Need : uint8_t { None, Sick, Hungry, Tired, Mossy, Bored };  // in priority order
 enum class Sleep : uint8_t { Awake, Bed, Nap, Bedtime };
 enum class ClockState : uint8_t { None, Approx, Known };
+// Personality (M6). A trait is "dominant" when it is the highest and at least 60.
+enum class Trait : uint8_t { Curious, Playful, Shy, HungryHearted, Calm, None };
+enum class Food : uint8_t { Cracker, Raindrop };
+enum class Game : uint8_t { Leaves, Echo };
 
 // Result of a player action, for the UI to animate.
 enum class Reaction : uint8_t { Ok, Refused, Full, TooManySnacks, TooSleepy, Asleep, Dormant, Revived, Cured };
@@ -82,7 +86,8 @@ struct PetState {
   uint64_t rngState = 0, rngInc = 1;
   uint32_t motifSeed = 0;
   uint32_t sendOffAskAtMin = 0;
-  uint16_t inheritedMotif = 0;   // 0x100 | first two glow-motif steps of the parent (Send-off)  // adult stage minute of the next Send-off question (0 = default)
+  uint16_t inheritedMotif = 0;
+  uint8_t traits[5] = {50, 50, 50, 50, 50};  // indexed by Trait   // 0x100 | first two glow-motif steps of the parent (Send-off)  // adult stage minute of the next Send-off question (0 = default)
   Settings settings;
 };
 
@@ -113,6 +118,7 @@ class Pet {
   Reaction nuzzle();
   Reaction canPlay() const;
   void gameResult(bool won);
+  void gameResult(bool won, Game g);  // favourite game: +5 Joy; nudges Playful
   Reaction shaken();             // dizzy: Joy -5, never below 30 and never harmful
   void hatch();                  // Dewstone -> Pebbling
   void seed(uint64_t seed, uint64_t seq);  // new pet: RNG state + motif seed
@@ -128,6 +134,13 @@ class Pet {
   struct MotifStep { uint8_t colour, len; };
   MotifStep motif(int i) const;
   uint16_t packMotifHead() const;  // first two steps, for the next Dewstone
+
+  // --- personality (M6)
+  Trait dominant() const;
+  Food favouriteFood() const;
+  Game favouriteGame() const;
+  bool earlyBird() const;        // chronotype from the routine histogram (true = mornings)
+  void nudge(Trait t, int d);    // clamp 0-100
 
   // --- queries
   Need topNeed() const;          // highest-priority pending need (bubble)

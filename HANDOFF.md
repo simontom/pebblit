@@ -20,7 +20,7 @@ Tools: PlatformIO at `%USERPROFILE%\.platformio\penv\Scripts\pio.exe` (platform 
 cd D:\Work\Coding\tamagotchi\firmware
 pio run -e ttgo                                # build
 pio run -e ttgo -t upload --upload-port COM4   # flash (board = CP210x on COM4)
-pio test -e native                             # 112 unit tests on the PC (rules, contracts, gestures, motion)
+pio test -e native                             # 115 unit tests on the PC (rules, contracts, gestures, motion)
 pio device monitor                             # serial console 115200 (type: help)
 C:/Python314/python tools/gen_art.py           # regenerate all art -> src/gen/art.*, art/preview.png
 ```
@@ -55,7 +55,7 @@ Other projects in the repo: `board_test/` (hardware test sketch, Adafruit lib), 
 | `src/ui/app.cpp` | **All scenes** (one big state machine): Home, Carousel, Pantry, Brush, Bed, Mend, Status, Settings, Clock set, Name, Hatch, Three Leaves, Echo Glow, Play picker, Send-off, Motion setup, WiFi setup; animations; mood dot; LED policy; save policy; console commands |
 | `src/ui/gfx.*` | 8bpp framebuffer drawing: 4bpp sprite blitter (2x), clip, ellipse, LUT night/sick tints |
 | `src/hal/display_lgfx.cpp` | LovyanGFX panel, own framebuffer → LUT → DMA strips, fb text via 1-bit sprite |
-| `src/hal/save.*` | NVS A/B pet record, CRC32, **schema 2** (schema 1 migrates), `past` send-off lines |
+| `src/hal/save.*` | NVS A/B pet record, CRC32, **schema 3** (schemas 1-2 migrate), `past` send-off lines |
 | `src/hal/net.*` | WiFi setup AP + captive page, NTP over UDP in a background task, radio off afterwards |
 | `src/hal/imu.*` | MPU9250 driver + `imucal` (axis mapping) in NVS |
 | `src/hal/led.*`, `buttons.*`, `backlight.*` | LED patterns, debounced buttons, backlight (no-op on this board) |
@@ -78,6 +78,7 @@ Other projects in the repo: `board_test/` (hardware test sketch, Adafruit lib), 
   Motion setup once.
 - Kindness: never dies; Dormant (leaf blanket) revived by 3 gentle actions; Sniffles cured by tea + rest.
 - Send-off after 10 adult days ("not yet" asks again after 3 days); next Dewstone inherits 2 glow-motif steps.
+- **Personality (M6):** 5 traits (curious, playful, shy, foodie = hungry-hearted, calm); every pet hatches with a leaning, care nudges them (meals → foodie, games → playful, nuzzles → less shy, bed → calm, long neglect → shy). The dominant trait (≥ 60) shifts one decay rate by 10 %, sets a favourite food (+5 Joy, "its favourite!") and favourite game (+5 Joy), and plays its own idle moment every 8 s. Chronotype (early bird / night owl) from the check-in hours. Status has 4 pages: Needs, Life, Personality, Journal (past send-offs).
 - Saves to flash (A/B), survives unplugging/reflashing; time while unplugged is NOT simulated.
 - Clock: set by hand at boot (pre-filled; 3 presses) or by **WiFi NTP** at boot and daily (untested
   on the user's network yet).
@@ -98,14 +99,14 @@ Other projects in the repo: `board_test/` (hardware test sketch, Adafruit lib), 
 ## 7. Known gaps / next steps (in suggested order)
 1. **User tests pending:** WiFi setup + NTP on the real network; Motion setup + gestures; new
    animations and icons on the device; the 20-min smoke test. Fix whatever they find.
-2. **Personality (M6):** traits from how the pet is raised (playful/calm/foodie/...), shown in Status.
 3. **Journal / souvenirs (M8c), Elder (M8a), second branching axis Skimmer/Driftle (M8b).**
 4. **Battery (M4/M7):** light/deep sleep and VBAT reading. Blocked by the always-on backlight
    (it drains the battery); needs a hardware mod (transistor on the backlight from GPIO27) or acceptance.
 5. **RGB mood LED** (planned SK6812 on GPIO26) via the `MoodLight` interface.
 6. Originality: the friend silhouette test + reverse image search (user task).
 7. Code health: `src/ui/app.cpp` is ~1800 lines; split scenes into files when it grows further.
-8. Save format: any new field → bump `kSchema` in `src/hal/save.cpp` and gate it like schema 2.
+8. Save format: any new field → bump `kSchema` in `src/hal/save.cpp` and gate it like schemas 2/3.
+9. M6 leftovers: original 5x7 font (currently LovyanGFX Font0).
 
 ## 8. Gotchas
 - Never call `Wire.begin()`/`SPI.begin()` without explicit pins (core defaults collide with our pins).

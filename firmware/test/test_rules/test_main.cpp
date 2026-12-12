@@ -1037,6 +1037,56 @@ static void test_eu_summer_time_boundaries() {
   TEST_ASSERT_EQUAL_INT32(3600, p.s.settings.tzOffsetSec);
 }
 
+static void test_traits_leaning_favourites_and_decay() {
+  freshPet(P);
+  int dom = int(P.dominant());
+  TEST_ASSERT_TRUE(dom < 5);  // every pet hatches with a leaning
+  P.s.traits[0] = P.s.traits[1] = P.s.traits[2] = P.s.traits[3] = P.s.traits[4] = 50;
+  TEST_ASSERT_EQUAL(pet::Trait::None, P.dominant());
+  P.s.traits[int(pet::Trait::HungryHearted)] = 70;
+  TEST_ASSERT_EQUAL(pet::Food::Cracker, P.favouriteFood());
+  // Hungry-hearted: Fullness falls 10 % faster
+  P.s.full = 90;
+  P.s.accFull = 0;
+  run(P, 200);
+  uint8_t hungry = P.s.full;
+  P.s.traits[int(pet::Trait::HungryHearted)] = 50;
+  P.s.full = 90;
+  P.s.accFull = 0;
+  run(P, 200);
+  TEST_ASSERT_TRUE(hungry < P.s.full);
+  // favourite game gives extra Joy and nudges Playful
+  P.s.traits[int(pet::Trait::Calm)] = 70;
+  TEST_ASSERT_EQUAL(pet::Game::Echo, P.favouriteGame());
+  P.s.joy = 40;
+  P.s.energy = 90;
+  uint8_t playful = P.s.traits[int(pet::Trait::Playful)];
+  P.gameResult(true, pet::Game::Echo);
+  TEST_ASSERT_EQUAL_UINT8(60, P.s.joy);
+  TEST_ASSERT_EQUAL_UINT8(playful + 2, P.s.traits[int(pet::Trait::Playful)]);
+}
+
+static void test_two_pets_can_differ_in_personality() {
+  bool different = false;
+  pet::Pet a;
+  a.seed(1, 1);
+  a.hatch();
+  for (uint64_t k = 2; k < 40 && !different; ++k) {
+    pet::Pet b;
+    b.seed(k, 7);
+    b.hatch();
+    different = b.dominant() != a.dominant() && b.favouriteFood() != a.favouriteFood();
+  }
+  TEST_ASSERT_TRUE(different);
+}
+
+static void test_chronotype_from_routine() {
+  freshPet(P);
+  TEST_ASSERT_TRUE(P.earlyBird());
+  for (int d = 0; d < 5; ++d) P.noteCheckIn(localAt(d, 21, 0));
+  TEST_ASSERT_FALSE(P.earlyBird());
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_fullness_decay_by_stage);
@@ -1112,5 +1162,8 @@ int main(int, char**) {
   RUN_TEST(test_routine_histogram_marks_usual_hours);
   RUN_TEST(test_glow_motif_deterministic_and_seed_dependent);
   RUN_TEST(test_eu_summer_time_boundaries);
+  RUN_TEST(test_traits_leaning_favourites_and_decay);
+  RUN_TEST(test_two_pets_can_differ_in_personality);
+  RUN_TEST(test_chronotype_from_routine);
   return UNITY_END();
 }

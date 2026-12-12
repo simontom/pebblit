@@ -356,6 +356,7 @@ void drawStage(uint32_t now) {
 
   static const int8_t kHop[] = {0, -2, -4, -5, -4, -2, 0, 1, 0, -2, -3, -2, 0, 0};
   const int f = animFrame;
+  bool idleDream = false;
   if (anim == Anim::Tuck) {  // yawn, sink, settle into the moss bed
     body = f < 6 ? form().eat0 : f < 12 ? form().tired : form().sleep;
     dy = f < 6 ? -1 : f < 12 ? 1 : 1;
@@ -432,6 +433,32 @@ void drawStage(uint32_t now) {
     } else {
       body = &idleFrame(now, puff);
       dy = -1;  // perched high: content
+      uint32_t ph = now % 8000;  // every 8 s, a little personality moment
+      if (ph < 1600) {
+        switch (P->dominant()) {
+          case pet::Trait::Curious:  // looks around
+            flip = ph < 800;
+            dx = ph < 800 ? -2 : 2;
+            break;
+          case pet::Trait::Playful:  // two little bounces
+            body = form().happy0;
+            dy = (ph / 200) % 2 ? -3 : 0;
+            break;
+          case pet::Trait::Shy:  // ducks into the water, then peeks
+            body = form().rest_blink;
+            dy = ph < 1000 ? 3 : 1;
+            break;
+          case pet::Trait::HungryHearted:  // daydreams of crackers
+            body = (ph / 200) % 2 ? form().chew : form().rest;
+            idleDream = true;
+            break;
+          case pet::Trait::Calm:  // a long, slow, contented breath
+            body = form().rest_blink;
+            dy = ph < 800 ? 0 : 1;
+            break;
+          default: break;
+        }
+      }
     }
     if (s.groggy && (now / 4000) % 2 == 0) body = form().tired;
   }
@@ -454,6 +481,10 @@ void drawStage(uint32_t now) {
       int t = int((now / 200 + i * 8) % 16);
       gfx::blitStage(art::zz, PET_LX + 30 + t / 4, PET_LY - 2 - t / 2);
     }
+  }
+  if (idleDream) {  // a tiny thought of a cracker
+    gfx::fillEllipse((PET_LX + 34 + rollX) * 2, gfx::STAGE_Y + (PET_LY - 4) * 2, 9, 7, C_WHITE);
+    gfx::blitStage(art::cracker, PET_LX + 31 + rollX, PET_LY - 7);
   }
   // reaction overlays
   const int mx = PET_LX + 17 + rollX, my = PET_LY + 15;  // the mouth
@@ -641,6 +672,25 @@ void drawStatus(uint32_t now) {
     drawPips(28, 60, art::glyph_droplet, s.clean, "clean");
     drawPips(28, 74, art::glyph_moon, s.energy, "energy");
     if (s.sick) display::text(80, 92, "has the sniffles", C_WARN, 1);
+  } else if (statusPage == 2) {
+    display::text(80, 16, "Personality", C_TEXT, 1);
+    static const char* kNames[5] = {"curious", "playful", "shy", "foodie", "calm"};
+    for (int i = 0; i < 5; ++i) {
+      int y = 30 + i * 11;
+      display::text(28, y, kNames[i], int(P->dominant()) == i ? C_ACCENT : C_DIM);
+      gfx::fillRect(80, y + 1, 50, 5, C_CELL);
+      gfx::fillRect(80, y + 1, s.traits[i] / 2, 5, C_TEXT);
+    }
+    snprintf(line, sizeof(line), "%s, loves %s", P->earlyBird() ? "early bird" : "night owl",
+             P->favouriteFood() == pet::Food::Cracker ? "crackers" : "rain");
+    display::text(80, 88, line, C_TEXT, 1);
+  } else if (statusPage == 3) {
+    display::text(80, 16, "Journal", C_TEXT, 1);
+    char past[400];
+    save::readPast(past, sizeof(past));
+    if (!past[0]) display::text(80, 50, "no stones have gone", C_DIM, 1), display::text(80, 62, "downriver yet", C_DIM, 1);
+    int y = 30;
+    for (char* l = strtok(past, "\n"); l && y < 100; l = strtok(nullptr, "\n"), y += 11) display::text(80, y, l, C_TEXT, 1);
   } else {
     display::text(80, 16, "Life", C_TEXT, 1);
     snprintf(line, sizeof(line), "%s", pet::stageName(s.stage));
@@ -653,6 +703,9 @@ void drawStatus(uint32_t now) {
     snprintf(line, sizeof(line), "answered %u / missed %u", s.ledger.answered, s.ledger.unanswered);
     display::text(80, 84, line, C_DIM, 1);
   }
+  char pg[16];
+  snprintf(pg, sizeof(pg), "%d/4", statusPage + 1);
+  display::text(138, 2, pg, C_DIM, 2);
   softKeys("<", "back", ">");
 }
 
@@ -875,7 +928,7 @@ void leavesStep(uint32_t now) {
       if (now - lv.phaseMs > 1500) {
         if (++lv.round >= 3) {
           bool won = lv.wins >= 2;
-          P->gameResult(won);
+          P->gameResult(won, pet::Game::Leaves);
           markDirty(true);
           scene = Scene::Home;
           startAnim(won ? Anim::Happy : Anim::None);
@@ -953,7 +1006,7 @@ void echoStep(uint32_t now) {
       ec.stepMs = now + 600;
     } else {
       bool won = ec.best >= 5;
-      P->gameResult(won);
+      P->gameResult(won, pet::Game::Echo);
       markDirty(true);
       scene = Scene::Home;
       startAnim(won ? Anim::Happy : Anim::None);
@@ -1172,8 +1225,10 @@ void handle(const Ev& e, uint32_t now) {
       if ((e.b == Btn::L || e.b == Btn::R) && e.k == Kind::Short) pantryIdx ^= 1;
       if (e.b == Btn::M && e.k == Kind::Short) {
         scene = Scene::Home;
-        if (pantryIdx == 0) react(P->feedCracker(), Anim::Eat, now);
-        else react(P->feedRaindrop(), Anim::Snack, now);
+        bool fav = (pantryIdx == 0) == (P->favouriteFood() == pet::Food::Cracker);
+        Reaction r = pantryIdx == 0 ? P->feedCracker() : P->feedRaindrop();
+        react(r, pantryIdx == 0 ? Anim::Eat : Anim::Snack, now);
+        if (r == Reaction::Ok && fav) showToast("its favourite!", now);
       }
       if (e.b == Btn::M && e.k == Kind::Long) scene = Scene::Carousel;
       break;
@@ -1198,7 +1253,8 @@ void handle(const Ev& e, uint32_t now) {
       }
       break;
     case Scene::Status:
-      if ((e.b == Btn::L || e.b == Btn::R) && e.k == Kind::Short) statusPage ^= 1;
+      if (e.b == Btn::L && e.k == Kind::Short) statusPage = (statusPage + 3) % 4;
+      if (e.b == Btn::R && e.k == Kind::Short) statusPage = (statusPage + 1) % 4;
       if (e.b == Btn::M) scene = Scene::Home;
       break;
     case Scene::Settings: {

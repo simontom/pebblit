@@ -82,6 +82,11 @@ void setup() {
     thePet.seed((uint64_t(esp_random()) << 32) | esp_random(), (uint64_t(esp_random()) << 32) | esp_random());
     thePet.s.lastSimEpoch = kDefaultEpoch;
   }
+  if (havePet && thePet.s.stage != pet::Stage::Dewstone) {  // a pet from before personalities: give it a leaning
+    bool neutral = true;
+    for (uint8_t t : thePet.s.traits) neutral &= t == 50;
+    if (neutral) thePet.s.traits[thePet.rand(5)] = 65;
+  }
   // No RTC across power loss: the clock restarts at the last saved time; the clock-set screen
   // then rebases it, so the gap is never simulated (4.7).
   setEpoch(thePet.s.lastSimEpoch);
