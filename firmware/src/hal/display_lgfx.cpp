@@ -1,0 +1,123 @@
+#include "display.h"
+
+#define LGFX_USE_V1
+#include <LovyanGFX.hpp>
+
+#include "board_pins.h"
+
+namespace display {
+
+uint8_t fb[W * H];
+
+namespace {
+
+class Lgfx : public lgfx::LGFX_Device {
+ public:
+  lgfx::Panel_ST7735S panel;
+  lgfx::Bus_SPI bus;
+
+  Lgfx() {
+    auto b = bus.config();
+    b.spi_host = SPI3_HOST;       // VSPI
+    b.spi_mode = 0;
+    b.freq_write = 27000000;      // rounds to 80/3 = 26.67 MHz; 40 MHz is check 4
+    b.freq_read = 16000000;
+    b.spi_3wire = false;
+    b.use_lock = true;
+    b.dma_channel = SPI_DMA_CH_AUTO;
+    b.pin_sclk = pins::TFT_SCLK;
+    b.pin_mosi = pins::TFT_MOSI;
+    b.pin_miso = -1;
+    b.pin_dc = pins::TFT_DC;
+    bus.config(b);
+    panel.setBus(&bus);
+    panel.config(fullRamConfig());
+    setPanel(&panel);
+  }
+
+  lgfx::Panel_Device::config_t baseConfig() {
+    auto p = panel.config();
+    p.pin_cs = pins::TFT_CS;
+    p.pin_rst = pins::TFT_RST;
+    p.pin_busy = -1;
+    p.memory_width = pins::TFT_MEM_W;
+    p.memory_height = pins::TFT_MEM_H;
+    p.offset_rotation = 0;
+    p.readable = false;
+    p.invert = false;
+    p.rgb_order = false;
+    p.dlen_16bit = false;
+    p.bus_shared = false;
+    return p;
+  }
+  // Whole controller RAM, no offset: used once at boot to wipe the edge garbage.
+  lgfx::Panel_Device::config_t fullRamConfig() {
+    auto p = baseConfig();
+    p.panel_width = pins::TFT_MEM_W;
+    p.panel_height = pins::TFT_MEM_H;
+    p.offset_x = 0;
+    p.offset_y = 0;
+    return p;
+  }
+  lgfx::Panel_Device::config_t visibleConfig(bool bgr, bool inv) {
+    auto p = baseConfig();
+    p.panel_width = 128;
+    p.panel_height = 160;
+    p.offset_x = pins::TFT_OFS_COL;
+    p.offset_y = pins::TFT_OFS_ROW;
+    p.rgb_order = bgr;
+    p.invert = inv;
+    return p;
+  }
+};
+
+Lgfx lcd;
+lgfx::swap565_t lut[256];   // stored in panel byte order -> DMA sends it untouched
+lgfx::swap565_t strip[2][W * STRIP_H];
+bool g_bgr = false, g_inv = false;
+
+void applyConfig() {
+  lcd.panel.config(lcd.visibleConfig(g_bgr, g_inv));
+  lcd.setRotation(1);       // landscape, long edge above the buttons (check 3)
+  lcd.invertDisplay(g_inv);
+}
+
+}  // namespace
+
+bool begin() {
+  if (!lcd.init()) return false;
+  lcd.setRotation(0);
+  lcd.fillScreen(TFT_BLACK);  // all 132x162 pixels
+  applyConfig();
+  for (int i = 0; i < 256; ++i) lut[i] = lgfx::swap565_t(0, 0, 0);
+  return true;
+}
+
+void setLut(uint8_t index, uint8_t r, uint8_t g, uint8_t b) { lut[index] = lgfx::swap565_t(r, g, b); }
+
+uint32_t push() {
+  uint32_t t0 = micros();
+  lcd.startWrite();
+  for (int y = 0, n = 0; y < H; y += STRIP_H, ++n) {
+    lgfx::swap565_t* dst = strip[n & 1];  // the other buffer may still be on the wire
+    const uint8_t* src = &fb[y * W];
+    for (int i = 0; i < W * STRIP_H; ++i) dst[i] = lut[src[i]];
+    lcd.pushImageDMA(0, y, W, STRIP_H, dst);
+  }
+  lcd.waitDMA();
+  lcd.endWrite();
+  return micros() - t0;
+}
+
+void setRgbOrder(bool bgr) { g_bgr = bgr; applyConfig(); }
+void setInvert(bool invert) { g_inv = invert; applyConfig(); }
+bool rgbOrder() { return g_bgr; }
+bool inverted() { return g_inv; }
+
+void debugText(int x, int y, const char* s, uint16_t fg, uint16_t bg) {
+  lcd.setTextColor(fg, bg);
+  lcd.setTextSize(1);
+  lcd.drawString(s, x, y);
+}
+
+}  // namespace display

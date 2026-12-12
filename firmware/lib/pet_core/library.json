@@ -1,0 +1,6 @@
+{
+  "name": "pet_core",
+  "version": "0.1.0",
+  "description": "Pebblit game core: pure C++17, no Arduino headers",
+  "build": { "flags": "-std=gnu++17" }
+}

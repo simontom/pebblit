@@ -1,0 +1,6 @@
+.pio/
+.vscode/
+*.jpeg
+!docs/**/*.jpeg
+__pycache__/
+graft/
