@@ -515,4 +515,47 @@ void Pet::gameResult(bool won) {
   addBond(2);
 }
 
+bool Pet::sendOffOffered() const {
+  bool adult = s.stage == Stage::Brightstone || s.stage == Stage::Cobble;
+  if (!adult || s.dormant) return false;
+  uint32_t at = s.sendOffAskAtMin ? s.sendOffAskAtMin : rules::kSendOffAfterMin;
+  return s.stageLivedMin >= at;
+}
+
+void Pet::sendOffLater() { s.sendOffAskAtMin = s.stageLivedMin + rules::kSendOffRetryMin; }
+
+void Pet::noteCheckIn(uint32_t epoch) {
+  if (s.settings.clock == ClockState::None) return;
+  int64_t local = int64_t(epoch) + s.settings.tzOffsetSec;
+  int h = int(((local % 86400) + 86400) % 86400) / 3600;
+  if (s.routine[h] == 255)  // keep the shape, forget slowly
+    for (uint8_t& r : s.routine) r /= 2;
+  ++s.routine[h];
+}
+
+uint8_t Pet::usualHourScore(uint32_t epoch) const {
+  int64_t local = int64_t(epoch) + s.settings.tzOffsetSec;
+  int h = int(((local % 86400) + 86400) % 86400) / 3600;
+  uint8_t peak = 0;
+  for (uint8_t r : s.routine) peak = r > peak ? r : peak;
+  return peak ? uint8_t(uint32_t(s.routine[h]) * 255 / peak) : 0;
+}
+
+uint16_t Pet::packMotifHead() const {
+  MotifStep a = motif(0), b = motif(1);
+  return uint16_t(0x100 | a.colour | ((a.len - 2) << 2) | (b.colour << 4) | ((b.len - 2) << 6));
+}
+
+Pet::MotifStep Pet::motif(int i) const {
+  if ((s.inheritedMotif & 0x100) && i < 2) {  // a Dewstone keeps its parent's first two steps
+    uint8_t v = uint8_t(s.inheritedMotif >> (i * 4));
+    return {uint8_t(v & 3), uint8_t(2 + ((v >> 2) & 3))};
+  }
+  uint32_t x = s.motifSeed ^ (0x9E3779B9u * uint32_t(i + 1));
+  x ^= x >> 15;
+  x *= 0x2C1B3C6Du;
+  x ^= x >> 12;
+  return {uint8_t(x & 3), uint8_t(2 + ((x >> 8) % 4))};
+}
+
 }  // namespace pet

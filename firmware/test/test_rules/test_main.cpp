@@ -980,6 +980,48 @@ static void test_hatch_resets_ledger_and_samples_hourly() {
   TEST_ASSERT_EQUAL_UINT16(2, P.s.ledger.samples);
 }
 
+// ------------------------------------------------------------------ Send-off, routine, glow motif
+
+static void test_sendoff_offered_after_10_adult_days_and_retries_after_3() {
+  freshPet(P);
+  P.s.stage = Stage::Brightstone;
+  P.s.stageLivedMin = 10 * 1440 - 1;
+  TEST_ASSERT_FALSE(P.sendOffOffered());
+  P.s.stageLivedMin = 10 * 1440;
+  TEST_ASSERT_TRUE(P.sendOffOffered());
+  P.sendOffLater();
+  TEST_ASSERT_FALSE(P.sendOffOffered());
+  P.s.stageLivedMin += 3 * 1440;
+  TEST_ASSERT_TRUE(P.sendOffOffered());
+  P.s.stage = Stage::Child;
+  TEST_ASSERT_FALSE(P.sendOffOffered());
+}
+
+static void test_routine_histogram_marks_usual_hours() {
+  freshPet(P);
+  for (int d = 0; d < 5; ++d) P.noteCheckIn(localAt(d, 7, 30));
+  P.noteCheckIn(localAt(0, 13, 0));
+  TEST_ASSERT_EQUAL_UINT8(255, P.usualHourScore(localAt(9, 7, 10)));
+  TEST_ASSERT_EQUAL_UINT8(51, P.usualHourScore(localAt(9, 13, 59)));
+  TEST_ASSERT_EQUAL_UINT8(0, P.usualHourScore(localAt(9, 22, 0)));
+}
+
+static void test_glow_motif_deterministic_and_seed_dependent() {
+  pet::Pet a, b, c;
+  a.seed(11, 22);
+  b.seed(11, 22);
+  c.seed(12, 22);
+  bool differs = false;
+  for (int i = 0; i < 5; ++i) {
+    auto x = a.motif(i), y = b.motif(i), z = c.motif(i);
+    TEST_ASSERT_EQUAL_UINT8(x.colour, y.colour);
+    TEST_ASSERT_EQUAL_UINT8(x.len, y.len);
+    TEST_ASSERT_TRUE(x.colour < 4 && x.len >= 2 && x.len <= 5);
+    differs |= x.colour != z.colour || x.len != z.len;
+  }
+  TEST_ASSERT_TRUE(differs);
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_fullness_decay_by_stage);
@@ -1051,5 +1093,8 @@ int main(int, char**) {
   RUN_TEST(test_stage_clock_frozen_while_dormant);
   RUN_TEST(test_branching);
   RUN_TEST(test_hatch_resets_ledger_and_samples_hourly);
+  RUN_TEST(test_sendoff_offered_after_10_adult_days_and_retries_after_3);
+  RUN_TEST(test_routine_histogram_marks_usual_hours);
+  RUN_TEST(test_glow_motif_deterministic_and_seed_dependent);
   return UNITY_END();
 }

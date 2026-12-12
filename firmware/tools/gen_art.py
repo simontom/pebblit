@@ -3,7 +3,9 @@
 Writes:
   src/gen/art.h / art.cpp   palette (3 banks x 16), night env bank, 4bpp sprites
   art/palette.gpl           GIMP palette of the 48 colours (+ night env bank)
-  art/preview.png           scenes (day, Dewstone, moss bed at night, dormant) + every sprite, labelled
+  art/preview.png           scenes (day, Dewstone, moss bed at night, dormant) + every sprite, labelled;
+                            Art B: per-form rows (child, Brightstone, Cobble), life-line lineup with black
+                            silhouettes + evolve_flash, and a day scene per grown form
 
 Run from firmware/:  python tools/gen_art.py
 No third-party modules (PNG is written with zlib).
@@ -15,6 +17,9 @@ Anchors (logical px, the stage is 80x48, drawn 2x):
   waterline0/1:    48x4 at stage (16, 38), drawn over the creature's base.
   moss_bed:        46x10, drawn OVER the Pebbling base: stage (17, 33).
   leaf_blanket:    42x9, drawn after the waterline, tucked under the chin: stage (19, 37).
+  child_* / brightstone_* / cobble_*: 40x26, same canvas and bottom row as Pebbling, stage (20, 16);
+                   art::kForms[4] = {pebbling, child, brightstone, cobble} (12 frame pointers each).
+  evolve_flash:    40x26 bank 0, union silhouette of all forms; same anchor.
 """
 import math
 import os
@@ -249,6 +254,246 @@ def pebbling(breath=0.0, eyes="happy", mouth="v", sx=1.0, sy=1.0, sink=0.0, face
         if mask[y][x] and img[y][x] not in (1, 2):
             img[y][x] = 14 if i == 2 else 10
     return img
+
+
+# ---------------------------------------------------------------- grown forms (Art B)
+# Pebblit (child), Brightstone (adult, attentive care), Cobble (adult, uneven care).
+# Same 40x26 canvas and the same bottom anchor as Pebbling (body bottom row y=24, sad/sleep sink
+# to 25), so every form swaps in place at stage (20,16). Every form keeps the signature traits:
+# flat wider-than-tall stone, felt fuzz edge, strata, wet highlight band, crack-eyes, thin seam
+# in creature index 10 (the LUT-animated mood colour) on the right flank. Nothing on the head.
+
+# extra eye shapes for the grown forms (same conventions as EYES; left eye, mirrored if asymmetric)
+EYES_B = dict(EYES)
+EYES_B.update({
+    # child: a taller, rounder crescent with a glint (reads as a bright, open "^" smile-eye)
+    "kid": ([(-2, 1), (-2, 0), (-1, -1), (0, -1), (1, -1), (2, 0), (2, 1)], (-1, -2)),
+    "kid_big": ([(-3, 1), (-3, 0), (-2, -1), (-1, -2), (0, -2), (1, -2), (2, -1), (3, 0), (3, 1)], (-1, -1)),
+    # adult Brightstone: long calm crescent, wide at the base
+    "calm": ([(-3, 1), (-2, 0), (-1, -1), (0, -1), (1, -1), (2, 0), (3, 1)], (-1, 0)),
+    # Cobble: half-lidded and content: a flat heavy lid over a small lower curve
+    "lidded": ([(-2, 0), (-1, 0), (0, 0), (1, 0), (2, 0), (-1, 1), (0, 1), (1, 1)], None),
+    "lidded_happy": ([(-2, 1), (-1, 0), (0, 0), (1, 0), (2, 1)], None),
+    "lidded_blink": ([(-2, 1), (-1, 1), (0, 1), (1, 1), (2, 1)], None),
+})
+MOUTHS_B = dict(MOUTHS)
+MOUTHS_B.update({
+    # small open grin with a coral inside (child)
+    "grin": [(-2, 0, 15), (2, 0, 15), (-1, 1, 15), (0, 1, 12), (1, 1, 15)],
+    # a wide, closed, sleepy contented smile (Cobble)
+    "sleepy_smile": [(-3, 0, 15), (-2, 1, 15), (-1, 1, 15), (0, 1, 15), (1, 1, 15), (2, 1, 15), (3, 0, 15)],
+    # a small dignified smile (Brightstone)
+    "soft": [(-2, 0, 15), (-1, 1, 15), (0, 1, 15), (1, 1, 15), (2, 0, 15)],
+})
+
+FORM_CFG = {
+    "child": dict(rx=17.4, ry=11.6, p=2.2, f9=0.044, f17=0.016, f5=0.0, lump=0.0, lean=0.0,
+                  eyes="kid", mouth="grin", gap=7, sheen=1.0, speckle=False, veins=False),
+    "brightstone": dict(rx=19.0, ry=10.2, p=2.7, f9=0.012, f17=0.006, f5=0.0, lump=0.0, lean=0.10,
+                        eyes="calm", mouth="soft", gap=8, sheen=1.35, speckle=False, veins=True),
+    "cobble": dict(rx=17.8, ry=11.6, p=2.5, f9=0.024, f17=0.014, f5=0.055, lump=0.045, lean=-0.06,
+                   eyes="lidded", mouth="sleepy_smile", gap=7, sheen=0.7, speckle=True, veins=False),
+}
+
+COBBLE_SPECKLES = [(-0.55, -0.15), (-0.28, -0.60), (0.12, -0.70), (0.45, -0.42), (-0.72, 0.30),
+                   (0.62, 0.32), (-0.40, 0.55), (0.30, 0.62), (0.05, 0.48), (-0.15, -0.36),
+                   (0.78, -0.05), (-0.85, -0.02)]
+
+
+def grown(form, breath=0.0, eyes=None, mouth=None, sx=1.0, sy=1.0, sink=0.0, face_dx=0, eye_gap=None,
+          mouth_dy=0):
+    cfg = FORM_CFG[form]
+    eyes = eyes or cfg["eyes"]
+    mouth = mouth or cfg["mouth"]
+    eye_gap = eye_gap or cfg["gap"]
+    w, h = SPR_W, SPR_H
+    img = blank(w, h)
+    bottom = 24.6 + sink
+    famp = cfg["f9"] + cfg["f17"] + cfg["f5"] + cfg["lump"]
+    rx = min((cfg["rx"] + 0.6 * breath) * sx, 19.2 / (1.0 + famp))
+    ry = (cfg["ry"] - 0.6 * breath) * sy
+    ry = min(ry, (bottom - 0.8) / (1.0 + famp))
+    cx, cy = 19.5, bottom - ry
+    p = cfg["p"]
+    phase = 0.35 * breath + cfg.get("ph", 0.0)
+
+    def inside(x, y):
+        u, v = (x - cx) / rx, (y - cy) / ry
+        if v < 0:
+            v *= 1.0 + cfg["lean"] * u        # lean > 0: right end slopes lower (sleek river stone)
+        th = math.atan2(v, u)
+        fuzz = cfg["f9"] * math.sin(9 * th + phase) + cfg["f17"] * math.sin(17 * th + 1.3 + phase)
+        fuzz *= min(1.0, 0.2 + 1.6 * abs(v))  # calmer flanks, the fluff gathers on top (no side nubs)
+        # big lumps (Cobble): phased so the top has a broad off-centre hump, never a centred dip
+        # (a dip between two shoulders would read as ears)
+        fuzz += 1.0 + cfg["f5"] * math.sin(5 * th + 2.6) + cfg["lump"] * math.sin(3 * th + 1.0)
+        if v > 0.45:  # the underside rests on the riverbed: smoother
+            fuzz = 1.0 + (fuzz - 1.0) * 0.3
+            if v > 0.8:
+                fuzz = max(fuzz, 1.0)  # keep the shared bottom anchor (body bottom row y=24)
+        return (abs(u) ** p + abs(v) ** p) <= fuzz ** p
+
+    mask = [[inside(x + 0.5, y + 0.5) for x in range(w)] for y in range(h)]
+    L = (-0.42, -0.72, 0.55)
+    ln = math.sqrt(sum(c * c for c in L))
+    L = tuple(c / ln for c in L)
+    sheen = cfg["sheen"]
+    for y in range(h):
+        for x in range(w):
+            if not mask[y][x]:
+                continue
+            u, v = (x + 0.5 - cx) / rx, (y + 0.5 - cy) / ry
+            z = math.sqrt(max(0.0, 1.0 - min(1.0, u * u + v * v)))
+            n = (u, v, z * 1.2)
+            nn = math.sqrt(sum(c * c for c in n)) or 1.0
+            s = sum(a * b / nn for a, b in zip(n, L))
+            d = (bayer(x, y) - 0.5) * (0.10 if form == "brightstone" else 0.16)
+            c = 5 if s + d > 0.62 else (4 if s + d > 0.22 else 3)
+            sv = v - 0.10 * u * u
+            bands = (0.36, 0.62) if form != "cobble" else (0.30, 0.50, 0.70)
+            if c != 5 and any(abs(sv - b) < 0.05 for b in bands) and (x + y) % 2 == 0:
+                c = 7
+            hv = v + 0.18 * u * u
+            if (-0.80 < hv < -0.80 + 0.18 * sheen and -0.66 < u < 0.22 + 0.12 * sheen
+                    and bayer(x, y) < 0.8 * sheen - abs(u + 0.15) * 1.1):
+                c = 8
+            img[y][x] = c
+    for (gx, gy) in [(-0.55, -0.45), (-0.35, -0.62), (-0.70, -0.20)]:
+        x, y = int(cx + gx * rx), int(cy + gy * ry)
+        if mask[y][x]:
+            img[y][x] = 6
+
+    if cfg["speckle"]:
+        # darker mineral speckles (Cobble): shadow tone on lit stone, outline tone in the shade
+        for (gx, gy) in COBBLE_SPECKLES:
+            x, y = int(cx + gx * rx), int(cy + gy * ry)
+            if 0 <= y < h and 0 <= x < w and mask[y][x]:
+                img[y][x] = 3 if img[y][x] in (4, 5, 6, 8) else 2
+
+    out = [row[:] for row in img]
+    for y in range(h):
+        for x in range(w):
+            if not mask[y][x]:
+                continue
+            if any(not (0 <= x + dx < w and 0 <= y + dy < h and mask[y + dy][x + dx])
+                   for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))):
+                v = (y + 0.5 - cy) / ry
+                out[y][x] = 1 if v > -0.35 or (x + y) % 3 == 0 else 2
+    img = out
+
+    def interior(x, y):
+        return 0 <= y < h and 0 <= x < w and mask[y][x] and img[y][x] not in (1, 2)
+
+    fy = int(round(cy + 0.5))
+    fx = int(cx) + face_dx
+
+    # glow-seam on the right flank (same placement idea as Pebbling, scaled to the body)
+    sx0 = int(cx + 0.60 * rx)
+    seam = [(sx0, fy - 5), (sx0 + 1, fy - 4), (sx0 + 1, fy - 3), (sx0 + 2, fy - 2), (sx0 + 2, fy - 1),
+            (sx0 + 3, fy)]
+    if cfg["veins"]:
+        # Brightstone: from the top of the seam a fan of thin crystal veins spreads up and back
+        # across the back (right half only, never a centred head feature). 1 px lines.
+        rx0, ry0 = seam[0]
+        for vein in BRIGHT_VEINS:
+            for j, (dx, dy) in enumerate(vein):
+                if interior(rx0 + dx, ry0 + dy):
+                    img[ry0 + dy][rx0 + dx] = 14 if j == len(vein) - 1 else 10
+    for i, (x, y) in enumerate(seam):
+        if interior(x, y):
+            img[y][x] = 14 if i == 2 else 10
+
+    pts, glint = EYES_B[eyes]
+    for side, ex in ((-1, fx - eye_gap), (1, fx + eye_gap)):
+        mirror = side == 1 and eyes in ("sad", "squeeze")
+        for dx, dy in pts:
+            img[fy + dy][ex + (-dx if mirror else dx)] = 15
+        if glint:
+            img[fy + glint[1]][ex + glint[0]] = 9
+    if eyes == "sad":
+        img[fy + 3][fx + eye_gap + 2] = 11
+    for dx, dy, c in MOUTHS_B[mouth]:
+        img[fy + 3 + mouth_dy + dy][fx + dx] = c
+    return img
+
+
+# Brightstone's fan, relative to the top of the seam: three thin 1 px veins spreading up and back
+# across its back (right half of the body only), crystal-accent tips.
+BRIGHT_VEINS = [
+    [(0, -1), (-1, -2), (-1, -3)],                                                   # up
+    [(-2, -1), (-3, -2), (-4, -2), (-5, -3), (-6, -4), (-7, -4)],                     # up and back
+    [(-1, 1), (-2, 1), (-3, 1), (-4, 1), (-5, 1), (-6, 0), (-7, 0), (-8, 0), (-9, -1), (-10, -1),
+     (-11, -2)],                                                                      # along the back
+]
+
+
+def line_pts(x0, y0, x1, y1):
+    """Bresenham line, inclusive."""
+    pts = []
+    dx, dy = abs(x1 - x0), -abs(y1 - y0)
+    sx, sy = (1 if x0 < x1 else -1), (1 if y0 < y1 else -1)
+    err = dx + dy
+    while True:
+        pts.append((x0, y0))
+        if x0 == x1 and y0 == y1:
+            return pts
+        e2 = 2 * err
+        if e2 >= dy:
+            err += dy
+            x0 += sx
+        if e2 <= dx:
+            err += dx
+            y0 += sy
+
+
+FRAME_SUFFIXES = ["rest", "puff", "rest_blink", "puff_blink", "eat0", "eat1", "happy0", "happy1",
+                  "sad", "tired", "sleep", "refuse"]
+
+
+def form_frames(form):
+    """The 12 frames of a grown form, same meanings (and similar squash/stretch) as pebbling_*."""
+    g = lambda **k: grown(form, **k)  # noqa: E731
+    happy_eyes = {"child": "kid_big", "brightstone": "big", "cobble": "lidded_happy"}[form]
+    blink = "lidded_blink" if form == "cobble" else "blink"
+    hs = 1.08 if form != "child" else 1.10
+    return {
+        "rest": g(breath=0),
+        "puff": g(breath=1),
+        "rest_blink": g(breath=0, eyes=blink),
+        "puff_blink": g(breath=1, eyes=blink),
+        "eat0": g(breath=0.3, eyes="happy", mouth="open", sx=0.98, sy=1.03),
+        "eat1": g(breath=0.6, eyes="happy", mouth="chomp", sx=1.04, sy=0.92),
+        "happy0": g(breath=0.4, eyes=happy_eyes, mouth="smile"),
+        "happy1": g(breath=0.0, eyes=happy_eyes, mouth="smile", sx=0.92, sy=hs),
+        "sad": g(breath=0.0, eyes="sad", mouth="frown", sx=1.03, sy=0.88, sink=1.0),
+        "tired": g(breath=0.2, eyes="tired", mouth="small", sx=1.02, sy=0.94, sink=0.5),
+        "sleep": g(breath=1.0, eyes="sleep", mouth="small", sx=1.02, sy=0.90, sink=1.0),
+        "refuse": g(breath=0.0, eyes="squeeze", mouth="flat", sx=0.97, sy=1.02, face_dx=-3,
+                    eye_gap=max(5, FORM_CFG[form]["gap"] - 2)),
+    }
+
+
+def evolve_flash(masks):
+    """A soft white silhouette glow covering every form (union of the rest masks), bank 0.
+    Core white, pale-lavender rim, a dithered halo one pixel out. Drawn over the pet at full
+    strength mid-flash while the sprite shrinks/grows underneath."""
+    w, h = SPR_W, SPR_H
+    m = [[any(mk[y][x] for mk in masks) for x in range(w)] for y in range(h)]
+    img = blank(w, h)
+    for y in range(h):
+        for x in range(w):
+            if m[y][x]:
+                edge = any(not (0 <= x + dx < w and 0 <= y + dy < h and m[y + dy][x + dx])
+                           for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)))
+                img[y][x] = 15 if edge else (1 if bayer(x, y) < 0.35 else 5)
+    halo = [r[:] for r in img]
+    for y in range(h):
+        for x in range(w):
+            if not m[y][x] and any(0 <= x + dx < w and 0 <= y + dy < h and m[y + dy][x + dx]
+                                   for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))):
+                if (x + y) % 2 == 0:
+                    halo[y][x] = 15
+    return halo
 
 
 # ---------------------------------------------------------------- Dewstone
@@ -802,7 +1047,18 @@ def build():
         ("waterline0", waterline(0), 1),
         ("waterline1", waterline(1), 1),
     ]
+    # Art B: grown forms (appended; nothing above changes)
+    for form in GROWN_FORMS:
+        frames = form_frames(form)
+        sprites += [("%s_%s" % (form, sfx), frames[sfx], 2) for sfx in FRAME_SUFFIXES]
+    by = {n: img for n, img, _ in sprites}
+    rest = [by["%s_rest" % f] for f in FORM_PREFIXES]
+    sprites.append(("evolve_flash", evolve_flash([[[v != 0 for v in r] for r in im] for im in rest]), 0))
     return sprites
+
+
+GROWN_FORMS = ["child", "brightstone", "cobble"]
+FORM_PREFIXES = ["pebbling"] + GROWN_FORMS   # kForms index order
 
 
 def write_sources(sprites):
@@ -819,7 +1075,9 @@ def write_sources(sprites):
            "//   pebbling_*  40x26, same canvas for every frame, body bottom row y=24; M0 draws it at (20,16).",
            "//   dewstone_*  32x20, bottom row y=18; draw at (24,22) to sit in the same water.",
            "//   waterline*  48x4 at (16,38) over the base; moss_bed 46x10 at (17,33) over the base;",
-           "//   leaf_blanket 42x9 at (19,37), drawn after the waterline: tucked up to the chin (Dormant).", ""]
+           "//   leaf_blanket 42x9 at (19,37), drawn after the waterline: tucked up to the chin (Dormant).",
+           "//   child_* / brightstone_* / cobble_*  40x26, same canvas and bottom row as pebbling_* (swap in place).",
+           "//   evolve_flash 40x26 bank 0: white silhouette glow covering every form, same anchor.", ""]
     src = ["// GENERATED by tools/gen_art.py - do not edit.", '#include "art.h"', "", "namespace art {", ""]
     src.append("const uint8_t kPalette[48][3] = {")
     for bi, bank in enumerate(BANKS):
@@ -835,7 +1093,19 @@ def write_sources(sprites):
         src.append(c_array("k_" + name + "_px", pack4(img)))
         src.append("const Sprite %s = {%d, %d, %d, k_%s_px};\n" % (name, len(img[0]), len(img), bank, name))
         hdr.append("extern const Sprite %s;  // %dx%d bank %d" % (name, len(img[0]), len(img), bank))
-    hdr += ["", "}  // namespace art", ""]
+    hdr += ["",
+            "// Every form's 12 frames, same 40x26 canvas and bottom anchor (swap in place at (20,16)).",
+            "struct FormFrames {",
+            "  const Sprite *rest, *puff, *rest_blink, *puff_blink, *eat0, *eat1, *happy0, *happy1, *sad, *tired,",
+            "      *sleep, *refuse;",
+            "};",
+            "// 0 pebbling (baby), 1 child (Pebblit), 2 brightstone (adult), 3 cobble (adult).",
+            "extern const FormFrames kForms[4];",
+            "", "}  // namespace art", ""]
+    src.append("const FormFrames kForms[4] = {")
+    for f in FORM_PREFIXES:
+        src.append("    {" + ", ".join("&%s_%s" % (f, sfx) for sfx in FRAME_SUFFIXES) + "},")
+    src.append("};\n")
     src += ["}  // namespace art", ""]
     with open(os.path.join(ROOT, "src", "gen", "art.h"), "w", newline="\n") as f:
         f.write("\n".join(hdr))
@@ -899,7 +1169,7 @@ def write_preview(sprites):
                     rows[oy + y][ox + x] = c[y // 2][x // 2]
 
     # sprite sheet: flow layout, each sprite at S on a light checker, label underneath
-    order = [n for n, _, _ in sprites if n != "riverbank"]
+    order = [n for n, _, _ in sprites if n != "riverbank" and not n.startswith(tuple(f + "_" for f in GROWN_FORMS))]
     cells = []
     for n in order:
         img, bank = spr[n]
@@ -927,12 +1197,87 @@ def write_preview(sprites):
         line_h = max(line_h, ch)
         x += cw + 6
     sheet_rows = sheet_rows[:y + line_h + 8]
+    forms_rows = forms_section(spr, scene, W)
     # palette strip (day banks + night env)
     pal_rows = []
     for bank in (UI, ENV, CREATURE, NIGHT_ENV):
         for _ in range(14):
             pal_rows.append([bank[min(15, xx // (W // 16))] for xx in range(W)])
-    write_png(os.path.join(ROOT, "art", "preview.png"), rows + sheet_rows + pal_rows)
+    write_png(os.path.join(ROOT, "art", "preview.png"), rows + sheet_rows + forms_rows + pal_rows)
+
+
+def forms_section(spr, scene, W):
+    """Art B part of the preview: per-form labelled rows (12 frames), a lineup of all 4 forms with
+    their black silhouettes and the evolve flash, and a day scene per grown form (4x + 2x)."""
+    BGC, LBL = (48, 44, 60), (230, 230, 240)
+    out = []
+
+    def canvas(hgt, col=BGC):
+        return [[col] * W for _ in range(hgt)]
+
+    def put(cv, img, pal, ox, oy, s, colour=None):
+        for yy, row in enumerate(img):
+            for xx, v in enumerate(row):
+                if v:
+                    for a in range(s):
+                        for b in range(s):
+                            py, px = oy + yy * s + a, ox + xx * s + b
+                            if 0 <= py < len(cv) and 0 <= px < W:
+                                cv[py][px] = colour or pal[v]
+
+    S = 3
+    titles = {"child": "pebblit (child)", "brightstone": "brightstone (adult, attentive)",
+              "cobble": "cobble (adult, uneven)"}
+    for f in GROWN_FORMS:
+        cv = canvas(16 + 2 * (SPR_H * S + 22))
+        draw_text(cv, 8, 4, titles[f], LBL, 2)
+        for i, sfx in enumerate(FRAME_SUFFIXES):
+            ox = 8 + (i % 6) * (SPR_W * S + 42)
+            oy = 18 + (i // 6) * (SPR_H * S + 22)
+            for yy in range(SPR_H * S):     # light checker behind each frame
+                for xx in range(SPR_W * S):
+                    cv[oy + yy][ox + xx] = (222, 222, 228) if ((xx // 6) + (yy // 6)) % 2 else (208, 208, 214)
+            put(cv, spr["%s_%s" % (f, sfx)][0], CREATURE, ox, oy, S)
+            draw_text(cv, ox, oy + SPR_H * S + 4, sfx, LBL, 2)
+        out += cv
+    # lineup: the life line in colour, black silhouettes underneath (silhouette check), evolve flash
+    cv = canvas(2 * (SPR_H * S + 26) + 24)
+    draw_text(cv, 8, 4, "life line and silhouette check", LBL, 2)
+    names = FORM_PREFIXES + ["evolve_flash"]
+    for i, n in enumerate(names):
+        ox, oy = 8 + i * (SPR_W * S + 70), 20
+        key = n if n == "evolve_flash" else n + "_rest"
+        img, bank = spr[key]
+        for yy in range(2 * (SPR_H * S) + 26):
+            for xx in range(SPR_W * S):
+                cv[oy + yy][ox + xx] = (226, 238, 250) if n != "evolve_flash" else (74, 62, 132)
+        put(cv, img, BANKS[bank], ox, oy, S)
+        if n != "evolve_flash":
+            put(cv, img, None, ox, oy + SPR_H * S + 26, S, colour=(0, 0, 0))
+        draw_text(cv, ox, oy + 2 * (SPR_H * S) + 30, n, LBL, 2)
+    out += cv
+    # day scenes per grown form: 4x row, 2x row underneath
+    scenes = [
+        ("pebblit day", scene(False, [("child_happy0", 20, 16), ("waterline0", 16, 38), ("sparkle0", 62, 14)])),
+        ("brightstone day", scene(False, [("brightstone_rest", 20, 16), ("waterline0", 16, 38),
+                                          ("sparkle1", 58, 10)])),
+        ("cobble day", scene(False, [("cobble_rest", 20, 16), ("waterline1", 16, 38), ("cracker", 66, 36)])),
+    ]
+    SS = 4
+    cv = canvas(BG_H * SS + 30 + BG_H * 2 + 16)
+    for i, (label, c) in enumerate(scenes):
+        ox = 8 + i * (BG_W * SS + 8)
+        for y in range(BG_H * SS):
+            for x in range(BG_W * SS):
+                if ox + x < W:
+                    cv[y][ox + x] = c[y // SS][x // SS]
+        draw_text(cv, ox, BG_H * SS + 6, label, LBL, 3)
+        ox2, oy2 = 8 + i * (BG_W * 2 + 12), BG_H * SS + 30
+        for y in range(BG_H * 2):
+            for x in range(BG_W * 2):
+                cv[oy2 + y][ox2 + x] = c[y // 2][x // 2]
+    out += cv
+    return out
 
 
 def main():

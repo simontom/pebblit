@@ -74,6 +74,8 @@ void fields(IOW& io, pet::PetState& s) {
   io.q(s.rngState); io.q(s.rngInc); io.l(s.motifSeed);
   io.b(s.settings.clock); io.l(s.settings.tzOffsetSec);
   io.h(s.settings.quietStartMin); io.h(s.settings.quietEndMin); io.b(s.settings.paused);
+  io.l(s.sendOffAskAtMin);
+  io.h(s.inheritedMotif);
 }
 
 }  // namespace
@@ -158,6 +160,27 @@ bool store(const pet::PetState& st) {
   bool ok = prefs.putBytes(g_nextIsA ? "petA" : "petB", buf, n) == n;
   if (ok) g_nextIsA = !g_nextIsA;
   return ok;
+}
+
+void appendPast(const char* line) {
+  char buf[400];
+  size_t n = readPast(buf, sizeof(buf));
+  size_t add = strlen(line) + 1;
+  while (n + add >= sizeof(buf)) {  // drop the oldest line
+    char* nl = strchr(buf, '\n');
+    if (!nl) { n = 0; break; }
+    size_t cut = size_t(nl - buf) + 1;
+    memmove(buf, buf + cut, n - cut + 1);
+    n -= cut;
+  }
+  snprintf(buf + n, sizeof(buf) - n, "%s\n", line);
+  prefs.putString("past", buf);
+}
+
+size_t readPast(char* out, size_t cap) {
+  size_t n = prefs.getString("past", out, cap);
+  if (!n) out[0] = 0;
+  return strlen(out);
 }
 
 void erase() {

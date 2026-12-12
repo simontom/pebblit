@@ -20,6 +20,28 @@ Personality: **slow, stubborn, food-motivated and secretly affectionate.** It ta
 refuses things with its eyes squeezed shut and its face turned away, perks up instantly for a
 cracker, and pretends it does not care for attention while its seam warms when you stay.
 
+## Growing up
+**Pebblit** (child) is Pebbling a few days on: bigger and rounder, filling more of the bank, with a
+thicker felt fuzz that gathers in soft scallops along its top while its flanks stay calm and stony.
+Its face got bolder: taller crescent crack-eyes with a glint above each and a small open grin
+with a coral inside. Still a flat, wide river stone, still nothing on its head, the same thin
+amber seam on its right flank.
+
+**Brightstone** (adult, attentive care) is the long, sleek, polished version: it fills the whole
+width of the shallows, its fuzz is short and smooth, and a broad wet sheen runs along its back.
+Its signature is the seam: from the top of the flank seam, three thin crystal veins fan up and back
+across its back, amber with pale-mint crystal tips, all glowing with the mood colour. The veins are
+1 px lines on the surface (never a raised crystal, never on top of the head). Its face is calm:
+long gentle crescent eyes and a small, dignified smile.
+
+**Cobble** (adult, uneven care) is a chunky, lumpy, slightly tilted block of a stone with a broad
+off-centre hump, freckled with a few darker mineral speckles and no moss. It wears a permanent
+sleepy contentment: half-lidded eyes (a heavy flat lid over a small curve) and a wide, easy closed
+smile. It is never a sad form; it is the comfortable, unbothered one. Same thin seam on the flank.
+
+**Evolution** is a soft white silhouette flash (`evolve_flash`) with sparkles while the old form
+shrinks and the new one grows in its place. Nothing cracks, no cocoon.
+
 ## How it starts: the Dewstone
 Life starts as a **Dewstone**: a smooth, plain, wet stone sitting half-sunk at the waterline, its
 seam dark. Touch it and ripples spread and the seam flickers. Over a few minutes the seam brightens

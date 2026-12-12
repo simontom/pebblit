@@ -25,6 +25,7 @@ constexpr uint16_t kImmunityMin = 18u * 60u;
 constexpr uint16_t kSnifflesLowCleanMin = 4u * 60u;
 constexpr uint16_t kReviveWindowMin = 60;
 constexpr uint8_t kFullRefuse = 95;
+constexpr uint32_t kSendOffAfterMin = 10u * 1440u, kSendOffRetryMin = 3u * 1440u;
 constexpr uint16_t kBedMinRestMin = 30;  // a bed rest is never shorter (cure rest, 1.5)
 }  // namespace rules
 
@@ -78,6 +79,8 @@ struct PetState {
   uint32_t stageLivedMin = 0, totalLivedMin = 0;
   uint64_t rngState = 0, rngInc = 1;
   uint32_t motifSeed = 0;
+  uint32_t sendOffAskAtMin = 0;
+  uint16_t inheritedMotif = 0;   // 0x100 | first two glow-motif steps of the parent (Send-off)  // adult stage minute of the next Send-off question (0 = default)
   Settings settings;
 };
 
@@ -111,6 +114,17 @@ class Pet {
   void hatch();                  // Dewstone -> Pebbling
   void seed(uint64_t seed, uint64_t seq);  // new pet: RNG state + motif seed
   uint32_t rand(uint32_t bound);  // deterministic, from the saved RNG state
+
+  // --- life cycle (1.5 Send-off) and bond (2.8)
+  bool sendOffOffered() const;   // adult for 10 lived days: may ask to "head downriver"
+  void sendOffLater();           // "not yet": ask again after 3 lived days
+  void noteCheckIn(uint32_t epoch);  // routine histogram: one count per check-in hour
+  uint8_t usualHourScore(uint32_t epoch) const;  // 0-255: how usual a check-in at this hour is
+  // Glow motif (replaces the sound motif): 5 steps of seam colour (0 amber, 1 pale blue,
+  // 2 coral, 3 lavender) and length in 100 ms units (2-5), derived from motifSeed.
+  struct MotifStep { uint8_t colour, len; };
+  MotifStep motif(int i) const;
+  uint16_t packMotifHead() const;  // first two steps, for the next Dewstone
 
   // --- queries
   Need topNeed() const;          // highest-priority pending need (bubble)

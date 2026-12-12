@@ -30,7 +30,9 @@ These override anything below that disagrees.
 ## Progress (2026-12-12)
 - **Done:** M0a, M0, Art A (`tools/gen_art.py`, preview `firmware/art/preview.png`), M1a core + 100 native tests (all 8 contracts pass), and most of M1c/M1b/M2: scenes (Home with bubble and mood dot, carousel, Pantry, Brush, Bed, Mend, Status, Settings), Three Leaves, Dewstone hatch, name picker, clock-set screen with rebase, NVS A/B saves, screen sleep after 30 s, LED call patterns, serial console.
 - **Rule decisions made while implementing (2026-12-12):** Joy does not fall while asleep (needed by contract 3); nuzzle Joy only counts for the first 5 nuzzles a day; bedtime (19:00-07:00) decays at 3/8 rate so a 12 h night costs what the planned 9.5 h night did; bed rest lasts at least 30 min; Energy 0 naps in the same minute.
-- **Not yet:** asset packer from PNG (the generator emits C directly instead), routine histogram, Send-off, Art B / M3 growth art (child and adult forms reuse Pebbling frames for now), light/deep sleep (USB desk pet), glow motif, Echo Glow.
+- **Also done:** Art B (Pebblit child, Brightstone, Cobble: 12 frames each on the shared 40x26 canvas, evolution flash), M3 growth with evolution animation, child dream bubble of its leaning form, Send-off ("head downriver", not-yet retry after 3 days, `past` record, the next Dewstone inherits the first two glow-motif steps), routine histogram, glow motif greeting on wake (replaces the sound motif), Bond greeting hop.
+- **Not yet:** asset packer from PNG (the generator emits C directly instead), light/deep sleep (USB desk pet), Echo Glow (M3b), IMU gestures (M5), personality (M6), NTP (M7).
+- **Save format note:** the field list grew during development; old dev saves are detected as corrupt and set aside. From the first real pet on, any field change must bump `kSchema` and add a migration.
 
 ## 1. Vision and original creature concept
 
@@ -58,7 +60,7 @@ Stage timers count **lived time** (section 4.7), not wall-clock time. Lived time
 | Stage | Lived duration | Sprite size (logical px, drawn 2x) | Milestone |
 |---|---|---|---|
 | **Dewstone** (start of life; not an egg) | **3-5 min for the first pet**; later generations optional 45 min | 20x12 | M1b |
-| **Pebbling** (baby) | 24 h | 20x14 | Art A, M1c |
+| **Pebbling** (baby) | 24 h | 40x26 canvas (all forms share it) | Art A, M1c |
 | **Pebblit** (child) | 96 h (4 days) | 24x16 | Art B, M3 |
 | Adult **Brightstone** (attentive care; its seam branches into a fan of crystal veins across its back) | open-ended; send-off offered after 10 days | 28x20 | Art B, M3 |
 | Adult **Cobble** (uneven care; chunky, speckled, sleepy smile, **no moss in its design**) | open-ended; send-off offered after 10 days | 28x20 | Art B, M3 |

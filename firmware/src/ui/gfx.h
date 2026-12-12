@@ -15,6 +15,8 @@ void setColour(uint8_t index, uint8_t r, uint8_t g, uint8_t b);  // LUT animatio
 void blitStage(const art::Sprite& s, int lx, int ly, bool hflip = false);
 // Draw at screen coords with integer scale, clipped to the clip rect (default whole screen).
 void blit(const art::Sprite& s, int x, int y, int scale = 2, bool hflip = false);
+// Every opaque pixel in one colour (silhouettes, dream bubbles).
+void blitSolid(const art::Sprite& s, int x, int y, int scale, uint8_t colour);
 void setClip(int x, int y, int w, int h);
 void resetClip();
 void fillRect(int x, int y, int w, int h, uint8_t colour);      // screen pixels

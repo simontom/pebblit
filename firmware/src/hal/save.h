@@ -18,5 +18,8 @@ void erase();                         // new pet (keeps `corrupt`)
 size_t encode(const pet::PetState& st, uint8_t* buf, size_t cap);
 bool decode(const uint8_t* buf, size_t len, pet::PetState& out);
 uint32_t lastSeq();
+// `past`: one line per Send-off (name, form, days), newest last, at most ~10 lines
+void appendPast(const char* line);
+size_t readPast(char* out, size_t cap);
 
 }  // namespace save

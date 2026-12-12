@@ -37,7 +37,7 @@ constexpr int PET_LX = 20, PET_LY = 16;  // 40x26 canvas, bottom at logical row 
 
 // ---------------------------------------------------------------- state
 pet::Pet* P = nullptr;
-enum class Scene : uint8_t { Hatch, Name, ClockSet, Home, Carousel, Pantry, Brush, Status, Settings, Leaves, WakeAsk };
+enum class Scene : uint8_t { Hatch, Name, ClockSet, Home, Carousel, Pantry, Brush, Status, Settings, Leaves, WakeAsk, SendOff };
 Scene scene = Scene::Home;
 bool screenOn = true;
 uint32_t lastInputMs = 0, frame = 0, nextFrameMs = 0;
@@ -45,13 +45,15 @@ bool dirty = false, urgentSave = false;
 uint32_t dirtySinceMs = 0, lastSaveMs = 0;
 
 // reaction animation on Home
-enum class Anim : uint8_t { None, Eat, Snack, Happy, Refuse, Brush, Revive, Wake };
+enum class Anim : uint8_t { None, Eat, Snack, Happy, Refuse, Brush, Revive, Wake, Evolve, Farewell };
 Anim anim = Anim::None;
 int animFrame = 0;
 uint32_t peekUntilMs = 0;
 bool nuzzling = false;
 uint32_t nextBlinkMs = 2000, blinkUntilMs = 0;
 uint32_t toastUntilMs = 0;
+uint32_t greetStartMs = 0, greetEndMs = 0, lastCheckInMs = 0;
+bool sendOffAsked = false;
 char toast[28] = "";
 
 // scene-local state
@@ -90,6 +92,9 @@ int localMinutes(uint32_t epoch) {
   int64_t l = int64_t(epoch) + P->s.settings.tzOffsetSec;
   return int(((l % 86400) + 86400) % 86400) / 60;
 }
+
+void greet(uint32_t now);
+void finishSendOff(uint32_t now);
 
 // ---------------------------------------------------------------- input (gesture layer)
 pet::InputGestures gestures;  // tested in test/test_gestures
@@ -160,6 +165,22 @@ Mood currentMood() {
 void animateSeam(uint32_t now, uint16_t brightOverride = 0) {
   Mood m = currentMood();
   uint32_t k;
+  uint32_t nowMs = millis();
+  if (nowMs >= greetStartMs && nowMs < greetEndMs) {  // the glow motif plays on the seam
+    static const Mood kMotifColour[4] = {{255, 184, 92, 0}, {150, 222, 255, 0}, {255, 140, 132, 0}, {204, 164, 255, 0}};
+    uint32_t t = nowMs - greetStartMs;
+    for (int i = 0; i < 5; ++i) {
+      auto st = P->motif(i);
+      uint32_t d = st.len * 100u;
+      if (t < d) {
+        m = kMotifColour[st.colour];
+        k = t < d - 60 ? 1000 : 300;  // a short dip between steps
+        gfx::setColour(C_SEAM, m.r * k / 1000, m.g * k / 1000, m.b * k / 1000);
+        return;
+      }
+      t -= d;
+    }
+  }
   if (brightOverride) {
     k = brightOverride;
   } else if (m.periodMs == 0) {
@@ -240,6 +261,15 @@ void drawToast(uint32_t now) {
 }
 
 // ---------------------------------------------------------------- the pet on stage
+const art::FormFrames& form() {
+  switch (P->s.stage) {
+    case Stage::Child: return art::kForms[1];
+    case Stage::Brightstone: return art::kForms[2];
+    case Stage::Cobble: return art::kForms[3];
+    default: return art::kForms[0];
+  }
+}
+
 const art::Sprite& idleFrame(uint32_t now, bool& puff) {
   puff = (now % 3200) >= 1600;
   if (now >= nextBlinkMs) {
@@ -247,8 +277,8 @@ const art::Sprite& idleFrame(uint32_t now, bool& puff) {
     nextBlinkMs = now + 2500 + esp_random() % 4000;
   }
   bool blink = now < blinkUntilMs;
-  return puff ? (blink ? art::pebbling_puff_blink : art::pebbling_puff)
-              : (blink ? art::pebbling_rest_blink : art::pebbling_rest);
+  return puff ? (blink ? *form().puff_blink : *form().puff)
+              : (blink ? *form().rest_blink : *form().rest);
 }
 
 void drawBurrs() {
@@ -277,41 +307,47 @@ void drawStage(uint32_t now) {
   bool puff = false;
 
   if (s.dormant) {
-    body = &art::pebbling_sleep;
+    body = form().sleep;
     dy = ((now / 1000) % 2) ? 0 : 1;  // tiny breathing bob
   } else if (s.sleep != Sleep::Awake) {
-    body = &art::pebbling_sleep;
+    body = form().sleep;
     dy = ((now / 1600) % 2);
   } else if (anim != Anim::None) {
     int f = animFrame;
     switch (anim) {
       case Anim::Eat:
-      case Anim::Snack: body = (f / 2) % 2 ? &art::pebbling_eat1 : &art::pebbling_eat0; break;
+      case Anim::Snack: body = (f / 2) % 2 ? form().eat1 : form().eat0; break;
       case Anim::Happy:
       case Anim::Revive:
       case Anim::Wake: {
         static const int8_t kY[] = {0, -2, -4, -4, -2, 0, -2, -3, -2, 0};
-        body = f % 2 ? &art::pebbling_happy1 : &art::pebbling_happy0;
+        body = f % 2 ? form().happy1 : form().happy0;
         dy = kY[f % 10];
         break;
       }
       case Anim::Refuse:
-        body = &art::pebbling_refuse;
+        body = form().refuse;
         dx = (f % 2) ? 1 : -1;
         break;
-      case Anim::Brush: body = &art::pebbling_happy0; break;
+      case Anim::Brush: body = form().happy0; break;
+      case Anim::Evolve: body = form().happy0; dy = (f / 2) % 2 ? -1 : 0; break;
+      case Anim::Farewell:
+        body = form().rest;
+        dx = f * 3;  // rolls off the stage edge into the water
+        flip = true;
+        break;
       default: break;
     }
   } else if (nuzzling) {
-    body = &art::pebbling_happy0;
+    body = form().happy0;
     dy = 2;  // presses toward the glass
   } else {
     Need n = P->topNeed();
     if (n == Need::Hungry || n == Need::Tired) {
-      body = n == Need::Tired ? &art::pebbling_tired : &art::pebbling_sad;
+      body = n == Need::Tired ? form().tired : form().sad;
       dy = 2;  // sunk low into the water
     } else if (n == Need::Bored) {
-      body = &art::pebbling_sad;
+      body = form().sad;
       dx = ((now / 600) % 4 == 1) ? 1 : ((now / 600) % 4 == 3) ? -1 : 0;  // slow rocking
     } else if (s.sick) {
       body = &idleFrame(now, puff);
@@ -320,7 +356,7 @@ void drawStage(uint32_t now) {
       body = &idleFrame(now, puff);
       dy = -1;  // perched high: content
     }
-    if (s.groggy && (now / 4000) % 2 == 0) body = &art::pebbling_tired;
+    if (s.groggy && (now / 4000) % 2 == 0) body = form().tired;
   }
 
   gfx::blitStage(*body, PET_LX + dx, PET_LY + dy, flip);
@@ -343,7 +379,14 @@ void drawStage(uint32_t now) {
     for (int i = 0; i < 3 && animFrame >= 2; ++i)
       gfx::blitStage(art::crumb, PET_LX + 14 + i * 5, PET_LY + 18 + (animFrame + i) % 5);
   }
-  if (anim == Anim::Brush || anim == Anim::Happy || anim == Anim::Revive) {
+  if (anim == Anim::Evolve && animFrame < 16 && animFrame % 2 == 0)  // shrink-and-grow flash
+    gfx::blitStage(art::evolve_flash, PET_LX, PET_LY);
+  if (s.stage == Stage::Child && s.sleep != Sleep::Awake && !s.dormant) {  // dreams of its leaning form
+    gfx::fillEllipse(134, 30, 22, 14, C_STRIP);
+    gfx::fillEllipse(112, 46, 3, 3, C_STRIP);
+    gfx::blitSolid(*art::kForms[P->attentive() ? 2 : 3].rest, 114, 18, 1, C_DIM);
+  }
+  if (anim == Anim::Brush || anim == Anim::Happy || anim == Anim::Revive || anim == Anim::Evolve) {
     for (int i = 0; i < 3; ++i) {
       int x = PET_LX + 4 + int((animFrame * 7 + i * 13) % 32);
       int y = PET_LY + int((animFrame * 3 + i * 5) % 12);
@@ -394,6 +437,10 @@ const char* bubbleAction() {
 
 // ---------------------------------------------------------------- scenes: draw
 void drawHome(uint32_t now) {
+  if (!sendOffAsked && anim == Anim::None && P->sendOffOffered() && !P->asleep()) {
+    sendOffAsked = true;
+    scene = Scene::SendOff;
+  }
   drawStage(now);
   drawBubble(now);
   statusStrip(now);
@@ -801,6 +848,18 @@ void handle(const Ev& e, uint32_t now) {
         else scene = Scene::Carousel;
       }
       break;
+    case Scene::SendOff:
+      if (e.k != Kind::Short) break;
+      if (e.b == Btn::M) {
+        scene = Scene::Home;
+        startAnim(Anim::Farewell);
+      } else {
+        P->sendOffLater();
+        markDirty(true);
+        scene = Scene::Home;
+        showToast("not yet - stay a while", now);
+      }
+      break;
     case Scene::WakeAsk:
       if (e.k != Kind::Short) break;
       if (e.b == Btn::M) {
@@ -940,6 +999,42 @@ void handle(const Ev& e, uint32_t now) {
   }
 }
 
+void greet(uint32_t now) {
+  if (P->s.stage == Stage::Dewstone || P->s.dormant) return;
+  greetStartMs = now + 300;
+  greetEndMs = greetStartMs;
+  for (int i = 0; i < 5; ++i) greetEndMs += P->motif(i).len * 100u;
+  if (!P->asleep()) {
+    if (P->s.bond >= 60) startAnim(Anim::Happy);          // happy hop
+    if (P->s.bond > 150) greetEndMs += 600;                // seam flares a little longer
+  }
+  if (now - lastCheckInMs > 3600000ul || !lastCheckInMs) {
+    P->noteCheckIn(nowEpoch());
+    lastCheckInMs = now;
+    markDirty();
+  }
+}
+
+void finishSendOff(uint32_t now) {
+  char line[48];
+  snprintf(line, sizeof(line), "%s %s %lud", P->s.name[0] ? P->s.name : "?", pet::stageName(P->s.stage),
+           (unsigned long)(P->s.totalLivedMin / 1440));
+  save::appendPast(line);
+  pet::Settings keep = P->s.settings;
+  uint16_t head = P->packMotifHead();
+  uint32_t e = nowEpoch();
+  P->s = pet::PetState();
+  P->s.settings = keep;
+  P->seed((uint64_t(esp_random()) << 32) | esp_random(), (uint64_t(esp_random()) << 32) | esp_random());
+  P->s.inheritedMotif = head;
+  P->s.lastSimEpoch = e;
+  hatchPhase = 0;
+  sendOffAsked = false;
+  scene = Scene::Hatch;
+  showToast("a new Dewstone...", now, 3000);
+  markDirty(true);
+}
+
 void hatchStep(uint32_t now) {
   if (hatchPhase == 1 && now - hatchStartMs >= pet::rules::kDewstoneMin * 60000ull) {
     hatchPhase = 2;
@@ -1036,7 +1131,8 @@ void consoleLine(const char* line) {
     else if (!strcmp(arg, "bond")) s.bond = val;
     else if (!strcmp(arg, "sick")) s.sick = val;
     else if (!strcmp(arg, "dormant")) { s.health = 0; P->tick(); }
-    else if (!strcmp(arg, "stage")) s.stage = Stage(val % 5);
+    else if (!strcmp(arg, "stage")) { s.stage = Stage(val % 5); startAnim(Anim::Evolve); }
+    else if (!strcmp(arg, "adultdays")) { s.stageLivedMin = uint32_t(val) * 1440; sendOffAsked = false; }
     else { Serial.println("set full|joy|clean|energy|health|bond|sick|dormant|stage <v>"); return; }
     markDirty(true);
     printStat();
@@ -1098,6 +1194,7 @@ void update(uint32_t now) {
       screenOn = true;
       display::sleep(false);
       P->setScreenOn(true);
+      greet(now);
       continue;
     }
     handle(e, now);
@@ -1109,6 +1206,17 @@ void update(uint32_t now) {
   if (P->advanceTo(nowEpoch())) {
     if (P->s.sick != wasSick || P->s.dormant != wasDormant || P->s.stage != wasStage) markDirty(true);
     else markDirty();
+  }
+  if (P->s.stage != wasStage && wasStage != Stage::Dewstone) {  // grew up
+    char t[28];
+    snprintf(t, sizeof(t), "grew into %s!", pet::stageName(P->s.stage));
+    startAnim(Anim::Evolve);
+    showToast(t, now, 4000);
+    if (!screenOn) {  // a big moment: wake the screen for it
+      screenOn = true;
+      display::sleep(false);
+      lastInputMs = now;
+    }
   }
 
   // screen power: off after 30 s without input (never during the hatch or a game)
@@ -1132,7 +1240,13 @@ void update(uint32_t now) {
   ++frame;
   if (!screenOn) return;
 
-  if (anim != Anim::None && frame % 2 == 0 && ++animFrame >= 10) anim = Anim::None;
+  if (anim != Anim::None && frame % 2 == 0) {
+    int len = anim == Anim::Evolve ? 24 : anim == Anim::Farewell ? 28 : 10;
+    if (++animFrame >= len) {
+      if (anim == Anim::Farewell) finishSendOff(now);
+      anim = Anim::None;
+    }
+  }
   if (P->s.groggy && anim == Anim::None && (frame % 64) == 0) P->s.groggy = false;
   if (scene == Scene::Hatch) hatchStep(now);
   if (scene == Scene::Leaves) leavesStep(now);
@@ -1145,6 +1259,15 @@ void update(uint32_t now) {
       gfx::frameRect(30, 40, 100, 30, C_BORDER);
       display::text(80, 50, "Wake it up?", C_TEXT, 1);
       softKeys("no", "yes", "no");
+      break;
+    case Scene::SendOff:
+      drawHome(now);
+      gfx::fillRect(14, 30, 132, 50, C_STRIP);
+      gfx::frameRect(14, 30, 132, 50, C_BORDER);
+      display::text(80, 38, "the river is calling...", C_TEXT, 1);
+      display::text(80, 52, "head downriver?", C_DIM, 1);
+      display::text(80, 66, "(leaves a new Dewstone)", C_DIM, 1);
+      softKeys("not yet", "farewell", "not yet");
       break;
     case Scene::Carousel: drawCarousel(now); break;
     case Scene::Pantry: drawPantry(now); break;

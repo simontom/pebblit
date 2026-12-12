@@ -50,6 +50,20 @@ void blit(const art::Sprite& s, int x0, int y0, int scale, bool hflip) {
   }
 }
 
+void blitSolid(const art::Sprite& s, int x0, int y0, int scale, uint8_t colour) {
+  const int stride = (s.w + 1) / 2;
+  for (int y = 0; y < s.h; ++y)
+    for (int x = 0; x < s.w; ++x) {
+      uint8_t b = s.px[y * stride + (x >> 1)];
+      if (!((x & 1) ? (b & 0x0F) : (b >> 4))) continue;
+      for (int dy = 0; dy < scale; ++dy)
+        for (int dx = 0; dx < scale; ++dx) {
+          int sx = x0 + x * scale + dx, sy = y0 + y * scale + dy;
+          if (sx >= cx0 && sx < cx1 && sy >= cy0 && sy < cy1) fb[sy * W + sx] = colour;
+        }
+    }
+}
+
 void blitStage(const art::Sprite& s, int lx, int ly, bool hflip) {
   setClip(0, STAGE_Y, W, STAGE_LH * 2);
   blit(s, lx * 2, STAGE_Y + ly * 2, 2, hflip);

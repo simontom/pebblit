@@ -20,6 +20,8 @@ extern const uint8_t kNightEnv[16][3];
 //   dewstone_*  32x20, bottom row y=18; draw at (24,22) to sit in the same water.
 //   waterline*  48x4 at (16,38) over the base; moss_bed 46x10 at (17,33) over the base;
 //   leaf_blanket 42x9 at (19,37), drawn after the waterline: tucked up to the chin (Dormant).
+//   child_* / brightstone_* / cobble_*  40x26, same canvas and bottom row as pebbling_* (swap in place).
+//   evolve_flash 40x26 bank 0: white silhouette glow covering every form, same anchor.
 
 extern const Sprite pebbling_rest;  // 40x26 bank 2
 extern const Sprite pebbling_puff;  // 40x26 bank 2
@@ -61,5 +63,50 @@ extern const Sprite glyph_warmth;  // 6x6 bank 0
 extern const Sprite riverbank;  // 80x48 bank 1
 extern const Sprite waterline0;  // 48x4 bank 1
 extern const Sprite waterline1;  // 48x4 bank 1
+extern const Sprite child_rest;  // 40x26 bank 2
+extern const Sprite child_puff;  // 40x26 bank 2
+extern const Sprite child_rest_blink;  // 40x26 bank 2
+extern const Sprite child_puff_blink;  // 40x26 bank 2
+extern const Sprite child_eat0;  // 40x26 bank 2
+extern const Sprite child_eat1;  // 40x26 bank 2
+extern const Sprite child_happy0;  // 40x26 bank 2
+extern const Sprite child_happy1;  // 40x26 bank 2
+extern const Sprite child_sad;  // 40x26 bank 2
+extern const Sprite child_tired;  // 40x26 bank 2
+extern const Sprite child_sleep;  // 40x26 bank 2
+extern const Sprite child_refuse;  // 40x26 bank 2
+extern const Sprite brightstone_rest;  // 40x26 bank 2
+extern const Sprite brightstone_puff;  // 40x26 bank 2
+extern const Sprite brightstone_rest_blink;  // 40x26 bank 2
+extern const Sprite brightstone_puff_blink;  // 40x26 bank 2
+extern const Sprite brightstone_eat0;  // 40x26 bank 2
+extern const Sprite brightstone_eat1;  // 40x26 bank 2
+extern const Sprite brightstone_happy0;  // 40x26 bank 2
+extern const Sprite brightstone_happy1;  // 40x26 bank 2
+extern const Sprite brightstone_sad;  // 40x26 bank 2
+extern const Sprite brightstone_tired;  // 40x26 bank 2
+extern const Sprite brightstone_sleep;  // 40x26 bank 2
+extern const Sprite brightstone_refuse;  // 40x26 bank 2
+extern const Sprite cobble_rest;  // 40x26 bank 2
+extern const Sprite cobble_puff;  // 40x26 bank 2
+extern const Sprite cobble_rest_blink;  // 40x26 bank 2
+extern const Sprite cobble_puff_blink;  // 40x26 bank 2
+extern const Sprite cobble_eat0;  // 40x26 bank 2
+extern const Sprite cobble_eat1;  // 40x26 bank 2
+extern const Sprite cobble_happy0;  // 40x26 bank 2
+extern const Sprite cobble_happy1;  // 40x26 bank 2
+extern const Sprite cobble_sad;  // 40x26 bank 2
+extern const Sprite cobble_tired;  // 40x26 bank 2
+extern const Sprite cobble_sleep;  // 40x26 bank 2
+extern const Sprite cobble_refuse;  // 40x26 bank 2
+extern const Sprite evolve_flash;  // 40x26 bank 0
+
+// Every form's 12 frames, same 40x26 canvas and bottom anchor (swap in place at (20,16)).
+struct FormFrames {
+  const Sprite *rest, *puff, *rest_blink, *puff_blink, *eat0, *eat1, *happy0, *happy1, *sad, *tired,
+      *sleep, *refuse;
+};
+// 0 pebbling (baby), 1 child (Pebblit), 2 brightstone (adult), 3 cobble (adult).
+extern const FormFrames kForms[4];
 
 }  // namespace art

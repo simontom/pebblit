@@ -53,4 +53,5 @@ Pass rule: nobody names a specific character, no close match on the first 2 resu
 | Date | Check | Result |
 |---|---|---|
 | 2026-12-11 | Design revision 2 | Head sprout and dot-eyes removed after a critic flagged Chao/Pikmin likeness; replaced by crack-eyes and a glow-seam |
+| 2026-12-12 | Art B forms (written part) | Pebblit child, Brightstone, Cobble: one pebble species, no head features, no dot eyes. Watch: Brightstone's vein fan must stay 1 px surface lines (Roggenrola); happy faces are the generic kawaii crescent-and-smile. Friend test and reverse-image search pending, with the silhouette row in `firmware/art/preview.png` |
 | 2026-12-12 | Silhouette check 1 (written part) | No specific match; watch items: keep the seam thin (Roggenrola), keep the shape stone-like (Sumikko Gurashi). Friend test and reverse-image search pending |
