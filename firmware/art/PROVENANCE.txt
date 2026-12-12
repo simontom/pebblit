@@ -12,3 +12,7 @@ Art C               Claude (AI), 2026-12-12, drawn from scratch procedurally / h
                     warmth_puff, sweat_drop, crumb2, sparkle_big, zz_big, and the redesigned carousel icons (pantry jar,
                     leaf brush, kite, moon over cushion, teacup, open book, cog), plus the "Art C" and icon readability
                     sections of preview.png. No external assets.
+Elder (M8a)         Claude (AI), 2026-12-12, drawn from scratch procedurally by tools/gen_art.py (grown("elder"), form_frames(),
+                    chew_frame()): elder_rest/puff/rest_blink/puff_blink/eat0/eat1/happy0/happy1/sad/tired/sleep/refuse/chew
+                    (13, appended after Art C; kForms[5], index 4), plus the Elder row, the 5-form silhouette lineup and the
+                    elder day/happy/sleep scenes in preview.png. No existing pixels or palette entries changed. No external assets.

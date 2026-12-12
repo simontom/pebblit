@@ -104,7 +104,8 @@ Other projects in the repo: `board_test/` (hardware test sketch, Adafruit lib), 
 4. **Battery (M4/M7):** light/deep sleep and VBAT reading. Blocked by the always-on backlight
    (it drains the battery); needs a hardware mod (transistor on the backlight from GPIO27) or acceptance.
 5. **RGB mood LED** (planned SK6812 on GPIO26) via the `MoodLight` interface.
-6. Originality: the friend silhouette test + reverse image search (user task).
+6. Originality: the friend silhouette test + reverse image search (user task, now including the Elder).
+10. Elder art uses existing palette entries (no true silver); a palette tweak could make it shinier.
 7. Code health: `src/ui/app.cpp` is ~1800 lines; split scenes into files when it grows further.
 8. Save format: any new field → bump `kSchema` in `src/hal/save.cpp` and gate it like schemas 2-5.
 9. M6 leftovers: original 5x7 font (currently LovyanGFX Font0).

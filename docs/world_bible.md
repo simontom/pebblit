@@ -39,6 +39,14 @@ off-centre hump, freckled with a few darker mineral speckles and no moss. It wea
 sleepy contentment: half-lidded eyes (a heavy flat lid over a small curve) and a wide, easy closed
 smile. It is never a sad form; it is the comfortable, unbothered one. Same thin seam on the flank.
 
+**Elder** (the last stage, reached by both Brightstone and Cobble after 10 adult days) is a river stone
+polished by years of water: a little smaller, lower and rounder than the adults, almost no fuzz left,
+with a broad silvery sheen across its back. Its seam has faded: the mood light still shows in a few
+places, the rest has worn pale silver, with a couple of silvery-white streaks beside it. A few tiny
+mint lichen dots sit low on its left flank (never on top of its head). Its face is kind and calm:
+half-closed eyes, each a soft lid arch with a single glint showing beneath, and a small closed smile.
+No beard, no eyebrows, no head ornaments: it is still the same stone, just older and gentler.
+
 **Evolution** is a soft white silhouette flash (`evolve_flash`) with sparkles while the old form
 shrinks and the new one grows in its place. Nothing cracks, no cocoon.
 
