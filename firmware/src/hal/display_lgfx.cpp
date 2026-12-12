@@ -20,7 +20,7 @@ class Lgfx : public lgfx::LGFX_Device {
     auto b = bus.config();
     b.spi_host = SPI3_HOST;       // VSPI
     b.spi_mode = 0;
-    b.freq_write = 27000000;      // rounds to 80/3 = 26.67 MHz; 40 MHz is check 4
+    b.freq_write = 27000000;      // -> 80/3 = 26.67 MHz. 40 MHz glitches on this board (user, 2026-12-12)
     b.freq_read = 16000000;
     b.spi_3wire = false;
     b.use_lock = true;
@@ -118,6 +118,7 @@ void setRgbOrder(bool bgr) { g_bgr = bgr; applyConfig(); }
 void setInvert(bool invert) { g_inv = invert; applyConfig(); }
 bool rgbOrder() { return g_bgr; }
 bool inverted() { return g_inv; }
+uint32_t spiHz() { return lcd.bus.config().freq_write; }
 void setFlipped(bool flip) { g_flip = flip; applyConfig(); }
 bool flipped() { return g_flip; }
 

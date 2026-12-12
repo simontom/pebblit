@@ -18,6 +18,7 @@ void setRgbOrder(bool bgr);
 void setInvert(bool invert);
 bool rgbOrder();
 bool inverted();
+uint32_t spiHz();
 void setFlipped(bool flip);   // 180 degree turn (diagnostics)
 bool flipped();
 

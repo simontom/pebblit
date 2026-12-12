@@ -143,10 +143,8 @@ void paletteScreen() {
 
 uint32_t benchPush() {
   uint32_t a = display::push();
-  setCpuFrequencyMhz(240);
-  uint32_t b = display::push();
-  setCpuFrequencyMhz(80);
-  Serial.printf("full push: %lu us @80 MHz, %lu us @240 MHz (SPI 26.67 MHz)\n", (unsigned long)a, (unsigned long)b);
+  Serial.printf("full push: %lu us @%lu MHz CPU, SPI %lu Hz\n", (unsigned long)a,
+                (unsigned long)getCpuFrequencyMhz(), (unsigned long)display::spiHz());
   return a;
 }
 

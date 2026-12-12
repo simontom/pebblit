@@ -49,5 +49,14 @@ Facts verified on this exact board. Every pin-dependent decision goes through
 - Heap with the scene running: free 300,520 B, largest block 110,580 B, min ever 270,976 B; stable over time.
 - User: no flicker; all 48 palette swatches distinguishable; buttons light the right cells.
 
+## Display SPI clock (2026-12-12)
+- **40 MHz glitches** on this board (user saw visible corruption); 26.67 MHz (80/3) is clean. ESP32 SPI dividers are 80/n, so there is nothing in between. Push: 8.4 ms at 40 MHz (unusable), **12.5 ms at 26.67 MHz** with the CPU at 240 MHz.
+- CPU now 240 MHz by default (USB desk pet, user's choice).
+
+## Backlight - final (2026-12-12)
+- A minimal sketch that only blinks GPIO22 (no display init, no other pin touched) still has the backlight lit: it is powered by the board, not switched by any pin.
+- Probed both levels on 27, 4, 14, 21, 26, 32, 33 (MPU INT set to open-drain first for the HIGH probe): no effect.
+- Not probed on purpose: 0, 12 (boot straps), 2, 13, 15 (SD). Only fix: a transistor in the backlight path, driven from GPIO27.
+
 ## Still unknown
 MPU INT wiring (check 18), VBAT ADC pin (19), amp enable, LED polarity (9). Untested backlight candidates: 0, 2, 12, 13, 15 (boot/flash/SD pins; not probed on purpose).
