@@ -20,6 +20,9 @@ Anchors (logical px, the stage is 80x48, drawn 2x):
   child_* / brightstone_* / cobble_*: 40x26, same canvas and bottom row as Pebbling, stage (20, 16);
                    art::kForms[4] = {pebbling, child, brightstone, cobble} (12 frame pointers each).
   evolve_flash:    40x26 bank 0, union silhouette of all forms; same anchor.
+  Art C:           *_chew 40x26 per form (FormFrames::chew, appended after refuse); props teacup0/1,
+                   bristle0/1, splash0/1, warmth_puff, sweat_drop, crumb2, sparkle_big, zz_big; the 7 carousel
+                   icons redesigned (12x12 bank 0, 1 px outline added outside the fill by add_outline()).
 """
 import math
 import os
@@ -158,6 +161,11 @@ MOUTHS = {
     "small": [(0, 0, 15)],
     "none": [],
 }
+# Art C (chew): contented closed crescent eyes (no glint) and a small wavy closed mouth.
+EYES["content"] = ([(-2, 1), (-1, 0), (0, 0), (1, 0), (2, 1)], None)
+EYES["content_tall"] = ([(-2, 1), (-2, 0), (-1, -1), (0, -1), (1, -1), (2, 0), (2, 1)], None)
+EYES["content_long"] = ([(-3, 1), (-2, 0), (-1, -1), (0, -1), (1, -1), (2, 0), (3, 1)], None)
+MOUTHS["chew"] = [(-2, 1, 15), (-1, 0, 15), (0, 1, 15), (1, 0, 15), (2, 1, 15)]
 
 
 def pebbling(breath=0.0, eyes="happy", mouth="v", sx=1.0, sy=1.0, sink=0.0, face_dx=0, eye_gap=6, mouth_dy=0):
@@ -471,6 +479,17 @@ def form_frames(form):
         "refuse": g(breath=0.0, eyes="squeeze", mouth="flat", sx=0.97, sy=1.02, face_dx=-3,
                     eye_gap=max(5, FORM_CFG[form]["gap"] - 2)),
     }
+
+
+CHEW_EYES = {"pebbling": "content", "child": "content_tall", "brightstone": "content_long",
+             "cobble": "lidded_happy"}
+
+
+def chew_frame(form):
+    """Art C: chewing contentedly. Closed happy eyes, small wavy closed mouth, squashed a touch wider."""
+    if form == "pebbling":
+        return pebbling(1.0, CHEW_EYES[form], "chew", sx=1.03, sy=0.95)
+    return grown(form, breath=1.0, eyes=CHEW_EYES[form], mouth="chew", sx=1.03, sy=0.95)
 
 
 def evolve_flash(masks):
@@ -815,78 +834,6 @@ RAINDROP = ["..q..",
             "qbbsq",
             ".qqq."]
 
-ICON_PANTRY = ["............",
-               "...pppppp...",
-               "...pbbbbp...",
-               "...pppppp...",
-               "..g......g..",
-               ".g.tc..c..g.",
-               ".gt.cbc.cbg.",
-               ".gtcbcbcbcg.",
-               ".gtbcbcbcbg.",
-               ".g.cbcbcbcg.",
-               "..gggggggg..",
-               "............"]
-ICON_BRUSH = ["..........b.",
-              "........b.ef",
-              "......b.eeff",
-              ".....b.eeffe",
-              "....b.eefeee",
-              "...b.eefeee.",
-              "....eefeee..",
-              "...eefeee...",
-              "...efeee....",
-              "..efee......",
-              ".f..........",
-              "f..........."]
-ICON_BED = ["............",
-            "......yyy...",
-            ".....yy..c..",
-            ".....y......",
-            ".....yy.....",
-            "......yyy...",
-            "............",
-            "..f.f.f..f..",
-            ".fefefeffef.",
-            "eeeeeeeeeeee",
-            "eeceeeeeecee",
-            ".eeeeeeeeee."]
-ICON_MEND = ["........l...",
-             "..ee.....l..",
-             ".efee...l...",
-             "efetee...l..",
-             "eetfee...l..",
-             "eefetee.l...",
-             ".eetfee.....",
-             "..eeteebbbb.",
-             "...eee.ccccp",
-             "....e..cccbp",
-             ".......bccb.",
-             "........bb.."]
-ICON_PLAY = [".....r......",
-             "....rry.....",
-             "...rrryy....",
-             "..rrrryyy...",
-             ".rrrrryyyy..",
-             "..llllvvv...",
-             "...lllvv....",
-             "....llv.....",
-             ".....v......",
-             "......c.....",
-             ".....b.b....",
-             "......c....."]
-ICON_STATUS = ["............",
-               "............",
-               "...gtg......",
-               "..ggggv.....",
-               ".tvvvvvt.tt.",
-               "tgtttotggtt.",
-               "ttttttottttt",
-               "tggtttotgggt",
-               "ttttttottttt",
-               "vvvvvvovvvvv",
-               ".vvvvvvvvvv.",
-               "............"]
 GLYPH_CRACKER = [".pppp.",
                  "pcccbp",
                  "pcbccp",
@@ -919,27 +866,273 @@ GLYPH_WARMTH = ["...r..",
                 ".rrrr."]
 
 
-ICON_SETTINGS = ["............",
-                 ".....tt.....",
-                 "..tt.tg.gg..",
-                 "..tttggggg..",
-                 ".ttggggggvv.",
-                 "tttggkkggvvv",
-                 "ttgggkkggvvv",
-                 ".tggggggvvv.",
-                 "..gggggvvv..",
-                 "..gv.vv.vv..",
-                 ".....vv.....",
-                 "............"]
+def fix(rows, w):
+    return [r[:w].ljust(w, ".") for r in rows]
+
+
+# ---------------------------------------------------------------- Art C: props + icon redesign
+def add_outline(img, col, diag=False):
+    """Paint `col` on every transparent pixel next to the shape (a 1 px outline OUTSIDE the fill)."""
+    h, w = len(img), len(img[0])
+    nb = [(1, 0), (-1, 0), (0, 1), (0, -1)] + ([(1, 1), (-1, 1), (1, -1), (-1, -1)] if diag else [])
+    out = [r[:] for r in img]
+    for y in range(h):
+        for x in range(w):
+            if not img[y][x] and any(0 <= x + dx < w and 0 <= y + dy < h and img[y + dy][x + dx]
+                                     for dx, dy in nb):
+                out[y][x] = col
+    return out
+
+
+def overlay(img, rows, key):
+    """Draw hand-typed rows over img ('.' keeps what is there)."""
+    out = [r[:] for r in img]
+    for y, r in enumerate(rows):
+        for x, ch in enumerate(r):
+            if ch != ".":
+                out[y][x] = key[ch]
+    return out
+
+
+# Carousel icons (bank 0, 12x12). Fills are typed inside the 10x10 core; add_outline() then puts
+# the 1 px prop outline (UI 8, deep blue-violet) around them, so each icon has a clean dark edge in
+# the white thought bubble and a bright, solid silhouette on the dark carousel panel.
+ICON_PANTRY = ["............",
+               "..bbbbbbbb..",   # lid
+               "..pppppppp..",
+               "...llllll...",   # neck
+               ".llllllllll.",
+               ".lwlpppppll.",   # glass jar with a mineral cracker inside
+               ".lwlpcbcpll.",
+               ".lwlpbcbpll.",
+               ".lwlpcbcpll.",
+               ".lllpppppll.",
+               ".llllllllll.",
+               "............"]
+ICON_BRUSH = ["............",
+              "........bb..",   # handle
+              ".......bb...",
+              "......bb....",
+              ".....bb.....",
+              ".pppppppppp.",   # head
+              ".pbbbbbbbbp.",
+              ".efefefefef.",   # leaf-green bristles
+              ".efefefefef.",
+              ".efefefefef.",
+              ".e.f.e.f.e..",
+              "............"]
+ICON_BED = ["............",   # crescent moon drawn by icon_bed()
+            "............",
+            "............",
+            "............",
+            "............",
+            "............",
+            "............",
+            "............",
+            "..vvvvvvvv..",   # plump cushion
+            ".vllvvvvllv.",
+            ".vvvvvvvvvv.",
+            "............"]
+ICON_MEND = ["............",   # steam is added after the outline (soft, no outline)
+             "............",
+             "............",
+             "............",
+             "............",
+             ".rbbcbbbr...",   # warm tea in a round cup
+             ".rwrrrrrrrr.",
+             ".rwrrrrrr.r.",
+             "..rrrrrrrrr.",
+             "...rrrrrr...",
+             ".vvvvvvvvvv.",   # saucer
+             "............"]
+ICON_MEND_STEAM = ["....g..g....",
+                   "...g..g.....",
+                   "...g..g.....",
+                   "....g..g...."]
+ICON_PLAY = ["............",
+             "......yr....",   # kite
+             ".....yyrr...",
+             "....yyyrrr..",
+             "...yyyyrrrr.",
+             "....rrryyy..",
+             ".....rryy...",
+             "......ry....",
+             ".....l......",   # tail with little bows
+             "...vlv......",
+             "..l.........",
+             ".vlv........"]
+ICON_STATUS = ["............",
+               "............",
+               ".tt......tt.",   # open book
+               ".tttt..tttt.",
+               ".tggtvvtggt.",
+               ".ttttvvtttt.",
+               ".tgggvvgggt.",
+               ".ttttvvtttt.",
+               ".tttvvvvttt.",
+               ".vvvv..vvvv.",
+               "............",
+               "............"]
+
+
+def icon(rows):
+    return add_outline(from_strings(fix(rows, 12), K_UI), 8)
+
+
+def icon_bed():
+    """A fat crescent moon over a plump cushion. Bank 0, 12x12."""
+    img = from_strings(fix(ICON_BED, 12), K_UI)
+    for y in range(8):
+        for x in range(12):
+            px, py = x + 0.5, y + 0.5
+            if (px - 5.6) ** 2 + (py - 3.9) ** 2 <= 3.6 ** 2 and (px - 7.6) ** 2 + (py - 2.9) ** 2 > 3.0 ** 2:
+                img[y][x] = 9
+    return add_outline(img, 8)
+
+
+def icon_mend():
+    """A round cup of warm tea on a saucer, two soft steam wisps. Bank 0, 12x12."""
+    img = icon(ICON_MEND)
+    return overlay(img, ICON_MEND_STEAM, K_UI)
 
 
 def icon_settings():
-    """A pebble-shaped cog: a wide pebble with soft teeth and a small hole. Bank 0, 12x12."""
-    return from_strings(ICON_SETTINGS, K_UI)
+    """A cog: 8 square-ish teeth, lit top-left, a round hole. Bank 0, 12x12."""
+    img = blank(12, 12)
+    for y in range(12):
+        for x in range(12):
+            dx, dy = x + 0.5 - 6, y + 0.5 - 6
+            r = math.hypot(dx, dy)
+            th = math.atan2(dy, dx)
+            tooth = math.cos(8 * th + math.pi / 8 * 0) > 0.35
+            if r <= (5.0 if tooth else 3.55) and r > 1.6:
+                lit = (-dx - dy) / (r * 1.414 or 1)
+                img[y][x] = 15 if lit > 0.55 and r > 2.4 else (3 if lit < -0.45 else 6)
+    return add_outline(img, 8)
 
 
-def fix(rows, w):
-    return [r[:w].ljust(w, ".") for r in rows]
+TEACUP_BODY = ["............",
+               "............",
+               "............",
+               "............",
+               "............",
+               ".gbbcbbbg...",
+               ".lggggggvv..",
+               ".lggggggv.v.",
+               ".lggggggv.v.",
+               "..lgggggvv..",
+               "...ggggv...."]
+TEACUP_TAG = ["............",
+              "............",
+              "............",
+              "............",
+              "............",
+              "..o.........",
+              "..o.........",
+              ".fe.........",
+              ".ee.........",
+              "............",
+              "............"]
+TEACUP_STEAM = [["....t..t....", "...l..l.....", "...l..l....."],
+                ["...t..t.....", "....l..l....", "....l..l...."]]
+
+
+def teacup(frame):
+    """A small round stone cup of warm tea with a leaf tag; two steam-wisp frames. Bank 0, 12x11."""
+    img = add_outline(from_strings(TEACUP_BODY, K_UI), 8)
+    img = overlay(img, TEACUP_TAG, K_UI)
+    return overlay(img, TEACUP_STEAM[frame], K_UI)
+
+
+def bristle(angle_deg):
+    """A soft bristly leaf brush: a leaf blade with a tan bristle fringe and a short plum stem. Bank 0, 14x9."""
+    w, h = 14, 9
+    img = blank(w, h)
+    a = math.radians(angle_deg)
+    ca, sa = math.cos(a), math.sin(a)
+    cx, cy = 6.6, 4.4
+    for y in range(h):
+        for x in range(w):
+            px, py = x + 0.5 - cx, y + 0.5 - cy
+            u, v = px * ca + py * sa, -px * sa + py * ca
+            c = 0
+            if -5.2 <= u <= 4.6:
+                t = (u + 5.2) / 9.8                       # 0 at the pointed tip, 1 at the stem end
+                half = 1.7 * math.sin(math.pi * min(1.0, t * 0.62 + 0.3)) ** 0.7
+                if abs(v + 1.0) <= half:
+                    c = 14 if v + 1.0 < -0.35 else 13     # lit upper half, deeper lower half
+                    if abs(v + 1.0) < 0.3 and -3.8 < u < 3.6:
+                        c = 14                            # midrib
+                elif 0.55 < v <= 2.3 and -3.9 <= u <= 3.9 and int(math.floor(u + 10)) % 2 == 0:
+                    c = 12 if v > 1.6 else 11             # bristles, sandy tips
+            if 4.4 < u <= 6.6 and abs(v + 1.0) < 0.6:
+                c = 10                                    # stem
+            img[y][x] = c
+    return add_outline(img, 8)
+
+
+SPLASH = [["......xx......",   # 0: a crown of water jumps up
+           "...x..bb..x...",
+           "...b..bb..b...",
+           "..bb.bwwb.bb..",
+           ".bwbbbwwbbbwb.",
+           "..qqbbbbbbqq.."],
+          ["..x........x..",   # 1: droplets fly apart, the crown falls back
+           ".bw..x..x..wb.",
+           ".bb...xx...bb.",
+           "......bb......",
+           "....b.bb.b....",
+           "...qbbwwbbq..."]]
+WARMTH_PUFF = ["...r...",
+               "..ryr..",
+               ".ryyyr.",
+               "ryywyyr",
+               "rywwwyr",
+               ".ryyyr.",
+               "..rrr.."]
+SWEAT_DROP = [".q..",
+              ".bq.",
+              "qbbq",
+              "qwbq",
+              "qwbq",
+              ".qq."]
+CRUMB2 = ["ccb",
+          "cbp",
+          ".pp"]
+SPARKLE_BIG = ["....y....",
+               "....y....",
+               "....t....",
+               "...ttt...",
+               "yyttwttyy",
+               "...ttt...",
+               "....t....",
+               "....y....",
+               "....y...."]
+ZZ_BIG = [".........",
+          ".lllllll.",
+          ".....ll..",
+          "....ll...",
+          "...ll....",
+          "..ll.....",
+          ".ll......",
+          ".lllllll.",
+          "........."]
+
+
+def art_c_props():
+    return [
+        ("teacup0", teacup(0), 0),
+        ("teacup1", teacup(1), 0),
+        ("bristle0", bristle(-10), 0),
+        ("bristle1", bristle(12), 0),
+        ("splash0", from_strings(SPLASH[0], K_CR), 2),
+        ("splash1", from_strings(SPLASH[1], K_CR), 2),
+        ("warmth_puff", from_strings(WARMTH_PUFF, K_UI), 0),
+        ("sweat_drop", from_strings(SWEAT_DROP, K_CR), 2),
+        ("crumb2", from_strings(CRUMB2, K_UI), 0),
+        ("sparkle_big", from_strings(SPARKLE_BIG, K_UI), 0),
+        ("zz_big", add_outline(from_strings(ZZ_BIG, K_UI), 8), 0),
+    ]
 
 
 # ---------------------------------------------------------------- output
@@ -1031,12 +1224,12 @@ def build():
         ("cracker", from_strings(CRACKER, K_UI), 0),
         ("raindrop", from_strings(RAINDROP, K_CR), 2),
         ("moss_bed", moss_bed(), 1),
-        ("icon_pantry", from_strings(fix(ICON_PANTRY, 12), K_UI), 0),
-        ("icon_brush", from_strings(fix(ICON_BRUSH, 12), K_UI), 0),
-        ("icon_bed", from_strings(fix(ICON_BED, 12), K_UI), 0),
-        ("icon_mend", from_strings(fix(ICON_MEND, 12), K_UI), 0),
-        ("icon_play", from_strings(fix(ICON_PLAY, 12), K_UI), 0),
-        ("icon_status", from_strings(fix(ICON_STATUS, 12), K_UI), 0),
+        ("icon_pantry", icon(ICON_PANTRY), 0),
+        ("icon_brush", icon(ICON_BRUSH), 0),
+        ("icon_bed", icon_bed(), 0),
+        ("icon_mend", icon_mend(), 0),
+        ("icon_play", icon(ICON_PLAY), 0),
+        ("icon_status", icon(ICON_STATUS), 0),
         ("icon_settings", icon_settings(), 0),
         ("glyph_cracker", from_strings(GLYPH_CRACKER, K_UI), 0),
         ("glyph_spark", from_strings(GLYPH_SPARK, K_UI), 0),
@@ -1054,6 +1247,9 @@ def build():
     by = {n: img for n, img, _ in sprites}
     rest = [by["%s_rest" % f] for f in FORM_PREFIXES]
     sprites.append(("evolve_flash", evolve_flash([[[v != 0 for v in r] for r in im] for im in rest]), 0))
+    # Art C: a chew frame per form + new props (appended; nothing above changes)
+    sprites += [("%s_chew" % f, chew_frame(f), 2) for f in FORM_PREFIXES]
+    sprites += art_c_props()
     return sprites
 
 
@@ -1077,7 +1273,12 @@ def write_sources(sprites):
            "//   waterline*  48x4 at (16,38) over the base; moss_bed 46x10 at (17,33) over the base;",
            "//   leaf_blanket 42x9 at (19,37), drawn after the waterline: tucked up to the chin (Dormant).",
            "//   child_* / brightstone_* / cobble_*  40x26, same canvas and bottom row as pebbling_* (swap in place).",
-           "//   evolve_flash 40x26 bank 0: white silhouette glow covering every form, same anchor.", ""]
+           "//   evolve_flash 40x26 bank 0: white silhouette glow covering every form, same anchor.",
+           "// Art C props (bank 0 unless noted; draw at any stage position):",
+           "//   teacup0/1 12x11 (steam wisps alternate), bristle0/1 14x9 (two sweep angles),",
+           "//   splash0/1 14x6 bank 2 (droplets jump; put the bottom row on the waterline),",
+           "//   warmth_puff 7x7 (floats up during a nuzzle), sweat_drop 4x6 bank 2, crumb2 3x3,",
+           "//   sparkle_big 9x9, zz_big 9x9.", ""]
     src = ["// GENERATED by tools/gen_art.py - do not edit.", '#include "art.h"', "", "namespace art {", ""]
     src.append("const uint8_t kPalette[48][3] = {")
     for bi, bank in enumerate(BANKS):
@@ -1094,17 +1295,18 @@ def write_sources(sprites):
         src.append("const Sprite %s = {%d, %d, %d, k_%s_px};\n" % (name, len(img[0]), len(img), bank, name))
         hdr.append("extern const Sprite %s;  // %dx%d bank %d" % (name, len(img[0]), len(img), bank))
     hdr += ["",
-            "// Every form's 12 frames, same 40x26 canvas and bottom anchor (swap in place at (20,16)).",
+            "// Every form's 13 frames, same 40x26 canvas and bottom anchor (swap in place at (20,16)).",
+            "// chew (Art C): chewing contentedly after a meal; alternate with eat1 or rest.",
             "struct FormFrames {",
             "  const Sprite *rest, *puff, *rest_blink, *puff_blink, *eat0, *eat1, *happy0, *happy1, *sad, *tired,",
-            "      *sleep, *refuse;",
+            "      *sleep, *refuse, *chew;",
             "};",
             "// 0 pebbling (baby), 1 child (Pebblit), 2 brightstone (adult), 3 cobble (adult).",
             "extern const FormFrames kForms[4];",
             "", "}  // namespace art", ""]
     src.append("const FormFrames kForms[4] = {")
     for f in FORM_PREFIXES:
-        src.append("    {" + ", ".join("&%s_%s" % (f, sfx) for sfx in FRAME_SUFFIXES) + "},")
+        src.append("    {" + ", ".join("&%s_%s" % (f, sfx) for sfx in FRAME_SUFFIXES + ["chew"]) + "},")
     src.append("};\n")
     src += ["}  // namespace art", ""]
     with open(os.path.join(ROOT, "src", "gen", "art.h"), "w", newline="\n") as f:
@@ -1169,7 +1371,8 @@ def write_preview(sprites):
                     rows[oy + y][ox + x] = c[y // 2][x // 2]
 
     # sprite sheet: flow layout, each sprite at S on a light checker, label underneath
-    order = [n for n, _, _ in sprites if n != "riverbank" and not n.startswith(tuple(f + "_" for f in GROWN_FORMS))]
+    order = [n for n, _, _ in sprites if n != "riverbank" and not n.startswith(tuple(f + "_" for f in GROWN_FORMS))
+             and n not in ART_C_NAMES]
     cells = []
     for n in order:
         img, bank = spr[n]
@@ -1197,7 +1400,7 @@ def write_preview(sprites):
         line_h = max(line_h, ch)
         x += cw + 6
     sheet_rows = sheet_rows[:y + line_h + 8]
-    forms_rows = forms_section(spr, scene, W)
+    forms_rows = forms_section(spr, scene, W) + art_c_section(spr, scene, W)
     # palette strip (day banks + night env)
     pal_rows = []
     for bank in (UI, ENV, CREATURE, NIGHT_ENV):
@@ -1276,6 +1479,118 @@ def forms_section(spr, scene, W):
         for y in range(BG_H * 2):
             for x in range(BG_W * 2):
                 cv[oy2 + y][ox2 + x] = c[y // 2][x // 2]
+    out += cv
+    return out
+
+
+ART_C_PROPS = ["teacup0", "teacup1", "bristle0", "bristle1", "splash0", "splash1", "warmth_puff", "sweat_drop",
+               "crumb2", "sparkle_big", "zz_big"]
+ART_C_NAMES = set(ART_C_PROPS) | {"%s_chew" % f for f in FORM_PREFIXES}
+ICONS = ["icon_pantry", "icon_brush", "icon_play", "icon_bed", "icon_mend", "icon_status", "icon_settings"]
+
+
+def art_c_section(spr, scene, W):
+    """Art C part of the preview: chew frames per form, the new props (on a checker and in scenes),
+    and an icon readability check: 3x on the dark carousel panel and 2x in the white thought bubble,
+    both at true device pixels (shown 2x here) and at 1:1."""
+    BGC, LBL = (48, 44, 60), (230, 230, 240)
+    out = []
+
+    def canvas(hgt, col=BGC):
+        return [[col] * W for _ in range(hgt)]
+
+    def put(cv, img, pal, ox, oy, s):
+        for yy, row in enumerate(img):
+            for xx, v in enumerate(row):
+                if v:
+                    for a in range(s):
+                        for b in range(s):
+                            py, px = oy + yy * s + a, ox + xx * s + b
+                            if 0 <= py < len(cv) and 0 <= px < W:
+                                cv[py][px] = pal[v]
+
+    def checker(cv, ox, oy, w, h):
+        for yy in range(h):
+            for xx in range(w):
+                cv[oy + yy][ox + xx] = (222, 222, 228) if ((xx // 6) + (yy // 6)) % 2 else (208, 208, 214)
+
+    S = 3
+    cv = canvas(20 + 2 * (SPR_H * S + 22) + 100)
+    draw_text(cv, 8, 4, "art c  chew frames  top rest  bottom chew", LBL, 2)
+    for i, f in enumerate(FORM_PREFIXES):
+        for j, sfx in enumerate(("rest", "chew")):
+            ox = 8 + i * (SPR_W * S + 40)
+            oy = 20 + j * (SPR_H * S + 22)
+            checker(cv, ox, oy, SPR_W * S, SPR_H * S)
+            put(cv, spr["%s_%s" % (f, sfx)][0], CREATURE, ox, oy, S)
+            draw_text(cv, ox, oy + SPR_H * S + 4, "%s_%s" % (f, sfx), LBL, 2)
+    # props at 4x on a checker
+    S4 = 6
+    x, y0 = 8, 20 + 2 * (SPR_H * S + 22) + 4
+    for n in ART_C_PROPS:
+        img, bank = spr[n]
+        w, h = len(img[0]) * S4, len(img) * S4
+        cw = max(w, len(n) * 8)
+        checker(cv, x, y0, w, h)
+        put(cv, img, BANKS[bank], x, y0, S4)
+        draw_text(cv, x, y0 + 72, n, LBL, 2)
+        x += cw + 8
+    out += cv
+    # scenes using the new art (4x)
+    scenes = [
+        ("chew", scene(False, [("pebbling_chew", 20, 16), ("waterline0", 16, 38), ("crumb2", 58, 32),
+                               ("crumb", 18, 30), ("crumb2", 62, 26), ("teacup0", 64, 34)])),
+        ("brush and splash", scene(False, [("child_happy0", 20, 16), ("waterline1", 16, 38), ("bristle0", 52, 14),
+                                           ("splash0", 8, 34), ("splash1", 58, 34), ("sparkle_big", 10, 12)])),
+        ("nuzzle and refuse", scene(False, [("brightstone_refuse", 20, 16), ("waterline0", 16, 38),
+                                            ("sweat_drop", 54, 16), ("warmth_puff", 62, 8), ("warmth_puff", 12, 14)])),
+        ("night zz", scene(True, [("cobble_sleep", 20, 16), ("moss_bed", 17, 33), ("zz_big", 58, 6),
+                                  ("zz", 52, 14)])),
+    ]
+    SS = 4
+    cv = canvas(2 * (BG_H * SS + 30))
+    for i, (label, c) in enumerate(scenes):
+        ox = 8 + (i % 2) * (BG_W * SS + 12)
+        oy = (i // 2) * (BG_H * SS + 30)
+        for yy in range(BG_H * SS):
+            for xx in range(BG_W * SS):
+                cv[oy + yy][ox + xx] = c[yy // SS][xx // SS]
+        draw_text(cv, ox, oy + BG_H * SS + 6, label, LBL, 3)
+        ox2, oy2 = 8 + 2 * (BG_W * SS + 12), 8 + i * (BG_H * 2 + 8)
+        if oy2 + BG_H * 2 <= len(cv):
+            for yy in range(BG_H * 2):
+                for xx in range(BG_W * 2):
+                    if ox2 + xx < W:
+                        cv[oy2 + yy][ox2 + xx] = c[yy // 2][xx // 2]
+    out += cv
+    # icon readability: device pixels (fb), shown at Z = 2 and Z = 1
+    strip, border, white = UI[7], UI[8], UI[5]
+    pw = 44                      # panel cell, device px; icon drawn at 3x inside
+    cell = pw + 4 + 34 + 8       # panel + bubble + gap, device px
+
+    def icon_pair(cv, n, ox, oy, Z):
+        img = spr[n][0]
+        for yy in range(pw * Z):
+            for xx in range(pw * Z):
+                edge = yy < Z or xx < Z or yy >= (pw - 1) * Z or xx >= (pw - 1) * Z
+                cv[oy + yy][ox + xx] = border if edge else strip
+        put(cv, img, UI, ox + 4 * Z, oy + 4 * Z, 3 * Z)
+        bx, by = ox + (pw + 4) * Z, oy + 8 * Z          # white bubble 34x28, icon at 2x
+        for yy in range(28 * Z):
+            for xx in range(34 * Z):
+                u, v = (xx / Z + 0.5 - 17) / 17, (yy / Z + 0.5 - 14) / 14
+                cv[by + yy][bx + xx] = white if u * u + v * v <= 1 else strip
+        put(cv, img, UI, bx + 5 * Z, by + 2 * Z, 2 * Z)
+
+    row_h = pw * 2 + 24
+    cv = canvas(20 + 2 * row_h + pw + 12)
+    draw_text(cv, 8, 4, "icons  3x on the carousel panel  2x in the thought bubble  device px x2  then x1", LBL, 2)
+    for k, n in enumerate(ICONS):
+        ox, oy = 8 + (k % 4) * (cell * 2 + 12), 20 + (k // 4) * row_h
+        icon_pair(cv, n, ox, oy, 2)
+        draw_text(cv, ox, oy + pw * 2 + 4, n[5:], LBL, 2)
+    for k, n in enumerate(ICONS):
+        icon_pair(cv, n, 8 + k * (cell + 4), 20 + 2 * row_h, 1)
     out += cv
     return out
 

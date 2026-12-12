@@ -15,6 +15,7 @@
 #include "hal/imu.h"
 #include "motion.h"
 #include "hal/led.h"
+#include "hal/net.h"
 #include "hal/save.h"
 #include "ui/gfx.h"
 
@@ -39,7 +40,7 @@ constexpr int PET_LX = 20, PET_LY = 16;  // 40x26 canvas, bottom at logical row 
 
 // ---------------------------------------------------------------- state
 pet::Pet* P = nullptr;
-enum class Scene : uint8_t { Hatch, Name, ClockSet, Home, Carousel, Pantry, Brush, Status, Settings, Leaves, WakeAsk, SendOff, MotionSetup, PlayPick, Echo };
+enum class Scene : uint8_t { Hatch, Name, ClockSet, Home, Carousel, Pantry, Brush, Status, Settings, Leaves, WakeAsk, SendOff, MotionSetup, PlayPick, Echo, WifiSetup };
 Scene scene = Scene::Home;
 bool screenOn = true;
 uint32_t lastInputMs = 0, frame = 0, nextFrameMs = 0;
@@ -47,7 +48,24 @@ bool dirty = false, urgentSave = false;
 uint32_t dirtySinceMs = 0, lastSaveMs = 0;
 
 // reaction animation on Home
-enum class Anim : uint8_t { None, Eat, Snack, Happy, Refuse, Brush, Revive, Wake, Evolve, Farewell, Dizzy };
+enum class Anim : uint8_t { None, Eat, Snack, Happy, Refuse, Brush, Revive, Wake, Evolve, Farewell, Dizzy, Tea, Tuck, Hi };
+
+// Length of each reaction in render frames (125 ms each).
+int animLen(Anim a) {
+  switch (a) {
+    case Anim::Eat: return 28;
+    case Anim::Snack: return 22;
+    case Anim::Brush: return 8;
+    case Anim::Revive: return 20;
+    case Anim::Wake: return 16;
+    case Anim::Evolve: return 48;
+    case Anim::Farewell: return 56;
+    case Anim::Dizzy: return 28;
+    case Anim::Tea: return 30;
+    case Anim::Tuck: return 20;
+    default: return 14;
+  }
+}
 Anim anim = Anim::None;
 int animFrame = 0;
 uint32_t peekUntilMs = 0;
@@ -116,6 +134,7 @@ int localMinutes(uint32_t epoch) {
 }
 
 void greet(uint32_t now);
+void netStep(uint32_t now);
 void motionStep(uint32_t now);
 void drawMotionSetup(uint32_t now);
 void finishSendOff(uint32_t now);
@@ -335,35 +354,63 @@ void drawStage(uint32_t now) {
   const art::Sprite* body = nullptr;
   bool puff = false;
 
-  if (s.dormant) {
+  static const int8_t kHop[] = {0, -2, -4, -5, -4, -2, 0, 1, 0, -2, -3, -2, 0, 0};
+  const int f = animFrame;
+  if (anim == Anim::Tuck) {  // yawn, sink, settle into the moss bed
+    body = f < 6 ? form().eat0 : f < 12 ? form().tired : form().sleep;
+    dy = f < 6 ? -1 : f < 12 ? 1 : 1;
+  } else if (s.dormant) {
     body = form().sleep;
     dy = ((now / 1000) % 2) ? 0 : 1;  // tiny breathing bob
   } else if (s.sleep != Sleep::Awake) {
     body = form().sleep;
     dy = ((now / 1600) % 2);
   } else if (anim != Anim::None) {
-    int f = animFrame;
     switch (anim) {
       case Anim::Eat:
-      case Anim::Snack: body = (f / 2) % 2 ? form().eat1 : form().eat0; break;
-      case Anim::Happy:
-      case Anim::Revive:
-      case Anim::Wake: {
-        static const int8_t kY[] = {0, -2, -4, -4, -2, 0, -2, -3, -2, 0};
-        body = f % 2 ? form().happy1 : form().happy0;
-        dy = kY[f % 10];
+        if (f < 6) { body = form().eat0; dy = -1; }                         // mouth open, leaning in
+        else if (f == 6) { body = form().chew; }                           // chomp!
+        else if (f < 20) { body = (f / 2) % 2 ? form().chew : form().eat1; dy = (f % 4 < 2) ? 0 : 1; }
+        else { body = f % 2 ? form().happy1 : form().happy0; dy = kHop[(f - 20) % 14]; }
         break;
-      }
+      case Anim::Snack:
+        if (f < 6) { body = form().eat0; dy = -2; }                         // looking up, mouth open
+        else if (f < 10) { body = f % 2 ? form().happy1 : form().happy0; dy = f % 2 ? -1 : 1; }
+        else if (f < 16) { body = (f / 2) % 2 ? form().chew : form().eat1; }
+        else { body = form().happy0; dy = kHop[(f - 16) % 14]; }
+        break;
+      case Anim::Happy:
+      case Anim::Hi:
+        body = f % 2 ? form().happy1 : form().happy0;
+        dy = kHop[f % 14];
+        break;
+      case Anim::Revive:
+        if (f < 6) body = form().tired;
+        else { body = f % 2 ? form().happy1 : form().happy0; dy = kHop[(f - 6) % 14]; }
+        break;
+      case Anim::Wake:
+        if (f < 6) { body = form().tired; dy = 1; }
+        else if (f < 9) { body = form().eat0; dy = -1; }                    // a big yawn
+        else { body = f % 2 ? form().happy1 : form().happy0; dy = kHop[(f - 9) % 14]; }
+        break;
       case Anim::Refuse:
         body = form().refuse;
-        dx = (f % 2) ? 1 : -1;
+        dx = f < 8 ? ((f % 2) ? 1 : -1) : 0;
         break;
-      case Anim::Brush: body = form().happy0; break;
+      case Anim::Brush:
+        body = form().happy0;
+        dx = (f % 2) ? 1 : -1;  // a ticklish giggle
+        break;
+      case Anim::Tea:
+        if (f < 5) body = form().happy0;
+        else if (f < 18) { body = (f / 3) % 2 ? form().chew : form().eat0; dy = 0; }  // sip, sip
+        else { body = form().happy0; dy = kHop[(f - 18) % 14] / 2; }
+        break;
       case Anim::Evolve: body = form().happy0; dy = (f / 2) % 2 ? -1 : 0; break;
       case Anim::Dizzy: body = form().refuse; dx = (f % 4 < 2) ? 1 : -1; break;
       case Anim::Farewell:
         body = form().rest;
-        dx = f * 3;  // rolls off the stage edge into the water
+        dx = f * 2;  // rolls off the stage edge into the water
         flip = true;
         break;
       default: break;
@@ -409,20 +456,62 @@ void drawStage(uint32_t now) {
     }
   }
   // reaction overlays
-  if (anim == Anim::Eat || anim == Anim::Snack) {
-    if (animFrame < 3)
-      gfx::blitStage(anim == Anim::Eat ? art::cracker : art::raindrop, PET_LX + 17, PET_LY + 16 - animFrame);
-    for (int i = 0; i < 3 && animFrame >= 2; ++i)
-      gfx::blitStage(art::crumb, PET_LX + 14 + i * 5, PET_LY + 18 + (animFrame + i) % 5);
+  const int mx = PET_LX + 17 + rollX, my = PET_LY + 15;  // the mouth
+  if (anim == Anim::Eat) {
+    if (f < 6) {  // the cracker arcs in from the right
+      int x = mx + 26 - f * 26 / 5, y = my - 12 + f * 12 / 5 - f * (5 - f) / 2;
+      gfx::blitStage(art::cracker, x, y);
+    } else if (f < 20) {
+      for (int i = 0; i < 4; ++i) {  // crumbs burst out, then tumble into the water
+        int t = f - 6;
+        int x = mx + (i - 2) * (2 + t / 3), y = my + 1 + t * (i % 2 ? 2 : 1) / 2;
+        if (y < 40) gfx::blitStage(i % 2 ? art::crumb2 : art::crumb, x, y);
+      }
+    } else if (f < 25) {
+      gfx::blitStage(art::sparkle_big, PET_LX + 30, PET_LY - 2 + (f - 20) / 2);
+    }
   }
-  if (anim == Anim::Evolve && animFrame < 16 && animFrame % 2 == 0)  // shrink-and-grow flash
+  if (anim == Anim::Snack) {
+    if (f < 6) gfx::blitStage(art::raindrop, mx + 1, PET_LY - 10 + f * 3);  // the drop falls in
+    else if (f < 10) gfx::blitStage(f % 2 ? art::splash1 : art::splash0, mx - 5, PET_LY + 1);
+    else if (f >= 16) gfx::blitStage(art::sparkle_big, PET_LX + 30, PET_LY - 1);
+  }
+  if (anim == Anim::Brush) {  // the leaf brush sweeps across the fluff, a burr flies off
+    gfx::blitStage(f % 2 ? art::bristle1 : art::bristle0, PET_LX + 2 + f * 3 + rollX, PET_LY + 1 + (f % 2));
+    if (f >= 2) gfx::blitStage(art::burr, PET_LX + 28 + f * 2, PET_LY + 2 - f * 2);
+  }
+  if (anim == Anim::Tea) {
+    if (f < 18) {
+      int x = f < 5 ? mx + 26 - f * 3 : mx + 9;
+      gfx::blitStage((frame / 3) % 2 ? art::teacup1 : art::teacup0, x, my - 4);
+    } else {
+      for (int i = 0; i < 2; ++i)  // warmth spreads through it
+        gfx::blitStage(art::warmth_puff, PET_LX + 10 + i * 16, PET_LY + 2 - (f - 18) - i * 3);
+    }
+  }
+  if (anim == Anim::Tuck && f >= 12) {
+    gfx::blitStage(art::moss_bed, 17, 33);
+    gfx::blitStage(art::zz_big, PET_LX + 30, PET_LY - 2 - (f - 12) / 2);
+  }
+  if (anim == Anim::Refuse || anim == Anim::Dizzy)
+    gfx::blitStage(art::sweat_drop, PET_LX + 33 + rollX, PET_LY + 2 + (f % 8) / 2);
+  if (anim == Anim::Hi || anim == Anim::Revive) {
+    gfx::blitStage(art::sparkle_big, PET_LX + 2, PET_LY - 3 + (f % 4));
+    gfx::blitStage(art::sparkle_big, PET_LX + 32, PET_LY - 1 - (f % 4));
+  }
+  if (nuzzling && anim == Anim::None)  // warm glows float up while you nuzzle
+    for (int i = 0; i < 2; ++i) {
+      int t = int((frame + i * 6) % 12);
+      gfx::blitStage(art::warmth_puff, PET_LX + 12 + i * 12, PET_LY + 4 - t);
+    }
+  if (anim == Anim::Evolve && animFrame < 32 && animFrame % 3 == 0)  // shrink-and-grow flash
     gfx::blitStage(art::evolve_flash, PET_LX, PET_LY);
   if (s.stage == Stage::Child && s.sleep != Sleep::Awake && !s.dormant) {  // dreams of its leaning form
     gfx::fillEllipse(134, 30, 22, 14, C_STRIP);
     gfx::fillEllipse(112, 46, 3, 3, C_STRIP);
     gfx::blitSolid(*art::kForms[P->attentive() ? 2 : 3].rest, 114, 18, 1, C_DIM);
   }
-  if (anim == Anim::Brush || anim == Anim::Happy || anim == Anim::Revive || anim == Anim::Evolve) {
+  if (anim == Anim::Happy || anim == Anim::Revive || anim == Anim::Evolve) {
     for (int i = 0; i < 3; ++i) {
       int x = PET_LX + 4 + int((animFrame * 7 + i * 13) % 32);
       int y = PET_LY + int((animFrame * 3 + i * 5) % 12);
@@ -567,30 +656,72 @@ void drawStatus(uint32_t now) {
   softKeys("<", "back", ">");
 }
 
-const char* kSettings[] = {"Clock", "Quiet from", "Quiet until", "Pause", "Motion setup", "New Dewstone", "About"};
-constexpr int kSettingCount = 7;
+enum SetId : uint8_t { S_CLOCK, S_ZONE, S_SUMMER, S_QFROM, S_QUNTIL, S_PAUSE, S_WIFI, S_SYNC, S_MOTION, S_NEW, S_ABOUT };
+const char* kSettings[] = {"Clock",       "Time zone", "Summer time", "Quiet from",   "Quiet until", "Pause",
+                           "WiFi setup",  "Sync time", "Motion setup", "New Dewstone", "About"};
+constexpr int kSettingCount = 11;
 bool confirmNew = false, editing = false;
+int settingsTop = 0;
+bool syncRequested = false;  // a manual sync: report failure too
+
+bool editable(int i) { return i == S_ZONE || i == S_QFROM || i == S_QUNTIL; }
+
+void settingValue(int i, char* v, size_t n) {
+  const auto& st = P->s.settings;
+  v[0] = 0;
+  switch (i) {
+    case S_ZONE: snprintf(v, n, "UTC%+d", st.zoneHours); break;
+    case S_SUMMER: snprintf(v, n, "%s", st.euSummer ? "EU auto" : "off"); break;
+    case S_QFROM: snprintf(v, n, "%02d:00", st.quietStartMin / 60); break;
+    case S_QUNTIL: snprintf(v, n, "%02d:00", st.quietEndMin / 60); break;
+    case S_PAUSE: snprintf(v, n, "%s", st.paused ? "on" : "off"); break;
+    case S_WIFI: snprintf(v, n, "%.12s", net::haveCreds() ? net::ssid() : "not set"); break;
+    case S_SYNC:
+      if (net::state() == net::State::Syncing) snprintf(v, n, "syncing...");
+      else if (net::lastSyncMs()) snprintf(v, n, "%lum ago", (unsigned long)((millis() - net::lastSyncMs()) / 60000));
+      else snprintf(v, n, "%s", net::haveCreds() ? "not yet" : "-");
+      break;
+    case S_MOTION: snprintf(v, n, "%s", !imu::ok() ? "no sensor" : motion.cal().valid ? "done" : "not set"); break;
+    case S_NEW: snprintf(v, n, "%s", confirmNew ? "sure? OK" : ""); break;
+    case S_ABOUT: snprintf(v, n, "v0.9"); break;
+  }
+}
 
 void drawSettings(uint32_t now) {
   memset(display::fb, C_STRIP, sizeof(display::fb));
   statusStrip(now);
-  const auto& st = P->s.settings;
+  constexpr int kRows = 6;
+  if (settingsIdx < settingsTop) settingsTop = settingsIdx;
+  if (settingsIdx >= settingsTop + kRows) settingsTop = settingsIdx - kRows + 1;
   char v[24];
-  for (int i = 0; i < kSettingCount; ++i) {
-    int y = 16 + i * 14;
-    if (i == settingsIdx) gfx::fillRect(4, y - 2, 152, 12, editing ? C_CELL_HELD : C_CELL);
+  for (int r = 0; r < kRows && settingsTop + r < kSettingCount; ++r) {
+    int i = settingsTop + r, y = 18 + r * 15;
+    if (i == settingsIdx) gfx::fillRect(4, y - 3, 148, 13, editing ? C_CELL_HELD : C_CELL);
     display::text(8, y, kSettings[i], i == settingsIdx ? C_TEXT : C_DIM);
-    v[0] = 0;
-    if (i == 1) snprintf(v, sizeof(v), "%02d:00", st.quietStartMin / 60);
-    if (i == 2) snprintf(v, sizeof(v), "%02d:00", st.quietEndMin / 60);
-    if (i == 3) snprintf(v, sizeof(v), "%s", st.paused ? "on" : "off");
-    if (i == 4) snprintf(v, sizeof(v), "%s", !imu::ok() ? "no sensor" : motion.cal().valid ? "done" : "not set");
-    if (i == 5) snprintf(v, sizeof(v), "%s", confirmNew ? "sure? OK" : "");
-    if (i == 6) snprintf(v, sizeof(v), "v0.9");
-    display::text(152, y, v, C_TEXT, 2);
+    settingValue(i, v, sizeof(v));
+    display::text(148, y, v, C_TEXT, 2);
   }
+  // scroll bar
+  int h = 90 * kRows / kSettingCount, y0 = 15 + 90 * settingsTop / kSettingCount;
+  gfx::fillRect(155, 15, 2, 90, C_CELL);
+  gfx::fillRect(155, y0, 2, h, C_TEXT);
+  drawToast(now);
   if (editing) softKeys("-", "save", "+");
   else softKeys("up", "OK", "down");
+}
+
+void drawWifiSetup(uint32_t now) {
+  memset(display::fb, C_STRIP, sizeof(display::fb));
+  statusStrip(now);
+  display::text(80, 16, "WiFi setup", C_TEXT, 1);
+  display::text(80, 30, "On your phone, join WiFi", C_DIM, 1);
+  display::text(80, 44, net::apName(), C_ACCENT, 1);
+  char s[32];
+  snprintf(s, sizeof(s), "password %s", net::apPass());
+  display::text(80, 58, s, C_ACCENT, 1);
+  display::text(80, 72, "a page opens (or 192.168.4.1)", C_DIM, 1);
+  display::text(80, 86, "pick your network + password", C_DIM, 1);
+  softKeys("", "cancel", "");
 }
 
 void drawClockSet(uint32_t now) {
@@ -607,7 +738,7 @@ void drawClockSet(uint32_t now) {
     display::text(x, 44, s, C_TEXT, 1);
     display::text(x, 70, labels[i], C_DIM, 1);
   }
-  display::text(80, 90, "M long = skip", C_DIM, 1);
+  display::text(80, 90, net::state() == net::State::Syncing ? "fetching the time..." : "M long = skip", C_DIM, 1);
   softKeys("-", csField < 2 ? "next" : "done", "+");
   (void)now;
 }
@@ -881,8 +1012,8 @@ void openItem(int idx, uint32_t now) {
       }
       break;
     case 2: openPlay(now); break;
-    case 3: scene = Scene::Home; react(P->tuckIntoBed(), Anim::None, now); showToast("tucked into the moss bed", now); break;
-    case 4: scene = Scene::Home; react(P->mend(), Anim::Happy, now); if (P->s.teaGiven) showToast("warm tea... now rest", now); break;
+    case 3: scene = Scene::Home; react(P->tuckIntoBed(), Anim::Tuck, now); showToast("tucked into the moss bed", now); break;
+    case 4: scene = Scene::Home; react(P->mend(), Anim::Tea, now); if (P->s.teaGiven) showToast("warm tea... now rest", now); break;
     case 5: scene = Scene::Status; statusPage = 0; break;
     case 6: scene = Scene::Settings; settingsIdx = 0; confirmNew = false; editing = false; break;
   }
@@ -904,7 +1035,7 @@ void bubbleAct(uint32_t now) {
     case Need::Tired: openItem(3, now); break;
     case Need::Sick: openItem(4, now); break;
     default:  // nothing needed: say hi - a hop and its glow motif
-      startAnim(Anim::Happy);
+      startAnim(Anim::Hi);
       greetStartMs = now;
       greetEndMs = now;
       for (int i = 0; i < 5; ++i) greetEndMs += P->motif(i).len * 100u;
@@ -1072,8 +1203,8 @@ void handle(const Ev& e, uint32_t now) {
       break;
     case Scene::Settings: {
       auto& st = P->s.settings;
-      bool adj = settingsIdx == 1 || settingsIdx == 2;
       if (e.k == Kind::Long && e.b == Btn::M) {
+        editing = false;
         scene = Scene::Home;
         break;
       }
@@ -1081,34 +1212,54 @@ void handle(const Ev& e, uint32_t now) {
       if (editing) {  // L/R change the value, M saves
         if (e.b == Btn::M) {
           editing = false;
+          P->updateTz(nowEpoch());
           markDirty(true);
         } else {
-          uint16_t& v = settingsIdx == 1 ? st.quietStartMin : st.quietEndMin;
-          v = uint16_t((v / 60 + (e.b == Btn::R ? 1 : 23)) % 24 * 60);
+          int d = e.b == Btn::R ? 1 : -1;
+          if (settingsIdx == S_ZONE) st.zoneHours = int8_t(st.zoneHours + d > 14 ? -12 : st.zoneHours + d < -12 ? 14 : st.zoneHours + d);
+          else {
+            uint16_t& v = settingsIdx == S_QFROM ? st.quietStartMin : st.quietEndMin;
+            v = uint16_t((v / 60 + (d > 0 ? 1 : 23)) % 24 * 60);
+          }
         }
         break;
       }
-      if (adj && e.b == Btn::M && e.k == Kind::Short) {
-        editing = true;
-      } else if (e.b == Btn::L) {
+      if (e.b == Btn::L) {
         settingsIdx = (settingsIdx + kSettingCount - 1) % kSettingCount;
         confirmNew = false;
       } else if (e.b == Btn::R) {
         settingsIdx = (settingsIdx + 1) % kSettingCount;
         confirmNew = false;
       } else if (e.b == Btn::M && e.k == Kind::Short) {
-        if (settingsIdx == 0) showClockSet();
-        if (settingsIdx == 3) {
+        if (editable(settingsIdx)) editing = true;
+        if (settingsIdx == S_CLOCK) showClockSet();
+        if (settingsIdx == S_SUMMER) {
+          st.euSummer = !st.euSummer;
+          P->updateTz(nowEpoch());
+          markDirty(true);
+        }
+        if (settingsIdx == S_PAUSE) {
           st.paused = !st.paused;
           markDirty(true);
           showToast(st.paused ? "napping in the moss bed" : "welcome back", now);
         }
-        if (settingsIdx == 4 && imu::ok()) {
+        if (settingsIdx == S_WIFI) {
+          net::startSetupAp();
+          scene = Scene::WifiSetup;
+        }
+        if (settingsIdx == S_SYNC) {
+          if (!net::haveCreds()) showToast("do WiFi setup first", now);
+          else {
+            syncRequested = true;
+            net::startSync();
+          }
+        }
+        if (settingsIdx == S_MOTION && imu::ok()) {
           scene = Scene::MotionSetup;
           msStep = 0;
           msCaptureAt = 0;
         }
-        if (settingsIdx == 5) {
+        if (settingsIdx == S_NEW) {
           bool adult = P->s.stage == Stage::Brightstone || P->s.stage == Stage::Cobble;
           if (!adult) showToast("only for grown-ups", now);
           else if (!confirmNew) confirmNew = true;
@@ -1120,6 +1271,12 @@ void handle(const Ev& e, uint32_t now) {
       }
       break;
     }
+    case Scene::WifiSetup:
+      if (e.b == Btn::M) {
+        net::stopSetupAp();
+        scene = Scene::Settings;
+      }
+      break;
     case Scene::ClockSet: {
       if (e.b == Btn::M && e.k == Kind::Long) {
         applyClock(true);
@@ -1296,6 +1453,48 @@ void motionStep(uint32_t now) {
   }
 }
 
+void netStep(uint32_t now) {
+  static uint32_t lastTzMs = 0;
+  if (now - lastTzMs > 60000 || !lastTzMs) {  // summer time can switch at any hour
+    lastTzMs = now;
+    P->updateTz(nowEpoch());
+  }
+  if (scene == Scene::WifiSetup) {
+    net::loopSetupAp();
+    if (net::setupGotCreds()) {
+      delay(300);  // let the phone receive the "Saved" page
+      net::stopSetupAp();
+      syncRequested = true;
+      net::startSync();
+      scene = Scene::Settings;
+      showToast("connecting...", now, 3000);
+    }
+    return;
+  }
+  net::State st = net::state();
+  if (st == net::State::Done) {
+    uint32_t old = nowEpoch(), e = net::syncedEpochNow();
+    setEpoch(e);
+    P->onClockStepped(old, e);  // the correction itself is never simulated
+    P->s.settings.clock = pet::ClockState::Known;
+    P->updateTz(e);
+    markDirty(true);
+    net::ack();
+    Serial.printf("ntp: %lu (was %lu)\n", (unsigned long)e, (unsigned long)old);
+    if (scene == Scene::ClockSet) scene = P->s.stage == Stage::Dewstone ? Scene::Hatch : Scene::Home;
+    if (syncRequested || scene == Scene::Hatch) showToast("time synced", now);
+    syncRequested = false;
+  } else if (st == net::State::Failed) {
+    net::ack();
+    Serial.println("ntp: failed");
+    if (syncRequested) showToast("WiFi sync failed", now, 2500);
+    syncRequested = false;
+  } else if (st == net::State::Idle && net::haveCreds() && net::lastSyncMs() &&
+             now - net::lastSyncMs() > 24ul * 3600ul * 1000ul) {
+    net::startSync();  // daily resync keeps the RTC drift small
+  }
+}
+
 void hatchStep(uint32_t now) {
   if (hatchPhase == 1 && now - hatchStartMs >= pet::rules::kDewstoneMin * 60000ull) {
     hatchPhase = 2;
@@ -1368,6 +1567,8 @@ void begin(pet::Pet& p, bool havePet) {
   pet::ImuCal cal;
   if (imuOk && imu::loadCal(cal)) motion.setCal(cal);
   Serial.printf("imu: %s, motion setup %s\n", imuOk ? "ok" : "not found", cal.valid ? "loaded" : "not done");
+  net::begin();
+  if (net::haveCreds()) net::startSync();  // the clock screen closes by itself when this succeeds
   lastInputMs = millis();
   if (!havePet) {
     scene = Scene::Hatch;
@@ -1437,6 +1638,18 @@ void consoleLine(const char* line) {
       forceSave();
       Serial.printf("saved seq %lu\n", (unsigned long)save::lastSeq());
     }
+  } else if (!strcmp(cmd, "wifi")) {
+    char ss[33] = "", pw[65] = "";
+    if (sscanf(line, "%*s %32s %64s", ss, pw) >= 1) {
+      net::storeCreds(ss, pw);
+      Serial.printf("wifi saved for '%s'\n", ss);
+    } else {
+      Serial.printf("wifi: %s\n", net::haveCreds() ? net::ssid() : "not set");
+    }
+  } else if (!strcmp(cmd, "ntp")) {
+    syncRequested = true;
+    net::startSync();
+    Serial.println("ntp: syncing...");
   } else if (!strcmp(cmd, "imu")) {
     Serial.printf("acc mg: %d %d %d, lean %d, face-down %d\n", lastAcc[0], lastAcc[1], lastAcc[2], motion.lean(),
                   motion.faceDown());
@@ -1449,13 +1662,14 @@ void consoleLine(const char* line) {
     ESP.restart();
   } else {
     Serial.println("commands: stat | set <stat> <v> | warp <min> | heap | time <epoch> | led on|need|sick|off |"
-                   " save [dump] | hatch | reset");
+                   " save [dump] | hatch | reset | imu | wifi <ssid> <pass> | ntp");
   }
 }
 
 void update(uint32_t now) {
   pollGestures(now);
   motionStep(now);
+  netStep(now);
   Ev e;
   while (popEvent(e)) {
     lastInputMs = now;
@@ -1489,7 +1703,8 @@ void update(uint32_t now) {
   }
 
   // screen power: off after 30 s without input (never during the hatch or a game)
-  bool busy = scene == Scene::Leaves || scene == Scene::Echo || (scene == Scene::Hatch && hatchPhase >= 1) || scene == Scene::ClockSet || scene == Scene::MotionSetup;
+  bool busy = scene == Scene::Leaves || scene == Scene::Echo || (scene == Scene::Hatch && hatchPhase >= 1) || scene == Scene::ClockSet || scene == Scene::MotionSetup ||
+              scene == Scene::WifiSetup;
   if (screenOn && !busy && now - lastInputMs > kScreenOffMs) {
     screenOn = false;
     nuzzling = false;
@@ -1509,9 +1724,8 @@ void update(uint32_t now) {
   ++frame;
   if (!screenOn) return;
 
-  if (anim != Anim::None && frame % 2 == 0) {
-    int len = anim == Anim::Evolve ? 24 : anim == Anim::Farewell ? 28 : anim == Anim::Dizzy ? 16 : 10;
-    if (++animFrame >= len) {
+  if (anim != Anim::None) {
+    if (++animFrame >= animLen(anim)) {
       if (anim == Anim::Farewell) finishSendOff(now);
       anim = Anim::None;
     }
@@ -1546,6 +1760,7 @@ void update(uint32_t now) {
       softKeys("not yet", "farewell", "not yet");
       break;
     case Scene::MotionSetup: drawMotionSetup(now); break;
+    case Scene::WifiSetup: drawWifiSetup(now); break;
     case Scene::PlayPick: drawPlayPick(now); break;
     case Scene::Echo: drawEcho(now); break;
     case Scene::Carousel: drawCarousel(now); break;

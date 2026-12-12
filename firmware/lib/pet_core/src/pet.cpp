@@ -522,6 +522,38 @@ void Pet::gameResult(bool won) {
   addBond(2);
 }
 
+namespace {
+// days since 1970-01-01 for a civil date (Howard Hinnant's algorithm)
+int32_t daysFromCivil(int y, unsigned m, unsigned d) {
+  y -= m <= 2;
+  const int era = (y >= 0 ? y : y - 399) / 400;
+  const unsigned yoe = unsigned(y - era * 400);
+  const unsigned doy = (153 * (m + (m > 2 ? -3 : 9)) + 2) / 5 + d - 1;
+  const unsigned doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+  return era * 146097 + int32_t(doe) - 719468;
+}
+int32_t lastSunday(int y, unsigned m, unsigned lastDay) {
+  int32_t d = daysFromCivil(y, m, lastDay);
+  int32_t wd = (d + 4) % 7;  // 1970-01-01 was a Thursday; 0 = Sunday
+  if (wd < 0) wd += 7;
+  return d - wd;
+}
+}  // namespace
+
+bool Pet::euSummerTime(uint32_t epoch) {
+  int32_t days = int32_t(epoch / 86400);
+  int y = 1970 + days / 366;  // estimate, then correct
+  while (daysFromCivil(y + 1, 1, 1) <= days) ++y;
+  while (daysFromCivil(y, 1, 1) > days) --y;
+  int64_t start = int64_t(lastSunday(y, 3, 31)) * 86400 + 3600;
+  int64_t end = int64_t(lastSunday(y, 10, 31)) * 86400 + 3600;
+  return int64_t(epoch) >= start && int64_t(epoch) < end;
+}
+
+void Pet::updateTz(uint32_t epoch) {
+  s.settings.tzOffsetSec = s.settings.zoneHours * 3600 + (s.settings.euSummer && euSummerTime(epoch) ? 3600 : 0);
+}
+
 bool Pet::sendOffOffered() const {
   bool adult = s.stage == Stage::Brightstone || s.stage == Stage::Cobble;
   if (!adult || s.dormant) return false;

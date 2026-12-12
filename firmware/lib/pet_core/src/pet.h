@@ -35,6 +35,8 @@ struct Settings {
   uint16_t quietStartMin = 19 * 60;  // 19:00 (user decision)
   uint16_t quietEndMin = 7 * 60;     // 07:00 (assumed)
   bool paused = false;
+  int8_t zoneHours = 1;              // standard-time offset from UTC
+  bool euSummer = true;              // EU summer time: last Sun Mar 01:00 UTC .. last Sun Oct 01:00 UTC
 };
 
 struct Ledger {
@@ -133,7 +135,9 @@ class Pet {
   bool needActive(Need n) const;
   bool asleep() const { return s.sleep != Sleep::Awake; }
   bool inQuietHours(uint32_t epoch) const;
-  uint8_t burrs() const;         // visible burrs (0-4), from Clean
+  uint8_t burrs() const;
+  void updateTz(uint32_t epoch);  // tzOffsetSec from zoneHours + EU summer time
+  static bool euSummerTime(uint32_t epoch);         // visible burrs (0-4), from Clean
   bool attentive() const;        // current branch lean (2.6)
 
  private:

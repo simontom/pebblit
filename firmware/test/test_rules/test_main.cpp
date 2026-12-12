@@ -1022,6 +1022,21 @@ static void test_glow_motif_deterministic_and_seed_dependent() {
   TEST_ASSERT_TRUE(differs);
 }
 
+static void test_eu_summer_time_boundaries() {
+  // 2026: summer time from Sun 29 Mar 01:00 UTC to Sun 25 Oct 01:00 UTC
+  TEST_ASSERT_FALSE(pet::Pet::euSummerTime(1774746000u - 1));  // 2026-03-29 00:59:59 UTC
+  TEST_ASSERT_TRUE(pet::Pet::euSummerTime(1774746000u));       // 2026-03-29 01:00:00 UTC
+  TEST_ASSERT_TRUE(pet::Pet::euSummerTime(1792890000u - 1));   // 2026-10-25 00:59:59 UTC
+  TEST_ASSERT_FALSE(pet::Pet::euSummerTime(1792890000u));      // 2026-10-25 01:00:00 UTC
+  TEST_ASSERT_FALSE(pet::Pet::euSummerTime(1797062400u));      // December
+  pet::Pet p;
+  p.updateTz(1780000000u);  // June 2026
+  TEST_ASSERT_EQUAL_INT32(7200, p.s.settings.tzOffsetSec);
+  p.s.settings.euSummer = false;
+  p.updateTz(1780000000u);
+  TEST_ASSERT_EQUAL_INT32(3600, p.s.settings.tzOffsetSec);
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_fullness_decay_by_stage);
@@ -1096,5 +1111,6 @@ int main(int, char**) {
   RUN_TEST(test_sendoff_offered_after_10_adult_days_and_retries_after_3);
   RUN_TEST(test_routine_histogram_marks_usual_hours);
   RUN_TEST(test_glow_motif_deterministic_and_seed_dependent);
+  RUN_TEST(test_eu_summer_time_boundaries);
   return UNITY_END();
 }

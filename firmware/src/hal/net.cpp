@@ -1,0 +1,198 @@
+#include "net.h"
+
+#include <DNSServer.h>
+#include <Preferences.h>
+#include <WebServer.h>
+#include <WiFi.h>
+#include <WiFiUdp.h>
+
+namespace net {
+namespace {
+
+char g_ssid[33] = "", g_pass[65] = "";
+volatile State g_state = State::Idle;
+volatile uint32_t g_epoch = 0, g_rxMs = 0, g_lastOkMs = 0;
+char g_apPass[9] = "";
+bool g_gotCreds = false;
+
+WebServer* server = nullptr;
+DNSServer* dns = nullptr;
+
+// One NTP query (RFC 5905 client mode). Returns the server transmit time as a UNIX epoch, or 0.
+uint32_t ntpQuery(const char* host) {
+  WiFiUDP udp;
+  if (!udp.begin(12300)) return 0;
+  uint8_t pkt[48] = {0};
+  pkt[0] = 0x23;  // LI 0, version 4, mode 3 (client)
+  IPAddress ip;
+  if (!WiFi.hostByName(host, ip)) return 0;
+  udp.beginPacket(ip, 123);
+  udp.write(pkt, sizeof(pkt));
+  udp.endPacket();
+  uint32_t t0 = millis();
+  while (millis() - t0 < 1500) {
+    if (udp.parsePacket() >= 48) {
+      udp.read(pkt, 48);
+      udp.stop();
+      uint32_t secs = (uint32_t(pkt[40]) << 24) | (uint32_t(pkt[41]) << 16) | (uint32_t(pkt[42]) << 8) | pkt[43];
+      if (secs < 2208988800u) return 0;
+      return secs - 2208988800u;  // NTP era 0 -> UNIX
+    }
+    delay(10);
+  }
+  udp.stop();
+  return 0;
+}
+
+void radioOff() {
+  WiFi.disconnect(true, false);
+  WiFi.mode(WIFI_OFF);
+}
+
+void syncTask(void*) {
+  WiFi.mode(WIFI_STA);
+  WiFi.begin(g_ssid, g_pass);
+  uint32_t t0 = millis();
+  while (WiFi.status() != WL_CONNECTED && millis() - t0 < 12000) delay(100);
+  uint32_t e = 0;
+  if (WiFi.status() == WL_CONNECTED) {
+    const char* hosts[] = {"pool.ntp.org", "time.google.com", "time.cloudflare.com"};
+    for (const char* h : hosts) {
+      e = ntpQuery(h);
+      if (e) break;
+    }
+  }
+  g_rxMs = millis();
+  radioOff();
+  if (e) {
+    g_epoch = e;
+    g_lastOkMs = g_rxMs ? g_rxMs : 1;
+    g_state = State::Done;
+  } else {
+    g_state = State::Failed;
+  }
+  vTaskDelete(nullptr);
+}
+
+const char kPage[] PROGMEM = R"HTML(<!doctype html><html><head><meta name=viewport content="width=device-width">
+<title>Pebblit setup</title><style>body{font-family:sans-serif;background:#2c2650;color:#f4f0fa;max-width:420px;margin:auto;padding:16px}
+input,select,button{width:100%;padding:10px;margin:6px 0;border-radius:8px;border:0;font-size:16px}
+button{background:#ffd678;color:#2c2650;font-weight:bold}</style></head><body>
+<h2>Pebblit time sync</h2><p>Pebblit uses WiFi only to fetch the time. Your password stays on the device.</p>
+<form method=post action=/save><label>Network</label><select name=s>%OPTIONS%</select>
+<label>or type it</label><input name=s2 placeholder="network name">
+<label>Password</label><input name=p type=password><button>Save</button></form></body></html>)HTML";
+
+void handleRoot() {
+  String opts;
+  int n = WiFi.scanComplete();
+  if (n == WIFI_SCAN_FAILED) {
+    WiFi.scanNetworks(true);
+    n = 0;
+  }
+  for (int i = 0; i < n && i < 20; ++i) {
+    String s = WiFi.SSID(i);
+    s.replace("<", "&lt;");
+    opts += "<option>" + s + "</option>";
+  }
+  String page = FPSTR(kPage);
+  page.replace("%OPTIONS%", opts);
+  server->send(200, "text/html", page);
+}
+
+void handleSave() {
+  String s = server->arg("s2").length() ? server->arg("s2") : server->arg("s");
+  String p = server->arg("p");
+  if (!s.length() || s.length() > 32 || p.length() > 64) {
+    server->send(400, "text/plain", "Please choose a network.");
+    return;
+  }
+  storeCreds(s.c_str(), p.c_str());
+  g_gotCreds = true;
+  server->send(200, "text/html",
+               "<meta name=viewport content='width=device-width'><body style='font-family:sans-serif'>"
+               "<h2>Saved!</h2><p>Pebblit will now connect and fetch the time. You can close this page.</p>");
+}
+
+}  // namespace
+
+void begin() {
+  Preferences p;
+  p.begin("pebblit", true);
+  p.getString("wifiS", g_ssid, sizeof(g_ssid));
+  p.getString("wifiP", g_pass, sizeof(g_pass));
+  p.end();
+  WiFi.mode(WIFI_OFF);
+}
+
+bool haveCreds() { return g_ssid[0] != 0; }
+const char* ssid() { return g_ssid; }
+
+void storeCreds(const char* s, const char* pw) {
+  snprintf(g_ssid, sizeof(g_ssid), "%s", s);
+  snprintf(g_pass, sizeof(g_pass), "%s", pw);
+  Preferences p;
+  p.begin("pebblit", false);
+  p.putString("wifiS", g_ssid);
+  p.putString("wifiP", g_pass);
+  p.end();
+}
+
+void forget() { storeCreds("", ""); }
+
+void startSync() {
+  if (!haveCreds() || g_state == State::Syncing || g_state == State::SetupAp) return;
+  g_state = State::Syncing;
+  xTaskCreatePinnedToCore(syncTask, "net", 8192, nullptr, 1, nullptr, 0);
+}
+
+State state() { return g_state; }
+uint32_t syncedEpochNow() { return g_epoch + (millis() - g_rxMs) / 1000; }
+void ack() {
+  if (g_state == State::Done || g_state == State::Failed) g_state = State::Idle;
+}
+uint32_t lastSyncMs() { return g_lastOkMs; }
+
+void startSetupAp() {
+  if (g_state == State::Syncing) return;
+  snprintf(g_apPass, sizeof(g_apPass), "%08lu", (unsigned long)(esp_random() % 100000000ul));
+  g_gotCreds = false;
+  WiFi.mode(WIFI_AP_STA);
+  WiFi.softAP(apName(), g_apPass);
+  WiFi.scanNetworks(true);
+  dns = new DNSServer();
+  dns->start(53, "*", WiFi.softAPIP());  // captive portal: every name points at us
+  server = new WebServer(80);
+  server->on("/", handleRoot);
+  server->on("/save", HTTP_POST, handleSave);
+  server->onNotFound(handleRoot);
+  server->begin();
+  g_state = State::SetupAp;
+}
+
+void loopSetupAp() {
+  if (dns) dns->processNextRequest();
+  if (server) server->handleClient();
+}
+
+void stopSetupAp() {
+  if (server) {
+    server->stop();
+    delete server;
+    server = nullptr;
+  }
+  if (dns) {
+    dns->stop();
+    delete dns;
+    dns = nullptr;
+  }
+  WiFi.softAPdisconnect(true);
+  radioOff();
+  g_state = State::Idle;
+}
+
+const char* apName() { return "Pebblit-setup"; }
+const char* apPass() { return g_apPass; }
+bool setupGotCreds() { return g_gotCreds; }
+
+}  // namespace net

@@ -7,3 +7,8 @@ src/gen/art.cpp     Claude (AI), 2026-12-12, drawn from scratch procedurally by 
 Art B (forms)       Claude (AI), 2026-12-12, drawn from scratch procedurally by tools/gen_art.py (grown(), form_frames()):
                     Pebblit child_* (12), Brightstone brightstone_* (12), Cobble cobble_* (12), evolve_flash,
                     plus the Art B rows, silhouette lineup and per-form day scenes in preview.png. No external assets.
+Art C               Claude (AI), 2026-12-12, drawn from scratch procedurally / hand-typed by tools/gen_art.py (chew_frame(),
+                    art_c_props(), icon*()): pebbling/child/brightstone/cobble_chew, teacup0/1, bristle0/1, splash0/1,
+                    warmth_puff, sweat_drop, crumb2, sparkle_big, zz_big, and the redesigned carousel icons (pantry jar,
+                    leaf brush, kite, moon over cushion, teacup, open book, cog), plus the "Art C" and icon readability
+                    sections of preview.png. No external assets.

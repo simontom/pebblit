@@ -19,7 +19,7 @@ void setInvert(bool invert);
 bool rgbOrder();
 bool inverted();
 uint32_t spiHz();
-void sleep(bool on);          // panel DISPOFF+SLPIN / wake (backlight stays lit: always-on)
+void sleep(bool on);          // "off" = whole panel RAM black (no SLPIN: a sleeping TN panel shows white)
 void setFlipped(bool flip);   // 180 degree turn (diagnostics)
 bool flipped();
 

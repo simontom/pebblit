@@ -22,6 +22,11 @@ extern const uint8_t kNightEnv[16][3];
 //   leaf_blanket 42x9 at (19,37), drawn after the waterline: tucked up to the chin (Dormant).
 //   child_* / brightstone_* / cobble_*  40x26, same canvas and bottom row as pebbling_* (swap in place).
 //   evolve_flash 40x26 bank 0: white silhouette glow covering every form, same anchor.
+// Art C props (bank 0 unless noted; draw at any stage position):
+//   teacup0/1 12x11 (steam wisps alternate), bristle0/1 14x9 (two sweep angles),
+//   splash0/1 14x6 bank 2 (droplets jump; put the bottom row on the waterline),
+//   warmth_puff 7x7 (floats up during a nuzzle), sweat_drop 4x6 bank 2, crumb2 3x3,
+//   sparkle_big 9x9, zz_big 9x9.
 
 extern const Sprite pebbling_rest;  // 40x26 bank 2
 extern const Sprite pebbling_puff;  // 40x26 bank 2
@@ -100,11 +105,27 @@ extern const Sprite cobble_tired;  // 40x26 bank 2
 extern const Sprite cobble_sleep;  // 40x26 bank 2
 extern const Sprite cobble_refuse;  // 40x26 bank 2
 extern const Sprite evolve_flash;  // 40x26 bank 0
+extern const Sprite pebbling_chew;  // 40x26 bank 2
+extern const Sprite child_chew;  // 40x26 bank 2
+extern const Sprite brightstone_chew;  // 40x26 bank 2
+extern const Sprite cobble_chew;  // 40x26 bank 2
+extern const Sprite teacup0;  // 12x11 bank 0
+extern const Sprite teacup1;  // 12x11 bank 0
+extern const Sprite bristle0;  // 14x9 bank 0
+extern const Sprite bristle1;  // 14x9 bank 0
+extern const Sprite splash0;  // 14x6 bank 2
+extern const Sprite splash1;  // 14x6 bank 2
+extern const Sprite warmth_puff;  // 7x7 bank 0
+extern const Sprite sweat_drop;  // 4x6 bank 2
+extern const Sprite crumb2;  // 3x3 bank 0
+extern const Sprite sparkle_big;  // 9x9 bank 0
+extern const Sprite zz_big;  // 9x9 bank 0
 
-// Every form's 12 frames, same 40x26 canvas and bottom anchor (swap in place at (20,16)).
+// Every form's 13 frames, same 40x26 canvas and bottom anchor (swap in place at (20,16)).
+// chew (Art C): chewing contentedly after a meal; alternate with eat1 or rest.
 struct FormFrames {
   const Sprite *rest, *puff, *rest_blink, *puff_blink, *eat0, *eat1, *happy0, *happy1, *sad, *tired,
-      *sleep, *refuse;
+      *sleep, *refuse, *chew;
 };
 // 0 pebbling (baby), 1 child (Pebblit), 2 brightstone (adult), 3 cobble (adult).
 extern const FormFrames kForms[4];

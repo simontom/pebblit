@@ -119,11 +119,12 @@ void setInvert(bool invert) { g_inv = invert; applyConfig(); }
 bool rgbOrder() { return g_bgr; }
 bool inverted() { return g_inv; }
 void sleep(bool on) {
+  // The backlight is wired always-on and a sleeping TN panel (SLPIN/DISPOFF) shows WHITE.
+  // So "screen off" keeps the panel driven and paints it black: as dark as this board allows.
   if (on) {
+    lcd.setRotation(0);
     lcd.fillScreen(TFT_BLACK);
-    lcd.sleep();
-  } else {
-    lcd.wakeup();
+    applyConfig();
   }
 }
 uint32_t spiHz() { return lcd.bus.config().freq_write; }

@@ -72,10 +72,10 @@ static void test_button_lockout_suppresses_shake_peaks() {
   }
 }
 
-static void test_face_down_after_2s_and_back_up() {
+static void test_face_down_after_4s_and_back_up() {
   MotionGestures g;
   uint32_t t = 1000;
-  TEST_ASSERT_EQUAL(Motion::None, feed(g, t, 1900, 0, 0, -1000));
+  TEST_ASSERT_EQUAL(Motion::None, feed(g, t, 3900, 0, 0, -1000));
   TEST_ASSERT_EQUAL(Motion::FaceDown, feed(g, t, 200, 0, 0, -1000));
   TEST_ASSERT_TRUE(g.faceDown());
   TEST_ASSERT_EQUAL(Motion::FaceUp, feed(g, t, 100, 0, 0, 1000));
@@ -116,7 +116,7 @@ int main(int, char**) {
   RUN_TEST(test_shake_detected_once);
   RUN_TEST(test_walking_is_not_a_shake);
   RUN_TEST(test_button_lockout_suppresses_shake_peaks);
-  RUN_TEST(test_face_down_after_2s_and_back_up);
+  RUN_TEST(test_face_down_after_4s_and_back_up);
   RUN_TEST(test_calibrated_axes);
   RUN_TEST(test_shaken_costs_joy_but_never_below_30);
   return UNITY_END();

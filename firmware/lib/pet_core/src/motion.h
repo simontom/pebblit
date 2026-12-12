@@ -23,7 +23,7 @@ class MotionGestures {
   static constexpr int kShakePeakMg = 800;                 // |a| - 1 g
   static constexpr uint8_t kShakePeaks = 4;
   static constexpr uint32_t kShakeWindowMs = 1200;
-  static constexpr uint32_t kFaceDownMs = 2000;
+  static constexpr uint32_t kFaceDownMs = 4000;  // user: 4 s (2026-12-12)
   static constexpr uint32_t kLockoutMs = 150;              // after any button edge
 
   void setCal(const ImuCal& c) { cal_ = c; }

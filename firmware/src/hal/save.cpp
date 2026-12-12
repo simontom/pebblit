@@ -8,7 +8,7 @@ namespace save {
 namespace {
 
 constexpr uint32_t kMagic = 0x544C4250;  // 'PBLT' little-endian
-constexpr uint16_t kSchema = 1;
+constexpr uint16_t kSchema = 2;  // 2: + zoneHours, euSummer (schema 1 loads with defaults)
 constexpr size_t kMax = 512;
 
 Preferences prefs;
@@ -53,7 +53,7 @@ struct IOW {
 };
 
 // Field list: append only. Changing the order or meaning needs a schema bump + migration.
-void fields(IOW& io, pet::PetState& s) {
+void fields(IOW& io, pet::PetState& s, uint16_t schema) {
   io.b(s.stage);
   for (char& c : s.name) io.b(c);
   io.b(s.full); io.b(s.joy); io.b(s.clean); io.b(s.energy); io.b(s.health); io.b(s.bond);
@@ -76,6 +76,9 @@ void fields(IOW& io, pet::PetState& s) {
   io.h(s.settings.quietStartMin); io.h(s.settings.quietEndMin); io.b(s.settings.paused);
   io.l(s.sendOffAskAtMin);
   io.h(s.inheritedMotif);
+  if (schema >= 2) {
+    io.b(s.settings.zoneHours); io.b(s.settings.euSummer);
+  }
 }
 
 }  // namespace
@@ -88,7 +91,7 @@ size_t encode(const pet::PetState& st, uint8_t* buf, size_t cap) {
   w.u16(0);  // length placeholder
   IOW io{&w, nullptr};
   pet::PetState copy = st;
-  fields(io, copy);
+  fields(io, copy, kSchema);
   uint16_t len = uint16_t(w.n + 4);
   buf[10] = uint8_t(len);
   buf[11] = uint8_t(len >> 8);
@@ -103,14 +106,14 @@ bool decode(const uint8_t* buf, size_t len, pet::PetState& out) {
   uint16_t schema = r.u16();
   uint32_t seq = r.u32();
   uint16_t total = r.u16();
-  if (schema != kSchema || total != len) return false;
+  if (schema < 1 || schema > kSchema || total != len) return false;
   uint32_t crc = buf[len - 4] | (buf[len - 3] << 8) | (buf[len - 2] << 16) | (uint32_t(buf[len - 1]) << 24);
   if (crc != crc32(buf, len - 4)) return false;
   pet::PetState tmp;
   R body{buf, len - 4};
   body.n = r.n;
   IOW io{nullptr, &body};
-  fields(io, tmp);
+  fields(io, tmp, schema);  // older schemas: new fields keep their defaults
   if (!body.ok) return false;
   out = tmp;
   (void)seq;
