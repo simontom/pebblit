@@ -13,6 +13,7 @@ extern uint8_t fb[W * H];         // palette indices
 
 bool begin();                                   // init panel, clear the whole controller RAM
 void setLut(uint8_t index, uint8_t r, uint8_t g, uint8_t b);
+void lutRgb(uint8_t index, uint8_t& r, uint8_t& g, uint8_t& b);  // for screenshots
 uint32_t push();                                // full frame; returns microseconds
 void setRgbOrder(bool bgr);
 void setInvert(bool invert);

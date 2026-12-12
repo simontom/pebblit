@@ -113,7 +113,7 @@ uint32_t msCaptureAt = 0;
 int32_t msSum[3] = {};
 int msN = 0;
 int16_t msAvg[4][3] = {};
-char toast[28] = "";
+char toast[40] = "";
 
 // scene-local state
 int carouselIdx = 0, pantryIdx = 0, statusPage = 0, settingsIdx = 0;
@@ -529,7 +529,7 @@ void drawStage(uint32_t now) {
   if (s.dormant && !s.wanderedOff) gfx::blitStage(art::leaf_blanket, 19, 37);  // tucked up to the chin, after the waterline
 
   // floating z's while asleep / dormant
-  if (s.dormant || s.sleep != Sleep::Awake) {
+  if ((s.dormant && !s.wanderedOff) || (!s.dormant && s.sleep != Sleep::Awake)) {
     for (int i = 0; i < 2; ++i) {
       int t = int((now / 200 + i * 8) % 16);
       gfx::blitStage(art::zz, PET_LX + 30 + t / 4, PET_LY - 2 - t / 2);
@@ -609,7 +609,7 @@ void drawBubble(uint32_t now) {
   const auto& s = P->s;
   if (s.dormant) {
     gfx::fillRect(4, 15, 152, 12, C_CELL);
-    display::text(80, 17, s.wanderedOff ? "gone exploring - call it home" : "sleeping deeply - wake gently", C_TEXT, 1);
+    display::text(80, 17, s.wanderedOff ? "exploring - call it home" : "deep asleep - wake gently", C_TEXT, 1);
     return;
   }
   if (n == Need::None || anim != Anim::None) return;
@@ -1013,7 +1013,7 @@ void react(Reaction r, Anim okAnim, uint32_t now) {
       startAnim(Anim::Revive);
       int sv = P->takeSouvenir();
       static char msg[40];
-      if (sv >= 0) snprintf(msg, sizeof(msg), "home! it brought a %s", pet::souvenirName(sv));
+      if (sv >= 0) snprintf(msg, sizeof(msg), "brought a %s", pet::souvenirName(sv));
       showToast(sv >= 0 ? msg : "it wakes up!", now, sv >= 0 ? 3500 : 1500);
       break;
     }
@@ -1163,7 +1163,10 @@ void drawLift(uint32_t now) {
 
 void danceStart(uint32_t now) {
   dn = DanceGame();
-  for (int i = 0; i < DanceGame::kNotes; ++i) dn.lane[i] = uint8_t(esp_random() % 3);
+  for (int i = 0; i < DanceGame::kNotes; ++i) {
+    do dn.lane[i] = uint8_t(esp_random() % 3);
+    while (i >= 2 && dn.lane[i] == dn.lane[i - 1] && dn.lane[i] == dn.lane[i - 2]);  // never 3 alike in a row
+  }
   dn.beat = P->s.stage == Stage::Pebbling ? 620 : 520;
   dn.start = now + 1500;  // a count-in before the first note
   scene = Scene::Dance;
@@ -1890,6 +1893,56 @@ void consoleLine(const char* line) {
       }
     }
     markDirty(true);
+  } else if (!strcmp(cmd, "btn")) {  // virtual button: btn l|m|r [long|hold|release]
+    char which[4] = "", how[8] = "";
+    sscanf(line, "%*s %3s %7s", which, how);
+    Btn b = which[0] == 'l' ? Btn::L : which[0] == 'r' ? Btn::R : Btn::M;
+    Kind k = !strcmp(how, "long") ? Kind::Long : !strcmp(how, "hold") ? Kind::HoldStart : !strcmp(how, "release") ? Kind::HoldEnd : Kind::Short;
+    push(b, k);
+    Serial.println("ok");
+  } else if (!strcmp(cmd, "do")) {  // care actions for testing: do nuzzle|brush|tea|cracker|rain|bed
+    char what[10] = "";
+    sscanf(line, "%*s %9s", what);
+    uint32_t now = millis();
+    lastInputMs = now;
+    scene = Scene::Home;
+    if (!strcmp(what, "nuzzle")) react(P->nuzzle(), Anim::Happy, now);
+    else if (!strcmp(what, "brush")) react(P->brushSweep(), Anim::Brush, now);
+    else if (!strcmp(what, "tea")) react(P->mend(), Anim::Tea, now);
+    else if (!strcmp(what, "cracker")) react(P->feedCracker(), Anim::Eat, now);
+    else if (!strcmp(what, "rain")) react(P->feedRaindrop(), Anim::Snack, now);
+    else if (!strcmp(what, "bed")) react(P->tuckIntoBed(), Anim::Tuck, now);
+    Serial.println(toast);
+  } else if (!strcmp(cmd, "go")) {  // jump to a scene for testing: go home|lift|dance|echo|leaves|status|settings
+    char where[12] = "";
+    sscanf(line, "%*s %11s", where);
+    uint32_t now = millis();
+    lastInputMs = now;
+    if (!strcmp(where, "lift")) liftStart(now);
+    else if (!strcmp(where, "dance")) danceStart(now);
+    else if (!strcmp(where, "echo")) echoStart(now);
+    else if (!strcmp(where, "leaves")) { lv = Leaves(); leavesStartRound(now); scene = Scene::Leaves; }
+    else if (!strcmp(where, "status")) { statusPage = 0; scene = Scene::Status; }
+    else if (!strcmp(where, "settings")) { settingsIdx = 0; scene = Scene::Settings; }
+    else scene = Scene::Home;
+    Serial.println("ok");
+  } else if (!strcmp(cmd, "shot")) {  // framebuffer as hex: "SHOT", 256 LUT rgb, then 160x128 indices
+    Serial.println("SHOT");
+    char hx[3];
+    for (int i = 0; i < 256; ++i) {
+      uint8_t r, g, b;
+      display::lutRgb(uint8_t(i), r, g, b);
+      Serial.printf("%02x%02x%02x", r, g, b);
+    }
+    Serial.println();
+    for (int y = 0; y < display::H; ++y) {
+      for (int x = 0; x < display::W; ++x) {
+        snprintf(hx, sizeof(hx), "%02x", display::fb[y * display::W + x]);
+        Serial.write(hx, 2);
+      }
+      Serial.println();
+    }
+    Serial.println("END");
   } else if (!strcmp(cmd, "heap")) {
     Serial.printf("free %lu, largest %lu, min %lu\n", (unsigned long)ESP.getFreeHeap(),
                   (unsigned long)heap_caps_get_largest_free_block(MALLOC_CAP_8BIT), (unsigned long)ESP.getMinFreeHeap());

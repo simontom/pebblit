@@ -99,6 +99,12 @@ bool begin() {
 }
 
 void setLut(uint8_t index, uint8_t r, uint8_t g, uint8_t b) { lut[index] = lgfx::swap565_t(r, g, b); }
+void lutRgb(uint8_t index, uint8_t& r, uint8_t& g, uint8_t& b) {
+  const auto& c = lut[index];
+  r = uint8_t(c.r5 << 3);
+  g = uint8_t(((c.gh << 3) | c.gl) << 2);
+  b = uint8_t(c.b5 << 3);
+}
 
 uint32_t push() {
   uint32_t t0 = micros();

@@ -98,11 +98,19 @@ Other projects in the repo: `board_test/` (hardware test sketch, Adafruit lib), 
 ## 6. Serial console (115200, `help`)
 `stat`, `set full|joy|clean|energy|health|bond|sick|dormant|wander|stage|adultdays <v>` (stage 5 = Elder), `warp <min>`,
 `heap`, `time <epoch>`, `led on|need|sick|off`, `save`, `save dump`, `hatch`, `reset` (erases the pet!),
-`imu`, `wifi <ssid> <pass>`, `ntp`.
+`imu`, `wifi <ssid> <pass>`, `ntp`,
+**test driving:** `btn l|m|r [long|hold|release]` (virtual buttons), `go home|lift|dance|echo|leaves|status|settings`,
+`do nuzzle|brush|tea|cracker|rain|bed`, `shot` (framebuffer dump).
+
+**On-board test driver:** `python firmware/tools/drive.py [--reset] "cmd" wait:500 shot:name ...` sends console
+commands over COM4 and saves 3x PNG screenshots to `firmware/tools/shots/`. Example screenshots from the
+2026-12-12 on-board test run are in `docs/shots/`.
 
 ## 7. Known gaps / next steps (in suggested order)
-1. **User tests pending:** WiFi setup + NTP on the real network; Motion setup + gestures; new
-   animations and icons on the device; the 20-min smoke test. Fix whatever they find.
+1. **On-board test run 2026-12-12 (via drive.py, all OK):** wake, feeding + chew, Pebble Lift (stats), River Dance
+   (stats), wandering + souvenir, Elder, Status pages, Echo, Leaves, bedtime tuck. Fixed: overflowing status
+   texts, z's while away, cut-off toast. The pet was then **reset to a fresh Dewstone** (user request).
+   Still user-only: WiFi setup + NTP, Motion setup + gestures, real button feel.
 3. **Second branching axis Skimmer/Driftle (M8b), dew shop, more souvenir sources (M8c).**
 4. **Battery (M4/M7):** light/deep sleep and VBAT reading. Blocked by the always-on backlight
    (it drains the battery); needs a hardware mod (transistor on the backlight from GPIO27) or acceptance.
