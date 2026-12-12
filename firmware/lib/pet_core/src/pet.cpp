@@ -20,6 +20,7 @@ constexpr uint16_t kBedtimeUnit = kUnit * 3 / 8;
 
 uint16_t fullnessPeriod(Stage st) {
   switch (st) {
+    case Stage::Elder: return 14;  // an old stone needs a little less
     case Stage::Pebbling: return 10;
     case Stage::Child: return 11;
     default: return 12;
@@ -39,6 +40,18 @@ const char* needName(Need n) {
   }
 }
 
+const char* souvenirName(int i) {
+  static const char* k[rules::kSouvenirCount] = {"river glass", "snail shell", "heron feather", "acorn cap",
+                                                 "smooth twig", "shiny pebble", "seed pod", "dragonfly wing"};
+  return i >= 0 && i < rules::kSouvenirCount ? k[i] : "?";
+}
+
+int Pet::takeSouvenir() {
+  int v = newSouvenir;
+  newSouvenir = -1;
+  return v;
+}
+
 const char* stageName(Stage st) {
   switch (st) {
     case Stage::Dewstone: return "Dewstone";
@@ -46,6 +59,7 @@ const char* stageName(Stage st) {
     case Stage::Child: return "Pebblit";
     case Stage::Brightstone: return "Brightstone";
     case Stage::Cobble: return "Cobble";
+    case Stage::Elder: return "Elder";
   }
   return "?";
 }
@@ -95,6 +109,9 @@ void Pet::tick() {
   }
   if (s.dormant) {  // frozen: no decay, no aging; only the revive window expires
     if (s.reviveActions && s.tick - s.reviveStartTick > rules::kReviveWindowMin) s.reviveActions = 0;
+    if (!s.wanderedOff && ++s.dormantMin >= rules::kWanderAfterMin) {
+      s.wanderedOff = true;  // it rolls off downstream for a while, leaving a note
+    }
     return;
   }
   ++s.totalLivedMin;
@@ -298,7 +315,13 @@ void Pet::updateStage() {
     s.stageLivedMin = 0;
   } else if (s.stage == Stage::Child && s.stageLivedMin >= rules::kChildMin) {
     s.stage = attentive() ? Stage::Brightstone : Stage::Cobble;
+    s.adultForm = s.stage;
     s.stageLivedMin = 0;
+  } else if ((s.stage == Stage::Brightstone || s.stage == Stage::Cobble) && s.stageLivedMin >= rules::kElderAfterMin) {
+    s.adultForm = s.stage;
+    s.stage = Stage::Elder;
+    s.stageLivedMin = 0;
+    s.sendOffAskAtMin = 0;
   }
 }
 
@@ -313,7 +336,8 @@ void Pet::hatch() {
   s.health = 80;
   s.ledger.reset();
   for (uint8_t& t : s.traits) t = uint8_t(40 + rand(21));  // 40-60
-  s.traits[rand(5)] = 65;                                  // every pet hatches with a leaning
+  // every pet hatches with a leaning; a graduate's Dewstone inherits its parent's strongest trait
+  s.traits[s.inheritedTrait < 5 ? s.inheritedTrait : rand(5)] = 65;
 }
 
 // ---------------------------------------------------------------- UI context
@@ -405,6 +429,12 @@ void Pet::gentle() {
   }
   if (s.reviveActions >= 3) {
     s.dormant = false;
+    s.dormantMin = 0;
+    if (s.wanderedOff) {  // called home from its wander: it brings a little something
+      s.wanderedOff = false;
+      newSouvenir = int8_t(rand(rules::kSouvenirCount));
+      s.souvenirs |= uint16_t(1u << newSouvenir);
+    }
     s.reviveActions = 0;
     s.health = 50;
     s.full = 60;
@@ -612,8 +642,7 @@ void Pet::updateTz(uint32_t epoch) {
 }
 
 bool Pet::sendOffOffered() const {
-  bool adult = s.stage == Stage::Brightstone || s.stage == Stage::Cobble;
-  if (!adult || s.dormant) return false;
+  if (s.stage != Stage::Elder || s.dormant) return false;
   uint32_t at = s.sendOffAskAtMin ? s.sendOffAskAtMin : rules::kSendOffAfterMin;
   return s.stageLivedMin >= at;
 }

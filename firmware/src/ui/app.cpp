@@ -314,6 +314,7 @@ const art::FormFrames& form() {
     case Stage::Child: return art::kForms[1];
     case Stage::Brightstone: return art::kForms[2];
     case Stage::Cobble: return art::kForms[3];
+    case Stage::Elder: return art::kForms[4];
     default: return art::kForms[0];
   }
 }
@@ -463,6 +464,11 @@ void drawStage(uint32_t now) {
     if (s.groggy && (now / 4000) % 2 == 0) body = form().tired;
   }
 
+  if (s.wanderedOff && s.dormant) {  // only its note is here, weighted with a pebble
+    gfx::fillRect((PET_LX + 10) * 2, gfx::STAGE_Y + (PET_LY + 10) * 2, 40, 26, C_WHITE);
+    for (int i = 0; i < 3; ++i) gfx::fillRect((PET_LX + 12) * 2, gfx::STAGE_Y + (PET_LY + 13 + i * 3) * 2, 28 - i * 8, 2, C_DIM);
+    gfx::blitStage(art::crumb2, PET_LX + 27, PET_LY + 9);
+  } else
   gfx::blitStage(*body, PET_LX + dx + rollX, PET_LY + dy, flip);
   if (s.sleep == Sleep::Bed && !s.dormant) gfx::blitStage(art::moss_bed, 17, 33);  // over the pet's base
   if (!s.dormant && s.sleep == Sleep::Awake && rollX == 0) drawBurrs();
@@ -473,7 +479,7 @@ void drawStage(uint32_t now) {
       gfx::blitStage((i % 2) ? art::sparkle0 : art::sparkle1, PET_LX + 18 + rollX + kCx[a] * 2, PET_LY - 3 + kCy[a]);
     }
   gfx::blitStage((frame / 4) % 2 ? art::waterline1 : art::waterline0, (gfx::STAGE_LW - 48) / 2, 38);
-  if (s.dormant) gfx::blitStage(art::leaf_blanket, 19, 37);  // tucked up to the chin, after the waterline
+  if (s.dormant && !s.wanderedOff) gfx::blitStage(art::leaf_blanket, 19, 37);  // tucked up to the chin, after the waterline
 
   // floating z's while asleep / dormant
   if (s.dormant || s.sleep != Sleep::Awake) {
@@ -556,7 +562,7 @@ void drawBubble(uint32_t now) {
   const auto& s = P->s;
   if (s.dormant) {
     gfx::fillRect(4, 15, 152, 12, C_CELL);
-    display::text(80, 17, "sleeping deeply - wake gently", C_TEXT, 1);
+    display::text(80, 17, s.wanderedOff ? "gone exploring - call it home" : "sleeping deeply - wake gently", C_TEXT, 1);
     return;
   }
   if (n == Need::None || anim != Anim::None) return;
@@ -689,11 +695,21 @@ void drawStatus(uint32_t now) {
     char past[400];
     save::readPast(past, sizeof(past));
     if (!past[0]) display::text(80, 50, "no stones have gone", C_DIM, 1), display::text(80, 62, "downriver yet", C_DIM, 1);
-    int y = 30;
-    for (char* l = strtok(past, "\n"); l && y < 100; l = strtok(nullptr, "\n"), y += 11) display::text(80, y, l, C_TEXT, 1);
+    int y = 28;
+    for (char* l = strtok(past, "\n"); l && y < 70; l = strtok(nullptr, "\n"), y += 11) display::text(80, y, l, C_TEXT, 1);
+    int n = 0;
+    for (int i = 0; i < pet::rules::kSouvenirCount; ++i) n += (s.souvenirs >> i) & 1;
+    snprintf(line, sizeof(line), "souvenirs %d/%d", n, pet::rules::kSouvenirCount);
+    display::text(80, 78, line, C_ACCENT, 1);
+    int x = 8;
+    for (int i = 0; i < pet::rules::kSouvenirCount; ++i) {
+      gfx::fillRect(x, 92, 16, 10, (s.souvenirs >> i) & 1 ? C_TEXT : C_CELL);
+      x += 19;
+    }
   } else {
     display::text(80, 16, "Life", C_TEXT, 1);
-    snprintf(line, sizeof(line), "%s", pet::stageName(s.stage));
+    if (s.stage == Stage::Elder) snprintf(line, sizeof(line), "Elder (was %s)", pet::stageName(s.adultForm));
+    else snprintf(line, sizeof(line), "%s", pet::stageName(s.stage));
     display::text(80, 32, line, C_TEXT, 1);
     uint32_t d = s.totalLivedMin / 1440, h = (s.totalLivedMin / 60) % 24;
     snprintf(line, sizeof(line), "lived %lud %luh", (unsigned long)d, (unsigned long)h);
@@ -946,7 +962,14 @@ void leavesStep(uint32_t now) {
 void react(Reaction r, Anim okAnim, uint32_t now) {
   switch (r) {
     case Reaction::Ok: startAnim(okAnim); break;
-    case Reaction::Revived: startAnim(Anim::Revive); showToast("it wakes up!", now); break;
+    case Reaction::Revived: {
+      startAnim(Anim::Revive);
+      int sv = P->takeSouvenir();
+      static char msg[40];
+      if (sv >= 0) snprintf(msg, sizeof(msg), "home! it brought a %s", pet::souvenirName(sv));
+      showToast(sv >= 0 ? msg : "it wakes up!", now, sv >= 0 ? 3500 : 1500);
+      break;
+    }
     case Reaction::Full: startAnim(Anim::Refuse); showToast("too full", now); break;
     case Reaction::TooManySnacks: startAnim(Anim::Refuse); showToast("no more snacks", now); break;
     case Reaction::TooSleepy: startAnim(Anim::Refuse); showToast("too sleepy...", now); break;
@@ -1316,7 +1339,7 @@ void handle(const Ev& e, uint32_t now) {
           msCaptureAt = 0;
         }
         if (settingsIdx == S_NEW) {
-          bool adult = P->s.stage == Stage::Brightstone || P->s.stage == Stage::Cobble;
+          bool adult = P->s.stage == Stage::Brightstone || P->s.stage == Stage::Cobble || P->s.stage == Stage::Elder;
           if (!adult) showToast("only for grown-ups", now);
           else if (!confirmNew) confirmNew = true;
           else {
@@ -1406,16 +1429,18 @@ void greet(uint32_t now) {
 
 void finishSendOff(uint32_t now) {
   char line[48];
-  snprintf(line, sizeof(line), "%s %s %lud", P->s.name[0] ? P->s.name : "?", pet::stageName(P->s.stage),
+  snprintf(line, sizeof(line), "%s %s %lud", P->s.name[0] ? P->s.name : "?", pet::stageName(P->s.adultForm),
            (unsigned long)(P->s.totalLivedMin / 1440));
   save::appendPast(line);
   pet::Settings keep = P->s.settings;
   uint16_t head = P->packMotifHead();
+  pet::Trait heir = P->dominant();
   uint32_t e = nowEpoch();
   P->s = pet::PetState();
   P->s.settings = keep;
   P->seed((uint64_t(esp_random()) << 32) | esp_random(), (uint64_t(esp_random()) << 32) | esp_random());
   P->s.inheritedMotif = head;
+  P->s.inheritedTrait = uint8_t(heir);  // the graduate passes on its strongest trait
   P->s.lastSimEpoch = e;
   hatchPhase = 0;
   sendOffAsked = false;
@@ -1653,7 +1678,8 @@ void consoleLine(const char* line) {
     else if (!strcmp(arg, "bond")) s.bond = val;
     else if (!strcmp(arg, "sick")) s.sick = val;
     else if (!strcmp(arg, "dormant")) { s.health = 0; P->tick(); }
-    else if (!strcmp(arg, "stage")) { s.stage = Stage(val % 5); startAnim(Anim::Evolve); }
+    else if (!strcmp(arg, "wander")) { s.dormant = val != 0; s.wanderedOff = val != 0; }
+    else if (!strcmp(arg, "stage")) { s.stage = Stage(val % 6); if (s.stage == Stage::Brightstone || s.stage == Stage::Cobble) s.adultForm = s.stage; startAnim(Anim::Evolve); }
     else if (!strcmp(arg, "adultdays")) { s.stageLivedMin = uint32_t(val) * 1440; sendOffAsked = false; }
     else { Serial.println("set full|joy|clean|energy|health|bond|sick|dormant|stage <v>"); return; }
     markDirty(true);
@@ -1810,10 +1836,10 @@ void update(uint32_t now) {
       drawHome(now);
       gfx::fillRect(14, 30, 132, 50, C_STRIP);
       gfx::frameRect(14, 30, 132, 50, C_BORDER);
-      display::text(80, 38, "the river is calling...", C_TEXT, 1);
-      display::text(80, 52, "head downriver?", C_DIM, 1);
-      display::text(80, 66, "(leaves a new Dewstone)", C_DIM, 1);
-      softKeys("not yet", "farewell", "not yet");
+      display::text(80, 38, "a long, good life...", C_TEXT, 1);
+      display::text(80, 52, "graduate downriver?", C_DIM, 1);
+      display::text(80, 66, "(its Dewstone keeps its heart)", C_DIM, 1);
+      softKeys("not yet", "graduate", "not yet");
       break;
     case Scene::MotionSetup: drawMotionSetup(now); break;
     case Scene::WifiSetup: drawWifiSetup(now); break;

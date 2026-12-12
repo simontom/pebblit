@@ -21,6 +21,7 @@ extern const uint8_t kNightEnv[16][3];
 //   waterline*  48x4 at (16,38) over the base; moss_bed 46x10 at (17,33) over the base;
 //   leaf_blanket 42x9 at (19,37), drawn after the waterline: tucked up to the chin (Dormant).
 //   child_* / brightstone_* / cobble_*  40x26, same canvas and bottom row as pebbling_* (swap in place).
+//   elder_*  40x26, the Elder (last stage), same canvas and bottom row (swap in place).
 //   evolve_flash 40x26 bank 0: white silhouette glow covering every form, same anchor.
 // Art C props (bank 0 unless noted; draw at any stage position):
 //   teacup0/1 12x11 (steam wisps alternate), bristle0/1 14x9 (two sweep angles),
@@ -120,6 +121,19 @@ extern const Sprite sweat_drop;  // 4x6 bank 2
 extern const Sprite crumb2;  // 3x3 bank 0
 extern const Sprite sparkle_big;  // 9x9 bank 0
 extern const Sprite zz_big;  // 9x9 bank 0
+extern const Sprite elder_rest;  // 40x26 bank 2
+extern const Sprite elder_puff;  // 40x26 bank 2
+extern const Sprite elder_rest_blink;  // 40x26 bank 2
+extern const Sprite elder_puff_blink;  // 40x26 bank 2
+extern const Sprite elder_eat0;  // 40x26 bank 2
+extern const Sprite elder_eat1;  // 40x26 bank 2
+extern const Sprite elder_happy0;  // 40x26 bank 2
+extern const Sprite elder_happy1;  // 40x26 bank 2
+extern const Sprite elder_sad;  // 40x26 bank 2
+extern const Sprite elder_tired;  // 40x26 bank 2
+extern const Sprite elder_sleep;  // 40x26 bank 2
+extern const Sprite elder_refuse;  // 40x26 bank 2
+extern const Sprite elder_chew;  // 40x26 bank 2
 
 // Every form's 13 frames, same 40x26 canvas and bottom anchor (swap in place at (20,16)).
 // chew (Art C): chewing contentedly after a meal; alternate with eat1 or rest.
@@ -127,7 +141,7 @@ struct FormFrames {
   const Sprite *rest, *puff, *rest_blink, *puff_blink, *eat0, *eat1, *happy0, *happy1, *sad, *tired,
       *sleep, *refuse, *chew;
 };
-// 0 pebbling (baby), 1 child (Pebblit), 2 brightstone (adult), 3 cobble (adult).
-extern const FormFrames kForms[4];
+// 0 pebbling (baby), 1 child (Pebblit), 2 brightstone (adult), 3 cobble (adult), 4 elder.
+extern const FormFrames kForms[5];
 
 }  // namespace art

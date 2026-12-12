@@ -29,3 +29,11 @@ Useful: `stat`, `set full 10`, `set clean 15`, `set joy 10`, `set dormant 1`, `w
 | 15 | Lay it face down 2 s | Tucked into the moss bed, screen goes to sleep. |
 | 16 | Menu > Play (from the child stage on) | Picker: Three Leaves or Echo Glow (repeat the glowing stones with L/M/R). |
 | 17 | Unplug, replug | Same pet comes back after the clock screen; no time passed while unplugged. |
+
+## Added 2026-12-12 (v0.9+)
+18. **WiFi:** Settings → WiFi setup; join "Pebblit-setup" with the shown password; the page opens; save your network. Toast "time synced"; Settings → Sync time shows "0m ago". Power-cycle: the clock screen closes by itself.
+19. **Animations:** feed a cracker (arc, chomp, chew, crumbs, hop), rain drop (splash), brush (leaf sweep), tea (cup + warm glow), bed (yawn, moss, big z). Hold L: warm glows rise.
+20. **Personality:** Status page 3 shows trait bars; within 8 s of idle you see the trait moment; feeding the favourite shows "its favourite!".
+21. **Elder:** console `set stage 5` → Elder art; `set adultdays 5` style test: Send-off asks to "graduate".
+22. **Wandering:** console `set wander 1` → note on the stone, bubble "gone exploring"; nuzzle + brush + tea → "home! it brought a ..."; Journal shows the souvenir.
+23. **Screen off:** M long → screen black (dark grey glow), never white.

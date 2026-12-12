@@ -982,18 +982,37 @@ static void test_hatch_resets_ledger_and_samples_hourly() {
 
 // ------------------------------------------------------------------ Send-off, routine, glow motif
 
+static void test_adult_becomes_elder_after_10_days() {
+  freshPet(P);
+  P.s.stage = Stage::Cobble;
+  P.s.stageLivedMin = 10 * 1440 - 1;
+  P.s.energy = 100;
+  P.tick();
+  TEST_ASSERT_EQUAL(Stage::Elder, P.s.stage);
+  TEST_ASSERT_EQUAL(Stage::Cobble, P.s.adultForm);
+  TEST_ASSERT_FALSE(P.sendOffOffered());
+}
+
+static void test_graduate_inherits_trait() {
+  pet::Pet kid;
+  kid.seed(5, 9);
+  kid.s.inheritedTrait = uint8_t(pet::Trait::Calm);
+  kid.hatch();
+  TEST_ASSERT_EQUAL(pet::Trait::Calm, kid.dominant());
+}
+
 static void test_sendoff_offered_after_10_adult_days_and_retries_after_3() {
   freshPet(P);
-  P.s.stage = Stage::Brightstone;
-  P.s.stageLivedMin = 10 * 1440 - 1;
+  P.s.stage = Stage::Elder;
+  P.s.stageLivedMin = 5 * 1440 - 1;
   TEST_ASSERT_FALSE(P.sendOffOffered());
-  P.s.stageLivedMin = 10 * 1440;
+  P.s.stageLivedMin = 5 * 1440;
   TEST_ASSERT_TRUE(P.sendOffOffered());
   P.sendOffLater();
   TEST_ASSERT_FALSE(P.sendOffOffered());
   P.s.stageLivedMin += 3 * 1440;
   TEST_ASSERT_TRUE(P.sendOffOffered());
-  P.s.stage = Stage::Child;
+  P.s.stage = Stage::Brightstone;
   TEST_ASSERT_FALSE(P.sendOffOffered());
 }
 
@@ -1087,6 +1106,32 @@ static void test_chronotype_from_routine() {
   TEST_ASSERT_FALSE(P.earlyBird());
 }
 
+static void test_wanders_off_after_48h_dormant_and_returns_with_souvenir() {
+  freshPet(P);
+  goDormant(P);
+  run(P, 48 * 60 - 1);
+  TEST_ASSERT_FALSE(P.s.wanderedOff);
+  run(P, 1);
+  TEST_ASSERT_TRUE(P.s.wanderedOff);
+  TEST_ASSERT_EQUAL(-1, P.takeSouvenir());
+  P.nuzzle();
+  P.brushSweep();
+  TEST_ASSERT_EQUAL(Reaction::Revived, P.mend());
+  TEST_ASSERT_FALSE(P.s.wanderedOff);
+  int souv = P.takeSouvenir();
+  TEST_ASSERT_TRUE(souv >= 0 && souv < pet::rules::kSouvenirCount);
+  TEST_ASSERT_TRUE(P.s.souvenirs & (1u << souv));
+  TEST_ASSERT_EQUAL(-1, P.takeSouvenir());  // read once
+}
+
+static void test_pause_never_counts_toward_wandering() {
+  freshPet(P);
+  goDormant(P);
+  P.s.settings.paused = true;
+  P.advanceTo(P.s.lastSimEpoch + 5 * 86400);
+  TEST_ASSERT_FALSE(P.s.wanderedOff);
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_fullness_decay_by_stage);
@@ -1159,6 +1204,10 @@ int main(int, char**) {
   RUN_TEST(test_branching);
   RUN_TEST(test_hatch_resets_ledger_and_samples_hourly);
   RUN_TEST(test_sendoff_offered_after_10_adult_days_and_retries_after_3);
+  RUN_TEST(test_adult_becomes_elder_after_10_days);
+  RUN_TEST(test_graduate_inherits_trait);
+  RUN_TEST(test_wanders_off_after_48h_dormant_and_returns_with_souvenir);
+  RUN_TEST(test_pause_never_counts_toward_wandering);
   RUN_TEST(test_routine_histogram_marks_usual_hours);
   RUN_TEST(test_glow_motif_deterministic_and_seed_dependent);
   RUN_TEST(test_eu_summer_time_boundaries);

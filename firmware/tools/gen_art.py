@@ -18,7 +18,8 @@ Anchors (logical px, the stage is 80x48, drawn 2x):
   moss_bed:        46x10, drawn OVER the Pebbling base: stage (17, 33).
   leaf_blanket:    42x9, drawn after the waterline, tucked under the chin: stage (19, 37).
   child_* / brightstone_* / cobble_*: 40x26, same canvas and bottom row as Pebbling, stage (20, 16);
-                   art::kForms[4] = {pebbling, child, brightstone, cobble} (12 frame pointers each).
+                   art::kForms[5] = {pebbling, child, brightstone, cobble, elder} (13 frame pointers each).
+  elder_*:         40x26, the Elder (last stage, from both adults), same canvas/anchor; appended last.
   evolve_flash:    40x26 bank 0, union silhouette of all forms; same anchor.
   Art C:           *_chew 40x26 per form (FormFrames::chew, appended after refuse); props teacup0/1,
                    bristle0/1, splash0/1, warmth_puff, sweat_drop, crumb2, sparkle_big, zz_big; the 7 carousel
@@ -283,6 +284,10 @@ EYES_B.update({
     "lidded": ([(-2, 0), (-1, 0), (0, 0), (1, 0), (2, 0), (-1, 1), (0, 1), (1, 1)], None),
     "lidded_happy": ([(-2, 1), (-1, 0), (0, 0), (1, 0), (2, 1)], None),
     "lidded_blink": ([(-2, 1), (-1, 1), (0, 1), (1, 1), (2, 1)], None),
+    # Elder: kind, half-closed: a soft lid arch with the eye showing just under it, one glint
+    "elder": ([(-2, 0), (-1, -1), (0, -1), (1, -1), (2, 0), (-1, 0), (1, 0)], (0, 0)),
+    # Elder happy / chew: a long gentle closed crescent (no glint)
+    "elder_happy": ([(-2, 1), (-1, 0), (0, 0), (1, 0), (2, 1)], None),
 })
 MOUTHS_B = dict(MOUTHS)
 MOUTHS_B.update({
@@ -292,6 +297,8 @@ MOUTHS_B.update({
     "sleepy_smile": [(-3, 0, 15), (-2, 1, 15), (-1, 1, 15), (0, 1, 15), (1, 1, 15), (2, 1, 15), (3, 0, 15)],
     # a small dignified smile (Brightstone)
     "soft": [(-2, 0, 15), (-1, 1, 15), (0, 1, 15), (1, 1, 15), (2, 0, 15)],
+    # a calm, small closed smile (Elder)
+    "elder": [(-2, 0, 15), (-1, 1, 15), (0, 1, 15), (1, 0, 15)],
 })
 
 FORM_CFG = {
@@ -301,7 +308,14 @@ FORM_CFG = {
                         eyes="calm", mouth="soft", gap=8, sheen=1.35, speckle=False, veins=True),
     "cobble": dict(rx=17.8, ry=11.6, p=2.5, f9=0.024, f17=0.014, f5=0.055, lump=0.045, lean=-0.06,
                    eyes="lidded", mouth="sleepy_smile", gap=7, sheen=0.7, speckle=True, veins=False),
+    # Elder: smaller, lower and rounder, polished smooth by years of water (almost no fuzz), a broad
+    # silvery sheen, a faded seam with pale silver streaks, a few lichen dots low on the left flank.
+    "elder": dict(rx=15.6, ry=10.2, p=2.05, f9=0.007, f17=0.004, f5=0.0, lump=0.0, lean=0.0,
+                  eyes="elder", mouth="elder", gap=6, sheen=1.6, speckle=False, veins=False, elder=True),
 }
+
+# Elder lichen: tiny mint dots low on the LEFT flank only (never on top of the head), (u, v) on the body
+ELDER_LICHEN = [(-0.80, 0.28), (-0.70, 0.46), (-0.86, 0.50), (-0.60, 0.60)]
 
 COBBLE_SPECKLES = [(-0.55, -0.15), (-0.28, -0.60), (0.12, -0.70), (0.45, -0.42), (-0.72, 0.30),
                    (0.62, 0.32), (-0.40, 0.55), (0.30, 0.62), (0.05, 0.48), (-0.15, -0.36),
@@ -346,6 +360,7 @@ def grown(form, breath=0.0, eyes=None, mouth=None, sx=1.0, sy=1.0, sink=0.0, fac
     ln = math.sqrt(sum(c * c for c in L))
     L = tuple(c / ln for c in L)
     sheen = cfg["sheen"]
+    elder = cfg.get("elder", False)
     for y in range(h):
         for x in range(w):
             if not mask[y][x]:
@@ -355,10 +370,15 @@ def grown(form, breath=0.0, eyes=None, mouth=None, sx=1.0, sy=1.0, sink=0.0, fac
             n = (u, v, z * 1.2)
             nn = math.sqrt(sum(c * c for c in n)) or 1.0
             s = sum(a * b / nn for a, b in zip(n, L))
-            d = (bayer(x, y) - 0.5) * (0.10 if form == "brightstone" else 0.16)
-            c = 5 if s + d > 0.62 else (4 if s + d > 0.22 else 3)
+            d = (bayer(x, y) - 0.5) * (0.10 if form in ("brightstone", "elder") else 0.16)
+            if elder:   # polished: lighter overall, softer shadow
+                c = 5 if s + d > 0.52 else (4 if s + d > 0.12 else 3)
+            else:
+                c = 5 if s + d > 0.62 else (4 if s + d > 0.22 else 3)
             sv = v - 0.10 * u * u
             bands = (0.36, 0.62) if form != "cobble" else (0.30, 0.50, 0.70)
+            if elder:
+                bands = (0.58,)   # worn smooth: a single faint stratum
             if c != 5 and any(abs(sv - b) < 0.05 for b in bands) and (x + y) % 2 == 0:
                 c = 7
             hv = v + 0.18 * u * u
@@ -366,10 +386,23 @@ def grown(form, breath=0.0, eyes=None, mouth=None, sx=1.0, sy=1.0, sink=0.0, fac
                     and bayer(x, y) < 0.8 * sheen - abs(u + 0.15) * 1.1):
                 c = 8
             img[y][x] = c
-    for (gx, gy) in [(-0.55, -0.45), (-0.35, -0.62), (-0.70, -0.20)]:
+    for (gx, gy) in ([] if elder else [(-0.55, -0.45), (-0.35, -0.62), (-0.70, -0.20)]):
         x, y = int(cx + gx * rx), int(cy + gy * ry)
         if mask[y][x]:
             img[y][x] = 6
+    if elder:
+        # silvery sheen: a soft second glint line lower on the back, and a bright pinpoint
+        for (gx, gy) in [(-0.40, -0.52), (0.36, -0.40), (0.44, -0.30), (0.52, -0.20)]:
+            x, y = int(cx + gx * rx), int(cy + gy * ry)
+            if mask[y][x]:
+                img[y][x] = 8
+        x, y = int(cx - 0.50 * rx), int(cy - 0.62 * ry)
+        if mask[y][x]:
+            img[y][x] = 9
+        for (gx, gy) in ELDER_LICHEN:
+            x, y = int(cx + gx * rx), int(cy + gy * ry)
+            if 0 <= y < h and 0 <= x < w and mask[y][x]:
+                img[y][x] = 14
 
     if cfg["speckle"]:
         # darker mineral speckles (Cobble): shadow tone on lit stone, outline tone in the shade
@@ -407,9 +440,19 @@ def grown(form, breath=0.0, eyes=None, mouth=None, sx=1.0, sy=1.0, sink=0.0, fac
             for j, (dx, dy) in enumerate(vein):
                 if interior(rx0 + dx, ry0 + dy):
                     img[ry0 + dy][rx0 + dx] = 14 if j == len(vein) - 1 else 10
-    for i, (x, y) in enumerate(seam):
-        if interior(x, y):
-            img[y][x] = 14 if i == 2 else 10
+    if elder:
+        # faded seam: the mood light (10) shows only in places, the rest has gone pale silver, with
+        # two short silvery-white streaks running alongside it
+        for i, (x, y) in enumerate(seam):
+            if interior(x, y):
+                img[y][x] = 10 if i in (1, 2, 4) else 8
+        for (x, y) in [(sx0 - 1, fy - 4), (sx0 - 1, fy - 3), (sx0 + 1, fy + 1), (sx0 + 2, fy + 2)]:
+            if interior(x, y):
+                img[y][x] = 8
+    else:
+        for i, (x, y) in enumerate(seam):
+            if interior(x, y):
+                img[y][x] = 14 if i == 2 else 10
 
     pts, glint = EYES_B[eyes]
     for side, ex in ((-1, fx - eye_gap), (1, fx + eye_gap)):
@@ -461,9 +504,10 @@ FRAME_SUFFIXES = ["rest", "puff", "rest_blink", "puff_blink", "eat0", "eat1", "h
 def form_frames(form):
     """The 12 frames of a grown form, same meanings (and similar squash/stretch) as pebbling_*."""
     g = lambda **k: grown(form, **k)  # noqa: E731
-    happy_eyes = {"child": "kid_big", "brightstone": "big", "cobble": "lidded_happy"}[form]
+    happy_eyes = {"child": "kid_big", "brightstone": "big", "cobble": "lidded_happy",
+                  "elder": "elder_happy"}[form]
     blink = "lidded_blink" if form == "cobble" else "blink"
-    hs = 1.08 if form != "child" else 1.10
+    hs = {"child": 1.10, "elder": 1.06}.get(form, 1.08)
     return {
         "rest": g(breath=0),
         "puff": g(breath=1),
@@ -482,7 +526,7 @@ def form_frames(form):
 
 
 CHEW_EYES = {"pebbling": "content", "child": "content_tall", "brightstone": "content_long",
-             "cobble": "lidded_happy"}
+             "cobble": "lidded_happy", "elder": "elder_happy"}
 
 
 def chew_frame(form):
@@ -1250,11 +1294,16 @@ def build():
     # Art C: a chew frame per form + new props (appended; nothing above changes)
     sprites += [("%s_chew" % f, chew_frame(f), 2) for f in FORM_PREFIXES]
     sprites += art_c_props()
+    # Elder (M8a): the last life stage, 13 frames, appended last (nothing above changes)
+    frames = form_frames("elder")
+    frames["chew"] = chew_frame("elder")
+    sprites += [("elder_%s" % sfx, frames[sfx], 2) for sfx in FRAME_SUFFIXES + ["chew"]]
     return sprites
 
 
 GROWN_FORMS = ["child", "brightstone", "cobble"]
-FORM_PREFIXES = ["pebbling"] + GROWN_FORMS   # kForms index order
+FORM_PREFIXES = ["pebbling"] + GROWN_FORMS   # Art A-C forms (evolve_flash union, chew row)
+KFORMS = FORM_PREFIXES + ["elder"]            # kForms index order
 
 
 def write_sources(sprites):
@@ -1273,6 +1322,7 @@ def write_sources(sprites):
            "//   waterline*  48x4 at (16,38) over the base; moss_bed 46x10 at (17,33) over the base;",
            "//   leaf_blanket 42x9 at (19,37), drawn after the waterline: tucked up to the chin (Dormant).",
            "//   child_* / brightstone_* / cobble_*  40x26, same canvas and bottom row as pebbling_* (swap in place).",
+           "//   elder_*  40x26, the Elder (last stage), same canvas and bottom row (swap in place).",
            "//   evolve_flash 40x26 bank 0: white silhouette glow covering every form, same anchor.",
            "// Art C props (bank 0 unless noted; draw at any stage position):",
            "//   teacup0/1 12x11 (steam wisps alternate), bristle0/1 14x9 (two sweep angles),",
@@ -1301,11 +1351,11 @@ def write_sources(sprites):
             "  const Sprite *rest, *puff, *rest_blink, *puff_blink, *eat0, *eat1, *happy0, *happy1, *sad, *tired,",
             "      *sleep, *refuse, *chew;",
             "};",
-            "// 0 pebbling (baby), 1 child (Pebblit), 2 brightstone (adult), 3 cobble (adult).",
-            "extern const FormFrames kForms[4];",
+            "// 0 pebbling (baby), 1 child (Pebblit), 2 brightstone (adult), 3 cobble (adult), 4 elder.",
+            "extern const FormFrames kForms[5];",
             "", "}  // namespace art", ""]
-    src.append("const FormFrames kForms[4] = {")
-    for f in FORM_PREFIXES:
+    src.append("const FormFrames kForms[5] = {")
+    for f in KFORMS:
         src.append("    {" + ", ".join("&%s_%s" % (f, sfx) for sfx in FRAME_SUFFIXES + ["chew"]) + "},")
     src.append("};\n")
     src += ["}  // namespace art", ""]
@@ -1371,7 +1421,7 @@ def write_preview(sprites):
                     rows[oy + y][ox + x] = c[y // 2][x // 2]
 
     # sprite sheet: flow layout, each sprite at S on a light checker, label underneath
-    order = [n for n, _, _ in sprites if n != "riverbank" and not n.startswith(tuple(f + "_" for f in GROWN_FORMS))
+    order = [n for n, _, _ in sprites if n != "riverbank" and not n.startswith(tuple(f + "_" for f in GROWN_FORMS + ["elder"]))
              and n not in ART_C_NAMES]
     cells = []
     for n in order:
@@ -1430,11 +1480,13 @@ def forms_section(spr, scene, W):
 
     S = 3
     titles = {"child": "pebblit (child)", "brightstone": "brightstone (adult, attentive)",
-              "cobble": "cobble (adult, uneven)"}
-    for f in GROWN_FORMS:
-        cv = canvas(16 + 2 * (SPR_H * S + 22))
+              "cobble": "cobble (adult, uneven)", "elder": "elder (last stage)"}
+    for f in GROWN_FORMS + ["elder"]:
+        sfxs = FRAME_SUFFIXES + (["chew"] if f == "elder" else [])
+        nrow = (len(sfxs) + 5) // 6
+        cv = canvas(16 + nrow * (SPR_H * S + 22))
         draw_text(cv, 8, 4, titles[f], LBL, 2)
-        for i, sfx in enumerate(FRAME_SUFFIXES):
+        for i, sfx in enumerate(sfxs):
             ox = 8 + (i % 6) * (SPR_W * S + 42)
             oy = 18 + (i // 6) * (SPR_H * S + 22)
             for yy in range(SPR_H * S):     # light checker behind each frame
@@ -1446,9 +1498,9 @@ def forms_section(spr, scene, W):
     # lineup: the life line in colour, black silhouettes underneath (silhouette check), evolve flash
     cv = canvas(2 * (SPR_H * S + 26) + 24)
     draw_text(cv, 8, 4, "life line and silhouette check", LBL, 2)
-    names = FORM_PREFIXES + ["evolve_flash"]
+    names = KFORMS + ["evolve_flash"]
     for i, n in enumerate(names):
-        ox, oy = 8 + i * (SPR_W * S + 70), 20
+        ox, oy = 8 + i * (SPR_W * S + 40), 20
         key = n if n == "evolve_flash" else n + "_rest"
         img, bank = spr[key]
         for yy in range(2 * (SPR_H * S) + 26):
@@ -1465,17 +1517,22 @@ def forms_section(spr, scene, W):
         ("brightstone day", scene(False, [("brightstone_rest", 20, 16), ("waterline0", 16, 38),
                                           ("sparkle1", 58, 10)])),
         ("cobble day", scene(False, [("cobble_rest", 20, 16), ("waterline1", 16, 38), ("cracker", 66, 36)])),
+        ("elder day", scene(False, [("elder_rest", 20, 16), ("waterline0", 16, 38), ("sparkle0", 60, 12)])),
+        ("elder happy", scene(False, [("elder_happy0", 20, 16), ("waterline1", 16, 38), ("warmth_puff", 62, 10)])),
+        ("elder sleep", scene(True, [("elder_sleep", 20, 16), ("moss_bed", 17, 33), ("zz", 56, 12)])),
     ]
     SS = 4
-    cv = canvas(BG_H * SS + 30 + BG_H * 2 + 16)
+    blk = BG_H * SS + 30 + BG_H * 2 + 16
+    cv = canvas(2 * blk)
     for i, (label, c) in enumerate(scenes):
-        ox = 8 + i * (BG_W * SS + 8)
+        k, base = i % 3, (i // 3) * blk
+        ox = 8 + k * (BG_W * SS + 8)
         for y in range(BG_H * SS):
             for x in range(BG_W * SS):
                 if ox + x < W:
-                    cv[y][ox + x] = c[y // SS][x // SS]
-        draw_text(cv, ox, BG_H * SS + 6, label, LBL, 3)
-        ox2, oy2 = 8 + i * (BG_W * 2 + 12), BG_H * SS + 30
+                    cv[base + y][ox + x] = c[y // SS][x // SS]
+        draw_text(cv, ox, base + BG_H * SS + 6, label, LBL, 3)
+        ox2, oy2 = 8 + k * (BG_W * 2 + 12), base + BG_H * SS + 30
         for y in range(BG_H * 2):
             for x in range(BG_W * 2):
                 cv[oy2 + y][ox2 + x] = c[y // 2][x // 2]

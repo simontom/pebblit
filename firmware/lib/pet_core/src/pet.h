@@ -7,7 +7,7 @@
 
 namespace pet {
 
-enum class Stage : uint8_t { Dewstone, Pebbling, Child, Brightstone, Cobble };
+enum class Stage : uint8_t { Dewstone, Pebbling, Child, Brightstone, Cobble, Elder };  // values are saved: append only
 enum class Need : uint8_t { None, Sick, Hungry, Tired, Mossy, Bored };  // in priority order
 enum class Sleep : uint8_t { Awake, Bed, Nap, Bedtime };
 enum class ClockState : uint8_t { None, Approx, Known };
@@ -29,7 +29,10 @@ constexpr uint16_t kImmunityMin = 18u * 60u;
 constexpr uint16_t kSnifflesLowCleanMin = 4u * 60u;
 constexpr uint16_t kReviveWindowMin = 60;
 constexpr uint8_t kFullRefuse = 95;
-constexpr uint32_t kSendOffAfterMin = 10u * 1440u, kSendOffRetryMin = 3u * 1440u;
+constexpr uint16_t kWanderAfterMin = 48u * 60u;
+constexpr int kSouvenirCount = 8;
+constexpr uint32_t kElderAfterMin = 10u * 1440u;     // adult -> Elder (M8a)
+constexpr uint32_t kSendOffAfterMin = 5u * 1440u, kSendOffRetryMin = 3u * 1440u;  // Elder -> graduation
 constexpr uint16_t kBedMinRestMin = 30;  // a bed rest is never shorter (cure rest, 1.5)
 }  // namespace rules
 
@@ -87,7 +90,14 @@ struct PetState {
   uint32_t motifSeed = 0;
   uint32_t sendOffAskAtMin = 0;
   uint16_t inheritedMotif = 0;
-  uint8_t traits[5] = {50, 50, 50, 50, 50};  // indexed by Trait   // 0x100 | first two glow-motif steps of the parent (Send-off)  // adult stage minute of the next Send-off question (0 = default)
+  uint8_t traits[5] = {50, 50, 50, 50, 50};  // indexed by Trait
+  Stage adultForm = Stage::Dewstone;        // Brightstone or Cobble, kept through the Elder stage
+  uint8_t inheritedTrait = 5;               // Trait from the parent (graduation); 5 = none
+  // Wandering off (M8c): Dormant > 48 h while powered -> it goes exploring (leaves a note);
+  // the usual 3 gentle actions call it home, and it brings back a souvenir.
+  uint16_t dormantMin = 0;
+  bool wanderedOff = false;
+  uint16_t souvenirs = 0;                   // bitmask of souvenirs collected   // 0x100 | first two glow-motif steps of the parent (Send-off)  // adult stage minute of the next Send-off question (0 = default)
   Settings settings;
 };
 
@@ -125,7 +135,7 @@ class Pet {
   uint32_t rand(uint32_t bound);  // deterministic, from the saved RNG state
 
   // --- life cycle (1.5 Send-off) and bond (2.8)
-  bool sendOffOffered() const;   // adult for 10 lived days: may ask to "head downriver"
+  bool sendOffOffered() const;   // Elder for 5 lived days: may ask to graduate ("head downriver")
   void sendOffLater();           // "not yet": ask again after 3 lived days
   void noteCheckIn(uint32_t epoch);  // routine histogram: one count per check-in hour
   uint8_t usualHourScore(uint32_t epoch) const;  // 0-255: how usual a check-in at this hour is
@@ -134,6 +144,10 @@ class Pet {
   struct MotifStep { uint8_t colour, len; };
   MotifStep motif(int i) const;
   uint16_t packMotifHead() const;  // first two steps, for the next Dewstone
+
+  // --- wandering off (M8c): index of the souvenir it just brought home, or -1 (read once)
+  int takeSouvenir();
+  int8_t newSouvenir = -1;
 
   // --- personality (M6)
   Trait dominant() const;
@@ -173,5 +187,6 @@ class Pet {
 
 const char* needName(Need n);
 const char* stageName(Stage st);
+const char* souvenirName(int i);
 
 }  // namespace pet
