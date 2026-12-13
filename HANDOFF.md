@@ -92,7 +92,7 @@ Other projects in the repo: `board_test/` (hardware test sketch, Adafruit lib), 
 - State overlays (Art D): mud spots by Clean (<60/<40/<20), dust + smell (<20), sniffle drip (sick), tummy
   rumble (hungry), "..." (bored), sweat beads (1 min after a workout), leaf note + rolled trail (exploring).
   The fever blush sprite exists but is unused (world bible: no blush cheeks).
-- Date dd.mm.yyyy replaces the name in the top strip while Look is open and on Status; Life page shows age
+- Date dd.mm. (user: no year on top) replaces the name in the top strip while Look is open and on Status; Life page shows age
   (lived days/hours) and the hatch date.
 - Screen sleeps after 30 s (black). LED pulses softly for needs / sick while the screen is off.
 

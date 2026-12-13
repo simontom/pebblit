@@ -148,11 +148,12 @@ void startAnim(Anim a) {
   animFrame = 0;
 }
 
-void formatDate(uint32_t epoch, char* out, size_t n) {  // dd.mm.yyyy, local time
+void formatDate(uint32_t epoch, char* out, size_t n, bool year = true) {  // dd.mm.yyyy or dd.mm., local time
   time_t t = time_t(int64_t(epoch) + P->s.settings.tzOffsetSec);
   struct tm tmv;
   gmtime_r(&t, &tmv);
-  snprintf(out, n, "%02d.%02d.%04d", tmv.tm_mday % 100, (tmv.tm_mon + 1) % 100, (tmv.tm_year + 1900) % 10000);
+  if (year) snprintf(out, n, "%02d.%02d.%04d", tmv.tm_mday % 100, (tmv.tm_mon + 1) % 100, (tmv.tm_year + 1900) % 10000);
+  else snprintf(out, n, "%02d.%02d.", tmv.tm_mday % 100, (tmv.tm_mon + 1) % 100);
 }
 
 int localMinutes(uint32_t epoch) {
@@ -318,8 +319,8 @@ void statusStrip(uint32_t now) {
   display::text(3, 2, clk, C_DIM);
   if (cs != pet::ClockState::None && (now < peekUntilMs || scene == Scene::Status)) {
     char d[24];
-    formatDate(nowEpoch(), d, sizeof(d));
-    display::text(display::W / 2 + 4, 2, d, C_TEXT, 1);  // Look and Status show today's date
+    formatDate(nowEpoch(), d, sizeof(d), false);
+    display::text(display::W / 2, 2, d, C_TEXT, 1);  // Look and Status show today's date (dd.mm.)
   } else {
     display::text(display::W / 2, 2, P->s.name[0] ? P->s.name : "Pebblit", C_TEXT, 1);
   }

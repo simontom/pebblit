@@ -14,7 +14,7 @@ always shows what each button does right now.
 
 | On the home screen | What it does |
 |---|---|
-| **LEFT** (short) | **Look**: shows the four need meters (food, joy, clean, energy) and today's date at the top |
+| **LEFT** (short) | **Look**: shows the four need meters (food, joy, clean, energy) and today's date (dd.mm.) at the top |
 | **LEFT** (hold) | **Nuzzle**: warm glows float up; gives Joy and Bond (the first 5 nuzzles a day count) |
 | **MIDDLE** (short) | **Do what it wants**: the label changes (Feed, Brush, Play, Bed, Tea, Wake, Nuzzle). With no wish it says **Hi!**: it hops and shows its glow pattern |
 | **MIDDLE** (hold) | Screen off (black). Any button turns it back on |
@@ -47,7 +47,7 @@ Elsewhere: LEFT/RIGHT move, MIDDLE chooses, **MIDDLE hold = back**.
 | Kite | **Play** | Choose a game (see section 4). Games cost Energy. |
 | Moon | **Bed** | Tuck it into the moss bed for a rest (at least 30 minutes). |
 | Teacup | **Tea** | Medicine for the Sniffles (see section 6). |
-| Book | **Status** | 4 pages (LEFT/RIGHT): Needs, Life (form, **age** in lived days and hours, warmth, answered/missed wishes, **hatch date**), Personality, Journal. Today's date shows at the top. |
+| Book | **Status** | 4 pages (LEFT/RIGHT): Needs, Life (form, **age** in lived days and hours, warmth, answered/missed wishes, **hatch date**), Personality, Journal. Today's date (dd.mm.) shows at the top. |
 | Cog | **Settings** | See section 8. |
 
 ## 4. Games and exercise (Menu → Play)
