@@ -39,8 +39,7 @@ Elsewhere: LEFT/RIGHT move, MIDDLE chooses, **MIDDLE hold = back**.
   three below 20); very dirty, it is followed by a dust puff and a little smell. Brush it!
 - **Other signs**: a running sniffle drip and a pale colour when it is sick, a rumbling tummy when hungry, "..."
   when bored, sweat beads for a minute after a workout.
-- **Green LED** on the board: slow soft pulse = it needs something while the screen is off; a different
-  pulse = it is sick. The LED is the only light (Pebblit makes no sound).
+- **Green LED** on the board (only while the screen is off): gentle dimmed double-fade every 8 s = it needs something; triple-fade every 6 s = it is sick; soft slow breathe = deep sleep (Dormant). Pebblit makes no sound.
 - **Night**: during quiet hours (19:00–07:00 by default) the river turns to night colours and Pebblit
   sleeps. It does not call for you at night.
 
@@ -111,11 +110,11 @@ Every Pebblit hatches with a leaning towards one of five traits, and **how you r
 
 | Trait | Grows from | Shows as |
 |---|---|---|
-| **Curious** | Echo Glow | looks around; tires a bit faster |
+| **Curious** | Echo Glow, Drip Catch, Read | looks around; tires a bit faster |
 | **Playful** | games, dancing | little bounces; gets bored a bit faster |
 | **Shy** | being left alone a long time (nuzzles make it less shy) | ducks into the water and peeks out |
 | **Foodie** | meals, lifting | daydreams of crackers; hungry a bit faster |
-| **Calm** | bedtimes | slow contented breaths; gets bored more slowly |
+| **Calm** | bedtimes, steady routine, Read | slow contented breaths; gets bored more slowly |
 
 The strongest trait (shown in yellow on Status → Personality) decides its **favourite food** ("its
 favourite!") and **favourite game** (both give extra Joy). The page also says whether it is an **early
@@ -139,9 +138,9 @@ LEFT/RIGHT change it, MIDDLE saves.
 | About | Version. |
 
 **WiFi setup:** choose it, then on your phone join the WiFi network **Pebblit-setup** with the password
-shown on the screen. A page opens (or go to 192.168.4.1). Choose your home network, type its password,
-save. Pebblit then fetches the time at every power-on and once a day, and switches WiFi off in between.
-Your password is stored only on the device.
+shown on the screen. A page opens (or go to 192.168.4.1). Choose your home network, type its password (you
+can tick **Show password** to verify it), and save. Pebblit then fetches the time at every power-on and once
+a day, and switches WiFi off in between. Your password is stored only on the device.
 
 ## 9. Motion tricks (after Motion setup)
 
