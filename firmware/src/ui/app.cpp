@@ -823,7 +823,7 @@ void drawShop(uint32_t now) {
   char hdr[28];
   snprintf(hdr, sizeof(hdr), "Dew Shop  %u dew", s.dew);
   display::text(80, 15, hdr, C_ACCENT, 1);
-  static constexpr int kRows = 6;  // 0 berry, 1..4 themes 0..3, 5 mystery pebble
+  static constexpr int kRows = 7;  // 0 berry, 1..4 themes 0..3, 5 mystery pebble, 6 back
   int top = shopIdx > 3 ? shopIdx - 3 : 0;
   if (top > kRows - 5) top = kRows - 5;
   for (int row = 0; row < 5 && top + row < kRows; ++row) {
@@ -840,16 +840,19 @@ void drawShop(uint32_t now) {
       if (s.roomTheme == th) snprintf(right, sizeof(right), "active");
       else if (s.ownedThemes & (1u << th)) snprintf(right, sizeof(right), "use");
       else snprintf(right, sizeof(right), "%u dew", pet::themeCost(th));
-    } else {
+    } else if (i == 5) {
       snprintf(left, sizeof(left), "Mystery Pebble");
       if (P->souvenirCount() >= pet::rules::kSouvenirCount) snprintf(right, sizeof(right), "all 8!");
       else snprintf(right, sizeof(right), "%u dew", pet::rules::kMysteryCost);
+    } else {
+      snprintf(left, sizeof(left), "< Back");
+      right[0] = 0;
     }
     display::text(10, y + 2, left, i == shopIdx ? C_TEXT : C_DIM);
-    display::text(150, y + 2, right, i == shopIdx ? C_ACCENT : C_DIM, 2);
+    if (right[0]) display::text(150, y + 2, right, i == shopIdx ? C_ACCENT : C_DIM, 2);
   }
   drawToast(now);
-  softKeys("up", "buy/use", "down");
+  softKeys("up", shopIdx == 6 ? "back" : "buy/use", "down");
 }
 
 void drawBrush(uint32_t now) {
@@ -1783,12 +1786,14 @@ void handle(const Ev& e, uint32_t now) {
       break;
     }
     case Scene::Shop:
-      if (e.b == Btn::M && e.k == Kind::Long) { scene = Scene::Carousel; break; }
+      if (e.b == Btn::M && e.k == Kind::Long) { scene = Scene::Home; break; }
       if (e.k != Kind::Short && e.k != Kind::Repeat) break;
-      if (e.b == Btn::L) shopIdx = (shopIdx + 5) % 6;
-      else if (e.b == Btn::R) shopIdx = (shopIdx + 1) % 6;
+      if (e.b == Btn::L) shopIdx = (shopIdx + 6) % 7;
+      else if (e.b == Btn::R) shopIdx = (shopIdx + 1) % 7;
       else if (e.b == Btn::M) {
-        if (shopIdx == 0) {
+        if (shopIdx == 6) {
+          scene = Scene::Home;
+        } else if (shopIdx == 0) {
           if (P->buyBerry()) { showToast("bought River Berry!", now); markDirty(true); }
           else showToast(P->s.riverBerry >= pet::rules::kBerryMax ? "pantry full (max 9)" : "not enough dew", now);
         } else if (shopIdx >= 1 && shopIdx <= 4) {
