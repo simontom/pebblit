@@ -374,10 +374,13 @@ const art::Sprite& idleFrame(uint32_t now, bool& puff) {
               : (blink ? *form().rest_blink : *form().rest);
 }
 
-void drawBurrs() {
+void drawBurrs(int bx, int by, bool flip) {
   static const int8_t kPos[4][2] = {{9, 6}, {27, 4}, {16, 3}, {32, 10}};
   int n = P->burrs();
-  for (int i = 0; i < n; ++i) gfx::blitStage(art::burr, PET_LX + kPos[i][0], PET_LY + kPos[i][1]);
+  for (int i = 0; i < n; ++i) {
+    int lx = flip ? (40 - art::burr.w - kPos[i][0]) : kPos[i][0];
+    gfx::blitStage(art::burr, bx + lx, by + kPos[i][1]);
+  }
 }
 
 void drawStage(uint32_t now) {
@@ -519,13 +522,14 @@ void drawStage(uint32_t now) {
     if (s.groggy && (now / 4000) % 2 == 0) body = form().tired;
   }
 
+  const int bx = PET_LX + dx + rollX, by = PET_LY + dy;
   if (s.wanderedOff && s.dormant) {  // only its leaf note is here, and a rolled trail leading downstream
     gfx::blitStage(art::leaf_note, 29, 25);
     gfx::blitStage(art::tiny_tracks, 51, 36);
   } else
-  gfx::blitStage(*body, PET_LX + dx + rollX, PET_LY + dy, flip);
+    gfx::blitStage(*body, bx, by, flip);
   if (s.sleep == Sleep::Bed && !s.dormant) gfx::blitStage(art::moss_bed, 17, 33);  // over the pet's base
-  if (!s.dormant && s.sleep == Sleep::Awake && rollX == 0 && scene != Scene::Lift && scene != Scene::Dance) drawBurrs();
+  if (!s.dormant && s.sleep == Sleep::Awake && scene != Scene::Lift && scene != Scene::Dance) drawBurrs(bx, by, flip);
   if (scene == Scene::Lift) {  // a twig barbell with a weight on each end
     bool up = lf.phase == 1 && lf.ok;
     int by = STAGE_PY(PET_LY + (up ? -5 : 9));
@@ -549,7 +553,6 @@ void drawStage(uint32_t now) {
       static const int8_t kCx[12] = {0, 3, 5, 6, 5, 3, 0, -3, -5, -6, -5, -3}, kCy[12] = {-3, -3, -2, 0, 2, 3, 3, 3, 2, 0, -2, -3};
       gfx::blitStage((i % 2) ? art::sparkle0 : art::sparkle1, PET_LX + 18 + rollX + kCx[a] * 2, PET_LY - 3 + kCy[a]);
     }
-  const int bx = PET_LX + dx + rollX, by = PET_LY + dy;
   const bool present = !s.dormant && scene != Scene::Hatch;
   if (present && s.clean < 60) {  // dirt: one spot, then two, then three (under the waterline)
     gfx::blitStage(art::mud_spot_a, bx + 5, by + 16);
@@ -581,8 +584,8 @@ void drawStage(uint32_t now) {
     }
   }
   if (idleDream) {  // a tiny thought of a cracker
-    gfx::fillEllipse((PET_LX + 34 + rollX) * 2, gfx::STAGE_Y + (PET_LY - 4) * 2, 9, 7, C_WHITE);
-    gfx::blitStage(art::cracker, PET_LX + 31 + rollX, PET_LY - 7);
+    gfx::fillEllipse((bx + 34) * 2, gfx::STAGE_Y + (by - 4) * 2, 9, 7, C_WHITE);
+    gfx::blitStage(art::cracker, bx + 31, by - 7);
   }
   // reaction overlays
   const int mx = PET_LX + 17 + rollX, my = PET_LY + 15;  // the mouth
@@ -623,7 +626,7 @@ void drawStage(uint32_t now) {
     gfx::blitStage(art::zz_big, PET_LX + 30, PET_LY - 2 - (f - 12) / 2);
   }
   if (anim == Anim::Refuse || anim == Anim::Dizzy)
-    gfx::blitStage(art::sweat_drop, PET_LX + 33 + rollX, PET_LY + 2 + (f % 8) / 2);
+    gfx::blitStage(art::sweat_drop, bx + 33, by + 2 + (f % 8) / 2);
   if (anim == Anim::Hi || anim == Anim::Revive) {
     gfx::blitStage(art::sparkle_big, PET_LX + 2, PET_LY - 3 + (f % 4));
     gfx::blitStage(art::sparkle_big, PET_LX + 32, PET_LY - 1 - (f % 4));
@@ -631,7 +634,7 @@ void drawStage(uint32_t now) {
   if ((nuzzling || int32_t(nuzzleGlowUntil - now) > 0) && anim == Anim::None)  // warm glows float up after a nuzzle
     for (int i = 0; i < 2; ++i) {
       int t = int((frame + i * 6) % 12);
-      gfx::blitStage(art::warmth_puff, PET_LX + 12 + i * 12, PET_LY + 4 - t);
+      gfx::blitStage(art::warmth_puff, bx + 12 + i * 12, by + 4 - t);
     }
   if (anim == Anim::Evolve && animFrame < 32 && animFrame % 3 == 0)  // shrink-and-grow flash
     gfx::blitStage(art::evolve_flash, PET_LX, PET_LY);
