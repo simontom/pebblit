@@ -1851,10 +1851,10 @@ void rollStep(uint32_t now) {
     else tilt = tilt > 0 ? tilt - kDead : tilt + kDead;     // smooth start past dead zone
   }
   if (tilt != 0) lastInputMs = now;                         // playing by tilting keeps the screen on
-  float acc = tilt * 90.0f;                                 // gentle water acceleration (logical px/s^2)
-  if (tilt == 0) acc = -rollPos * 4.5f;                     // drift back to its spot when level
+  float acc = tilt * 130.0f;                                // gentle water acceleration (logical px/s^2)
+  if (tilt == 0) acc = -rollPos * 5.0f;                     // drift back to its spot when level
   rollVel += acc * dt;
-  rollVel *= tilt == 0 ? 0.86f : 0.88f;                     // water friction
+  rollVel *= tilt == 0 ? 0.86f : 0.90f;                     // water friction
   rollPos += rollVel * dt;
   const float kEdge = 14;                                   // stays in open water between the moss banks
   if (rollPos > kEdge) { rollPos = kEdge; rollVel = -rollVel * 0.25f; }   // soft bump off the bank
