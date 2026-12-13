@@ -14,7 +14,7 @@ always shows what each button does right now.
 
 | On the home screen | What it does |
 |---|---|
-| **LEFT** (short) | **Look**: shows the four need meters (food, joy, clean, energy) |
+| **LEFT** (short) | **Look**: shows the four need meters (food, joy, clean, energy) and today's date at the top |
 | **LEFT** (hold) | **Nuzzle**: warm glows float up; gives Joy and Bond (the first 5 nuzzles a day count) |
 | **MIDDLE** (short) | **Do what it wants**: the label changes (Feed, Brush, Play, Bed, Tea, Wake, Nuzzle). With no wish it says **Hi!**: it hops and shows its glow pattern |
 | **MIDDLE** (hold) | Screen off (black). Any button turns it back on |
@@ -47,7 +47,7 @@ Elsewhere: LEFT/RIGHT move, MIDDLE chooses, **MIDDLE hold = back**.
 | Kite | **Play** | Choose a game (see section 4). Games cost Energy. |
 | Moon | **Bed** | Tuck it into the moss bed for a rest (at least 30 minutes). |
 | Teacup | **Tea** | Medicine for the Sniffles (see section 6). |
-| Book | **Status** | 4 pages (LEFT/RIGHT): Needs, Life (form, age, warmth), Personality, Journal. |
+| Book | **Status** | 4 pages (LEFT/RIGHT): Needs, Life (form, **age** in lived days and hours, warmth, answered/missed wishes, **hatch date**), Personality, Journal. Today's date shows at the top. |
 | Cog | **Settings** | See section 8. |
 
 ## 4. Games and exercise (Menu → Play)
@@ -69,7 +69,7 @@ Your best lift and best dance are remembered.
 
 | Form | When |
 |---|---|
-| **Dewstone** | An egg-like dewy stone. It warms up by itself and hatches in about **4 minutes** (a countdown shows at the top); Nudge and Listen make it wobble and hum. **Menu** on the right button opens Settings (e.g. to set the clock) while you wait. Then you **give it a name**. |
+| **Dewstone** | An egg-like dewy stone in the shallows. It waits for you: **Nudge** (it wobbles), **Listen** (a faint hum) or **Wait** all start it warming up, and it hatches about **4 minutes** later (a countdown shows at the top). **Hold OK** for Settings (e.g. to set the clock). Then you **give it a name**. |
 | **Pebbling** | A tiny fluff ball, for its first **24 hours** of life. |
 | **Pebblit** (child) | For the next **4 days**. It dreams of what it might become. |
 | **Brightstone** or **Cobble** | The adult. **Brightstone** if you answered most of its wishes and kept it well; **Cobble** if care was uneven. Both are lovable. |

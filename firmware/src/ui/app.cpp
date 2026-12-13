@@ -148,6 +148,13 @@ void startAnim(Anim a) {
   animFrame = 0;
 }
 
+void formatDate(uint32_t epoch, char* out, size_t n) {  // dd.mm.yyyy, local time
+  time_t t = time_t(int64_t(epoch) + P->s.settings.tzOffsetSec);
+  struct tm tmv;
+  gmtime_r(&t, &tmv);
+  snprintf(out, n, "%02d.%02d.%04d", tmv.tm_mday % 100, (tmv.tm_mon + 1) % 100, (tmv.tm_year + 1900) % 10000);
+}
+
 int localMinutes(uint32_t epoch) {
   int64_t l = int64_t(epoch) + P->s.settings.tzOffsetSec;
   return int(((l % 86400) + 86400) % 86400) / 60;
@@ -303,11 +310,16 @@ void statusStrip(uint32_t now) {
     snprintf(clk, sizeof(clk), "%s%02d:%02d", cs == pet::ClockState::Approx ? "~" : "", m / 60, m % 60);
   }
   display::text(3, 2, clk, C_DIM);
-  display::text(display::W / 2, 2, P->s.name[0] ? P->s.name : "Pebblit", C_TEXT, 1);
+  if (cs != pet::ClockState::None && (now < peekUntilMs || scene == Scene::Status)) {
+    char d[24];
+    formatDate(nowEpoch(), d, sizeof(d));
+    display::text(display::W / 2 + 4, 2, d, C_TEXT, 1);  // Look and Status show today's date
+  } else {
+    display::text(display::W / 2, 2, P->s.name[0] ? P->s.name : "Pebblit", C_TEXT, 1);
+  }
   // mood dot: same LUT entry as the glow-seam
   gfx::fillEllipse(display::W - 9, 5, 3, 3, C_SEAM);
   if (P->s.settings.paused) display::text(display::W - 16, 2, "II", C_DIM, 2);
-  (void)now;
 }
 
 void drawPips(int x, int y, const art::Sprite& glyph, uint8_t value, const char* label = nullptr) {
@@ -780,12 +792,18 @@ void drawStatus(uint32_t now) {
     else snprintf(line, sizeof(line), "%s", pet::stageName(s.stage));
     display::text(80, 32, line, C_TEXT, 1);
     uint32_t d = s.totalLivedMin / 1440, h = (s.totalLivedMin / 60) % 24;
-    snprintf(line, sizeof(line), "lived %lud %luh", (unsigned long)d, (unsigned long)h);
+    snprintf(line, sizeof(line), "age %lu days %lu h", (unsigned long)d, (unsigned long)h);
     display::text(80, 46, line, C_DIM, 1);
     int w = s.bond / 52 + 1;  // 1..5 warmth glyphs, never a meter
     for (int i = 0; i < w; ++i) gfx::blit(art::glyph_warmth, 80 - w * 9 + i * 18, 62, 2);
     snprintf(line, sizeof(line), "answered %u / missed %u", s.ledger.answered, s.ledger.unanswered);
-    display::text(80, 84, line, C_DIM, 1);
+    display::text(80, 82, line, C_DIM, 1);
+    if (s.hatchEpoch) {
+      char d[24];
+      formatDate(s.hatchEpoch, d, sizeof(d));
+      snprintf(line, sizeof(line), "hatched %s", d);
+      display::text(80, 94, line, C_DIM, 1);
+    }
   }
   char pg[16];
   snprintf(pg, sizeof(pg), "%d/4", statusPage + 1);
@@ -936,13 +954,16 @@ void drawHatch(uint32_t now) {
   if (hatchPhase >= 2) k = 1000;
   animateSeam(now, uint16_t(k > 1000 ? 1000 : k));
   statusStrip(now);
-  if (hatchPhase <= 1) {
-    uint32_t left = hatchPhase == 1 ? (pet::rules::kDewstoneMin * 60000ul - (now - hatchStartMs)) / 1000 : 240;
+  if (hatchPhase == 0) {  // it waits for you: any of the three starts it warming
+    display::text(80, 16, "a stone in the shallows...", C_TEXT, 1);
+    display::text(80, 28, "hold OK: settings", C_DIM, 1);
+  } else if (hatchPhase == 1) {
+    uint32_t left = (pet::rules::kDewstoneMin * 60000ul - (now - hatchStartMs)) / 1000;
     char t[32];
     snprintf(t, sizeof(t), "warming up... %lu:%02lu", (unsigned long)(left / 60), (unsigned long)(left % 60));
     display::text(80, 16, t, C_TEXT, 1);
   }
-  softKeys("Nudge", "Listen", "Menu");
+  softKeys("Nudge", "Listen", "Wait");
 }
 
 // Three Leaves -------------------------------------------------------------------
@@ -1635,15 +1656,20 @@ void handle(const Ev& e, uint32_t now) {
       break;
     }
     case Scene::Hatch:
-      if (e.k != Kind::Short) break;
-      if (e.b == Btn::R) {  // a Dewstone can't eat or play yet: the menu is just Settings
+      if (e.b == Btn::M && e.k == Kind::Long) {  // a Dewstone can't eat or play yet: Settings only
         settingsIdx = 0;
         editing = false;
         scene = Scene::Settings;
         break;
       }
-      hatchWobbleUntil = now + 500;
+      if (e.k != Kind::Short) break;
+      if (hatchPhase == 0) {  // Nudge, Listen or Wait: it starts to warm up
+        hatchPhase = 1;
+        hatchStartMs = now;
+      }
+      if (e.b != Btn::R) hatchWobbleUntil = now + 500;  // Wait just lets it be
       if (e.b == Btn::M) showToast("...a faint hum", now);
+      if (e.b == Btn::R) showToast("you wait quietly", now);
       break;
     case Scene::Leaves:
       if (lv.phase == 2 && e.k == Kind::Short) {
@@ -1824,10 +1850,6 @@ void netStep(uint32_t now) {
 }
 
 void hatchStep(uint32_t now) {
-  if (hatchPhase == 0) {  // it starts warming by itself; nudges only make it wobble
-    hatchPhase = 1;
-    hatchStartMs = now;
-  }
   if (hatchPhase == 1 && now - hatchStartMs >= pet::rules::kDewstoneMin * 60000ull) {
     hatchPhase = 2;
     hatchPhaseMs = now;

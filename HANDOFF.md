@@ -56,7 +56,7 @@ Other projects in the repo: `board_test/` (hardware test sketch, Adafruit lib), 
 | `src/ui/app.cpp` | **All scenes** (one big state machine): Home, Carousel, Pantry, Brush, Bed, Mend, Status, Settings, Clock set, Name, Hatch, Three Leaves, Echo Glow, Play picker, Send-off, Motion setup, WiFi setup; animations; mood dot; LED policy; save policy; console commands |
 | `src/ui/gfx.*` | 8bpp framebuffer drawing: 4bpp sprite blitter (2x), clip, ellipse, LUT night/sick tints |
 | `src/hal/display_lgfx.cpp` | LovyanGFX panel, own framebuffer → LUT → DMA strips, fb text via 1-bit sprite |
-| `src/hal/save.*` | NVS A/B pet record, CRC32, **schema 6** (schemas 1-5 migrate), `past` send-off lines |
+| `src/hal/save.*` | NVS A/B pet record, CRC32, **schema 7** (schemas 1-6 migrate; 7 = hatchEpoch), `past` send-off lines |
 | `src/hal/net.*` | WiFi setup AP + captive page, NTP over UDP in a background task, radio off afterwards |
 | `src/hal/imu.*` | MPU9250 driver + `imucal` (axis mapping) in NVS |
 | `src/hal/led.*`, `buttons.*`, `backlight.*` | LED patterns, debounced buttons, backlight (no-op on this board) |
@@ -64,7 +64,7 @@ Other projects in the repo: `board_test/` (hardware test sketch, Adafruit lib), 
 | `art/preview.png` | Picture of every sprite/scene; `art/PROVENANCE.txt` (all art made from scratch by Claude) |
 
 ## 4. What works today (v0.9 "desk pet on USB")
-- Dewstone hatch (~4 min, starts by itself with a countdown; R = Menu opens Settings) → name picker → Pebbling (24 h lived) → Pebblit child (96 h) → adult
+- Dewstone hatch: waits for Nudge/Listen/Wait (user likes that), then ~4 min with a countdown; hold OK = Settings → name picker → Pebbling (24 h lived) → Pebblit child (96 h) → adult
   **Brightstone** (attentive) or **Cobble** (uneven) with an evolution flash; child dreams of its leaning form.
 - Home: need bubble (priority sick > hungry > tired > burrs > bored, "+" when more), mood dot +
   glow-seam colour/pulse, posture by mood, burrs in the fluff, night palette in quiet hours.
@@ -90,6 +90,8 @@ Other projects in the repo: `board_test/` (hardware test sketch, Adafruit lib), 
 - State overlays (Art D): mud spots by Clean (<60/<40/<20), dust + smell (<20), sniffle drip (sick), tummy
   rumble (hungry), "..." (bored), sweat beads (1 min after a workout), leaf note + rolled trail (exploring).
   The fever blush sprite exists but is unused (world bible: no blush cheeks).
+- Date dd.mm.yyyy replaces the name in the top strip while Look is open and on Status; Life page shows age
+  (lived days/hours) and the hatch date.
 - Screen sleeps after 30 s (black). LED pulses softly for needs / sick while the screen is off.
 
 ## 5. Rule decisions made during implementation (all documented in PLAN.md "Progress")

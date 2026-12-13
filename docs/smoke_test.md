@@ -40,4 +40,4 @@ Useful: `stat`, `set full 10`, `set clean 15`, `set joy 10`, `set dormant 1`, `w
 24. **Exercise:** R → Play → Pebble Lift: M when the white marker is in the green zone (3 lifts, sparkles on success). River Dance: press L/M/R as each note reaches the ring; the pet bounces and turns on the beat. Afterwards Health is a bit higher, Fullness/Clean a bit lower.
 25. **States:** console `set clean 50/30/15` → 1/2/3 mud spots, at 15 dust + smell; `set sick 1` → pale + drip; hungry → rumble; after a workout → sweat beads.
 26. **Reset:** Settings → Reset pet → warning; short press = "nothing was erased"; hold OK = new Dewstone.
-27. **Hatch:** a fresh Dewstone counts down from 4:00 by itself; R = Menu opens Settings.
+27. **Hatch:** a fresh Dewstone waits; Nudge/Listen/Wait start a 4:00 countdown; hold OK = Settings. Look and Status show the date; Life shows age + hatch date.

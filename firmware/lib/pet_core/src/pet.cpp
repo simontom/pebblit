@@ -329,6 +329,7 @@ void Pet::hatch() {
   if (s.stage != Stage::Dewstone) return;
   s.stage = Stage::Pebbling;
   s.stageLivedMin = 0;
+  s.hatchEpoch = s.lastSimEpoch;
   s.full = 70;
   s.joy = 80;
   s.clean = 100;

@@ -99,7 +99,8 @@ struct PetState {
   bool wanderedOff = false;
   uint16_t souvenirs = 0;                   // bitmask of souvenirs collected
   // Exercise: Health +3 for the first 2 workouts a day; personal bests
-  uint8_t exerciseToday = 0, liftBest = 0, danceBest = 0;   // 0x100 | first two glow-motif steps of the parent (Send-off)  // adult stage minute of the next Send-off question (0 = default)
+  uint8_t exerciseToday = 0, liftBest = 0, danceBest = 0;
+  uint32_t hatchEpoch = 0;                  // wall clock when it hatched (0 = unknown)   // 0x100 | first two glow-motif steps of the parent (Send-off)  // adult stage minute of the next Send-off question (0 = default)
   Settings settings;
 };
 
