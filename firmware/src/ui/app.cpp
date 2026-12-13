@@ -998,13 +998,13 @@ void drawWifiSetup(uint32_t now) {
   memset(display::fb, C_STRIP, sizeof(display::fb));
   statusStrip(now);
   display::text(80, 16, "WiFi setup", C_TEXT, 1);
-  display::text(80, 30, "On your phone, join WiFi", C_DIM, 1);
-  display::text(80, 44, net::apName(), C_ACCENT, 1);
+  display::text(80, 30, "Join WiFi on phone:", C_DIM, 1);
+  display::text(80, 43, net::apName(), C_ACCENT, 1);
   char s[32];
-  snprintf(s, sizeof(s), "password %s", net::apPass());
-  display::text(80, 58, s, C_ACCENT, 1);
-  display::text(80, 72, "a page opens (or 192.168.4.1)", C_DIM, 1);
-  display::text(80, 86, "pick your network + password", C_DIM, 1);
+  snprintf(s, sizeof(s), "pass: %s", net::apPass());
+  display::text(80, 56, s, C_ACCENT, 1);
+  display::text(80, 72, "Open 192.168.4.1", C_DIM, 1);
+  display::text(80, 85, "if page doesn't open", C_DIM, 1);
   softKeys("", "cancel", "");
 }
 
