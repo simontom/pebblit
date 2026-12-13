@@ -51,6 +51,7 @@ Elsewhere: LEFT/RIGHT move, MIDDLE chooses, **MIDDLE hold = back**.
 | Jar with a cracker | **Pantry** | **Cracker** = a real meal (big Fullness). **Rain drop** = a snack (a little food, more Joy). **River Berry** (bought in the Dew Shop) = special treat (+Fullness, +Joy, +Bond). It refuses food when full. |
 | Brush | **Brush** | Press **LEFT, RIGHT, LEFT, RIGHT...** alternately to sweep the burrs out. |
 | Kite | **Play** | Choose a game (see section 4). Games cost Energy. |
+| Storybook | **Read** | Pebblit opens a tiny book and reads a chapter: boosts **Joy** (extra if Curious or Calm), **Bond**, **Dew**, and nudges **Curious** and **Calm** for only a little Energy. |
 | Moon | **Bed** | Tuck it into the moss bed for a rest (at least 30 minutes). |
 | Teacup | **Tea** | Medicine for the Sniffles (see section 6). |
 | Book | **Status** | 4 pages (LEFT/RIGHT): Needs, Life (form, **age** in lived days and hours, **dew**, warmth, answered/missed wishes, **hatch date**), Personality, Journal. Today's date (dd.mm.) shows at the top. |

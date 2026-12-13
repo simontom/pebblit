@@ -1051,6 +1051,38 @@ RIVER_BERRY = [
     ".prrrp.",
     "..ppp..",
 ]
+ICON_READ = [
+    "............",
+    "..bbbbbbbb..",
+    ".bccccccccb.",
+    ".bcbbccbbcb.",
+    ".bccccccccb.",
+    ".bcyyccbbcb.",
+    ".bcyycccccb.",
+    ".bcyyccbbcb.",
+    ".bccccccccb.",
+    "..bbyybbbb..",
+    "....yy......",
+    "............",
+]
+BOOK0 = [
+    ".pp....pp.",
+    "pwwp..pwwp",
+    "pwgpwwpgwp",
+    "pwwpwwpwwp",
+    "pwgpwwpgwp",
+    "pwwwppwwwp",
+    ".pppppppp.",
+]
+BOOK1 = [
+    ".pp..p.pp.",
+    "pwwppwpwwp",
+    "pwgpwwpgwp",
+    "pwwpwwpwwp",
+    "pwgpwwpgwp",
+    "pwwwppwwwp",
+    ".pppppppp.",
+]
 ICON_PANTRY = ["............",
                "..bbbbbbbb..",   # lid
                "..pppppppp..",
@@ -1561,6 +1593,10 @@ def build():
     # M8d: Dew Shop icon & River Berry treat
     sprites.append(("icon_shop", icon(ICON_SHOP), 0))
     sprites.append(("river_berry", from_strings(RIVER_BERRY, K_UI), 0))
+    # Read activity: storybook icon + open book (2 page-turn frames)
+    sprites.append(("icon_read", icon(ICON_READ), 0))
+    sprites.append(("book0", from_strings(BOOK0, K_UI), 0))
+    sprites.append(("book1", from_strings(BOOK1, K_UI), 0))
     return sprites
 
 

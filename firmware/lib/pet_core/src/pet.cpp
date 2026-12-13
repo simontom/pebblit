@@ -643,6 +643,20 @@ Reaction Pet::nuzzle() {
   return Reaction::Ok;
 }
 
+Reaction Pet::readBook() {
+  Reaction b = blocked(s);
+  if (b != Reaction::Ok) return b;
+  if (s.energy < 10) return Reaction::TooSleepy;
+  bool loves = dominant() == Trait::Curious || dominant() == Trait::Calm;
+  s.joy = clampAdd(s.joy, loves ? 12 : 8);
+  s.energy = clampAdd(s.energy, -4);
+  addBond(1);
+  addDew(1);
+  nudge(Trait::Curious, 2);
+  nudge(Trait::Calm, 1);
+  return Reaction::Ok;
+}
+
 Reaction Pet::canPlay() const {
   Reaction b = blocked(s);
   if (b != Reaction::Ok) return b;

@@ -142,6 +142,7 @@ class Pet {
   Reaction wake();
   Reaction mend();
   Reaction nuzzle();
+  Reaction readBook();           // cozy reading: Joy +8 (+12 Curious/Calm), Energy -4, Curious +2, Calm +1, Dew +1
   Reaction canPlay() const;
   void gameResult(bool won);
   void gameResult(bool won, Game g);  // favourite game: +5 Joy; nudges Playful

@@ -1079,6 +1079,22 @@ static void test_milestone_souvenirs_on_adult_and_elder() {
   TEST_ASSERT_TRUE(P.takeSouvenir() >= 0);
 }
 
+static void test_read_book() {
+  freshPet(P);
+  P.s.joy = 50;
+  P.s.energy = 50;
+  uint8_t cur0 = P.s.traits[int(Trait::Curious)];
+  uint8_t calm0 = P.s.traits[int(Trait::Calm)];
+  TEST_ASSERT_EQUAL(Reaction::Ok, P.readBook());
+  TEST_ASSERT_TRUE(P.s.joy >= 58);
+  TEST_ASSERT_EQUAL_UINT8(46, P.s.energy);
+  TEST_ASSERT_EQUAL_UINT8(cur0 + 2, P.s.traits[int(Trait::Curious)]);
+  TEST_ASSERT_EQUAL_UINT8(calm0 + 1, P.s.traits[int(Trait::Calm)]);
+  TEST_ASSERT_EQUAL_UINT16(1, P.s.dew);
+  P.s.energy = 9;
+  TEST_ASSERT_EQUAL(Reaction::TooSleepy, P.readBook());
+}
+
 static void test_hatch_resets_ledger_and_samples_hourly() {
   freshPet(P);
   TEST_ASSERT_EQUAL_UINT16(0, P.s.ledger.samples);
@@ -1326,6 +1342,7 @@ int main(int, char**) {
   RUN_TEST(test_second_axis_skimmer_and_driftle);
   RUN_TEST(test_dew_earning_daily_cap_and_shop);
   RUN_TEST(test_milestone_souvenirs_on_adult_and_elder);
+  RUN_TEST(test_read_book);
   RUN_TEST(test_hatch_resets_ledger_and_samples_hourly);
   RUN_TEST(test_sendoff_offered_after_10_adult_days_and_retries_after_3);
   RUN_TEST(test_adult_becomes_elder_after_10_days);

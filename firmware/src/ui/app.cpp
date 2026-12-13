@@ -48,7 +48,7 @@ bool dirty = false, urgentSave = false;
 uint32_t dirtySinceMs = 0, lastSaveMs = 0;
 
 // reaction animation on Home
-enum class Anim : uint8_t { None, Eat, Snack, Happy, Refuse, Brush, Revive, Wake, Evolve, Farewell, Dizzy, Tea, Tuck, Hi };
+enum class Anim : uint8_t { None, Eat, Snack, Happy, Refuse, Brush, Revive, Wake, Evolve, Farewell, Dizzy, Tea, Tuck, Hi, Read };
 
 // Length of each reaction in render frames (125 ms each).
 int animLen(Anim a) {
@@ -63,6 +63,7 @@ int animLen(Anim a) {
     case Anim::Dizzy: return 28;
     case Anim::Tea: return 30;
     case Anim::Tuck: return 20;
+    case Anim::Read: return 36;
     default: return 14;
   }
 }
@@ -475,6 +476,15 @@ void drawStage(uint32_t now) {
         body = form().refuse;
         dx = f < 8 ? ((f % 2) ? 1 : -1) : 0;
         break;
+      case Anim::Read:
+        if (f < 28) {
+          body = (f % 10 == 4) ? form().rest_blink : form().rest;
+          dx = ((f / 6) % 2) ? 1 : -1;
+        } else {
+          body = f % 2 ? form().happy1 : form().happy0;
+          dy = kHop[(f - 28) % 14];
+        }
+        break;
       case Anim::Brush:
         body = form().happy0;
         dx = (f % 2) ? 1 : -1;  // a ticklish giggle
@@ -649,6 +659,13 @@ void drawStage(uint32_t now) {
     gfx::blitStage(art::moss_bed, 17, 33);
     gfx::blitStage(art::zz_big, PET_LX + 30, PET_LY - 2 - (f - 12) / 2);
   }
+  if (anim == Anim::Read) {
+    // Open storybook in front of Pebblit, turning pages every ~0.75 s
+    gfx::blitStage((f / 6) % 2 ? art::book1 : art::book0, PET_LX + 15, PET_LY + 19);
+    if (f >= 10 && f < 28 && (f % 8) < 4)
+      gfx::blitStage(art::warmth_puff, PET_LX + 28, PET_LY + 2 - (f % 8));
+    if (f >= 28) gfx::blitStage(art::sparkle_big, PET_LX + 30, PET_LY - 2);
+  }
   if (anim == Anim::Refuse || anim == Anim::Dizzy)
     gfx::blitStage(art::sweat_drop, bx + 33, by + 2 + (f % 8) / 2);
   if (anim == Anim::Hi || anim == Anim::Revive) {
@@ -743,8 +760,8 @@ struct Item {
   const art::Sprite* icon;
 };
 const Item kItems[] = {{"Pantry", &art::icon_pantry}, {"Brush", &art::icon_brush},   {"Play", &art::icon_play},
-                       {"Bed", &art::icon_bed},       {"Mend", &art::icon_mend},     {"Status", &art::icon_status},
-                       {"Settings", &art::icon_settings}, {"Shop", &art::icon_shop}};
+                       {"Read", &art::icon_read},     {"Bed", &art::icon_bed},       {"Mend", &art::icon_mend},
+                       {"Status", &art::icon_status}, {"Settings", &art::icon_settings}, {"Shop", &art::icon_shop}};
 constexpr int kAllItems = sizeof(kItems) / sizeof(kItems[0]);
 // While it sleeps, the menu is quiet: only Status and Settings (nothing that needs it awake).
 int menuIds[kAllItems];
@@ -753,7 +770,7 @@ void buildMenu() {
   kItemCount = 0;
   bool quiet = P->asleep();
   for (int i = 0; i < kAllItems; ++i)
-    if (!quiet || i == 5 || i == 6) menuIds[kItemCount++] = i;
+    if (!quiet || i == 6 || i == 7) menuIds[kItemCount++] = i;
   if (carouselIdx >= kItemCount) carouselIdx = 0;
 }
 
@@ -1550,11 +1567,22 @@ void openItem(int idx, uint32_t now) {
       }
       break;
     case 2: openPlay(now); break;
-    case 3: scene = Scene::Home; react(P->tuckIntoBed(), Anim::Tuck, now); showToast("tucked into the moss bed", now); break;
-    case 4: scene = Scene::Home; react(P->mend(), Anim::Tea, now); if (P->s.teaGiven) showToast("warm tea... now rest", now); break;
-    case 5: scene = Scene::Status; statusPage = 0; break;
-    case 6: scene = Scene::Settings; settingsIdx = 0; confirmNew = false; editing = false; break;
-    case 7: scene = Scene::Shop; shopIdx = 0; break;
+    case 3: {
+      scene = Scene::Home;
+      Reaction r = P->readBook();
+      react(r, Anim::Read, now);
+      if (r == Reaction::Ok) {
+        static const char* kBooks[4] = {"reading: River Tales", "reading: Moss & Moon", "reading: Pebble Lore",
+                                        "reading: Skipping Stones"};
+        showToast(kBooks[P->rand(4)], now, 3500);
+      }
+      break;
+    }
+    case 4: scene = Scene::Home; react(P->tuckIntoBed(), Anim::Tuck, now); showToast("tucked into the moss bed", now); break;
+    case 5: scene = Scene::Home; react(P->mend(), Anim::Tea, now); if (P->s.teaGiven) showToast("warm tea... now rest", now); break;
+    case 6: scene = Scene::Status; statusPage = 0; break;
+    case 7: scene = Scene::Settings; settingsIdx = 0; confirmNew = false; editing = false; break;
+    case 8: scene = Scene::Shop; shopIdx = 0; break;
   }
 }
 
@@ -2311,6 +2339,7 @@ void consoleLine(const char* line) {
     else if (!strcmp(what, "cracker")) react(P->feedCracker(), Anim::Eat, now);
     else if (!strcmp(what, "rain")) react(P->feedRaindrop(), Anim::Snack, now);
     else if (!strcmp(what, "bed")) react(P->tuckIntoBed(), Anim::Tuck, now);
+    else if (!strcmp(what, "read")) react(P->readBook(), Anim::Read, now);
     Serial.println(toast);
   } else if (!strcmp(cmd, "go")) {  // jump to a scene for testing: go home|lift|dance|echo|leaves|status|settings
     char where[12] = "";

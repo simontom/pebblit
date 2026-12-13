@@ -194,6 +194,9 @@ extern const Sprite driftle_refuse;  // 40x26 bank 2
 extern const Sprite driftle_chew;  // 40x26 bank 2
 extern const Sprite icon_shop;  // 12x12 bank 0
 extern const Sprite river_berry;  // 7x7 bank 0
+extern const Sprite icon_read;  // 12x12 bank 0
+extern const Sprite book0;  // 10x7 bank 0
+extern const Sprite book1;  // 10x7 bank 0
 
 // Every form's 13 frames, same 40x26 canvas and bottom anchor (swap in place at (20,16)).
 // chew (Art C): chewing contentedly after a meal; alternate with eat1 or rest.
