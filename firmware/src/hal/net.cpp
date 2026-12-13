@@ -5,6 +5,7 @@
 #include <WebServer.h>
 #include <WiFi.h>
 #include <WiFiUdp.h>
+#include <esp_mac.h>
 
 namespace net {
 namespace {
@@ -13,6 +14,7 @@ char g_ssid[33] = "", g_pass[65] = "";
 volatile State g_state = State::Idle;
 volatile uint32_t g_epoch = 0, g_rxMs = 0, g_lastOkMs = 0;
 char g_apPass[9] = "";
+char g_mac[18] = "";
 bool g_gotCreds = false;
 
 WebServer* server = nullptr;
@@ -79,7 +81,7 @@ const char kPage[] PROGMEM = R"HTML(<!doctype html><html><head><meta name=viewpo
 input,select,button{width:100%;padding:10px;margin:6px 0;border-radius:8px;border:0;font-size:16px}
 .chk{display:flex;align-items:center;gap:8px;margin:4px 0 10px;font-size:15px}.chk input{width:auto;margin:0}
 button{background:#ffd678;color:#2c2650;font-weight:bold}</style></head><body>
-<h2>Pebblit time sync</h2><p>Pebblit uses WiFi only to fetch the time. Your password stays on the device.</p>
+<h2>Pebblit time sync</h2><p>Pebblit uses WiFi only to fetch the time. Your password stays on the device.<br>Device MAC: <code>%MAC%</code></p>
 <form method=post action=/save><label>Network</label><select name=s>%OPTIONS%</select>
 <label>or type it</label><input name=s2 placeholder="network name">
 <label>Password</label><input id=pw name=p type=password autocomplete=off>
@@ -100,6 +102,7 @@ void handleRoot() {
   }
   String page = FPSTR(kPage);
   page.replace("%OPTIONS%", opts);
+  page.replace("%MAC%", g_mac);
   server->sendHeader("Cache-Control", "no-store");
   server->sendHeader("Connection", "close");
   server->send(200, "text/html", page);
@@ -130,6 +133,9 @@ void handleSave() {
 }  // namespace
 
 void begin() {
+  uint8_t m[6] = {};
+  esp_read_mac(m, ESP_MAC_WIFI_STA);
+  snprintf(g_mac, sizeof(g_mac), "%02X:%02X:%02X:%02X:%02X:%02X", m[0], m[1], m[2], m[3], m[4], m[5]);
   Preferences p;
   p.begin("pebblit", true);
   p.getString("wifiS", g_ssid, sizeof(g_ssid));
@@ -206,6 +212,7 @@ void stopSetupAp() {
 
 const char* apName() { return "Pebblit-setup"; }
 const char* apPass() { return g_apPass; }
+const char* macAddr() { return g_mac; }
 bool setupGotCreds() { return g_gotCreds; }
 
 }  // namespace net

@@ -1018,14 +1018,15 @@ void drawResetAsk(uint32_t now) {
 void drawWifiSetup(uint32_t now) {
   memset(display::fb, C_STRIP, sizeof(display::fb));
   statusStrip(now);
-  display::text(80, 16, "WiFi setup", C_TEXT, 1);
-  display::text(80, 30, "Join WiFi on phone:", C_DIM, 1);
-  display::text(80, 43, net::apName(), C_ACCENT, 1);
+  display::text(80, 15, "WiFi setup", C_TEXT, 1);
+  display::text(80, 27, "Join WiFi on phone:", C_DIM, 1);
+  display::text(80, 39, net::apName(), C_ACCENT, 1);
   char s[32];
   snprintf(s, sizeof(s), "pass: %s", net::apPass());
-  display::text(80, 56, s, C_ACCENT, 1);
-  display::text(80, 72, "Open 192.168.4.1", C_DIM, 1);
-  display::text(80, 85, "if page doesn't open", C_DIM, 1);
+  display::text(80, 51, s, C_ACCENT, 1);
+  display::text(80, 65, "Open 192.168.4.1", C_DIM, 1);
+  snprintf(s, sizeof(s), "MAC %s", net::macAddr());
+  display::text(80, 81, s, C_TEXT, 1);
   softKeys("", "cancel", "");
 }
 
@@ -1919,6 +1920,11 @@ void handle(const Ev& e, uint32_t now) {
           msCaptureAt = 0;
         }
         if (settingsIdx == S_NEW) scene = Scene::ResetAsk;  // destructive: its own confirm screen
+        if (settingsIdx == S_ABOUT) {
+          char m[32];
+          snprintf(m, sizeof(m), "MAC %s", net::macAddr());
+          showToast(m, now, 5000);
+        }
       }
       break;
     }
@@ -2428,7 +2434,7 @@ void consoleLine(const char* line) {
       net::storeCreds(ss, pw);
       Serial.printf("wifi saved for '%s'\n", ss);
     } else {
-      Serial.printf("wifi: %s\n", net::haveCreds() ? net::ssid() : "not set");
+      Serial.printf("wifi: %s (MAC %s)\n", net::haveCreds() ? net::ssid() : "not set", net::macAddr());
     }
   } else if (!strcmp(cmd, "ntp")) {
     syncRequested = true;

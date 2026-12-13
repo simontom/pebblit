@@ -27,6 +27,7 @@ void stopSetupAp();
 void loopSetupAp();                  // call often while the setup screen is open
 const char* apName();
 const char* apPass();
+const char* macAddr();               // WiFi STA MAC address ("XX:XX:XX:XX:XX:XX")
 bool setupGotCreds();                // the phone sent credentials (setup screen can close)
 
 }  // namespace net

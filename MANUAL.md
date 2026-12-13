@@ -139,8 +139,10 @@ LEFT/RIGHT change it, MIDDLE saves.
 
 **WiFi setup:** choose it, then on your phone join the WiFi network **Pebblit-setup** with the password
 shown on the screen. A page opens (or go to 192.168.4.1). Choose your home network, type its password (you
-can tick **Show password** to verify it), and save. Pebblit then fetches the time at every power-on and once
-a day, and switches WiFi off in between. Your password is stored only on the device.
+can tick **Show password** to verify it), and save. If your router uses MAC filtering, Pebblit's WiFi **MAC
+address** is shown on the WiFi setup screen, on the setup webpage, and when you press MIDDLE on **Settings →
+About**. Pebblit then fetches the time at every power-on and once a day, and switches WiFi off in between.
+Your password is stored only on the device.
 
 ## 9. Motion tricks (after Motion setup)
 
