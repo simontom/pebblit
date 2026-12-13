@@ -40,7 +40,7 @@ constexpr int PET_LX = 20, PET_LY = 16;  // 40x26 canvas, bottom at logical row 
 
 // ---------------------------------------------------------------- state
 pet::Pet* P = nullptr;
-enum class Scene : uint8_t { Hatch, Name, ClockSet, Home, Carousel, Pantry, Brush, Status, Settings, Leaves, WakeAsk, SendOff, MotionSetup, PlayPick, Echo, WifiSetup, Lift, Dance };
+enum class Scene : uint8_t { Hatch, Name, ClockSet, Home, Carousel, Pantry, Brush, Status, Settings, Leaves, WakeAsk, SendOff, MotionSetup, PlayPick, Echo, WifiSetup, Lift, Dance, ResetAsk };
 Scene scene = Scene::Home;
 bool screenOn = true;
 uint32_t lastInputMs = 0, frame = 0, nextFrameMs = 0;
@@ -774,7 +774,7 @@ void drawStatus(uint32_t now) {
 
 enum SetId : uint8_t { S_CLOCK, S_ZONE, S_SUMMER, S_QFROM, S_QUNTIL, S_PAUSE, S_WIFI, S_SYNC, S_MOTION, S_NEW, S_ABOUT };
 const char* kSettings[] = {"Clock",       "Time zone", "Summer time", "Quiet from",   "Quiet until", "Pause",
-                           "WiFi setup",  "Sync time", "Motion setup", "New Dewstone", "About"};
+                           "WiFi setup",  "Sync time", "Motion setup", "Reset pet",    "About"};
 constexpr int kSettingCount = 11;
 bool confirmNew = false, editing = false;
 int settingsTop = 0;
@@ -798,7 +798,7 @@ void settingValue(int i, char* v, size_t n) {
       else snprintf(v, n, "%s", net::haveCreds() ? "not yet" : "-");
       break;
     case S_MOTION: snprintf(v, n, "%s", !imu::ok() ? "no sensor" : motion.cal().valid ? "done" : "not set"); break;
-    case S_NEW: snprintf(v, n, "%s", confirmNew ? "sure? OK" : ""); break;
+    case S_NEW: snprintf(v, n, "..."); break;
     case S_ABOUT: snprintf(v, n, "v0.9"); break;
   }
 }
@@ -824,6 +824,21 @@ void drawSettings(uint32_t now) {
   drawToast(now);
   if (editing) softKeys("-", "save", "+");
   else softKeys("up", "OK", "down");
+}
+
+void drawResetAsk(uint32_t now) {
+  memset(display::fb, C_STRIP, sizeof(display::fb));
+  statusStrip(now);
+  gfx::frameRect(6, 16, 148, 88, C_WARN);
+  display::text(80, 22, "Really reset?", C_WARN, 1);
+  char l[32];
+  snprintf(l, sizeof(l), "%s and all", P->s.name[0] ? P->s.name : "your Pebblit");
+  display::text(80, 38, l, C_TEXT, 1);
+  display::text(80, 50, "its progress will be", C_TEXT, 1);
+  display::text(80, 62, "erased for good.", C_TEXT, 1);
+  display::text(80, 78, "a new Dewstone appears", C_DIM, 1);
+  display::text(80, 90, "hold OK to erase", C_ACCENT, 1);
+  softKeys("no", "hold:yes", "no");
 }
 
 void drawWifiSetup(uint32_t now) {
@@ -1537,18 +1552,21 @@ void handle(const Ev& e, uint32_t now) {
           msStep = 0;
           msCaptureAt = 0;
         }
-        if (settingsIdx == S_NEW) {
-          bool adult = P->s.stage == Stage::Brightstone || P->s.stage == Stage::Cobble || P->s.stage == Stage::Elder;
-          if (!adult) showToast("only for grown-ups", now);
-          else if (!confirmNew) confirmNew = true;
-          else {
-            save::erase();
-            ESP.restart();
-          }
-        }
+        if (settingsIdx == S_NEW) scene = Scene::ResetAsk;  // destructive: its own confirm screen
       }
       break;
     }
+    case Scene::ResetAsk:  // only a long hold of M erases; anything else cancels
+      if (e.b == Btn::M && e.k == Kind::Long) {
+        Serial.println("reset from settings");
+        save::erase();
+        delay(100);
+        ESP.restart();
+      } else if (e.k == Kind::Short) {
+        scene = Scene::Settings;
+        showToast("nothing was erased", now);
+      }
+      break;
     case Scene::WifiSetup:
       if (e.b == Btn::M) {
         net::stopSetupAp();
@@ -2094,6 +2112,7 @@ void update(uint32_t now) {
       break;
     case Scene::MotionSetup: drawMotionSetup(now); break;
     case Scene::WifiSetup: drawWifiSetup(now); break;
+    case Scene::ResetAsk: drawResetAsk(now); break;
     case Scene::PlayPick: drawPlayPick(now); break;
     case Scene::Echo: drawEcho(now); break;
     case Scene::Lift: drawLift(now); break;

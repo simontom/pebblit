@@ -1,0 +1,147 @@
+# Pebblit — Player's Manual
+
+Pebblit is a small, fluffy, living river stone that lives on your desk. It hatches from a Dewstone, grows
+up through five forms, has a personality of its own, and one day graduates downriver, leaving a new
+Dewstone behind. **Pebblit never dies.** The worst that can happen is a deep sleep you can always wake
+it from.
+
+---
+
+## 1. The three buttons
+
+The buttons sit below the screen: **LEFT**, **MIDDLE (OK)** and **RIGHT**. The bottom row of the screen
+always shows what each button does right now.
+
+| On the home screen | What it does |
+|---|---|
+| **LEFT** (short) | **Look**: shows the four need meters (food, joy, clean, energy) |
+| **LEFT** (hold) | **Nuzzle**: warm glows float up; gives Joy and Bond (the first 5 nuzzles a day count) |
+| **MIDDLE** (short) | **Do what it wants**: the label changes (Feed, Brush, Play, Bed, Tea, Wake, Nuzzle). With no wish it says **Hi!**: it hops and shows its glow pattern |
+| **MIDDLE** (hold) | Screen off (black). Any button turns it back on |
+| **RIGHT** | **Menu** |
+
+Elsewhere: LEFT/RIGHT move, MIDDLE chooses, **MIDDLE hold = back**.
+
+## 2. Reading your Pebblit
+
+- **Thought bubble** (upper left): its most urgent wish, as an icon. A small "+" means there is more than one.
+  Order: sick > hungry > tired > dirty > bored.
+- **Coloured dot** (top right) and the **glowing seam** on its body show its mood.
+- **Posture**: perched high and bright = content; sunk low into the water = hungry or tired; slowly
+  rocking = bored; shivering = sick.
+- **Dirt**: as it gets dirty, burrs stick in its fluff, then muddy spots appear, and when it is very dirty, dust
+  and a little smell. Brush it!
+- **Green LED** on the board: slow soft pulse = it needs something while the screen is off; a different
+  pulse = it is sick. The LED is the only light (Pebblit makes no sound).
+- **Night**: during quiet hours (19:00–07:00 by default) the river turns to night colours and Pebblit
+  sleeps. It does not call for you at night.
+
+## 3. The menu (RIGHT)
+
+| Icon | Item | How |
+|---|---|---|
+| Jar with a cracker | **Pantry** | **Cracker** = a real meal (big Fullness). **Rain drop** = a snack (a little food, more Joy). It refuses food when full. |
+| Brush | **Brush** | Press **LEFT, RIGHT, LEFT, RIGHT...** alternately to sweep the burrs out. |
+| Kite | **Play** | Choose a game (see section 4). Games cost Energy. |
+| Moon | **Bed** | Tuck it into the moss bed for a rest (at least 30 minutes). |
+| Teacup | **Tea** | Medicine for the Sniffles (see section 6). |
+| Book | **Status** | 4 pages (LEFT/RIGHT): Needs, Life (form, age, warmth), Personality, Journal. |
+| Cog | **Settings** | See section 8. |
+
+## 4. Games and exercise (Menu → Play)
+
+| Game | How to play | From |
+|---|---|---|
+| **Three Leaves** | A pebble hides under one of three leaves; the leaves swap. Pick the right leaf. | always |
+| **Echo Glow** | Three stones glow in a sequence. Repeat it with LEFT/MIDDLE/RIGHT. It gets longer each round. | child form |
+| **Pebble Lift** | Weightlifting! A white marker swings up and down the meter on the right. Press **MIDDLE** when it is in the **green zone**. Three lifts: acorn, pebble, river stone. Each lift is heavier, the zone is smaller and the marker faster. | always |
+| **River Dance** | Notes marked L, M, R glide in from the right. Press the matching button just as each note reaches the ring. Pebblit dances to the beat. | always |
+
+All games give **Joy** and **Bond**. Its **favourite game** gives extra Joy.
+
+**Exercise** (Lift and Dance) also makes it **hungrier**, **dirtier** (dancing splashes mud: Clean −10,
+lifting −6) and more tired. The first **2 workouts each day also make it healthier** (Health +3).
+Your best lift and best dance are remembered.
+
+## 5. Growing up
+
+| Form | When |
+|---|---|
+| **Dewstone** | An egg-like dewy stone. Hatches in about 4 minutes; then you **give it a name**. |
+| **Pebbling** | A tiny fluff ball, for its first **24 hours** of life. |
+| **Pebblit** (child) | For the next **4 days**. It dreams of what it might become. |
+| **Brightstone** or **Cobble** | The adult. **Brightstone** if you answered most of its wishes and kept it well; **Cobble** if care was uneven. Both are lovable. |
+| **Elder** | After **10 adult days**: a smaller, polished, wise old stone. It needs a little less food. |
+
+Only time **while the board is powered** counts as lived time. Time while it is unplugged is not lived;
+Pebblit simply waits for you.
+
+**Graduation:** after **5 Elder days** it may ask to **graduate downriver**. You can say "not yet"
+(it asks again 3 days later). When it graduates, it rolls downstream and leaves a **new Dewstone**
+that inherits its **strongest personality trait** and part of its **glow pattern**. Its name and life are
+written in the **Journal**.
+
+## 6. Health, the Sniffles and deep sleep
+
+- **Health** slowly falls when needs stay unmet, and recovers when it is cared for.
+- **The Sniffles** (sick): from staying very dirty for hours, or very low Health. It looks paler and shivers.
+  **Cure:** give **Tea**, then let it **rest in Bed** (at least 30 minutes). Afterwards it is immune for a while.
+- **Deep sleep (Dormant):** if Health reaches 0 it does not die; it falls into a deep sleep under a leaf
+  blanket. **Three gentle actions** (Nuzzle, Brush, Tea, in any order) wake it up.
+- **Exploring:** if it stays in deep sleep for **2 days** while the board is on, it wakes up by itself and
+  rolls off downstream to explore. All you see is the **note it left on its stone**, a leaf held down by a
+  pebble, and the bubble says "exploring – call it home". The same **three gentle actions call it home**,
+  and it brings you a **souvenir** (river glass, snail shell, heron feather, acorn cap, smooth twig, shiny
+  pebble, seed pod, dragonfly wing). Collect all 8 in the Journal!
+
+## 7. Personality
+
+Every Pebblit hatches with a leaning towards one of five traits, and **how you raise it shapes it**:
+
+| Trait | Grows from | Shows as |
+|---|---|---|
+| **Curious** | Echo Glow | looks around; tires a bit faster |
+| **Playful** | games, dancing | little bounces; gets bored a bit faster |
+| **Shy** | being left alone a long time (nuzzles make it less shy) | ducks into the water and peeks out |
+| **Foodie** | meals, lifting | daydreams of crackers; hungry a bit faster |
+| **Calm** | bedtimes | slow contented breaths; gets bored more slowly |
+
+The strongest trait (shown in yellow on Status → Personality) decides its **favourite food** ("its
+favourite!") and **favourite game** (both give extra Joy). The page also says whether it is an **early
+bird** or a **night owl**, based on when you usually visit.
+
+## 8. Settings (Menu → cog)
+
+LEFT/RIGHT move, MIDDLE opens. For items with a value (hours, time zone): MIDDLE starts editing,
+LEFT/RIGHT change it, MIDDLE saves.
+
+| Item | |
+|---|---|
+| Clock | Set the time by hand (hour, minute, day). |
+| Time zone / Summer time | UTC offset; summer time switches automatically on the EU dates. |
+| Quiet from / until | Its night (no calls, night colours). |
+| Pause | Freezes it (holiday mode): nothing changes while paused. |
+| WiFi setup | Lets Pebblit fetch the exact time from the internet (see below). |
+| Sync time | Fetch the time now; shows when it last synced. |
+| Motion setup | Teach it which way is down (lay flat, tilt left, tilt right, face down). Needed for the motion tricks. |
+| **Reset pet** | **Erases your Pebblit for good** and starts a new Dewstone. A warning screen asks "Really reset?": you must **hold MIDDLE** to erase; any short press cancels. Its souvenirs go with it; the Journal of past stones, WiFi and motion settings are kept. |
+| About | Version. |
+
+**WiFi setup:** choose it, then on your phone join the WiFi network **Pebblit-setup** with the password
+shown on the screen. A page opens (or go to 192.168.4.1). Choose your home network, type its password,
+save. Pebblit then fetches the time at every power-on and once a day, and switches WiFi off in between.
+Your password is stored only on the device.
+
+## 9. Motion tricks (after Motion setup)
+
+- **Tilt** the board: Pebblit rolls to that side.
+- **Shake** it: Pebblit gets dizzy (stars, a sweat drop, a little less Joy). Be gentle!
+- **Lay it face down for 4 seconds**: Pebblit goes to bed and the screen turns off.
+
+## 10. Good to know
+
+- Pebblit saves itself to flash; unplugging is safe.
+- The screen turns black after 30 seconds without a press. (The backlight of this board cannot be switched
+  off, so "off" is a black screen.)
+- After a power cut it asks for the clock unless WiFi is set up; time while unplugged is not simulated.
+- A few minutes a day keeps it happy: a meal or two, a brush, a game, and bed at night.

@@ -564,7 +564,7 @@ void Pet::gameResult(bool won, Game g) {
   nudge(Trait::Playful, 2);
   if (g == Game::Lift || g == Game::Dance) {  // a workout: hungrier, a bit sweaty, fitter
     s.full = clampAdd(s.full, -4);
-    s.clean = clampAdd(s.clean, -4);
+    s.clean = clampAdd(s.clean, g == Game::Dance ? -10 : -6);  // dancing splashes mud about
     s.energy = clampAdd(s.energy, -5);
     if (s.exerciseToday < 2 && !s.sick) s.health = clampAdd(s.health, 3);
     if (s.exerciseToday < 255) ++s.exerciseToday;

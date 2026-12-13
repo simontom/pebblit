@@ -1138,12 +1138,13 @@ static void test_exercise_costs_and_health_cap() {
   P.s.health = 70;
   P.gameResult(true, pet::Game::Lift);
   TEST_ASSERT_EQUAL_UINT8(86, P.s.full);
-  TEST_ASSERT_EQUAL_UINT8(86, P.s.clean);
+  TEST_ASSERT_EQUAL_UINT8(84, P.s.clean);  // lifting: -6
   TEST_ASSERT_EQUAL_UINT8(75, P.s.energy);  // -10 game, -5 workout
   TEST_ASSERT_EQUAL_UINT8(73, P.s.health);
   P.gameResult(false, pet::Game::Dance);
   P.gameResult(false, pet::Game::Dance);
   TEST_ASSERT_EQUAL_UINT8(76, P.s.health);  // only the first 2 workouts a day help
+  TEST_ASSERT_EQUAL_UINT8(64, P.s.clean);  // two dances: -10 each
 }
 
 int main(int, char**) {
