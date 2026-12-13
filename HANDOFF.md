@@ -68,7 +68,7 @@ Other projects in the repo: `board_test/` (hardware test sketch, Adafruit lib), 
   **Brightstone** (attentive) or **Cobble** (uneven) with an evolution flash; child dreams of its leaning form.
 - Home: need bubble (priority sick > hungry > tired > burrs > bored, "+" when more), mood dot +
   glow-seam colour/pulse, posture by mood, burrs in the fluff, night palette in quiet hours.
-- Buttons on Home: L = Look (labelled meters), hold L = nuzzle, M = act on the bubble or "Hi!",
+- Buttons on Home: L click = nuzzle, hold L = Look (labelled meters), M = act on the bubble or "Hi!",
   M long = screen off, R = menu. **While asleep R opens a quiet menu (Status, Settings only)** and never asks to
   wake it (user, 2026-12-13); waking is M ("Wake").
 - Care: Pantry (cracker / rain drop), Brush (alternate L/R), Bed, Mend (tea), Status (Needs/Life),
@@ -86,14 +86,14 @@ Other projects in the repo: `board_test/` (hardware test sketch, Adafruit lib), 
 - **Wandering off (M8c):** Dormant for 48 h while powered → it goes exploring and leaves a note on the stone. The same 3 gentle actions call it home; it brings one of 8 souvenirs (river glass, snail shell, heron feather, ...). Journal shows the souvenir collection.
 - **Personality (M6):** 5 traits (curious, playful, shy, foodie = hungry-hearted, calm); every pet hatches with a leaning, care nudges them (meals → foodie, games → playful, nuzzles → less shy, bed → calm, long neglect → shy). The dominant trait (≥ 60) shifts one decay rate by 10 %, sets a favourite food (+5 Joy, "its favourite!") and favourite game (+5 Joy), and plays its own idle moment every 8 s. Chronotype (early bird / night owl) from the check-in hours. Status has 4 pages: Needs, Life, Personality, Journal (past send-offs).
 - Saves to flash (A/B), survives unplugging/reflashing; time while unplugged is NOT simulated.
-- Clock: **never asked after a reset** (user): kept in RTC memory + NVS `clk/e` every minute, restored at boot
+- Clock: **never asked after a reset** (user): kept in RTC memory + NVS `clk/e` every 10 min, restored at boot
   as approximate "~" (verified: ~15 s behind after a reset). Asked only on a brand-new board. Settings → Clock
   or **WiFi NTP** (at boot and daily; untested on the user's network) make it exact.
 - State overlays (Art D): mud spots by Clean (<60/<40/<20), dust + smell (<20), sniffle drip (sick), tummy
   rumble (hungry), "..." (bored), sweat beads (1 min after a workout), leaf note + rolled trail (exploring).
   The fever blush sprite exists but is unused (world bible: no blush cheeks).
-- Date dd.mm. (user: no year on top) replaces the name in the top strip while Look is open and on Status; Life page shows age
-  (lived days/hours) and the hatch date.
+- Top strip: time ("~" approx), name, date dd.mm. (always), mood dot. Life page: age + hatch date dd.mm.yyyy.
+  Clock screen: hour, minute, day, month, year.
 - Screen sleeps after 30 s (black). LED pulses softly for needs / sick while the screen is off.
 
 ## 5. Rule decisions made during implementation (all documented in PLAN.md "Progress")

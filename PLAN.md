@@ -18,7 +18,9 @@ This revision answers every issue from the latest critic round. Blockers and maj
 - **Quiet menu while asleep (user, 2026-12-13):** the Menu button must not ask to wake the pet. While Pebblit sleeps (bed, nap or night), **Menu opens a quiet menu with only Status and Settings**; feeding, brushing, games, bed and tea are hidden because they need it awake. Waking stays on the middle button ("Wake"), which still asks "Wake it up?". Holding Left (nuzzle) while it sleeps still asks too. Deep sleep (Dormant) keeps its own keys (Nuzzle / Tea / Brush).
 - **Other user decisions, 2026-12-12/13:** no biological sex and no pronoun setting (it stays "it"); the Dewstone waits for Nudge / Listen / Wait before it warms up, and holding Wait opens the menu; dates are shown as dd.mm. on top (today) and dd.mm.yyyy for the hatch date.
 
-- **No clock question after a reset (user, 2026-12-13):** the time is kept in RTC memory (software restarts, exact) and written to NVS key `clk/e` once a minute; at boot it continues from the newest of these and the save, marked Approx ("~") after a power-on reset. The clock screen appears only when the time is truly unknown (new board). Settings → Clock and WiFi sync correct it.
+- **No clock question after a reset (user, 2026-12-13):** the time is kept in RTC memory (software restarts, exact) and written to NVS key `clk/e` every 10 minutes (user: spare the flash); at boot it continues from the newest of these and the save, marked Approx ("~") after a power-on reset. The clock screen appears only when the time is truly unknown (new board). Settings → Clock and WiFi sync correct it.
+
+- **Buttons and date (user, 2026-12-13):** LEFT click = nuzzle, LEFT hold = Look. Today's date (dd.mm.) always sits in the top strip beside the mood dot; the hatch date keeps dd.mm.yyyy on Status → Life. Settings → Clock sets hour, minute, day, month and year. MIDDLE hold blanks the screen immediately (it used to freeze the last frame).
 
 These override anything below that disagrees.
 

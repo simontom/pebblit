@@ -1,0 +1,835 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Pebblit — Player's Manual</title>
+  <style>
+    @page {
+      size: A5;
+      margin: 11.5mm 11mm 12mm 11mm;
+    }
+    @page :first {
+      margin: 12mm 11mm;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    :root {
+      --navy: #1e2238;
+      --slate: #313857;
+      --river: #3b6399;
+      --river-soft: #eaf0f8;
+      --lavender-soft: #eef0fa;
+      --border: #c9d2e6;
+      --text: #1c2030;
+      --muted: #56607a;
+      --accent-gold: #c9922c;
+      --moss-soft: #eef7f0;
+      --moss-border: #b8dac0;
+    }
+
+    body {
+      margin: 0;
+      font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif;
+      font-size: 8.8pt;
+      line-height: 1.4;
+      color: var(--text);
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+
+    /* Cover Page */
+    .cover {
+      page-break-after: always;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      align-items: center;
+      text-align: center;
+      min-height: 184mm;
+      padding: 8mm 4mm 4mm 4mm;
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      background: linear-gradient(180deg, #f6f8fd 0%, #ffffff 55%, #eef3fb 100%);
+    }
+
+    .cover-badge {
+      display: inline-block;
+      padding: 2.5px 10px;
+      border-radius: 999px;
+      background: var(--navy);
+      color: #ffffff;
+      font-size: 7.5pt;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin-bottom: 5mm;
+    }
+
+    .cover h1 {
+      margin: 0;
+      font-size: 24pt;
+      line-height: 1.1;
+      color: var(--navy);
+      letter-spacing: -0.01em;
+    }
+
+    .cover .subtitle {
+      margin: 3mm 0 0 0;
+      font-size: 11pt;
+      color: var(--river);
+      font-weight: 500;
+    }
+
+    .cover-hero {
+      width: 92%;
+      margin: 6mm auto;
+      padding: 3mm;
+      background: var(--navy);
+      border-radius: 10px;
+      box-shadow: 0 4px 12px rgba(30, 34, 56, 0.16);
+    }
+
+    .cover-hero img {
+      display: block;
+      width: 100%;
+      height: auto;
+      border-radius: 5px;
+      image-rendering: pixelated;
+    }
+
+    .cover-blurb {
+      max-width: 90%;
+      margin: 2mm auto 0 auto;
+      font-size: 9pt;
+      color: var(--muted);
+    }
+
+    .cover-footer {
+      width: 100%;
+      padding-top: 4mm;
+      border-top: 1px solid var(--border);
+      font-size: 8pt;
+      color: var(--muted);
+      letter-spacing: 0.02em;
+    }
+
+    /* Headings */
+    h2 {
+      margin: 14px 0 6px 0;
+      padding: 4px 8px;
+      font-size: 11.5pt;
+      color: var(--navy);
+      background: var(--lavender-soft);
+      border-left: 3.5px solid var(--navy);
+      border-radius: 0 5px 5px 0;
+      break-after: avoid;
+      page-break-after: avoid;
+    }
+
+    h3 {
+      margin: 10px 0 4px 0;
+      font-size: 9.8pt;
+      color: var(--slate);
+      break-after: avoid;
+      page-break-after: avoid;
+    }
+
+    p {
+      margin: 0 0 6px 0;
+    }
+
+    ul, ol {
+      margin: 0 0 7px 0;
+      padding-left: 16px;
+    }
+
+    li {
+      margin-bottom: 3px;
+    }
+
+    a {
+      color: var(--river);
+      text-decoration: none;
+    }
+
+    code {
+      font-family: Consolas, "Cascadia Mono", monospace;
+      font-size: 8pt;
+      background: #f1f4fa;
+      padding: 1px 4px;
+      border-radius: 3px;
+      color: var(--navy);
+    }
+
+    pre {
+      margin: 5px 0 8px 0;
+      padding: 7px 9px;
+      background: #1e2238;
+      color: #edf1fc;
+      border-radius: 6px;
+      font-family: Consolas, "Cascadia Mono", monospace;
+      font-size: 6.9pt;
+      line-height: 1.42;
+      white-space: pre-wrap;
+      word-break: break-word;
+      break-inside: avoid;
+    }
+
+    /* Intro & Callouts */
+    .intro-box {
+      padding: 8px 10px;
+      background: var(--river-soft);
+      border: 1px solid var(--border);
+      border-left: 3.5px solid var(--river);
+      border-radius: 6px;
+      margin-bottom: 10px;
+    }
+
+    .callout {
+      padding: 7px 9px;
+      background: var(--moss-soft);
+      border: 1px solid var(--moss-border);
+      border-radius: 6px;
+      margin: 6px 0 8px 0;
+      break-inside: avoid;
+    }
+
+    /* Table of Contents */
+    .toc {
+      margin: 0 0 12px 0;
+      padding: 8px 11px;
+      background: #f8f9fd;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      break-inside: avoid;
+    }
+
+    .toc-title {
+      font-size: 10pt;
+      font-weight: 700;
+      color: var(--navy);
+      margin-bottom: 5px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .toc ol {
+      margin: 0;
+      padding-left: 18px;
+      columns: 2;
+      column-gap: 14px;
+      font-size: 8.6pt;
+    }
+
+    .toc li {
+      margin-bottom: 2.5px;
+      break-inside: avoid;
+    }
+
+    /* Tables */
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 5px 0 8px 0;
+      font-size: 8.2pt;
+    }
+
+    thead {
+      display: table-header-group;
+    }
+
+    tr {
+      break-inside: avoid;
+    }
+
+    th {
+      background: var(--lavender-soft);
+      color: var(--navy);
+      font-weight: 700;
+      text-align: left;
+      padding: 4px 6px;
+      border-top: 1.5px solid var(--navy);
+      border-bottom: 1px solid var(--border);
+    }
+
+    td {
+      padding: 3.5px 6px;
+      border-bottom: 1px solid #e2e7f2;
+      vertical-align: top;
+    }
+
+    tbody tr:nth-child(even) {
+      background: #fafbfe;
+    }
+
+    /* Figures */
+    figure {
+      margin: 6px auto 8px auto;
+      padding: 4px;
+      width: 62%;
+      background: #f4f6fc;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      text-align: center;
+      break-inside: avoid;
+    }
+
+    figure img {
+      display: block;
+      width: 100%;
+      height: auto;
+      border-radius: 4px;
+      image-rendering: pixelated;
+    }
+
+    figcaption {
+      margin-top: 4px;
+      font-size: 7.8pt;
+      color: var(--muted);
+      line-height: 1.3;
+    }
+
+    .fig-row {
+      display: flex;
+      gap: 8px;
+      justify-content: center;
+      margin: 7px 0 9px 0;
+      break-inside: avoid;
+    }
+
+    .fig-row figure {
+      width: 48%;
+      margin: 0;
+    }
+
+    .section-break {
+      page-break-before: always;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- COVER PAGE -->
+  <section class="cover">
+    <div style="width: 100%;">
+      <div class="cover-badge">Desk Companion Guide</div>
+      <h1>Pebblit — Player's Manual</h1>
+      <p class="subtitle">A little living river stone for your desk</p>
+    </div>
+
+    <div class="cover-hero">
+      <img src="../shots/05_awake.png" alt="Pebblit resting in the river on the home screen">
+    </div>
+
+    <p class="cover-blurb">
+      Hatch a Dewstone, tend its needs, play river games, and watch your Pebblit grow through five forms—at your own pace.
+    </p>
+
+    <div class="cover-footer">
+      Firmware v0.9 &middot; December 2026 &middot; LilyGO TTGO TS v1.4
+    </div>
+  </section>
+
+  <!-- INTRO & TABLE OF CONTENTS -->
+  <div class="intro-box">
+    <p style="margin-bottom: 0;">
+      Pebblit is a small, fluffy, living river stone that lives on your desk. It hatches from a Dewstone, grows
+      up through five forms, has a personality of its own, and one day graduates downriver, leaving a new
+      Dewstone behind. <strong>Pebblit never dies.</strong> The worst that can happen is a deep sleep you can always wake it from.
+    </p>
+  </div>
+
+  <nav class="toc">
+    <div class="toc-title">Contents</div>
+    <ol>
+      <li><a href="#sec1">The three buttons</a></li>
+      <li><a href="#sec2">Reading your Pebblit</a></li>
+      <li><a href="#sec3">The menu (RIGHT)</a></li>
+      <li><a href="#sec4">Games and exercise</a></li>
+      <li><a href="#sec5">Growing up</a></li>
+      <li><a href="#sec6">Health, the Sniffles &amp; deep sleep</a></li>
+      <li><a href="#sec7">Personality</a></li>
+      <li><a href="#sec8">Settings (Menu &rarr; cog)</a></li>
+      <li><a href="#sec9">Motion tricks</a></li>
+      <li><a href="#sec10">Good to know</a></li>
+      <li><a href="#appA">Appendix A: Getting started</a></li>
+      <li><a href="#appB">Appendix B: Quick reference</a></li>
+    </ol>
+  </nav>
+
+  <!-- SECTION 1 -->
+  <h2 id="sec1">1. The three buttons</h2>
+  <p>
+    The buttons sit below the screen: <strong>LEFT</strong>, <strong>MIDDLE (OK)</strong> and <strong>RIGHT</strong>.
+    The bottom row of the screen always shows what each button does right now.
+  </p>
+
+  <table>
+    <thead>
+      <tr>
+        <th style="width: 31%;">On the home screen</th>
+        <th>What it does</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>LEFT</strong> (short)</td>
+        <td><strong>Look</strong>: shows the four need meters (food, joy, clean, energy) and today's date (dd.mm.) at the top.</td>
+      </tr>
+      <tr>
+        <td><strong>LEFT</strong> (hold)</td>
+        <td><strong>Nuzzle</strong>: warm glows float up; gives Joy and Bond (the first 5 nuzzles a day count).</td>
+      </tr>
+      <tr>
+        <td><strong>MIDDLE</strong> (short)</td>
+        <td><strong>Do what it wants</strong>: the label changes (Feed, Brush, Play, Bed, Tea, Wake, Nuzzle). With no wish it says <strong>Hi!</strong>: it hops and shows its glow pattern.</td>
+      </tr>
+      <tr>
+        <td><strong>MIDDLE</strong> (hold)</td>
+        <td>Screen off (black). Any button turns it back on.</td>
+      </tr>
+      <tr>
+        <td><strong>RIGHT</strong></td>
+        <td><strong>Menu</strong>. While it sleeps this is a <strong>quiet menu</strong> with only Status and Settings, so you can check on it or change settings without waking it. To wake it, use the middle button (<strong>Wake</strong>).</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <p>Elsewhere: LEFT/RIGHT move, MIDDLE chooses, <strong>MIDDLE hold = back</strong>.</p>
+
+  <figure>
+    <img src="../shots/05_awake.png" alt="Home screen showing Look, Hi!, and Menu labels">
+    <figcaption>Home screen: the bottom row shows what each button does.</figcaption>
+  </figure>
+
+  <!-- SECTION 2 -->
+  <h2 id="sec2">2. Reading your Pebblit</h2>
+  <ul>
+    <li><strong>Thought bubble</strong> (upper left): its most urgent wish, as an icon. A small "+" means there is more than one. Order: sick &gt; hungry &gt; tired &gt; dirty &gt; bored.</li>
+    <li><strong>Coloured dot</strong> (top right) and the <strong>glowing seam</strong> on its body show its mood.</li>
+    <li><strong>Posture</strong>: perched high and bright = content; sunk low into the water = hungry or tired; slowly rocking = bored; shivering = sick.</li>
+    <li><strong>Dirt</strong>: as it gets dirty, burrs stick in its fluff and muddy spots appear (one below Clean 60, two below 40, three below 20); very dirty, it is followed by a dust puff and a little smell. Brush it!</li>
+    <li><strong>Other signs</strong>: a running sniffle drip and a pale colour when it is sick, a rumbling tummy when hungry, "..." when bored, sweat beads for a minute after a workout.</li>
+    <li><strong>Green LED</strong> on the board: slow soft pulse = it needs something while the screen is off; a different pulse = it is sick. The LED is the only light (Pebblit makes no sound).</li>
+    <li><strong>Night</strong>: during quiet hours (19:00&ndash;07:00 by default) the river turns to night colours and Pebblit sleeps. It does not call for you at night.</li>
+  </ul>
+
+  <figure>
+    <img src="../shots/41_clean15.png" alt="Dirty Pebblit with mud spots, dust puff, smell lines, and brush thought bubble">
+    <figcaption>Low cleanliness: muddy spots, a dust puff, and a brush icon in its thought bubble.</figcaption>
+  </figure>
+
+  <!-- SECTION 3 -->
+  <h2 id="sec3">3. The menu (RIGHT)</h2>
+  <table>
+    <thead>
+      <tr>
+        <th style="width: 24%;">Icon</th>
+        <th style="width: 17%;">Item</th>
+        <th>How</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>Jar with a cracker</td>
+        <td><strong>Pantry</strong></td>
+        <td><strong>Cracker</strong> = a real meal (big Fullness). <strong>Rain drop</strong> = a snack (a little food, more Joy). It refuses food when full.</td>
+      </tr>
+      <tr>
+        <td>Brush</td>
+        <td><strong>Brush</strong></td>
+        <td>Press <strong>LEFT, RIGHT, LEFT, RIGHT...</strong> alternately to sweep the burrs out.</td>
+      </tr>
+      <tr>
+        <td>Kite</td>
+        <td><strong>Play</strong></td>
+        <td>Choose a game (see section 4). Games cost Energy.</td>
+      </tr>
+      <tr>
+        <td>Moon</td>
+        <td><strong>Bed</strong></td>
+        <td>Tuck it into the moss bed for a rest (at least 30 minutes).</td>
+      </tr>
+      <tr>
+        <td>Teacup</td>
+        <td><strong>Tea</strong></td>
+        <td>Medicine for the Sniffles (see section 6).</td>
+      </tr>
+      <tr>
+        <td>Book</td>
+        <td><strong>Status</strong></td>
+        <td>4 pages (LEFT/RIGHT): Needs, Life (form, <strong>age</strong> in lived days and hours, warmth, answered/missed wishes, <strong>hatch date</strong>), Personality, Journal. Today's date (dd.mm.) shows at the top.</td>
+      </tr>
+      <tr>
+        <td>Cog</td>
+        <td><strong>Settings</strong></td>
+        <td>See section 8.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="fig-row">
+    <figure>
+      <img src="../shots/07_eat.png" alt="Pebblit eating crackers with its favourite banner">
+      <figcaption>Pantry: munching on its favourite cracker.</figcaption>
+    </figure>
+    <figure>
+      <img src="../shots/24_tuck.png" alt="Pebblit tucked into the moss bed sleeping">
+      <figcaption>Bed: tucked into the moss bed for a rest.</figcaption>
+    </figure>
+  </div>
+
+  <!-- SECTION 4 -->
+  <h2 id="sec4">4. Games and exercise (Menu &rarr; Play)</h2>
+  <table>
+    <thead>
+      <tr>
+        <th style="width: 22%;">Game</th>
+        <th>How to play</th>
+        <th style="width: 17%;">From</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>Three Leaves</strong></td>
+        <td>A pebble hides under one of three leaves; the leaves swap. Pick the right leaf.</td>
+        <td>always</td>
+      </tr>
+      <tr>
+        <td><strong>Echo Glow</strong></td>
+        <td>Three stones glow in a sequence. Repeat it with LEFT/MIDDLE/RIGHT. It gets longer each round.</td>
+        <td>child form</td>
+      </tr>
+      <tr>
+        <td><strong>Pebble Lift</strong></td>
+        <td>Weightlifting! A white marker swings up and down the meter on the right. Press <strong>MIDDLE</strong> when it is in the <strong>green zone</strong> (the press counts the moment the button goes down). Three lifts: acorn, pebble, river stone. Each lift is heavier, the zone is smaller and the marker faster.</td>
+        <td>always</td>
+      </tr>
+      <tr>
+        <td><strong>River Dance</strong></td>
+        <td>12 notes marked L, M, R glide in slowly from the right. Press the matching button as each note reaches the ring (the timing is forgiving). Hit at least half to win. Pebblit dances to the beat.</td>
+        <td>always</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <p>
+    All games give <strong>Joy</strong> and <strong>Bond</strong>. Its <strong>favourite game</strong> gives extra Joy.
+  </p>
+  <p>
+    <strong>Exercise</strong> (Lift and Dance) also makes it <strong>hungrier</strong>, <strong>dirtier</strong> (dancing splashes mud: Clean &minus;10,
+    lifting &minus;6) and more tired. The first <strong>2 workouts each day also make it healthier</strong> (Health +3).
+    Your best lift and best dance are remembered.
+  </p>
+
+  <div class="fig-row">
+    <figure>
+      <img src="../shots/09_lift.png" alt="Pebble Lift mini-game showing acorn barbell and green zone meter">
+      <figcaption>Pebble Lift: press MIDDLE when the white marker enters the green zone.</figcaption>
+    </figure>
+    <figure>
+      <img src="../shots/12_dance.png" alt="River Dance mini-game showing scrolling L/M/R notes and target ring">
+      <figcaption>River Dance: match L, M, R as each note reaches the ring.</figcaption>
+    </figure>
+  </div>
+
+  <!-- SECTION 5 -->
+  <h2 id="sec5">5. Growing up</h2>
+  <table>
+    <thead>
+      <tr>
+        <th style="width: 28%;">Form</th>
+        <th>When</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>Dewstone</strong></td>
+        <td>An egg-like dewy stone in the shallows. It waits for you: <strong>Nudge</strong> (it wobbles), <strong>Listen</strong> (a faint hum) or <strong>Wait</strong> all start it warming up, and it hatches about <strong>4 minutes</strong> later (a countdown shows at the top). <strong>Hold Wait</strong> for the menu (Settings, e.g. to set the clock), on the right like the Menu button later. Then you <strong>give it a name</strong>.</td>
+      </tr>
+      <tr>
+        <td><strong>Pebbling</strong></td>
+        <td>A tiny fluff ball, for its first <strong>24 hours</strong> of life.</td>
+      </tr>
+      <tr>
+        <td><strong>Pebblit</strong> (child)</td>
+        <td>For the next <strong>4 days</strong>. It dreams of what it might become.</td>
+      </tr>
+      <tr>
+        <td><strong>Brightstone</strong> or <strong>Cobble</strong></td>
+        <td>The adult. <strong>Brightstone</strong> if you answered most of its wishes and kept it well; <strong>Cobble</strong> if care was uneven. Both are lovable.</td>
+      </tr>
+      <tr>
+        <td><strong>Elder</strong></td>
+        <td>After <strong>10 adult days</strong>: a smaller, polished, wise old stone. It needs a little less food.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <p>
+    Only time <strong>while the board is powered</strong> counts as lived time. Time while it is unplugged is not lived;
+    Pebblit simply waits for you.
+  </p>
+  <p>
+    <strong>Graduation:</strong> after <strong>5 Elder days</strong> it may ask to <strong>graduate downriver</strong>. You can say "not yet"
+    (it asks again 3 days later). When it graduates, it rolls downstream and leaves a <strong>new Dewstone</strong>
+    that inherits its <strong>strongest personality trait</strong> and part of its <strong>glow pattern</strong>. Its name and life are
+    written in the <strong>Journal</strong>.
+  </p>
+
+  <figure>
+    <img src="../shots/17_elder.png" alt="Elder form shimmering with golden sparkles in the river">
+    <figcaption>Elder form: a smaller, polished stone after 10 adult days.</figcaption>
+  </figure>
+
+  <!-- SECTION 6 -->
+  <h2 id="sec6">6. Health, the Sniffles and deep sleep</h2>
+  <ul>
+    <li><strong>Health</strong> slowly falls when needs stay unmet, and recovers when it is cared for.</li>
+    <li><strong>The Sniffles</strong> (sick): from staying very dirty for hours, or very low Health. It looks paler and shivers. <strong>Cure:</strong> give <strong>Tea</strong>, then let it <strong>rest in Bed</strong> (at least 30 minutes). Afterwards it is immune for a while.</li>
+    <li><strong>Deep sleep (Dormant):</strong> if Health reaches 0 it does not die; it falls into a deep sleep under a leaf blanket. <strong>Three gentle actions</strong> (Nuzzle, Brush, Tea, in any order) wake it up.</li>
+    <li><strong>Exploring:</strong> if it stays in deep sleep for <strong>2 days</strong> while the board is on, it wakes up by itself and rolls off downstream to explore. All you see is the <strong>note it left on its stone</strong>, a leaf held down by a pebble, and the bubble says "exploring &ndash; call it home". The same <strong>three gentle actions call it home</strong>, and it brings you a <strong>souvenir</strong> (river glass, snail shell, heron feather, acorn cap, smooth twig, shiny pebble, seed pod, dragonfly wing). Collect all 8 in the Journal!</li>
+  </ul>
+
+  <div class="fig-row">
+    <figure>
+      <img src="../shots/42_sick.png" alt="Sick Pebblit looking pale with sniffle drip and teacup bubble">
+      <figcaption>The Sniffles: pale tone, sniffle drip, and a tea bubble.</figcaption>
+    </figure>
+    <figure>
+      <img src="../shots/44_explore.png" alt="Empty river spot with a leaf held down by a pebble and exploring banner">
+      <figcaption>Exploring: a note held down by a pebble—use Nuzzle, Tea, and Brush to call it home.</figcaption>
+    </figure>
+  </div>
+
+  <!-- SECTION 7 -->
+  <h2 id="sec7">7. Personality</h2>
+  <p>
+    Every Pebblit hatches with a leaning towards one of five traits, and <strong>how you raise it shapes it</strong>:
+  </p>
+
+  <table>
+    <thead>
+      <tr>
+        <th style="width: 17%;">Trait</th>
+        <th style="width: 42%;">Grows from</th>
+        <th>Shows as</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>Curious</strong></td>
+        <td>Echo Glow</td>
+        <td>looks around; tires a bit faster</td>
+      </tr>
+      <tr>
+        <td><strong>Playful</strong></td>
+        <td>games, dancing</td>
+        <td>little bounces; gets bored a bit faster</td>
+      </tr>
+      <tr>
+        <td><strong>Shy</strong></td>
+        <td>being left alone a long time (nuzzles make it less shy)</td>
+        <td>ducks into the water and peeks out</td>
+      </tr>
+      <tr>
+        <td><strong>Foodie</strong></td>
+        <td>meals, lifting</td>
+        <td>daydreams of crackers; hungry a bit faster</td>
+      </tr>
+      <tr>
+        <td><strong>Calm</strong></td>
+        <td>bedtimes</td>
+        <td>slow contented breaths; gets bored more slowly</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <p>
+    The strongest trait (shown in yellow on Status &rarr; Personality) decides its <strong>favourite food</strong> ("its
+    favourite!") and <strong>favourite game</strong> (both give extra Joy). The page also says whether it is an <strong>early
+    bird</strong> or a <strong>night owl</strong>, based on when you usually visit.
+  </p>
+
+  <figure>
+    <img src="../shots/19_personality.png" alt="Status Personality page showing trait bars and chronotype">
+    <figcaption>Status &rarr; Personality: strongest trait highlighted in yellow, chronotype, and favourite food.</figcaption>
+  </figure>
+
+  <!-- SECTION 8 -->
+  <h2 id="sec8">8. Settings (Menu &rarr; cog)</h2>
+  <p>
+    LEFT/RIGHT move, MIDDLE opens. For items with a value (hours, time zone): MIDDLE starts editing,
+    LEFT/RIGHT change it, MIDDLE saves.
+  </p>
+
+  <table>
+    <thead>
+      <tr>
+        <th style="width: 30%;">Item</th>
+        <th>Description</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>Clock</td>
+        <td>Set the time by hand (hour, minute, day).</td>
+      </tr>
+      <tr>
+        <td>Time zone / Summer time</td>
+        <td>UTC offset; summer time switches automatically on the EU dates.</td>
+      </tr>
+      <tr>
+        <td>Quiet from / until</td>
+        <td>Its night (no calls, night colours).</td>
+      </tr>
+      <tr>
+        <td>Pause</td>
+        <td>Freezes it (holiday mode): nothing changes while paused.</td>
+      </tr>
+      <tr>
+        <td>WiFi setup</td>
+        <td>Lets Pebblit fetch the exact time from the internet (see below).</td>
+      </tr>
+      <tr>
+        <td>Sync time</td>
+        <td>Fetch the time now; shows when it last synced.</td>
+      </tr>
+      <tr>
+        <td>Motion setup</td>
+        <td>Teach it which way is down (lay flat, tilt left, tilt right, face down). Needed for the motion tricks.</td>
+      </tr>
+      <tr>
+        <td><strong>Reset pet</strong></td>
+        <td><strong>Erases your Pebblit for good</strong> and starts a new Dewstone. A warning screen asks "Really reset?": you must <strong>hold MIDDLE</strong> to erase; any short press cancels. Its souvenirs go with it; the Journal of past stones, WiFi and motion settings are kept.</td>
+      </tr>
+      <tr>
+        <td>About</td>
+        <td>Version.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="callout">
+    <strong>WiFi setup:</strong> choose it, then on your phone join the WiFi network <strong>Pebblit-setup</strong> with the password
+    shown on the screen. A page opens (or go to <code>192.168.4.1</code>). Choose your home network, type its password,
+    save. Pebblit then fetches the time at every power-on and once a day, and switches WiFi off in between.
+    Your password is stored only on the device.
+  </div>
+
+  <!-- SECTION 9 -->
+  <h2 id="sec9">9. Motion tricks (after Motion setup)</h2>
+  <ul>
+    <li><strong>Tilt</strong> the board: Pebblit rolls to that side.</li>
+    <li><strong>Shake</strong> it: Pebblit gets dizzy (stars, a sweat drop, a little less Joy). Be gentle!</li>
+    <li><strong>Lay it face down for 4 seconds</strong>: Pebblit goes to bed and the screen turns off.</li>
+  </ul>
+
+  <!-- SECTION 10 -->
+  <h2 id="sec10">10. Good to know</h2>
+  <ul>
+    <li>Pebblit saves itself to flash; unplugging is safe.</li>
+    <li>The screen turns black after 30 seconds without a press. (The backlight of this board cannot be switched off, so "off" is a black screen.)</li>
+    <li>It only asks for the time on a brand-new board. After a reset or unplugging it carries on from the last remembered time (saved every minute), shown with "~" as approximate; WiFi sync or Settings &rarr; Clock makes it exact. Time while unplugged is not simulated: Pebblit simply waits for you.</li>
+    <li>A few minutes a day keeps it happy: a meal or two, a brush, a game, and bed at night.</li>
+  </ul>
+
+  <!-- APPENDIX A -->
+  <h2 id="appA" class="section-break">Appendix A: Getting started (for builders)</h2>
+
+  <h3>Hardware</h3>
+  <table>
+    <thead>
+      <tr>
+        <th style="width: 28%;">Component</th>
+        <th>Details</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>Board</td>
+        <td>LilyGO TTGO TS v1.4 (ESP32-D0WDQ6, powered over USB)</td>
+      </tr>
+      <tr>
+        <td>Display</td>
+        <td>1.8" ST7735 160&times;128 TFT screen (backlight is wired always-on)</td>
+      </tr>
+      <tr>
+        <td>Buttons</td>
+        <td>Three front buttons: LEFT (GPIO35), MIDDLE (GPIO34), RIGHT (GPIO39)</td>
+      </tr>
+      <tr>
+        <td>Indicator</td>
+        <td>Green LED on GPIO22 (no speaker / no sound)</td>
+      </tr>
+      <tr>
+        <td>Motion sensor</td>
+        <td>MPU9250 IMU (accelerometer used for tilt, shake, and face-down)</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h3>Building, flashing, and testing</h3>
+  <p>From the <code>firmware</code> directory using PlatformIO:</p>
+  <pre>cd firmware
+pio run -e ttgo                              # build firmware
+pio run -e ttgo -t upload --upload-port COM4 # flash board (CP210x on COM4)
+pio test -e native                           # run unit tests on PC
+pio device monitor                           # serial console 115200 (help)</pre>
+
+  <!-- APPENDIX B -->
+  <h2 id="appB">Appendix B: Quick reference card</h2>
+
+  <h3>Home screen buttons</h3>
+  <table>
+    <thead>
+      <tr>
+        <th style="width: 28%;">Button</th>
+        <th>Action</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>LEFT</strong> (short / hold)</td>
+        <td><strong>Look</strong> (need meters + date) &nbsp;/&nbsp; <strong>Nuzzle</strong> (first 5/day give Joy + Bond)</td>
+      </tr>
+      <tr>
+        <td><strong>MIDDLE</strong> (short / hold)</td>
+        <td><strong>Act on bubble</strong> (or <strong>Hi!</strong>, or <strong>Wake</strong> while sleeping) &nbsp;/&nbsp; <strong>Screen off</strong></td>
+      </tr>
+      <tr>
+        <td><strong>RIGHT</strong></td>
+        <td><strong>Menu</strong> (while sleeping: <strong>quiet menu</strong> with Status &amp; Settings only)</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h3>Need priority &amp; care recipes</h3>
+  <table>
+    <thead>
+      <tr>
+        <th style="width: 32%;">Situation</th>
+        <th>What to do</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>Bubble priority</td>
+        <td><strong>sick &gt; hungry &gt; tired &gt; dirty &gt; bored</strong> ("+" = more than one wish)</td>
+      </tr>
+      <tr>
+        <td>Cure the Sniffles</td>
+        <td>Give <strong>Tea</strong>, then let it <strong>rest in Bed</strong> (at least 30 minutes)</td>
+      </tr>
+      <tr>
+        <td>Wake from Deep Sleep / call home from Exploring</td>
+        <td><strong>Three gentle actions</strong>: <strong>Nuzzle</strong>, <strong>Brush</strong>, and <strong>Tea</strong> (in any order)</td>
+      </tr>
+    </tbody>
+  </table>
+
+</body>
+</html>

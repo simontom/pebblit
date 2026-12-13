@@ -78,7 +78,7 @@ bool sendOffAsked = false;
 pet::MotionGestures motion;
 uint32_t nextImuMs = 0;
 #define STAGE_PY(ly) (gfx::STAGE_Y + (ly) * 2)
-uint32_t sweatyUntil = 0;  // sweat beads for a minute after a workout
+uint32_t sweatyUntil = 0, nuzzleGlowUntil = 0;  // sweat beads for a minute after a workout
 int rollX = 0;  // logical px the pet has rolled from its spot (tilt)
 int16_t lastAcc[3] = {0, 0, 1000};
 // motion setup: flat, left, right, face-down averages
@@ -120,7 +120,7 @@ char toast[40] = "";
 int carouselIdx = 0, pantryIdx = 0, statusPage = 0, settingsIdx = 0;
 int brushLast = -1, brushSweeps = 0;
 // clock set
-int csField = 0, csHour = 12, csMin = 0, csDays = 0;
+int csField = 0, csHour = 12, csMin = 0, csDays = 0, csDay = 1, csMon = 1, csYear = 2026;
 uint32_t csBaseEpoch = 0;
 // name
 char nameBuf[9] = "";
@@ -317,16 +317,15 @@ void statusStrip(uint32_t now) {
     snprintf(clk, sizeof(clk), "%s%02d:%02d", cs == pet::ClockState::Approx ? "~" : "", m / 60, m % 60);
   }
   display::text(3, 2, clk, C_DIM);
-  if (cs != pet::ClockState::None && (now < peekUntilMs || scene == Scene::Status)) {
+  display::text(display::W / 2, 2, P->s.name[0] ? P->s.name : "Pebblit", C_TEXT, 1);
+  if (cs != pet::ClockState::None) {  // today's date, short (dd.mm.), beside the mood dot
     char d[24];
     formatDate(nowEpoch(), d, sizeof(d), false);
-    display::text(display::W / 2, 2, d, C_TEXT, 1);  // Look and Status show today's date (dd.mm.)
-  } else {
-    display::text(display::W / 2, 2, P->s.name[0] ? P->s.name : "Pebblit", C_TEXT, 1);
+    display::text(display::W - 16, 2, d, C_DIM, 2);
   }
   // mood dot: same LUT entry as the glow-seam
   gfx::fillEllipse(display::W - 9, 5, 3, 3, C_SEAM);
-  if (P->s.settings.paused) display::text(display::W - 16, 2, "II", C_DIM, 2);
+  if (P->s.settings.paused) display::text(44, 2, "II", C_DIM);
 }
 
 void drawPips(int x, int y, const art::Sprite& glyph, uint8_t value, const char* label = nullptr) {
@@ -467,7 +466,7 @@ void drawStage(uint32_t now) {
         break;
       default: break;
     }
-  } else if (nuzzling) {
+  } else if (nuzzling || int32_t(nuzzleGlowUntil - now) > 0) {
     body = form().happy0;
     dy = 2;  // presses toward the glass
   } else {
@@ -623,7 +622,7 @@ void drawStage(uint32_t now) {
     gfx::blitStage(art::sparkle_big, PET_LX + 2, PET_LY - 3 + (f % 4));
     gfx::blitStage(art::sparkle_big, PET_LX + 32, PET_LY - 1 - (f % 4));
   }
-  if (nuzzling && anim == Anim::None)  // warm glows float up while you nuzzle
+  if ((nuzzling || int32_t(nuzzleGlowUntil - now) > 0) && anim == Anim::None)  // warm glows float up after a nuzzle
     for (int i = 0; i < 2; ++i) {
       int t = int((frame + i * 6) % 12);
       gfx::blitStage(art::warmth_puff, PET_LX + 12 + i * 12, PET_LY + 4 - t);
@@ -703,7 +702,7 @@ void drawHome(uint32_t now) {
   }
   drawToast(now);
   if (P->s.dormant) softKeys("Nuzzle", "Tea", "Brush");
-  else softKeys(nuzzling ? "nuzzle" : "Look", bubbleAction(), "Menu");
+  else softKeys(now < peekUntilMs ? "Look" : "Nuzzle", bubbleAction(), "Menu");
 }
 
 struct Item {
@@ -826,7 +825,7 @@ void drawStatus(uint32_t now) {
   }
   char pg[16];
   snprintf(pg, sizeof(pg), "%d/4", statusPage + 1);
-  display::text(138, 2, pg, C_DIM, 2);
+  display::text(156, 16, pg, C_DIM, 2);
   softKeys("<", "back", ">");
 }
 
@@ -913,22 +912,38 @@ void drawWifiSetup(uint32_t now) {
   softKeys("", "cancel", "");
 }
 
+int monthDays(int m, int y) {
+  static const int8_t k[12] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
+  return m == 2 && ((y % 4 == 0 && y % 100 != 0) || y % 400 == 0) ? 29 : k[(m - 1) % 12];
+}
+
+int32_t civilDays(int y, int m, int d) {  // days since 1970-01-01
+  y -= m <= 2;
+  int era = (y >= 0 ? y : y - 399) / 400;
+  unsigned yoe = unsigned(y - era * 400);
+  unsigned doy = (153 * unsigned(m + (m > 2 ? -3 : 9)) + 2) / 5 + unsigned(d) - 1;
+  unsigned doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+  return era * 146097 + int32_t(doe) - 719468;
+}
+
 void drawClockSet(uint32_t now) {
   memset(display::fb, C_STRIP, sizeof(display::fb));
-  display::text(80, 6, "Set the clock", C_TEXT, 1);
+  display::text(80, 4, "Set the clock", C_TEXT, 1);
   char s[16];
-  const char* labels[3] = {"hour", "minute", "day"};
-  for (int i = 0; i < 3; ++i) {
-    int x = 28 + i * 52;
-    if (i == csField) gfx::fillRect(x - 22, 34, 44, 30, C_CELL);
-    if (i == 0) snprintf(s, sizeof(s), "%02d", csHour);
-    if (i == 1) snprintf(s, sizeof(s), "%02d", csMin);
-    if (i == 2) snprintf(s, sizeof(s), csDays ? "+%d" : "same", csDays);
-    display::text(x, 44, s, C_TEXT, 1);
-    display::text(x, 70, labels[i], C_DIM, 1);
+  struct F { int x, y, w; const char* label; } f[5] = {
+      {56, 26, 36, "hour"}, {104, 26, 36, "min"}, {36, 62, 30, "day"}, {80, 62, 30, "month"}, {128, 62, 44, "year"}};
+  for (int i = 0; i < 5; ++i) {
+    if (i == csField) gfx::fillRect(f[i].x - f[i].w / 2, f[i].y - 4, f[i].w, 16, C_CELL);
+    int v = i == 0 ? csHour : i == 1 ? csMin : i == 2 ? csDay : i == 3 ? csMon : csYear;
+    snprintf(s, sizeof(s), i == 4 ? "%04d" : "%02d", v % 10000);
+    display::text(f[i].x, f[i].y, s, C_TEXT, 1);
+    display::text(f[i].x, f[i].y + 14, f[i].label, C_DIM, 1);
   }
-  display::text(80, 90, net::state() == net::State::Syncing ? "fetching the time..." : "M long = skip", C_DIM, 1);
-  softKeys("-", csField < 2 ? "next" : "done", "+");
+  display::text(80, 26, ":", C_TEXT, 1);
+  display::text(58, 62, ".", C_TEXT, 1);
+  display::text(102, 62, ".", C_TEXT, 1);
+  display::text(80, 94, net::state() == net::State::Syncing ? "fetching the time..." : "M long = skip", C_DIM, 1);
+  softKeys("-", csField < 4 ? "next" : "done", "+");
   (void)now;
 }
 
@@ -1406,10 +1421,11 @@ void applyClock(bool skip) {
   if (skip) {
     if (st.clock == pet::ClockState::Known) st.clock = pet::ClockState::Approx;
   } else {
-    // local midnight of the base day + chosen time + extra days
-    int64_t local = int64_t(csBaseEpoch) + st.tzOffsetSec;
-    int64_t midnight = local - (((local % 86400) + 86400) % 86400);
-    uint32_t e = uint32_t(midnight + int64_t(csDays) * 86400 + csHour * 3600 + csMin * 60 - st.tzOffsetSec);
+    // the chosen local date and time; the summer-time offset is applied for that date
+    int64_t local = int64_t(civilDays(csYear, csMon, csDay)) * 86400 + csHour * 3600 + csMin * 60;
+    uint32_t e = uint32_t(local - st.tzOffsetSec);
+    P->updateTz(e);
+    e = uint32_t(local - st.tzOffsetSec);
     setEpoch(e);
     P->onClockStepped(old, e);  // the correction itself is never simulated
     st.clock = pet::ClockState::Known;
@@ -1434,18 +1450,22 @@ void handle(const Ev& e, uint32_t now) {
         }
         break;
       }
-      if (e.b == Btn::L && e.k == Kind::Short) peekUntilMs = now + 2000;
-      if (e.b == Btn::L && e.k == Kind::HoldStart) {
+      // LEFT (user 2026-12-13): click = nuzzle, hold = Look (meters shown while held + 2 s)
+      if (e.b == Btn::L && e.k == Kind::Short) {
         if (P->asleep()) scene = Scene::WakeAsk;
         else {
-          nuzzling = true;
+          nuzzleGlowUntil = now + 1600;
           react(P->nuzzle(), Anim::None, now);
         }
       }
-      if (e.b == Btn::L && e.k == Kind::HoldEnd) nuzzling = false;
+      if (e.b == Btn::L && e.k == Kind::HoldStart) peekUntilMs = now + 600000;
+      if (e.b == Btn::L && e.k == Kind::HoldEnd) peekUntilMs = now + 2000;
       if (e.b == Btn::M && e.k == Kind::Short) bubbleAct(now);
-      if (e.b == Btn::M && e.k == Kind::Long) {  // put down now
+      if (e.b == Btn::M && e.k == Kind::Long) {  // put down now: the screen goes black at once
         screenOn = false;
+        nuzzling = false;
+        display::sleep(true);
+        P->setScreenOn(false);
       }
       if (e.b == Btn::R && e.k == Kind::Short) {  // asleep: the quiet menu (Status, Settings), no waking
         bool quiet = P->asleep();
@@ -1656,10 +1676,13 @@ void handle(const Ev& e, uint32_t now) {
       if (step) {
         if (csField == 0) csHour = (csHour + step + 24) % 24;
         if (csField == 1) csMin = (csMin + step * (e.k == Kind::Repeat ? 5 : 1) + 60) % 60;
-        if (csField == 2) csDays = csDays + step < 0 ? 0 : csDays + step;
+        if (csField == 2) csDay = (csDay - 1 + step + monthDays(csMon, csYear)) % monthDays(csMon, csYear) + 1;
+        if (csField == 3) csMon = (csMon - 1 + step + 12) % 12 + 1;
+        if (csField == 4) csYear = csYear + step < 2024 ? 2024 : csYear + step > 2099 ? 2099 : csYear + step;
+        if (csDay > monthDays(csMon, csYear)) csDay = monthDays(csMon, csYear);
       }
       if (e.b == Btn::M && e.k == Kind::Short) {
-        if (csField < 2) ++csField;
+        if (csField < 4) ++csField;
         else applyClock(false);
       }
       break;
@@ -1934,6 +1957,12 @@ void showClockSet() {
   csHour = m / 60;
   csMin = m % 60;
   csDays = 0;
+  time_t t = time_t(int64_t(csBaseEpoch) + P->s.settings.tzOffsetSec);
+  struct tm tmv;
+  gmtime_r(&t, &tmv);
+  csDay = tmv.tm_mday;
+  csMon = tmv.tm_mon + 1;
+  csYear = tmv.tm_year + 1900;
   csField = 0;
   scene = Scene::ClockSet;
 }

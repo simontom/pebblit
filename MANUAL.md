@@ -14,15 +14,18 @@ always shows what each button does right now.
 
 | On the home screen | What it does |
 |---|---|
-| **LEFT** (short) | **Look**: shows the four need meters (food, joy, clean, energy) and today's date (dd.mm.) at the top |
-| **LEFT** (hold) | **Nuzzle**: warm glows float up; gives Joy and Bond (the first 5 nuzzles a day count) |
+| **LEFT** (click) | **Nuzzle**: it presses against the glass and warm glows float up; gives Joy and Bond (the first 5 nuzzles a day count) |
+| **LEFT** (hold) | **Look**: the four need meters (food, joy, clean, energy), shown while you hold and 2 s after |
 | **MIDDLE** (short) | **Do what it wants**: the label changes (Feed, Brush, Play, Bed, Tea, Wake, Nuzzle). With no wish it says **Hi!**: it hops and shows its glow pattern |
-| **MIDDLE** (hold) | Screen off (black). Any button turns it back on |
+| **MIDDLE** (hold) | Screen off (black) right away. Any button turns it back on |
 | **RIGHT** | **Menu**. While it sleeps this is a **quiet menu** with only Status and Settings, so you can check on it or change settings without waking it. To wake it, use the middle button (**Wake**). |
 
 Elsewhere: LEFT/RIGHT move, MIDDLE chooses, **MIDDLE hold = back**.
 
 ## 2. Reading your Pebblit
+
+- **Top strip**: the time on the left ("~" = approximate), its name in the middle, today's date (dd.mm.) and the
+  mood dot on the right.
 
 - **Thought bubble** (upper left): its most urgent wish, as an icon. A small "+" means there is more than one.
   Order: sick > hungry > tired > dirty > bored.
@@ -119,7 +122,7 @@ LEFT/RIGHT change it, MIDDLE saves.
 
 | Item | |
 |---|---|
-| Clock | Set the time by hand (hour, minute, day). |
+| Clock | Set the time and date by hand: hour, minute, day, month, year (MIDDLE = next field). |
 | Time zone / Summer time | UTC offset; summer time switches automatically on the EU dates. |
 | Quiet from / until | Its night (no calls, night colours). |
 | Pause | Freezes it (holiday mode): nothing changes while paused. |
@@ -146,6 +149,6 @@ Your password is stored only on the device.
 - The screen turns black after 30 seconds without a press. (The backlight of this board cannot be switched
   off, so "off" is a black screen.)
 - It only asks for the time on a brand-new board. After a reset or unplugging it carries on from the last
-  remembered time (saved every minute), shown with "~" as approximate; WiFi sync or Settings → Clock makes it
+  remembered time (saved every 10 minutes), shown with "~" as approximate; WiFi sync or Settings → Clock makes it
   exact. Time while unplugged is not simulated: Pebblit simply waits for you.
 - A few minutes a day keeps it happy: a meal or two, a brush, a game, and bed at night.

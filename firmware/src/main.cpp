@@ -47,8 +47,8 @@ void keepClock() {
   rtcEpoch = uint32_t(time(nullptr));
   rtcClock = uint32_t(thePet.s.settings.clock);
   rtcMagic = kRtcMagic ^ rtcEpoch;
-  static uint32_t lastNvsMs = 0;  // and once a minute in flash, for resets that clear RTC memory too
-  if (!lastNvsMs || ms - lastNvsMs >= 60000) {
+  static uint32_t lastNvsMs = 0;  // and every 10 minutes in flash, for resets that clear RTC memory too
+  if (!lastNvsMs || ms - lastNvsMs >= 600000) {  // every 10 min (user: spares the flash)
     lastNvsMs = ms;
     Preferences p;
     p.begin("clk", false);
@@ -129,7 +129,7 @@ void setup() {
     Serial.printf("clock: kept across reset (%lu)\n", (unsigned long)rtcEpoch);
   } else {
     uint32_t fe = flashClock(), e = thePet.s.lastSimEpoch;
-    if (fe > e && havePet) e = fe + 30;  // last minute mark + about half a minute
+    if (fe > e && havePet) e = fe + 300;  // last 10-minute mark + about half of it
     setEpoch(e);
     if (havePet && thePet.s.settings.clock == pet::ClockState::Known) thePet.s.settings.clock = pet::ClockState::Approx;
     Serial.printf("clock: from flash (%lu), approximate\n", (unsigned long)e);

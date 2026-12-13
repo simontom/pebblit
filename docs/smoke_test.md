@@ -44,3 +44,4 @@ Useful: `stat`, `set full 10`, `set clean 15`, `set joy 10`, `set dormant 1`, `w
 28. **Quiet menu:** while it sleeps, R shows only Status and Settings (toast "shh - quiet menu"), no wake question; M (Wake) still asks.
 29. **No clock question:** reset or replug the board → straight back to the pet, time shown with "~", at most a minute behind (plus the unplugged time).
 30. **Easier games:** Lift swings slowly with a wide green zone; Dance has 12 slow notes; presses count on button-down.
+31. **Buttons:** L click = nuzzle (warm glows), L hold = meters ("Look"); M hold = screen black at once. Top strip shows dd.mm.; Settings → Clock has day/month/year.
