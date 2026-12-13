@@ -315,7 +315,15 @@ void softKeys(const char* l, const char* m, const char* r) {
     bool held = buttons::held(buttons::Id(i));
     gfx::fillRect(kX[i] + 2, 110, kW[i] - 4, 16, held ? C_CELL_HELD : C_CELL);
     gfx::frameRect(kX[i] + 2, 110, kW[i] - 4, 16, C_BORDER);
-    display::text(kX[i] + kW[i] / 2, 114, labels[i], C_TEXT, 1);
+    if (labels[i][0] == '^' && !labels[i][1]) {
+      int cx = kX[i] + kW[i] / 2;
+      for (int row = 0; row < 5; ++row) gfx::fillRect(cx - row, 115 + row, row * 2 + 1, 1, C_TEXT);
+    } else if (labels[i][0] == 'v' && !labels[i][1]) {
+      int cx = kX[i] + kW[i] / 2;
+      for (int row = 0; row < 5; ++row) gfx::fillRect(cx - (4 - row), 115 + row, (4 - row) * 2 + 1, 1, C_TEXT);
+    } else {
+      display::text(kX[i] + kW[i] / 2, 114, labels[i], C_TEXT, 1);
+    }
   }
   // long-press fill (Home: RIGHT = screen off; elsewhere: MIDDLE = back)
   if (scene == Scene::Home && !P->s.dormant && rightDown) {
@@ -852,7 +860,17 @@ void drawShop(uint32_t now) {
     if (right[0]) display::text(150, y + 2, right, i == shopIdx ? C_ACCENT : C_DIM, 2);
   }
   drawToast(now);
-  softKeys("up", shopIdx == 6 ? "back" : "buy/use", "down");
+  const char* mid = "Buy";
+  if (shopIdx == 6) mid = "Back";
+  else if (shopIdx >= 1 && shopIdx <= 4) {
+    uint8_t th = uint8_t(shopIdx - 1);
+    if (s.roomTheme == th) mid = "OK";
+    else if (s.ownedThemes & (1u << th)) mid = "Use";
+    else mid = "Buy";
+  } else if (shopIdx == 5 && P->souvenirCount() >= pet::rules::kSouvenirCount) {
+    mid = "Done";
+  }
+  softKeys("^", mid, "v");
 }
 
 void drawBrush(uint32_t now) {
