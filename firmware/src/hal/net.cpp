@@ -75,13 +75,16 @@ void syncTask(void*) {
 }
 
 const char kPage[] PROGMEM = R"HTML(<!doctype html><html><head><meta name=viewport content="width=device-width">
-<title>Pebblit setup</title><style>body{font-family:sans-serif;background:#2c2650;color:#f4f0fa;max-width:420px;margin:auto;padding:16px}
+<title>Pebblit setup</title><style>*{box-sizing:border-box}body{font-family:sans-serif;background:#2c2650;color:#f4f0fa;max-width:420px;margin:auto;padding:16px}
 input,select,button{width:100%;padding:10px;margin:6px 0;border-radius:8px;border:0;font-size:16px}
+.chk{display:flex;align-items:center;gap:8px;margin:4px 0 10px;font-size:15px}.chk input{width:auto;margin:0}
 button{background:#ffd678;color:#2c2650;font-weight:bold}</style></head><body>
 <h2>Pebblit time sync</h2><p>Pebblit uses WiFi only to fetch the time. Your password stays on the device.</p>
 <form method=post action=/save><label>Network</label><select name=s>%OPTIONS%</select>
 <label>or type it</label><input name=s2 placeholder="network name">
-<label>Password</label><input name=p type=password><button>Save</button></form></body></html>)HTML";
+<label>Password</label><input id=pw name=p type=password autocomplete=off>
+<label class=chk><input type=checkbox onchange="document.getElementById('pw').type=this.checked?'text':'password'"> Show password</label>
+<button>Save</button></form></body></html>)HTML";
 
 void handleRoot() {
   String opts;
@@ -97,18 +100,28 @@ void handleRoot() {
   }
   String page = FPSTR(kPage);
   page.replace("%OPTIONS%", opts);
+  server->sendHeader("Cache-Control", "no-store");
+  server->sendHeader("Connection", "close");
   server->send(200, "text/html", page);
+}
+
+void handleRedirect() {
+  server->sendHeader("Location", "http://192.168.4.1/", true);
+  server->sendHeader("Connection", "close");
+  server->send(302, "text/plain", "");
 }
 
 void handleSave() {
   String s = server->arg("s2").length() ? server->arg("s2") : server->arg("s");
   String p = server->arg("p");
   if (!s.length() || s.length() > 32 || p.length() > 64) {
+    server->sendHeader("Connection", "close");
     server->send(400, "text/plain", "Please choose a network.");
     return;
   }
   storeCreds(s.c_str(), p.c_str());
   g_gotCreds = true;
+  server->sendHeader("Connection", "close");
   server->send(200, "text/html",
                "<meta name=viewport content='width=device-width'><body style='font-family:sans-serif'>"
                "<h2>Saved!</h2><p>Pebblit will now connect and fetch the time. You can close this page.</p>");
@@ -165,7 +178,7 @@ void startSetupAp() {
   server = new WebServer(80);
   server->on("/", handleRoot);
   server->on("/save", HTTP_POST, handleSave);
-  server->onNotFound(handleRoot);
+  server->onNotFound(handleRedirect);
   server->begin();
   g_state = State::SetupAp;
 }
