@@ -28,7 +28,11 @@ Elsewhere: LEFT/RIGHT move, MIDDLE chooses, **MIDDLE hold = back**.
 
 - **Thought bubble** (upper left): its most urgent wish, as an icon. A small "+" means there is more than one.
   Order: sick > hungry > tired > dirty > bored.
-- **Coloured dot** (top right) and the **glowing seam** on its body show its mood.
+- **Coloured dot** (top right) and the **glowing seam** on its body show its mood (and flash its personal glow pattern when waking up or when you press **Hi!**):
+  - **Warm gold** (slow pulse): content (or Dewstone)
+  - **Soft blue** (lively pulse): dirty or bored
+  - **Coral red**: pulsing = hungry; **flickering** = sick (the Sniffles)
+  - **Lavender** (slow pulse): tired, asleep, or in deep sleep (Dormant)
 - **Posture**: perched high and bright = content; sunk low into the water = hungry or tired; slowly
   rocking = bored; shivering = sick.
 - **Dirt**: as it gets dirty, burrs stick in its fluff and muddy spots appear (one below Clean 60, two below 40,

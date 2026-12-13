@@ -305,6 +305,16 @@
       margin: 0;
     }
 
+    .dot {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      vertical-align: middle;
+      margin-right: 5px;
+      border: 1px solid rgba(30, 34, 56, 0.25);
+    }
+
     .section-break {
       page-break-before: always;
     }
@@ -410,7 +420,37 @@
   <ul>
     <li><strong>Top strip</strong>: the time ("~" = approximate) and today's date (dd.mm.) at the left, its name on the right beside the mood dot.</li>
     <li><strong>Thought bubble</strong> (upper left): its most urgent wish, as an icon. A small "+" means there is more than one. Order: sick &gt; hungry &gt; tired &gt; dirty &gt; bored.</li>
-    <li><strong>Coloured dot</strong> (top right) and the <strong>glowing seam</strong> on its body show its mood.</li>
+    <li><strong>Coloured dot</strong> (top right) and the <strong>glowing seam</strong> on its body show its mood (and flash its personal glow pattern when waking up or when you press <strong>Hi!</strong>):</li>
+  </ul>
+
+  <table>
+    <thead>
+      <tr>
+        <th style="width: 30%;">Mood dot &amp; seam</th>
+        <th>Meaning</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><span class="dot" style="background: #ffb85c;"></span><strong>Warm gold</strong></td>
+        <td>Slow steady pulse &mdash; content (or Dewstone).</td>
+      </tr>
+      <tr>
+        <td><span class="dot" style="background: #96deff;"></span><strong>Soft blue</strong></td>
+        <td>Lively pulse &mdash; dirty (needs brushing) or bored.</td>
+      </tr>
+      <tr>
+        <td><span class="dot" style="background: #ff8c84;"></span><strong>Coral red</strong></td>
+        <td>Pulsing &mdash; hungry; <strong>flickering</strong> &mdash; sick (the Sniffles).</td>
+      </tr>
+      <tr>
+        <td><span class="dot" style="background: #cca4ff;"></span><strong>Lavender</strong></td>
+        <td>Slow pulse &mdash; tired, asleep, or in deep sleep (Dormant).</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <ul>
     <li><strong>Posture</strong>: perched high and bright = content; sunk low into the water = hungry or tired; slowly rocking = bored; shivering = sick.</li>
     <li><strong>Dirt</strong>: as it gets dirty, burrs stick in its fluff and muddy spots appear (one below Clean 60, two below 40, three below 20); very dirty, it is followed by a dust puff and a little smell. Brush it!</li>
     <li><strong>Other signs</strong>: a running sniffle drip and a pale colour when it is sick, a rumbling tummy when hungry, "..." when bored, sweat beads for a minute after a workout.</li>
@@ -677,7 +717,7 @@
     <tbody>
       <tr>
         <td>Clock</td>
-        <td>Set the time by hand (hour, minute, day).</td>
+        <td>Set the time and date by hand: hour, minute, day, month, year (MIDDLE = next field).</td>
       </tr>
       <tr>
         <td>Time zone / Summer time</td>
