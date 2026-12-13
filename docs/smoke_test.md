@@ -42,3 +42,5 @@ Useful: `stat`, `set full 10`, `set clean 15`, `set joy 10`, `set dormant 1`, `w
 26. **Reset:** Settings → Reset pet → warning; short press = "nothing was erased"; hold OK = new Dewstone.
 27. **Hatch:** a fresh Dewstone waits; Nudge/Listen/Wait start a 4:00 countdown; hold Wait = Settings. Look and Status show the date; Life shows age + hatch date.
 28. **Quiet menu:** while it sleeps, R shows only Status and Settings (toast "shh - quiet menu"), no wake question; M (Wake) still asks.
+29. **No clock question:** reset or replug the board → straight back to the pet, time shown with "~", at most a minute behind (plus the unplugged time).
+30. **Easier games:** Lift swings slowly with a wide green zone; Dance has 12 slow notes; presses count on button-down.

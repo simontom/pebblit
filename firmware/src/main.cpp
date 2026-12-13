@@ -1,6 +1,7 @@
 // Pebblit - an original virtual pet for the LilyGO TTGO TS v1.4.
 // Boot: pins -> display -> load save -> clock-set screen (pre-filled) -> Home (or the Dewstone hatch).
 #include <Arduino.h>
+#include <Preferences.h>
 #include <esp_system.h>
 #include <sys/time.h>
 
@@ -31,6 +32,37 @@ const char* resetReasonName(esp_reset_reason_t r) {
     case ESP_RST_BROWNOUT: return "brownout";
     default: return "other";
   }
+}
+
+// The wall clock survives resets and flashing in RTC memory (kept while the board has power);
+// only a real power loss loses it. Then we continue from the last saved time, marked approximate.
+RTC_NOINIT_ATTR uint32_t rtcMagic, rtcEpoch, rtcClock;
+constexpr uint32_t kRtcMagic = 0x50424C54;  // 'PBLT'
+bool rtcValid() { return rtcMagic == (kRtcMagic ^ rtcEpoch) && rtcEpoch > 1700000000u && rtcClock <= 2; }
+void keepClock() {
+  static uint32_t lastMs = 0;
+  uint32_t ms = millis();
+  if (ms - lastMs < 1000) return;
+  lastMs = ms;
+  rtcEpoch = uint32_t(time(nullptr));
+  rtcClock = uint32_t(thePet.s.settings.clock);
+  rtcMagic = kRtcMagic ^ rtcEpoch;
+  static uint32_t lastNvsMs = 0;  // and once a minute in flash, for resets that clear RTC memory too
+  if (!lastNvsMs || ms - lastNvsMs >= 60000) {
+    lastNvsMs = ms;
+    Preferences p;
+    p.begin("clk", false);
+    p.putUInt("e", rtcEpoch);
+    p.end();
+  }
+}
+
+uint32_t flashClock() {
+  Preferences p;
+  p.begin("clk", true);
+  uint32_t e = p.getUInt("e", 0);
+  p.end();
+  return e;
 }
 
 void setEpoch(uint32_t e) {
@@ -87,10 +119,21 @@ void setup() {
     for (uint8_t t : thePet.s.traits) neutral &= t == 50;
     if (neutral) thePet.s.traits[thePet.rand(5)] = 65;
   }
-  // No RTC across power loss: the clock restarts at the last saved time; the clock-set screen
-  // then rebases it, so the gap is never simulated (4.7).
-  setEpoch(thePet.s.lastSimEpoch);
-  if (havePet && thePet.s.settings.clock == pet::ClockState::Known) thePet.s.settings.clock = pet::ClockState::Approx;
+  // Clock at boot (user 2026-12-13: never ask after a reset). A reset or flash keeps power, so the RTC
+  // copy is a few seconds behind: keep its state. After a power loss we continue from the last save,
+  // marked approximate ("~"); WiFi sync or Settings -> Clock corrects it, and the gap is never simulated.
+  if (rtcValid() && rtcEpoch + 5 >= thePet.s.lastSimEpoch) {
+    setEpoch(rtcEpoch + 3);  // roughly the reset time
+    auto rc = pet::ClockState(rtcClock);
+    if (uint8_t(rc) > uint8_t(thePet.s.settings.clock)) thePet.s.settings.clock = rc;
+    Serial.printf("clock: kept across reset (%lu)\n", (unsigned long)rtcEpoch);
+  } else {
+    uint32_t fe = flashClock(), e = thePet.s.lastSimEpoch;
+    if (fe > e && havePet) e = fe + 30;  // last minute mark + about half a minute
+    setEpoch(e);
+    if (havePet && thePet.s.settings.clock == pet::ClockState::Known) thePet.s.settings.clock = pet::ClockState::Approx;
+    Serial.printf("clock: from flash (%lu), approximate\n", (unsigned long)e);
+  }
 
   app::begin(thePet, havePet);
   Serial.printf("heap: free %lu, largest %lu\n", (unsigned long)ESP.getFreeHeap(),
@@ -101,5 +144,6 @@ void setup() {
 void loop() {
   pollConsole();
   app::update(millis());
+  keepClock();
   delay(2);
 }

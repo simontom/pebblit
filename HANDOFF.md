@@ -86,8 +86,9 @@ Other projects in the repo: `board_test/` (hardware test sketch, Adafruit lib), 
 - **Wandering off (M8c):** Dormant for 48 h while powered → it goes exploring and leaves a note on the stone. The same 3 gentle actions call it home; it brings one of 8 souvenirs (river glass, snail shell, heron feather, ...). Journal shows the souvenir collection.
 - **Personality (M6):** 5 traits (curious, playful, shy, foodie = hungry-hearted, calm); every pet hatches with a leaning, care nudges them (meals → foodie, games → playful, nuzzles → less shy, bed → calm, long neglect → shy). The dominant trait (≥ 60) shifts one decay rate by 10 %, sets a favourite food (+5 Joy, "its favourite!") and favourite game (+5 Joy), and plays its own idle moment every 8 s. Chronotype (early bird / night owl) from the check-in hours. Status has 4 pages: Needs, Life, Personality, Journal (past send-offs).
 - Saves to flash (A/B), survives unplugging/reflashing; time while unplugged is NOT simulated.
-- Clock: set by hand at boot (pre-filled; 3 presses) or by **WiFi NTP** at boot and daily (untested
-  on the user's network yet).
+- Clock: **never asked after a reset** (user): kept in RTC memory + NVS `clk/e` every minute, restored at boot
+  as approximate "~" (verified: ~15 s behind after a reset). Asked only on a brand-new board. Settings → Clock
+  or **WiFi NTP** (at boot and daily; untested on the user's network) make it exact.
 - State overlays (Art D): mud spots by Clean (<60/<40/<20), dust + smell (<20), sniffle drip (sick), tummy
   rumble (hungry), "..." (bored), sweat beads (1 min after a workout), leaf note + rolled trail (exploring).
   The fever blush sprite exists but is unused (world bible: no blush cheeks).

@@ -1946,13 +1946,16 @@ void begin(pet::Pet& p, bool havePet) {
   net::begin();
   if (net::haveCreds()) net::startSync();  // the clock screen closes by itself when this succeeds
   lastInputMs = millis();
+  // Ask for the time only when it is truly unknown (a brand-new board); otherwise carry on.
+  bool unknown = P->s.settings.clock == pet::ClockState::None;
   if (!havePet) {
     scene = Scene::Hatch;
     hatchPhase = 0;
-    showClockSet();  // a new pet starts with the clock-set screen, then the hatch
   } else {
-    showClockSet();  // pre-filled with the last saved time: M M M resumes (3 presses)
+    scene = Scene::Home;
+    greet(millis());
   }
+  if (unknown) showClockSet();
 }
 
 void consoleLine(const char* line) {

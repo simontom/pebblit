@@ -145,5 +145,7 @@ Your password is stored only on the device.
 - Pebblit saves itself to flash; unplugging is safe.
 - The screen turns black after 30 seconds without a press. (The backlight of this board cannot be switched
   off, so "off" is a black screen.)
-- After a power cut it asks for the clock unless WiFi is set up; time while unplugged is not simulated.
+- It only asks for the time on a brand-new board. After a reset or unplugging it carries on from the last
+  remembered time (saved every minute), shown with "~" as approximate; WiFi sync or Settings → Clock makes it
+  exact. Time while unplugged is not simulated: Pebblit simply waits for you.
 - A few minutes a day keeps it happy: a meal or two, a brush, a game, and bed at night.

@@ -18,6 +18,8 @@ This revision answers every issue from the latest critic round. Blockers and maj
 - **Quiet menu while asleep (user, 2026-12-13):** the Menu button must not ask to wake the pet. While Pebblit sleeps (bed, nap or night), **Menu opens a quiet menu with only Status and Settings**; feeding, brushing, games, bed and tea are hidden because they need it awake. Waking stays on the middle button ("Wake"), which still asks "Wake it up?". Holding Left (nuzzle) while it sleeps still asks too. Deep sleep (Dormant) keeps its own keys (Nuzzle / Tea / Brush).
 - **Other user decisions, 2026-12-12/13:** no biological sex and no pronoun setting (it stays "it"); the Dewstone waits for Nudge / Listen / Wait before it warms up, and holding Wait opens the menu; dates are shown as dd.mm.yyyy.
 
+- **No clock question after a reset (user, 2026-12-13):** the time is kept in RTC memory (software restarts, exact) and written to NVS key `clk/e` once a minute; at boot it continues from the newest of these and the save, marked Approx ("~") after a power-on reset. The clock screen appears only when the time is truly unknown (new board). Settings → Clock and WiFi sync correct it.
+
 These override anything below that disagrees.
 
 - **Names:** Pebblit, Dewstone, Pebbling, Brightstone, Cobble, Skimmer and Driftle are accepted. **Pebblit** is also the game's title.
