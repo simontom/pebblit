@@ -28,6 +28,22 @@ extern const uint8_t kNightEnv[16][3];
 //   splash0/1 14x6 bank 2 (droplets jump; put the bottom row on the waterline),
 //   warmth_puff 7x7 (floats up during a nuzzle), sweat_drop 4x6 bank 2, crumb2 3x3,
 //   sparkle_big 9x9, zz_big 9x9.
+// Art D condition overlays. Offsets are logical px relative to the PET CANVAS origin (stage (20,16));
+// 'pebbling / child' where they differ. Draw them after the pet; mud before the waterline.
+//   mud_spot_a 6x4 bank 0 at (5,16) left lower flank   (Clean < 60: a)
+//   mud_spot_b 5x5 bank 0 at (25,18) right lower flank (Clean < 40: a+b)
+//   mud_spot_c 7x4 bank 0 at (5,10) left upper flank   (Clean < 20: a+b+c)
+//   dust_puff0/1 7x6 bank 0 at (-6,13), left of the pet, alternate ~500 ms (Clean < 20)
+//   stink_wisp0/1 5x9 bank 0 at (34,-2) and a second copy at (2,-1) (other frame), Clean < 20
+//   sniffle_drip 3x5 bank 1 (water blues: not sick-tinted, dims with the night LUT like the river)
+//                at (18,13) / (18,12), between the eyes above the mouth
+//   fever_flush 4x2 bank 2 (coral, faint dither; takes the sick tint with the body) drawn twice:
+//                at (8,17) and (28,17) / (7,16) and (28,16)
+//   tummy_rumble 9x7 bank 0 at (37,13), beside the belly (hungry)
+//   bored_dots 11x3 bank 0 at (31,0), up right of the head (bored)
+//   sweat_beads 10x5 bank 2 at (14,6) / (14,4), on the forehead (right after exercise)
+//   leaf_note 22x14 bank 0 at (9,9) = stage (29,25), where the pet sat, with the pet gone (away);
+//   tiny_tracks 16x3 bank 0 at (31,20) = stage (51,36), rolled trail leading off to the right.
 
 extern const Sprite pebbling_rest;  // 40x26 bank 2
 extern const Sprite pebbling_puff;  // 40x26 bank 2
@@ -134,6 +150,20 @@ extern const Sprite elder_tired;  // 40x26 bank 2
 extern const Sprite elder_sleep;  // 40x26 bank 2
 extern const Sprite elder_refuse;  // 40x26 bank 2
 extern const Sprite elder_chew;  // 40x26 bank 2
+extern const Sprite mud_spot_a;  // 6x4 bank 0
+extern const Sprite mud_spot_b;  // 5x5 bank 0
+extern const Sprite mud_spot_c;  // 7x4 bank 0
+extern const Sprite dust_puff0;  // 7x6 bank 0
+extern const Sprite dust_puff1;  // 7x6 bank 0
+extern const Sprite stink_wisp0;  // 5x9 bank 0
+extern const Sprite stink_wisp1;  // 5x9 bank 0
+extern const Sprite sniffle_drip;  // 3x5 bank 1
+extern const Sprite fever_flush;  // 4x2 bank 2
+extern const Sprite tummy_rumble;  // 9x7 bank 0
+extern const Sprite bored_dots;  // 11x3 bank 0
+extern const Sprite leaf_note;  // 22x14 bank 0
+extern const Sprite tiny_tracks;  // 16x3 bank 0
+extern const Sprite sweat_beads;  // 10x5 bank 2
 
 // Every form's 13 frames, same 40x26 canvas and bottom anchor (swap in place at (20,16)).
 // chew (Art C): chewing contentedly after a meal; alternate with eat1 or rest.

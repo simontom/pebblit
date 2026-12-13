@@ -78,6 +78,7 @@ bool sendOffAsked = false;
 pet::MotionGestures motion;
 uint32_t nextImuMs = 0;
 #define STAGE_PY(ly) (gfx::STAGE_Y + (ly) * 2)
+uint32_t sweatyUntil = 0;  // sweat beads for a minute after a workout
 int rollX = 0;  // logical px the pet has rolled from its spot (tilt)
 int16_t lastAcc[3] = {0, 0, 1000};
 // motion setup: flat, left, right, face-down averages
@@ -494,10 +495,9 @@ void drawStage(uint32_t now) {
     if (s.groggy && (now / 4000) % 2 == 0) body = form().tired;
   }
 
-  if (s.wanderedOff && s.dormant) {  // only its note is here, weighted with a pebble
-    gfx::fillRect((PET_LX + 10) * 2, gfx::STAGE_Y + (PET_LY + 10) * 2, 40, 26, C_WHITE);
-    for (int i = 0; i < 3; ++i) gfx::fillRect((PET_LX + 12) * 2, gfx::STAGE_Y + (PET_LY + 13 + i * 3) * 2, 28 - i * 8, 2, C_DIM);
-    gfx::blitStage(art::crumb2, PET_LX + 27, PET_LY + 9);
+  if (s.wanderedOff && s.dormant) {  // only its leaf note is here, and a rolled trail leading downstream
+    gfx::blitStage(art::leaf_note, 29, 25);
+    gfx::blitStage(art::tiny_tracks, 51, 36);
   } else
   gfx::blitStage(*body, PET_LX + dx + rollX, PET_LY + dy, flip);
   if (s.sleep == Sleep::Bed && !s.dormant) gfx::blitStage(art::moss_bed, 17, 33);  // over the pet's base
@@ -525,8 +525,29 @@ void drawStage(uint32_t now) {
       static const int8_t kCx[12] = {0, 3, 5, 6, 5, 3, 0, -3, -5, -6, -5, -3}, kCy[12] = {-3, -3, -2, 0, 2, 3, 3, 3, 2, 0, -2, -3};
       gfx::blitStage((i % 2) ? art::sparkle0 : art::sparkle1, PET_LX + 18 + rollX + kCx[a] * 2, PET_LY - 3 + kCy[a]);
     }
+  const int bx = PET_LX + dx + rollX, by = PET_LY + dy;
+  const bool present = !s.dormant && scene != Scene::Hatch;
+  if (present && s.clean < 60) {  // dirt: one spot, then two, then three (under the waterline)
+    gfx::blitStage(art::mud_spot_a, bx + 5, by + 16);
+    if (s.clean < 40) gfx::blitStage(art::mud_spot_b, bx + 25, by + 18);
+    if (s.clean < 20) gfx::blitStage(art::mud_spot_c, bx + 5, by + 10);
+  }
   gfx::blitStage((frame / 4) % 2 ? art::waterline1 : art::waterline0, (gfx::STAGE_LW - 48) / 2, 38);
-  if (s.dormant && !s.wanderedOff) gfx::blitStage(art::leaf_blanket, 19, 37);  // tucked up to the chin, after the waterline
+  if (s.dormant && !s.wanderedOff) gfx::blitStage(art::leaf_blanket, 19, 37);
+  if (present && s.sleep == Sleep::Awake && anim == Anim::None) {
+    const bool alt = (frame / 4) % 2;
+    if (s.clean < 20) {  // very dirty: dust and a little smell
+      gfx::blitStage(alt ? art::dust_puff1 : art::dust_puff0, bx - 6, by + 13);
+      gfx::blitStage(alt ? art::stink_wisp1 : art::stink_wisp0, alt ? bx + 2 : bx + 34, by - 2 - int(frame % 4) / 2);
+    }
+    if (s.sick && (now / 2500) % 2 == 0) gfx::blitStage(art::sniffle_drip, bx + 18, by + 13);
+    if (scene == Scene::Home) {
+      Need n = P->topNeed();
+      if (n == Need::Hungry && (now / 700) % 2 == 0) gfx::blitStage(art::tummy_rumble, bx + 37, by + 13);
+      if (n == Need::Bored) gfx::blitStage(art::bored_dots, bx + 31, by);
+      if (int32_t(sweatyUntil - now) > 0) gfx::blitStage(art::sweat_beads, bx + 14, by + 6);
+    }
+  }  // tucked up to the chin, after the waterline
 
   // floating z's while asleep / dormant
   if ((s.dormant && !s.wanderedOff) || (!s.dormant && s.sleep != Sleep::Awake)) {
@@ -1134,6 +1155,7 @@ void liftFinish(uint32_t now) {
   bool won = lf.lifted >= 2;
   if (lf.lifted > P->s.liftBest) P->s.liftBest = uint8_t(lf.lifted);
   P->gameResult(won, pet::Game::Lift);
+  sweatyUntil = now + 60000;
   markDirty(true);
   scene = Scene::Home;
   startAnim(won ? Anim::Happy : Anim::None);
@@ -1198,6 +1220,7 @@ void danceFinish(uint32_t now) {
   bool won = dn.hits >= DanceGame::kNotes * 2 / 3;
   if (dn.hits > P->s.danceBest) P->s.danceBest = uint8_t(dn.hits);
   P->gameResult(won, pet::Game::Dance);
+  sweatyUntil = now + 60000;
   markDirty(true);
   scene = Scene::Home;
   startAnim(won ? Anim::Happy : Anim::None);

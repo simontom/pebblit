@@ -87,6 +87,9 @@ Other projects in the repo: `board_test/` (hardware test sketch, Adafruit lib), 
 - Saves to flash (A/B), survives unplugging/reflashing; time while unplugged is NOT simulated.
 - Clock: set by hand at boot (pre-filled; 3 presses) or by **WiFi NTP** at boot and daily (untested
   on the user's network yet).
+- State overlays (Art D): mud spots by Clean (<60/<40/<20), dust + smell (<20), sniffle drip (sick), tummy
+  rumble (hungry), "..." (bored), sweat beads (1 min after a workout), leaf note + rolled trail (exploring).
+  The fever blush sprite exists but is unused (world bible: no blush cheeks).
 - Screen sleeps after 30 s (black). LED pulses softly for needs / sick while the screen is off.
 
 ## 5. Rule decisions made during implementation (all documented in PLAN.md "Progress")

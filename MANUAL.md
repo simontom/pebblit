@@ -29,8 +29,10 @@ Elsewhere: LEFT/RIGHT move, MIDDLE chooses, **MIDDLE hold = back**.
 - **Coloured dot** (top right) and the **glowing seam** on its body show its mood.
 - **Posture**: perched high and bright = content; sunk low into the water = hungry or tired; slowly
   rocking = bored; shivering = sick.
-- **Dirt**: as it gets dirty, burrs stick in its fluff, then muddy spots appear, and when it is very dirty, dust
-  and a little smell. Brush it!
+- **Dirt**: as it gets dirty, burrs stick in its fluff and muddy spots appear (one below Clean 60, two below 40,
+  three below 20); very dirty, it is followed by a dust puff and a little smell. Brush it!
+- **Other signs**: a running sniffle drip and a pale colour when it is sick, a rumbling tummy when hungry, "..."
+  when bored, sweat beads for a minute after a workout.
 - **Green LED** on the board: slow soft pulse = it needs something while the screen is off; a different
   pulse = it is sick. The LED is the only light (Pebblit makes no sound).
 - **Night**: during quiet hours (19:00–07:00 by default) the river turns to night colours and Pebblit

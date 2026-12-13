@@ -24,6 +24,9 @@ Anchors (logical px, the stage is 80x48, drawn 2x):
   Art C:           *_chew 40x26 per form (FormFrames::chew, appended after refuse); props teacup0/1,
                    bristle0/1, splash0/1, warmth_puff, sweat_drop, crumb2, sparkle_big, zz_big; the 7 carousel
                    icons redesigned (12x12 bank 0, 1 px outline added outside the fill by add_outline()).
+  Art D:           condition overlays drawn over/beside the pet (mud_spot_a/b/c, dust_puff0/1, stink_wisp0/1,
+                   sniffle_drip, fever_flush, tummy_rumble, bored_dots, leaf_note, tiny_tracks, sweat_beads);
+                   offsets relative to the pet canvas are in D_OFF and in art.h.
 """
 import math
 import os
@@ -1179,6 +1182,149 @@ def art_c_props():
     ]
 
 
+# ---------------------------------------------------------------- Art D: condition overlays
+# Drawn ON TOP of the pet (or beside it). Bank 0 keeps them out of the sick tint (gfx::sickTint only
+# touches bank 2) and out of the night LUT (bank 1). Keys: K_UI (bank 0), K_CR (bank 2), K_ENV (bank 1).
+K_ENV = {"M": 9, "L": 10, "W": 11, "D": 8}
+
+# Mud: tan smear with a plum-brown rim, a dark wet clot and a sand-dust fleck; lopsided on purpose
+# (with a stray splatter pixel) so it never reads as an eye or a pattern spot.
+MUD_A = ["..pb..",
+         ".pppbp",
+         "ppoppb",
+         ".oo.o."]
+MUD_B = [".bp..",
+         "pppb.",
+         "popp.",
+         ".ppob",
+         "o.oo."]
+MUD_C = ["...bpb.",
+         "bpppopp",
+         "ppopo..",
+         ".oo..o."]
+DUST_PUFF = [["..cc...",     # 0: three soft grey-tan puffs
+              ".cggc..",
+              "cgggbcc",
+              "gggbggc",
+              ".gbggbg",
+              "..g..g."],
+             [".cc..c.",     # 1: they swell, drift and fray, a fleck breaks off
+              "cggc...",
+              "gggbcc.",
+              "ggbggbc",
+              ".gg.gg.",
+              "c....g."]]
+STINK_WISP = [["...f.",      # 0: a wavy green wisp rising
+               "..fe.",
+               ".fe..",
+               ".e...",
+               ".fe..",
+               "..fe.",
+               "...e.",
+               "..fe.",
+               ".fe.."],
+              [".f...",      # 1: the wave travels up (phase shift)
+               ".fe..",
+               "..fe.",
+               "...e.",
+               "..fe.",
+               ".fe..",
+               ".e...",
+               ".fe..",
+               "..e.."]]
+SNIFFLE_DRIP = [".M.",
+                ".L.",
+                "MLM",
+                "MWM",
+                ".M."]
+FEVER_FLUSH = [".C.C",
+               "C.C."]
+TUMMY_RUMBLE = ["..t...t..",
+                ".tot.tot.",
+                "to.oto.ot",
+                "o...o...o",
+                ".t...t...",
+                "toto.ot..",
+                "o.o.o..o."]
+BORED_DOTS = ["ll..ll..ll.",
+              "llo.llo.llo",
+              ".oo..oo..oo"]
+TINY_TRACKS = [".gg....g....g...",
+               "gllg..glg...g..g",
+               ".oo....o........"]
+SWEAT_BEADS = ["..q.......",   # two teardrops (point up) and a small bead between them
+               ".qbq....q.",
+               "qbbwq..qbq",
+               "qbbbq.qbwq",
+               ".qqq...qq."]
+
+
+def leaf_note():
+    """A broad green leaf lying flat as a note: midrib, three dark scribble lines, held down by a tiny
+    round grey pebble. Bank 0, 22x14."""
+    W, H = 22, 14
+    img = blank(W, H)
+    cy0 = 8.5
+    for y in range(H):
+        for x in range(W):
+            t = (x + 0.5 - 2) / 19.5          # 0 at the stem end, 1 at the tip
+            if not 0 <= t <= 1:
+                continue
+            half = 5.2 * math.sin(math.pi * t) ** 0.75
+            cy = cy0 - 1.2 * t                # tip curls up a little
+            d = y + 0.5 - cy
+            if abs(d) <= half:
+                img[y][x] = 14 if d < -half * 0.35 else 13
+    img = add_outline(img, 8)
+    for x in range(3, 20):                    # midrib
+        t = (x + 0.5 - 2) / 19.5
+        img[int(cy0 - 1.2 * t)][x] = 14
+    img[9][0] = img[9][1] = img[8][2] = 8     # stem
+    # scribbles: short wavy dark lines on the lower half of the leaf (the note)
+    for (x0, y0, n) in ((5, 10, 10), (6, 12, 7), (8, 6, 7)):
+        for i in range(n):
+            if i % 4 != 3:
+                yy = y0 - (1 if i % 4 == 1 else 0)
+                if img[yy][x0 + i] in (13, 14):
+                    img[yy][x0 + i] = 2
+    # the pebble holding it down (sits on the upper edge)
+    peb = ["..oooo..",
+           ".ogttgo.",
+           "oggtgggo",
+           "ogggggvo",
+           ".ovvvvo.",
+           "..oooo.."]
+    return overlay_at(img, peb, K_UI, 10, 0)
+
+
+def overlay_at(img, rows, key, ox, oy):
+    out = [r[:] for r in img]
+    for y, r in enumerate(rows):
+        for x, ch in enumerate(r):
+            if ch != ".":
+                out[oy + y][ox + x] = key[ch]
+    return out
+
+
+def art_d_overlays():
+    return [
+        ("mud_spot_a", from_strings(MUD_A, K_UI), 0),
+        ("mud_spot_b", from_strings(MUD_B, K_UI), 0),
+        ("mud_spot_c", from_strings(MUD_C, K_UI), 0),
+        ("dust_puff0", from_strings(DUST_PUFF[0], K_UI), 0),
+        ("dust_puff1", from_strings(DUST_PUFF[1], K_UI), 0),
+        ("stink_wisp0", from_strings(STINK_WISP[0], K_UI), 0),
+        ("stink_wisp1", from_strings(STINK_WISP[1], K_UI), 0),
+        ("sniffle_drip", from_strings(SNIFFLE_DRIP, K_ENV), 1),
+        ("fever_flush", from_strings(FEVER_FLUSH, K_CR), 2),
+        ("tummy_rumble", from_strings(TUMMY_RUMBLE, K_UI), 0),
+        ("bored_dots", from_strings(BORED_DOTS, K_UI), 0),
+        ("leaf_note", leaf_note(), 0),
+        ("tiny_tracks", from_strings(TINY_TRACKS, K_UI), 0),
+        ("sweat_beads", from_strings(SWEAT_BEADS, K_CR), 2),
+    ]
+
+
 # ---------------------------------------------------------------- output
 def pack4(img):
     out = []
@@ -1298,6 +1444,8 @@ def build():
     frames = form_frames("elder")
     frames["chew"] = chew_frame("elder")
     sprites += [("elder_%s" % sfx, frames[sfx], 2) for sfx in FRAME_SUFFIXES + ["chew"]]
+    # Art D: condition overlays (dirty, sick, hungry, bored, away, sweaty), appended last
+    sprites += art_d_overlays()
     return sprites
 
 
@@ -1328,7 +1476,23 @@ def write_sources(sprites):
            "//   teacup0/1 12x11 (steam wisps alternate), bristle0/1 14x9 (two sweep angles),",
            "//   splash0/1 14x6 bank 2 (droplets jump; put the bottom row on the waterline),",
            "//   warmth_puff 7x7 (floats up during a nuzzle), sweat_drop 4x6 bank 2, crumb2 3x3,",
-           "//   sparkle_big 9x9, zz_big 9x9.", ""]
+           "//   sparkle_big 9x9, zz_big 9x9.",
+           "// Art D condition overlays. Offsets are logical px relative to the PET CANVAS origin (stage (20,16));",
+           "// 'pebbling / child' where they differ. Draw them after the pet; mud before the waterline.",
+           "//   mud_spot_a 6x4 bank 0 at (5,16) left lower flank   (Clean < 60: a)",
+           "//   mud_spot_b 5x5 bank 0 at (25,18) right lower flank (Clean < 40: a+b)",
+           "//   mud_spot_c 7x4 bank 0 at (5,10) left upper flank   (Clean < 20: a+b+c)",
+           "//   dust_puff0/1 7x6 bank 0 at (-6,13), left of the pet, alternate ~500 ms (Clean < 20)",
+           "//   stink_wisp0/1 5x9 bank 0 at (34,-2) and a second copy at (2,-1) (other frame), Clean < 20",
+           "//   sniffle_drip 3x5 bank 1 (water blues: not sick-tinted, dims with the night LUT like the river)",
+           "//                at (18,13) / (18,12), between the eyes above the mouth",
+           "//   fever_flush 4x2 bank 2 (coral, faint dither; takes the sick tint with the body) drawn twice:",
+           "//                at (8,17) and (28,17) / (7,16) and (28,16)",
+           "//   tummy_rumble 9x7 bank 0 at (37,13), beside the belly (hungry)",
+           "//   bored_dots 11x3 bank 0 at (31,0), up right of the head (bored)",
+           "//   sweat_beads 10x5 bank 2 at (14,6) / (14,4), on the forehead (right after exercise)",
+           "//   leaf_note 22x14 bank 0 at (9,9) = stage (29,25), where the pet sat, with the pet gone (away);",
+           "//   tiny_tracks 16x3 bank 0 at (31,20) = stage (51,36), rolled trail leading off to the right.", ""]
     src = ["// GENERATED by tools/gen_art.py - do not edit.", '#include "art.h"', "", "namespace art {", ""]
     src.append("const uint8_t kPalette[48][3] = {")
     for bi, bank in enumerate(BANKS):
@@ -1422,7 +1586,7 @@ def write_preview(sprites):
 
     # sprite sheet: flow layout, each sprite at S on a light checker, label underneath
     order = [n for n, _, _ in sprites if n != "riverbank" and not n.startswith(tuple(f + "_" for f in GROWN_FORMS + ["elder"]))
-             and n not in ART_C_NAMES]
+             and n not in ART_C_NAMES and n not in ART_D_NAMES]
     cells = []
     for n in order:
         img, bank = spr[n]
@@ -1450,7 +1614,7 @@ def write_preview(sprites):
         line_h = max(line_h, ch)
         x += cw + 6
     sheet_rows = sheet_rows[:y + line_h + 8]
-    forms_rows = forms_section(spr, scene, W) + art_c_section(spr, scene, W)
+    forms_rows = forms_section(spr, scene, W) + art_c_section(spr, scene, W) + art_d_section(spr, W)
     # palette strip (day banks + night env)
     pal_rows = []
     for bank in (UI, ENV, CREATURE, NIGHT_ENV):
@@ -1648,6 +1812,138 @@ def art_c_section(spr, scene, W):
         draw_text(cv, ox, oy + pw * 2 + 4, n[5:], LBL, 2)
     for k, n in enumerate(ICONS):
         icon_pair(cv, n, 8 + k * (cell + 4), 20 + 2 * row_h, 1)
+    out += cv
+    return out
+
+
+ART_D_NAMES = ["mud_spot_a", "mud_spot_b", "mud_spot_c", "dust_puff0", "dust_puff1", "stink_wisp0", "stink_wisp1",
+               "sniffle_drip", "fever_flush", "tummy_rumble", "bored_dots", "leaf_note", "tiny_tracks",
+               "sweat_beads"]
+# Intended offsets relative to the pet canvas origin (stage (20,16)); same for pebbling_* and child_*
+# unless two values are given (pebbling / child).
+PET = (20, 16)
+D_OFF = {
+    "mud_spot_a": (5, 16), "mud_spot_b": (25, 18), "mud_spot_c": (5, 10),
+    "dust_puff": (-6, 13), "stink_wisp": (34, -2), "stink_wisp_l": (2, -1),
+    "sniffle_drip": ((18, 13), (18, 12)),
+    "fever_flush_l": ((8, 17), (7, 16)), "fever_flush_r": ((28, 17), (28, 16)),
+    "tummy_rumble": (37, 13), "bored_dots": (31, 0), "sweat_beads": ((14, 6), (14, 4)),
+    "leaf_note": (9, 9), "tiny_tracks": (31, 20),
+}
+
+
+def sick_rgb(c):
+    return (c[0] * 78 // 100, c[1] * 88 // 100, c[2] * 72 // 100)
+
+
+def art_d_section(spr, W):
+    """Art D part of the preview: the condition overlays at 6x on a checker, then composited scenes on the
+    day background (4x and the true device size 2x). The sick scene applies gfx::sickTint to bank 2."""
+    BGC, LBL = (48, 44, 60), (230, 230, 240)
+    out = []
+
+    def canvas(hgt, col=BGC):
+        return [[col] * W for _ in range(hgt)]
+
+    def put(cv, img, pal, ox, oy, s):
+        for yy, row in enumerate(img):
+            for xx, v in enumerate(row):
+                if v:
+                    for a in range(s):
+                        for b in range(s):
+                            py, px = oy + yy * s + a, ox + xx * s + b
+                            if 0 <= py < len(cv) and 0 <= px < W:
+                                cv[py][px] = pal[v]
+
+    def checker(cv, ox, oy, w, h):
+        for yy in range(h):
+            for xx in range(w):
+                cv[oy + yy][ox + xx] = (222, 222, 228) if ((xx // 6) + (yy // 6)) % 2 else (208, 208, 214)
+
+    S6 = 6
+    cv = canvas(20 + 2 * (14 * S6 + 26))
+    draw_text(cv, 8, 4, "art d  condition overlays at 6x", LBL, 2)
+    x, y0, line_h = 8, 20, 0
+    for n in ART_D_NAMES:
+        img, bank = spr[n]
+        w, h = len(img[0]) * S6, len(img) * S6
+        cw = max(w, len(n) * 8)
+        if x + cw > W:
+            x, y0 = 8, y0 + line_h + 26
+            line_h = 0
+        checker(cv, x, y0, w, h)
+        put(cv, img, BANKS[bank], x, y0, S6)
+        draw_text(cv, x, y0 + h + 4, n, LBL, 2)
+        line_h = max(line_h, h)
+        x += cw + 10
+    out += cv[:y0 + line_h + 26]
+
+    def comp(layers, sick=False):
+        cre = [sick_rgb(c) if i not in (0, 10) else c for i, c in enumerate(CREATURE)] if sick else CREATURE
+        pal = [UI, ENV, cre]
+        bg = spr["riverbank"][0]
+        c = [[ENV[bg[y][x]] for x in range(BG_W)] for y in range(BG_H)]
+        for name, ox, oy in layers:
+            img, bank = spr[name]
+            for y, row in enumerate(img):
+                for x, v in enumerate(row):
+                    if v and 0 <= oy + y < BG_H and 0 <= ox + x < BG_W:
+                        c[oy + y][ox + x] = pal[bank][v]
+        return c
+
+    def at(name, key, child=False):
+        o = D_OFF[key]
+        if isinstance(o[0], tuple):
+            o = o[1] if child else o[0]
+        return (name, PET[0] + o[0], PET[1] + o[1])
+
+    def pet(f, ch=True):
+        return [(f, PET[0], PET[1]), ("waterline0", 16, 38)]
+
+    scenes = [
+        ("a  clean 50", comp(pet("child_rest") + [at("mud_spot_a", "mud_spot_a")])),
+        ("b  clean 15", comp(pet("child_rest") + [at("mud_spot_a", "mud_spot_a"), at("mud_spot_b", "mud_spot_b"),
+                                                 at("mud_spot_c", "mud_spot_c"), at("dust_puff0", "dust_puff"),
+                                                 at("stink_wisp0", "stink_wisp"), at("stink_wisp1", "stink_wisp_l")])),
+        ("c  sick", comp(pet("child_rest") + [at("sniffle_drip", "sniffle_drip", True),
+                                               at("fever_flush", "fever_flush_l", True),
+                                               at("fever_flush", "fever_flush_r", True)], sick=True)),
+        ("d  hungry", comp(pet("child_rest") + [at("tummy_rumble", "tummy_rumble")])),
+        ("e  exploring", comp([("waterline1", 16, 38), at("leaf_note", "leaf_note"), at("tiny_tracks", "tiny_tracks")])),
+        ("f  pebbling sick", comp(pet("pebbling_rest") + [at("sniffle_drip", "sniffle_drip"),
+                                                           at("fever_flush", "fever_flush_l"),
+                                                           at("fever_flush", "fever_flush_r")], sick=True)),
+        ("g  bored", comp(pet("pebbling_rest") + [at("bored_dots", "bored_dots")])),
+        ("h  after workout", comp(pet("pebbling_happy0") + [at("sweat_beads", "sweat_beads")])),
+        ("i  pebbling clean 15", comp(pet("pebbling_rest") + [at("mud_spot_a", "mud_spot_a"),
+                                                              at("mud_spot_b", "mud_spot_b"),
+                                                              at("mud_spot_c", "mud_spot_c"),
+                                                              at("dust_puff1", "dust_puff"),
+                                                              at("stink_wisp1", "stink_wisp")])),
+    ]
+    SS = 4
+    blk = BG_H * SS + 30
+    cv = canvas(3 * blk + 20)
+    draw_text(cv, 8, 4, "art d scenes  4x", LBL, 2)
+    for i, (label, c) in enumerate(scenes):
+        k, base = i % 3, 20 + (i // 3) * blk
+        ox = 8 + k * (BG_W * SS + 8)
+        for yy in range(BG_H * SS):
+            for xx in range(BG_W * SS):
+                if ox + xx < W:
+                    cv[base + yy][ox + xx] = c[yy // SS][xx // SS]
+        draw_text(cv, ox, base + BG_H * SS + 6, label, LBL, 3)
+    out += cv
+    # the same scenes at true device size (2x)
+    cv = canvas(20 + 2 * (BG_H * 2 + 24))
+    draw_text(cv, 8, 4, "art d scenes  device size 2x", LBL, 2)
+    for i, (label, c) in enumerate(scenes):
+        k, base = i % 5, 20 + (i // 5) * (BG_H * 2 + 24)
+        ox = 8 + k * (BG_W * 2 + 36)
+        for yy in range(BG_H * 2):
+            for xx in range(BG_W * 2):
+                cv[base + yy][ox + xx] = c[yy // 2][xx // 2]
+        draw_text(cv, ox, base + BG_H * 2 + 4, label.split()[0], LBL, 2)
     out += cv
     return out
 

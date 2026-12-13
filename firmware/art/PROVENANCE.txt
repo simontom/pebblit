@@ -16,3 +16,8 @@ Elder (M8a)         Claude (AI), 2026-12-12, drawn from scratch procedurally by 
                     chew_frame()): elder_rest/puff/rest_blink/puff_blink/eat0/eat1/happy0/happy1/sad/tired/sleep/refuse/chew
                     (13, appended after Art C; kForms[5], index 4), plus the Elder row, the 5-form silhouette lineup and the
                     elder day/happy/sleep scenes in preview.png. No existing pixels or palette entries changed. No external assets.
+Art D               Claude (AI), 2026-12-13, drawn from scratch / hand-typed by tools/gen_art.py (art_d_overlays(), leaf_note()):
+                    condition overlays mud_spot_a/b/c, dust_puff0/1, stink_wisp0/1, sniffle_drip, fever_flush, tummy_rumble,
+                    bored_dots, leaf_note, tiny_tracks, sweat_beads (appended after the Elder), plus the "Art D" sprite sheet and
+                    composited scenes (dirty, very dirty, sick with the sick tint, hungry, away, bored, after workout) in
+                    preview.png. No existing pixels, sprite names or palette entries changed. No external assets.

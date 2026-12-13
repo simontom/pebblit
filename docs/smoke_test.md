@@ -38,3 +38,6 @@ Useful: `stat`, `set full 10`, `set clean 15`, `set joy 10`, `set dormant 1`, `w
 22. **Wandering:** console `set wander 1` → note on the stone, bubble "gone exploring"; nuzzle + brush + tea → "home! it brought a ..."; Journal shows the souvenir.
 23. **Screen off:** M long → screen black (dark grey glow), never white.
 24. **Exercise:** R → Play → Pebble Lift: M when the white marker is in the green zone (3 lifts, sparkles on success). River Dance: press L/M/R as each note reaches the ring; the pet bounces and turns on the beat. Afterwards Health is a bit higher, Fullness/Clean a bit lower.
+25. **States:** console `set clean 50/30/15` → 1/2/3 mud spots, at 15 dust + smell; `set sick 1` → pale + drip; hungry → rumble; after a workout → sweat beads.
+26. **Reset:** Settings → Reset pet → warning; short press = "nothing was erased"; hold OK = new Dewstone.
+27. **Hatch:** a fresh Dewstone counts down from 4:00 by itself; R = Menu opens Settings.
