@@ -973,6 +973,112 @@ static void test_branching() {
   TEST_ASSERT_EQUAL(Stage::Cobble, adultWith(10, 0, 54));       // stats too low
 }
 
+static void test_second_axis_skimmer_and_driftle() {
+  // Play-heavy attentive -> Skimmer
+  freshPet(P);
+  P.s.stage = Stage::Child;
+  P.s.stageLivedMin = rules::kChildMin - 1;
+  P.s.totalLivedMin = 1;
+  P.s.traits[int(Trait::Playful)] = 78;
+  P.s.traits[int(Trait::Calm)] = 50;
+  TEST_ASSERT_EQUAL(Stage::Skimmer, P.leaningAdult());
+  run(P, 1, true);
+  TEST_ASSERT_EQUAL(Stage::Skimmer, P.s.stage);
+  TEST_ASSERT_EQUAL(Stage::Skimmer, P.s.adultForm);
+  TEST_ASSERT_TRUE(isAdult(P.s.stage));
+  // Skimmer evolves to Elder after 10 days, keeping adultForm
+  P.s.stageLivedMin = rules::kElderAfterMin - 1;
+  P.s.energy = 100;
+  P.tick();
+  TEST_ASSERT_EQUAL(Stage::Elder, P.s.stage);
+  TEST_ASSERT_EQUAL(Stage::Skimmer, P.s.adultForm);
+
+  // Calm/routine-heavy attentive -> Driftle
+  freshPet(P);
+  P.s.stage = Stage::Child;
+  P.s.stageLivedMin = rules::kChildMin - 1;
+  P.s.totalLivedMin = 1;
+  P.s.traits[int(Trait::Calm)] = 80;
+  P.s.traits[int(Trait::Playful)] = 50;
+  TEST_ASSERT_EQUAL(Stage::Driftle, P.leaningAdult());
+  run(P, 1, true);
+  TEST_ASSERT_EQUAL(Stage::Driftle, P.s.stage);
+  TEST_ASSERT_EQUAL(Stage::Driftle, P.s.adultForm);
+  // Uneven care still yields Cobble even if Playful or Calm is high
+  freshPet(P);
+  P.s.stage = Stage::Child;
+  P.s.traits[int(Trait::Playful)] = 95;
+  P.s.ledger.answered = 1;
+  P.s.ledger.unanswered = 3;
+  TEST_ASSERT_EQUAL(Stage::Cobble, P.leaningAdult());
+}
+
+static void test_dew_earning_daily_cap_and_shop() {
+  freshPet(P);
+  // Route 1: games earn dew (+3 win, +1 loss)
+  P.gameResult(true, Game::Drip);
+  TEST_ASSERT_EQUAL_UINT16(3, P.s.dew);
+  P.gameResult(false, Game::Drip);
+  TEST_ASSERT_EQUAL_UINT16(4, P.s.dew);
+  // Route 2: physical motion earns dew (+1)
+  P.motionDew();
+  TEST_ASSERT_EQUAL_UINT16(5, P.s.dew);
+  // Buy & feed River Berry (5 dew)
+  TEST_ASSERT_TRUE(P.buyBerry());
+  TEST_ASSERT_EQUAL_UINT16(0, P.s.dew);
+  TEST_ASSERT_EQUAL_UINT8(1, P.s.riverBerry);
+  P.s.full = 50;
+  P.s.joy = 50;
+  uint8_t b0 = P.s.bond;
+  TEST_ASSERT_EQUAL(Reaction::Ok, P.feedBerry());
+  TEST_ASSERT_EQUAL_UINT8(0, P.s.riverBerry);
+  TEST_ASSERT_EQUAL_UINT8(72, P.s.full);
+  TEST_ASSERT_EQUAL_UINT8(70, P.s.joy);
+  TEST_ASSERT_EQUAL_UINT8(b0 + 3, P.s.bond);
+  TEST_ASSERT_EQUAL(Reaction::Refused, P.feedBerry());  // none left
+
+  // Daily cap (30 dew/day)
+  for (int i = 0; i < 40; ++i) P.motionDew();
+  TEST_ASSERT_EQUAL_UINT8(rules::kDewDailyCap, P.s.dewToday);
+  TEST_ASSERT_EQUAL_UINT16(25, P.s.dew);  // 5 spent + 25 remaining = 30 earned today
+
+  // Themes: Dawn Mist costs 15 dew; switching back to Dusk is free
+  TEST_ASSERT_TRUE(P.buyOrSelectTheme(1));
+  TEST_ASSERT_EQUAL_UINT8(1, P.s.roomTheme);
+  TEST_ASSERT_EQUAL_UINT16(10, P.s.dew);
+  TEST_ASSERT_TRUE(P.buyOrSelectTheme(0));
+  TEST_ASSERT_EQUAL_UINT8(0, P.s.roomTheme);
+  TEST_ASSERT_EQUAL_UINT16(10, P.s.dew);
+  TEST_ASSERT_FALSE(P.buyOrSelectTheme(2));  // Autumn Gold costs 20 > 10
+
+  // Mystery Pebble unlocks uncollected souvenirs (15 dew each) until all 8 are owned
+  P.s.dew = 200;
+  for (int i = 0; i < rules::kSouvenirCount; ++i) {
+    int sv = P.buyMysteryPebble();
+    TEST_ASSERT_TRUE(sv >= 0 && sv < rules::kSouvenirCount);
+  }
+  TEST_ASSERT_EQUAL_UINT8(rules::kSouvenirCount, P.souvenirCount());
+  TEST_ASSERT_EQUAL(-1, P.buyMysteryPebble());  // all 8 already collected
+}
+
+static void test_milestone_souvenirs_on_adult_and_elder() {
+  freshPet(P);
+  P.s.stage = Stage::Child;
+  P.s.stageLivedMin = rules::kChildMin - 1;
+  P.s.energy = 100;
+  P.tick();
+  TEST_ASSERT_TRUE(isAdult(P.s.stage));
+  TEST_ASSERT_EQUAL_UINT8(1, P.souvenirCount());
+  TEST_ASSERT_TRUE(P.takeSouvenir() >= 0);
+
+  P.s.stageLivedMin = rules::kElderAfterMin - 1;
+  P.s.energy = 100;
+  P.tick();
+  TEST_ASSERT_EQUAL(Stage::Elder, P.s.stage);
+  TEST_ASSERT_EQUAL_UINT8(2, P.souvenirCount());
+  TEST_ASSERT_TRUE(P.takeSouvenir() >= 0);
+}
+
 static void test_hatch_resets_ledger_and_samples_hourly() {
   freshPet(P);
   TEST_ASSERT_EQUAL_UINT16(0, P.s.ledger.samples);
@@ -1217,6 +1323,9 @@ int main(int, char**) {
   RUN_TEST(test_stage_clock);
   RUN_TEST(test_stage_clock_frozen_while_dormant);
   RUN_TEST(test_branching);
+  RUN_TEST(test_second_axis_skimmer_and_driftle);
+  RUN_TEST(test_dew_earning_daily_cap_and_shop);
+  RUN_TEST(test_milestone_souvenirs_on_adult_and_elder);
   RUN_TEST(test_hatch_resets_ledger_and_samples_hourly);
   RUN_TEST(test_sendoff_offered_after_10_adult_days_and_retries_after_3);
   RUN_TEST(test_adult_becomes_elder_after_10_days);

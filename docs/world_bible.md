@@ -39,7 +39,15 @@ off-centre hump, freckled with a few darker mineral speckles and no moss. It wea
 sleepy contentment: half-lidded eyes (a heavy flat lid over a small curve) and a wide, easy closed
 smile. It is never a sad form; it is the comfortable, unbothered one. Same thin seam on the flank.
 
-**Elder** (the last stage, reached by both Brightstone and Cobble after 10 adult days) is a river stone
+**Skimmer** (adult, attentive + play-heavy) is a thin, wide, sleek skipping stone with a low profile,
+smooth water-worn edges, an eager upward crescent eye shape, a lively smirk, and a bright wet sheen
+with a crisp horizontal gleam beside its right-flank seam.
+
+**Driftle** (adult, attentive + calm/routine-heavy) is a plump, smooth, rounded river-drift loaf
+with soft plush fuzz, serene curved crack-eyes, a tiny peaceful smile, and two pale-mint river-moss
+flecks low on its left flank (never on top of its head).
+
+**Elder** (the last stage, reached by any of the four adults after 10 adult days) is a river stone
 polished by years of water: a little smaller, lower and rounder than the adults, almost no fuzz left,
 with a broad silvery sheen across its back. Its seam has faded: the mood light still shows in a few
 places, the rest has worn pale silver, with a couple of silvery-white streaks beside it. A few tiny

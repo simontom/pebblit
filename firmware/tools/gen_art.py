@@ -93,6 +93,62 @@ NIGHT_ENV = [
     (22, 54, 58),      # 14 reed
     (150, 160, 220),   # 15 sun glow -> moon haze
 ]
+# Extra riverbank nook palettes (M8d Dew Shop): Dawn Mist, Autumn Gold, Moonlit Cove.
+DAWN_ENV = [
+    (0, 0, 0),         # 0 transparent
+    (112, 92, 160),    # 1 sky high (soft morning lavender)
+    (204, 138, 176),   # 2 sky mid (rose)
+    (255, 206, 162),   # 3 sky low (warm peach dawn)
+    (138, 118, 168),   # 4 far hills
+    (46, 108, 100),    # 5 moss dark
+    (88, 168, 136),    # 6 moss teal
+    (164, 224, 172),   # 7 moss light
+    (56, 98, 152),     # 8 water deep
+    (96, 146, 198),    # 9 water mid
+    (168, 206, 238),   # 10 water light
+    (244, 248, 255),   # 11 foam
+    (255, 244, 176),   # 12 glow-speck
+    (240, 170, 186),   # 13 sky reflection
+    (72, 140, 110),    # 14 reed
+    (255, 236, 194),   # 15 sun glow
+]
+AUTUMN_ENV = [
+    (0, 0, 0),         # 0 transparent
+    (92, 56, 96),      # 1 sky high (plum-amber dusk)
+    (178, 96, 96),     # 2 sky mid (terracotta)
+    (250, 176, 104),   # 3 sky low (golden ochre)
+    (124, 78, 98),     # 4 far hills
+    (88, 66, 46),      # 5 moss dark (copper)
+    (156, 108, 58),    # 6 moss mid (autumn bronze)
+    (224, 172, 92),    # 7 moss light (gold)
+    (42, 56, 108),     # 8 water deep
+    (74, 92, 146),     # 9 water mid
+    (152, 148, 188),   # 10 water light
+    (246, 226, 200),   # 11 foam
+    (255, 228, 130),   # 12 glow-speck
+    (222, 134, 98),    # 13 sky reflection
+    (120, 82, 52),     # 14 reed
+    (255, 212, 136),   # 15 sun glow
+]
+COVE_ENV = [
+    (0, 0, 0),         # 0 transparent
+    (24, 48, 88),      # 1 sky high (deep cove blue)
+    (42, 82, 128),     # 2 sky mid (cerulean)
+    (88, 148, 172),    # 3 sky low (seafoam mist)
+    (36, 70, 106),     # 4 far hills
+    (20, 74, 86),      # 5 moss dark
+    (46, 136, 136),    # 6 moss teal
+    (118, 218, 198),   # 7 moss light (bioluminescent mint)
+    (18, 44, 88),      # 8 water deep
+    (36, 86, 140),     # 9 water mid
+    (100, 178, 212),   # 10 water light
+    (208, 246, 250),   # 11 foam
+    (170, 255, 230),   # 12 glow-speck (aqua)
+    (86, 152, 176),    # 13 sky reflection
+    (34, 104, 110),    # 14 reed
+    (184, 236, 244),   # 15 sun glow (moonlit cove)
+]
+THEME_ENVS = [ENV, DAWN_ENV, AUTUMN_ENV, COVE_ENV]
 CREATURE = [
     (0, 0, 0),         # 0 transparent
     (70, 54, 118),     # 1 outline deep blue-violet
@@ -291,6 +347,12 @@ EYES_B.update({
     "elder": ([(-2, 0), (-1, -1), (0, -1), (1, -1), (2, 0), (-1, 0), (1, 0)], (0, 0)),
     # Elder happy / chew: a long gentle closed crescent (no glint)
     "elder_happy": ([(-2, 1), (-1, 0), (0, 0), (1, 0), (2, 1)], None),
+    # Skimmer (play-heavy): crisp, eager upward crescent with bright glint
+    "skim": ([(-2, 1), (-1, 0), (0, -1), (1, -1), (2, 0)], (0, 0)),
+    "skim_happy": ([(-3, 1), (-2, 0), (-1, -1), (0, -1), (1, -1), (2, 0), (3, 1)], (0, 0)),
+    # Driftle (calm, routine-heavy): serene, gentle curved arc with soft glint
+    "zen": ([(-2, 0), (-1, 1), (0, 1), (1, 1), (2, 0)], (0, 0)),
+    "zen_happy": ([(-2, 0), (-1, -1), (0, -1), (1, -1), (2, 0)], None),
 })
 MOUTHS_B = dict(MOUTHS)
 MOUTHS_B.update({
@@ -302,6 +364,10 @@ MOUTHS_B.update({
     "soft": [(-2, 0, 15), (-1, 1, 15), (0, 1, 15), (1, 1, 15), (2, 0, 15)],
     # a calm, small closed smile (Elder)
     "elder": [(-2, 0, 15), (-1, 1, 15), (0, 1, 15), (1, 0, 15)],
+    # Skimmer: lively little smirk
+    "skim_smile": [(-2, 1, 15), (-1, 1, 15), (0, 1, 15), (1, 0, 15), (2, 0, 15)],
+    # Driftle: tiny serene smile
+    "zen_smile": [(-1, 0, 15), (0, 1, 15), (1, 0, 15)],
 })
 
 FORM_CFG = {
@@ -315,6 +381,12 @@ FORM_CFG = {
     # silvery sheen, a faded seam with pale silver streaks, a few lichen dots low on the left flank.
     "elder": dict(rx=15.6, ry=10.2, p=2.05, f9=0.007, f17=0.004, f5=0.0, lump=0.0, lean=0.0,
                   eyes="elder", mouth="elder", gap=6, sheen=1.6, speckle=False, veins=False, elder=True),
+    # Skimmer (M8b, play-heavy): thin, wide, sleek skipping stone, low profile, bright wet sheen.
+    "skimmer": dict(rx=19.2, ry=7.8, p=3.0, f9=0.008, f17=0.004, f5=0.0, lump=0.0, lean=0.14,
+                    eyes="skim", mouth="skim_smile", gap=8, sheen=1.55, speckle=False, veins=False, skimmer=True),
+    # Driftle (M8b, calm/routine-heavy): plump, smooth, rounded river-drift loaf, soft fuzz, tranquil face.
+    "driftle": dict(rx=16.8, ry=11.8, p=2.0, f9=0.022, f17=0.010, f5=0.0, lump=0.0, lean=0.0,
+                    eyes="zen", mouth="zen_smile", gap=7, sheen=1.15, speckle=False, veins=False, driftle=True),
 }
 
 # Elder lichen: tiny mint dots low on the LEFT flank only (never on top of the head), (u, v) on the body
@@ -457,6 +529,18 @@ def grown(form, breath=0.0, eyes=None, mouth=None, sx=1.0, sy=1.0, sink=0.0, fac
             if interior(x, y):
                 img[y][x] = 14 if i == 2 else 10
 
+    if cfg.get("skimmer"):
+        # Skimmer: crisp sleek horizontal speed-gleam along the right flank next to the seam
+        for dx in range(-4, 0):
+            if interior(sx0 + dx, fy - 2):
+                img[fy - 2][sx0 + dx] = 14 if dx == -4 else 8
+    if cfg.get("driftle"):
+        # Driftle: two gentle pale-mint river-moss flecks low on the left flank (never on head)
+        for (gx, gy) in [(-0.76, 0.36), (-0.64, 0.54)]:
+            x, y = int(cx + gx * rx), int(cy + gy * ry)
+            if 0 <= y < h and 0 <= x < w and mask[y][x]:
+                img[y][x] = 14
+
     pts, glint = EYES_B[eyes]
     for side, ex in ((-1, fx - eye_gap), (1, fx + eye_gap)):
         mirror = side == 1 and eyes in ("sad", "squeeze")
@@ -508,7 +592,7 @@ def form_frames(form):
     """The 12 frames of a grown form, same meanings (and similar squash/stretch) as pebbling_*."""
     g = lambda **k: grown(form, **k)  # noqa: E731
     happy_eyes = {"child": "kid_big", "brightstone": "big", "cobble": "lidded_happy",
-                  "elder": "elder_happy"}[form]
+                  "elder": "elder_happy", "skimmer": "skim_happy", "driftle": "zen_happy"}[form]
     blink = "lidded_blink" if form == "cobble" else "blink"
     hs = {"child": 1.10, "elder": 1.06}.get(form, 1.08)
     return {
@@ -529,7 +613,7 @@ def form_frames(form):
 
 
 CHEW_EYES = {"pebbling": "content", "child": "content_tall", "brightstone": "content_long",
-             "cobble": "lidded_happy", "elder": "elder_happy"}
+             "cobble": "lidded_happy", "elder": "elder_happy", "skimmer": "skim_happy", "driftle": "zen_happy"}
 
 
 def chew_frame(form):
@@ -944,6 +1028,29 @@ def overlay(img, rows, key):
 # Carousel icons (bank 0, 12x12). Fills are typed inside the 10x10 core; add_outline() then puts
 # the 1 px prop outline (UI 8, deep blue-violet) around them, so each icon has a clean dark edge in
 # the white thought bubble and a bright, solid silhouette on the dark carousel panel.
+ICON_SHOP = [
+    "............",
+    ".....yy.....",
+    "....ywwy....",
+    "...ywwwwy...",
+    "..ywwyywwy..",
+    "..ywywwywy..",
+    "..ywwwwwwy..",
+    "...ywwwwy...",
+    "..eeyyyyee..",
+    ".effeeeeffe.",
+    "..eeeeeeee..",
+    "............",
+]
+RIVER_BERRY = [
+    "...ef..",
+    "..e..e.",
+    ".prrrp.",
+    "prwwrrp",
+    "prrrrrp",
+    ".prrrp.",
+    "..ppp..",
+]
 ICON_PANTRY = ["............",
                "..bbbbbbbb..",   # lid
                "..pppppppp..",
@@ -1446,12 +1553,20 @@ def build():
     sprites += [("elder_%s" % sfx, frames[sfx], 2) for sfx in FRAME_SUFFIXES + ["chew"]]
     # Art D: condition overlays (dirty, sick, hungry, bored, away, sweaty), appended last
     sprites += art_d_overlays()
+    # M8b: Skimmer & Driftle (second branching axis), 13 frames each, appended last
+    for form in ("skimmer", "driftle"):
+        frames = form_frames(form)
+        frames["chew"] = chew_frame(form)
+        sprites += [("%s_%s" % (form, sfx), frames[sfx], 2) for sfx in FRAME_SUFFIXES + ["chew"]]
+    # M8d: Dew Shop icon & River Berry treat
+    sprites.append(("icon_shop", icon(ICON_SHOP), 0))
+    sprites.append(("river_berry", from_strings(RIVER_BERRY, K_UI), 0))
     return sprites
 
 
 GROWN_FORMS = ["child", "brightstone", "cobble"]
 FORM_PREFIXES = ["pebbling"] + GROWN_FORMS   # Art A-C forms (evolve_flash union, chew row)
-KFORMS = FORM_PREFIXES + ["elder"]            # kForms index order
+KFORMS = FORM_PREFIXES + ["elder", "skimmer", "driftle"]  # kForms index order
 
 
 def write_sources(sprites):
@@ -1463,7 +1578,9 @@ def write_sources(sprites):
            "// 3 banks x 16 (fb index = bank * 16 + local). Local index 0 is transparent in sprites.",
            "extern const uint8_t kPalette[48][3];",
            "// Night version of bank 1 (environment): copy over fb 16-31 after bedtime.",
-           "extern const uint8_t kNightEnv[16][3];", "",
+           "extern const uint8_t kNightEnv[16][3];",
+           "// Day environment themes (0 Dusk, 1 Dawn Mist, 2 Autumn Gold, 3 Moonlit Cove).",
+           "extern const uint8_t kThemeEnv[4][16][3];", "",
            "// Anchors (logical px on the 80x48 stage):",
            "//   pebbling_*  40x26, same canvas for every frame, body bottom row y=24; M0 draws it at (20,16).",
            "//   dewstone_*  32x20, bottom row y=18; draw at (24,22) to sit in the same water.",
@@ -1504,6 +1621,13 @@ def write_sources(sprites):
     for c in NIGHT_ENV:
         src.append("    {%d, %d, %d}," % c)
     src.append("};\n")
+    src.append("const uint8_t kThemeEnv[4][16][3] = {")
+    for theme in THEME_ENVS:
+        src.append("    {")
+        for c in theme:
+            src.append("        {%d, %d, %d}," % c)
+        src.append("    },")
+    src.append("};\n")
     for name, img, bank in sprites:
         src.append(c_array("k_" + name + "_px", pack4(img)))
         src.append("const Sprite %s = {%d, %d, %d, k_%s_px};\n" % (name, len(img[0]), len(img), bank, name))
@@ -1515,10 +1639,10 @@ def write_sources(sprites):
             "  const Sprite *rest, *puff, *rest_blink, *puff_blink, *eat0, *eat1, *happy0, *happy1, *sad, *tired,",
             "      *sleep, *refuse, *chew;",
             "};",
-            "// 0 pebbling (baby), 1 child (Pebblit), 2 brightstone (adult), 3 cobble (adult), 4 elder.",
-            "extern const FormFrames kForms[5];",
+            "// 0 pebbling (baby), 1 child (Pebblit), 2 brightstone (adult), 3 cobble (adult), 4 elder, 5 skimmer, 6 driftle.",
+            "extern const FormFrames kForms[7];",
             "", "}  // namespace art", ""]
-    src.append("const FormFrames kForms[5] = {")
+    src.append("const FormFrames kForms[7] = {")
     for f in KFORMS:
         src.append("    {" + ", ".join("&%s_%s" % (f, sfx) for sfx in FRAME_SUFFIXES + ["chew"]) + "},")
     src.append("};\n")
@@ -1644,9 +1768,10 @@ def forms_section(spr, scene, W):
 
     S = 3
     titles = {"child": "pebblit (child)", "brightstone": "brightstone (adult, attentive)",
-              "cobble": "cobble (adult, uneven)", "elder": "elder (last stage)"}
-    for f in GROWN_FORMS + ["elder"]:
-        sfxs = FRAME_SUFFIXES + (["chew"] if f == "elder" else [])
+              "cobble": "cobble (adult, uneven)", "elder": "elder (last stage)",
+              "skimmer": "skimmer (adult, play-heavy)", "driftle": "driftle (adult, calm)"}
+    for f in GROWN_FORMS + ["elder", "skimmer", "driftle"]:
+        sfxs = FRAME_SUFFIXES + (["chew"] if f in ("elder", "skimmer", "driftle") else [])
         nrow = (len(sfxs) + 5) // 6
         cv = canvas(16 + nrow * (SPR_H * S + 22))
         draw_text(cv, 8, 4, titles[f], LBL, 2)
@@ -1660,16 +1785,21 @@ def forms_section(spr, scene, W):
             draw_text(cv, ox, oy + SPR_H * S + 4, sfx, LBL, 2)
         out += cv
     # lineup: the life line in colour, black silhouettes underneath (silhouette check), evolve flash
-    cv = canvas(2 * (SPR_H * S + 26) + 24)
-    draw_text(cv, 8, 4, "life line and silhouette check", LBL, 2)
     names = KFORMS + ["evolve_flash"]
+    per_row = 6
+    n_rows = (len(names) + per_row - 1) // per_row
+    row_h = 2 * (SPR_H * S) + 46
+    cv = canvas(24 + n_rows * row_h)
+    draw_text(cv, 8, 4, "life line and silhouette check", LBL, 2)
     for i, n in enumerate(names):
-        ox, oy = 8 + i * (SPR_W * S + 40), 20
+        ox = 8 + (i % per_row) * (SPR_W * S + 36)
+        oy = 20 + (i // per_row) * row_h
         key = n if n == "evolve_flash" else n + "_rest"
         img, bank = spr[key]
         for yy in range(2 * (SPR_H * S) + 26):
             for xx in range(SPR_W * S):
-                cv[oy + yy][ox + xx] = (226, 238, 250) if n != "evolve_flash" else (74, 62, 132)
+                if ox + xx < W:
+                    cv[oy + yy][ox + xx] = (226, 238, 250) if n != "evolve_flash" else (74, 62, 132)
         put(cv, img, BANKS[bank], ox, oy, S)
         if n != "evolve_flash":
             put(cv, img, None, ox, oy + SPR_H * S + 26, S, colour=(0, 0, 0))

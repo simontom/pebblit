@@ -21,7 +21,7 @@ void setClip(int x, int y, int w, int h);
 void resetClip();
 void fillRect(int x, int y, int w, int h, uint8_t colour);      // screen pixels
 void fillEllipse(int cx, int cy, int rx, int ry, uint8_t colour);
-void nightPalette(bool night);   // LUT swap of the environment bank (16-31)
+void nightPalette(bool night, uint8_t theme = 0);  // LUT swap of the environment bank (16-31)
 void sickTint(bool sick);        // damp-dark tint of the creature bank (33-47), seam excluded
 void frameRect(int x, int y, int w, int h, uint8_t colour);
 

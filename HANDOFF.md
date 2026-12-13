@@ -56,7 +56,7 @@ Other projects in the repo: `board_test/` (hardware test sketch, Adafruit lib), 
 | `src/ui/app.cpp` | **All scenes** (one big state machine): Home, Carousel, Pantry, Brush, Bed, Mend, Status, Settings, Clock set, Name, Hatch, Three Leaves, Echo Glow, Play picker, Send-off, Motion setup, WiFi setup; animations; mood dot; LED policy; save policy; console commands |
 | `src/ui/gfx.*` | 8bpp framebuffer drawing: 4bpp sprite blitter (2x), clip, ellipse, LUT night/sick tints |
 | `src/hal/display_lgfx.cpp` | LovyanGFX panel, own framebuffer → LUT → DMA strips, fb text via 1-bit sprite |
-| `src/hal/save.*` | NVS A/B pet record, CRC32, **schema 7** (schemas 1-6 migrate; 7 = hatchEpoch), `past` send-off lines |
+| `src/hal/save.*` | NVS A/B pet record, CRC32, **schema 8** (schemas 1-7 migrate; 8 = dripBest, dew, shop, themes), `past` send-off lines |
 | `src/hal/net.*` | WiFi setup AP + captive page, NTP over UDP in a background task, radio off afterwards |
 | `src/hal/imu.*` | MPU9250 driver + `imucal` (axis mapping) in NVS |
 | `src/hal/led.*`, `buttons.*`, `backlight.*` | LED patterns, debounced buttons, backlight (no-op on this board) |
@@ -83,6 +83,9 @@ Other projects in the repo: `board_test/` (hardware test sketch, Adafruit lib), 
   Motion setup once.
 - Kindness: never dies; Dormant (leaf blanket) revived by 3 gentle actions; Sniffles cured by tea + rest.
 - **Elder + graduation (M8a):** after 10 adult days Brightstone/Cobble becomes an **Elder** (own art, needs food a bit less). After 5 Elder days it may ask to graduate downriver ("not yet" asks again after 3 days). The next Dewstone inherits 2 glow-motif steps **and its strongest trait**. Journal line keeps the adult form.
+- **Second branching axis (M8b):** attentive pets now branch into **Brightstone** (balanced), **Skimmer** (play-heavy, thin skipping stone), or **Driftle** (calm/routine-heavy, tranquil loaf); uneven care yields **Cobble**. Child dreams of its exact leaning adult; all 4 evolve to Elder after 10 days keeping `adultForm`.
+- **Drip Catch (M5b):** 30-second mini-game in Menu → Play (catch rain drops, dodge grit) playable with both tilt and L/R buttons; personal best saved (`dripBest`).
+- **Dew & Shop (M8d) + extra souvenir sources (M8c):** Dew earned from answering calls, routine check-ins, games, and tilting/rolling (cap 30/day); spent in Menu → Shop on **River Berries** (special treat in Pantry), 3 unlockable **riverbank palettes** (Dawn Mist, Autumn Gold, Moonlit Cove), and **Mystery Pebbles** (souvenirs). Souvenirs also drop on Adult and Elder milestones, and Dew/themes/souvenirs/berries carry across graduation.
 - **Wandering off (M8c):** Dormant for 48 h while powered → it goes exploring and leaves a note on the stone. The same 3 gentle actions call it home; it brings one of 8 souvenirs (river glass, snail shell, heron feather, ...). Journal shows the souvenir collection.
 - **Personality (M6):** 5 traits (curious, playful, shy, foodie = hungry-hearted, calm); every pet hatches with a leaning, care nudges them (meals → foodie, games → playful, nuzzles → less shy, bed → calm, long neglect → shy). The dominant trait (≥ 60) shifts one decay rate by 10 %, sets a favourite food (+5 Joy, "its favourite!") and favourite game (+5 Joy), and plays its own idle moment every 8 s. Chronotype (early bird / night owl) from the check-in hours. Status has 4 pages: Needs, Life, Personality, Journal (past send-offs).
 - Saves to flash (A/B), survives unplugging/reflashing; time while unplugged is NOT simulated.
@@ -123,8 +126,7 @@ commands over COM4 and saves 3x PNG screenshots to `firmware/tools/shots/`. Exam
    (stats), wandering + souvenir, Elder, Status pages, Echo, Leaves, bedtime tuck. Fixed: overflowing status
    texts, z's while away, cut-off toast. The pet was then **reset to a fresh Dewstone** (user request).
    Still user-only: WiFi setup + NTP, Motion setup + gestures, real button feel.
-3. **Second branching axis Skimmer/Driftle (M8b), dew shop, more souvenir sources (M8c).**
-4. **Battery (M4/M7):** light/deep sleep and VBAT reading. Blocked by the always-on backlight
+3. **Battery (M4/M7):** light/deep sleep and VBAT reading. Blocked by the always-on backlight
    (it drains the battery); needs a hardware mod (transistor on the backlight from GPIO27) or acceptance.
 5. **RGB mood LED** (planned SK6812 on GPIO26) via the `MoodLight` interface.
 6. Originality: the friend silhouette test + reverse image search (user task, now including the Elder).

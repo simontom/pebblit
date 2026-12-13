@@ -48,13 +48,14 @@ Elsewhere: LEFT/RIGHT move, MIDDLE chooses, **MIDDLE hold = back**.
 
 | Icon | Item | How |
 |---|---|---|
-| Jar with a cracker | **Pantry** | **Cracker** = a real meal (big Fullness). **Rain drop** = a snack (a little food, more Joy). It refuses food when full. |
+| Jar with a cracker | **Pantry** | **Cracker** = a real meal (big Fullness). **Rain drop** = a snack (a little food, more Joy). **River Berry** (bought in the Dew Shop) = special treat (+Fullness, +Joy, +Bond). It refuses food when full. |
 | Brush | **Brush** | Press **LEFT, RIGHT, LEFT, RIGHT...** alternately to sweep the burrs out. |
 | Kite | **Play** | Choose a game (see section 4). Games cost Energy. |
 | Moon | **Bed** | Tuck it into the moss bed for a rest (at least 30 minutes). |
 | Teacup | **Tea** | Medicine for the Sniffles (see section 6). |
-| Book | **Status** | 4 pages (LEFT/RIGHT): Needs, Life (form, **age** in lived days and hours, warmth, answered/missed wishes, **hatch date**), Personality, Journal. Today's date (dd.mm.) shows at the top. |
+| Book | **Status** | 4 pages (LEFT/RIGHT): Needs, Life (form, **age** in lived days and hours, **dew**, warmth, answered/missed wishes, **hatch date**), Personality, Journal. Today's date (dd.mm.) shows at the top. |
 | Cog | **Settings** | See section 8. |
+| Dewdrop stall | **Shop** | Spend **Dew** earned from answering wishes, routine check-ins, games, and tilting/rolling (up to 30 dew/day) on **River Berries**, new **riverbank themes** (Dawn Mist, Autumn Gold, Moonlit Cove), and **Mystery Pebbles** (souvenirs). |
 
 ## 4. Games and exercise (Menu → Play)
 
@@ -64,6 +65,7 @@ Elsewhere: LEFT/RIGHT move, MIDDLE chooses, **MIDDLE hold = back**.
 | **Echo Glow** | Three stones glow in a sequence. Repeat it with LEFT/MIDDLE/RIGHT. It gets longer each round. | child form |
 | **Pebble Lift** | Weightlifting! A white marker swings up and down the meter on the right. Press **MIDDLE** when it is in the **green zone** (the press counts the moment the button goes down). Three lifts: acorn, pebble, river stone. Each lift is heavier, the zone is smaller and the marker faster. | always |
 | **River Dance** | 12 notes marked L, M, R glide in slowly from the right. Press the matching button as each note reaches the ring (the timing is forgiving). Hit at least half to win. Pebblit dances to the beat. | always |
+| **Drip Catch** | 30-second round! Tilt the board or hold **LEFT/RIGHT** to slide along the shallows, catching falling rain drops and dodging spiky grit. Catch 10 or more to win. | always |
 
 All games give **Joy** and **Bond**. Its **favourite game** gives extra Joy.
 
@@ -78,7 +80,7 @@ Your best lift and best dance are remembered.
 | **Dewstone** | An egg-like dewy stone in the shallows. It waits for you: **Nudge** (it wobbles), **Listen** (a faint hum) or **Wait** all start it warming up, and it hatches about **4 minutes** later (a countdown shows at the top). **Hold Wait** for the menu (Settings, e.g. to set the clock), on the right like the Menu button later. Then you **give it a name**. |
 | **Pebbling** | A tiny fluff ball, for its first **24 hours** of life. |
 | **Pebblit** (child) | For the next **4 days**. It dreams of what it might become. |
-| **Brightstone** or **Cobble** | The adult. **Brightstone** if you answered most of its wishes and kept it well; **Cobble** if care was uneven. Both are lovable. |
+| **Brightstone**, **Skimmer**, **Driftle**, or **Cobble** | The adult. Attentive care grows **Brightstone** (balanced), **Skimmer** (play-heavy, sleek skipping stone), or **Driftle** (calm, routine-heavy, tranquil loaf). Uneven care grows **Cobble**. All four are lovable. |
 | **Elder** | After **10 adult days**: a smaller, polished, wise old stone. It needs a little less food. |
 
 Only time **while the board is powered** counts as lived time. Time while it is unplugged is not lived;
@@ -100,7 +102,7 @@ written in the **Journal**.
   rolls off downstream to explore. All you see is the **note it left on its stone**, a leaf held down by a
   pebble, and the bubble says "exploring – call it home". The same **three gentle actions call it home**,
   and it brings you a **souvenir** (river glass, snail shell, heron feather, acorn cap, smooth twig, shiny
-  pebble, seed pod, dragonfly wing). Collect all 8 in the Journal!
+  pebble, seed pod, dragonfly wing). You also earn souvenirs by reaching adulthood, becoming an Elder, or opening a **Mystery Pebble** in the Dew Shop. Collect all 8 in the Journal!
 
 ## 7. Personality
 

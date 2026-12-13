@@ -7,14 +7,17 @@
 
 namespace pet {
 
-enum class Stage : uint8_t { Dewstone, Pebbling, Child, Brightstone, Cobble, Elder };  // values are saved: append only
+enum class Stage : uint8_t { Dewstone, Pebbling, Child, Brightstone, Cobble, Elder, Skimmer, Driftle };  // values are saved: append only
+inline bool isAdult(Stage st) {
+  return st == Stage::Brightstone || st == Stage::Cobble || st == Stage::Skimmer || st == Stage::Driftle;
+}
 enum class Need : uint8_t { None, Sick, Hungry, Tired, Mossy, Bored };  // in priority order
 enum class Sleep : uint8_t { Awake, Bed, Nap, Bedtime };
 enum class ClockState : uint8_t { None, Approx, Known };
 // Personality (M6). A trait is "dominant" when it is the highest and at least 60.
 enum class Trait : uint8_t { Curious, Playful, Shy, HungryHearted, Calm, None };
 enum class Food : uint8_t { Cracker, Raindrop };
-enum class Game : uint8_t { Leaves, Echo, Lift, Dance };  // Lift/Dance = exercise
+enum class Game : uint8_t { Leaves, Echo, Lift, Dance, Drip };  // Lift/Dance = exercise; Drip = Drip Catch
 
 // Result of a player action, for the UI to animate.
 enum class Reaction : uint8_t { Ok, Refused, Full, TooManySnacks, TooSleepy, Asleep, Dormant, Revived, Cured };
@@ -31,6 +34,9 @@ constexpr uint16_t kReviveWindowMin = 60;
 constexpr uint8_t kFullRefuse = 95;
 constexpr uint16_t kWanderAfterMin = 48u * 60u;
 constexpr int kSouvenirCount = 8;
+constexpr int kThemeCount = 4;
+constexpr uint8_t kDewDailyCap = 30;
+constexpr uint8_t kBerryCost = 5, kBerryMax = 9, kMysteryCost = 15;
 constexpr uint32_t kElderAfterMin = 10u * 1440u;     // adult -> Elder (M8a)
 constexpr uint32_t kSendOffAfterMin = 5u * 1440u, kSendOffRetryMin = 3u * 1440u;  // Elder -> graduation
 constexpr uint16_t kBedMinRestMin = 30;  // a bed rest is never shorter (cure rest, 1.5)
@@ -99,8 +105,14 @@ struct PetState {
   bool wanderedOff = false;
   uint16_t souvenirs = 0;                   // bitmask of souvenirs collected
   // Exercise: Health +3 for the first 2 workouts a day; personal bests
-  uint8_t exerciseToday = 0, liftBest = 0, danceBest = 0;
-  uint32_t hatchEpoch = 0;                  // wall clock when it hatched (0 = unknown)   // 0x100 | first two glow-motif steps of the parent (Send-off)  // adult stage minute of the next Send-off question (0 = default)
+  uint8_t exerciseToday = 0, liftBest = 0, danceBest = 0, dripBest = 0;
+  uint32_t hatchEpoch = 0;                  // wall clock when it hatched (0 = unknown)
+  // Dew & Shop (M8d): earned via routine/care/games/motion, spent on treats, riverbank themes, souvenirs
+  uint16_t dew = 0;
+  uint8_t dewToday = 0;
+  uint8_t riverBerry = 0;                   // special shop treat count (max 9)
+  uint8_t roomTheme = 0;                    // 0 Dusk, 1 Dawn Mist, 2 Autumn Gold, 3 Moonlit Cove
+  uint8_t ownedThemes = 1;                  // bitmask; bit 0 (Dusk) always owned
   Settings settings;
 };
 
@@ -124,6 +136,7 @@ class Pet {
   // --- actions
   Reaction feedCracker();
   Reaction feedRaindrop();
+  Reaction feedBerry();          // special shop treat: Full +22, Joy +20, Bond +3
   Reaction brushSweep();
   Reaction tuckIntoBed();
   Reaction wake();
@@ -148,9 +161,18 @@ class Pet {
   MotifStep motif(int i) const;
   uint16_t packMotifHead() const;  // first two steps, for the next Dewstone
 
-  // --- wandering off (M8c): index of the souvenir it just brought home, or -1 (read once)
+  // --- wandering off & souvenirs (M8c)
   int takeSouvenir();
+  int awardSouvenir();           // unlocks a random uncollected souvenir (or -1 if all 8 owned)
+  uint8_t souvenirCount() const;
   int8_t newSouvenir = -1;
+
+  // --- Dew & Shop (M8d)
+  void addDew(uint8_t n);        // respects daily cap (30/day)
+  void motionDew();              // +1 dew from carrying/tilting (respects daily cap)
+  bool buyBerry();               // costs 5 dew (max 9 held)
+  bool buyOrSelectTheme(uint8_t id);  // select if owned, else buy & select
+  int buyMysteryPebble();        // costs 15 dew, unlocks an uncollected souvenir (or -1)
 
   // --- personality (M6)
   Trait dominant() const;
@@ -169,6 +191,7 @@ class Pet {
   void updateTz(uint32_t epoch);  // tzOffsetSec from zoneHours + EU summer time
   static bool euSummerTime(uint32_t epoch);         // visible burrs (0-4), from Clean
   bool attentive() const;        // current branch lean (2.6)
+  Stage leaningAdult() const;    // adult form it leans toward (Brightstone, Cobble, Skimmer, Driftle)
 
  private:
   bool screenOn_ = false;
@@ -191,5 +214,7 @@ class Pet {
 const char* needName(Need n);
 const char* stageName(Stage st);
 const char* souvenirName(int i);
+const char* themeName(uint8_t id);
+uint8_t themeCost(uint8_t id);
 
 }  // namespace pet

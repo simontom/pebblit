@@ -418,6 +418,47 @@ static void contract_energy_edges() {
   TEST_ASSERT_EQUAL(Reaction::Ok, p.canPlay());
 }
 
+// ------------------------------------------------------------------ 9. M8b second axis (Skimmer & Driftle)
+
+static void contract_second_axis_all_four_adults() {
+  // Play-heavy attentive owner -> Skimmer
+  {
+    Life L;
+    startLife(L);
+    Profile pr;
+    pr.proactive = true;
+    pr.wakeAtNight = true;
+    for (uint32_t d = 0; d < 6; ++d) {
+      liveDay(L, d, kFour, pr);
+      if (L.p.canPlay() == Reaction::Ok) L.p.gameResult(true, Game::Leaves);
+      if (L.p.canPlay() == Reaction::Ok) L.p.gameResult(true, Game::Dance);
+      if (L.p.canPlay() == Reaction::Ok) L.p.gameResult(true, Game::Lift);
+    }
+    L.runTo(localAt(6, 7, 0));
+    report("skimmer_play", L);
+    TEST_ASSERT_EQUAL(Stage::Skimmer, L.p.s.stage);
+  }
+  // Calm, routine-heavy attentive owner -> Driftle
+  {
+    Life L;
+    startLife(L);
+    Profile pr;
+    pr.proactive = true;
+    pr.wakeAtNight = true;
+    for (uint32_t d = 0; d < 6; ++d) {
+      for (int h : {8, 12, 17, 19}) {
+        L.runTo(localAt(d, h, 0));
+        L.p.noteCheckIn(L.p.s.lastSimEpoch);
+        checkIn(L, pr);
+        if (h == 19 && !L.p.asleep()) L.p.tuckIntoBed();
+      }
+    }
+    L.runTo(localAt(6, 7, 0));
+    report("driftle_calm", L);
+    TEST_ASSERT_EQUAL(Stage::Driftle, L.p.s.stage);
+  }
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(contract_attentive);
@@ -430,5 +471,6 @@ int main(int, char**) {
   RUN_TEST(contract_noclock_night);
   RUN_TEST(contract_clock_integrity);
   RUN_TEST(contract_energy_edges);
+  RUN_TEST(contract_second_axis_all_four_adults);
   return UNITY_END();
 }

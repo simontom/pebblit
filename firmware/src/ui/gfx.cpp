@@ -79,9 +79,10 @@ void fillEllipse(int cx, int cy, int rx, int ry, uint8_t colour) {
       }
 }
 
-void nightPalette(bool night) {
+void nightPalette(bool night, uint8_t theme) {
+  const uint8_t (*env)[3] = night ? art::kNightEnv : art::kThemeEnv[theme & 3];
   for (int i = 1; i < 16; ++i) {
-    const uint8_t* c = night ? art::kNightEnv[i] : art::kPalette[16 + i];
+    const uint8_t* c = env[i];
     display::setLut(16 + i, c[0], c[1], c[2]);
   }
 }

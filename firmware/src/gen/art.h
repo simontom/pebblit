@@ -14,6 +14,8 @@ struct Sprite {
 extern const uint8_t kPalette[48][3];
 // Night version of bank 1 (environment): copy over fb 16-31 after bedtime.
 extern const uint8_t kNightEnv[16][3];
+// Day environment themes (0 Dusk, 1 Dawn Mist, 2 Autumn Gold, 3 Moonlit Cove).
+extern const uint8_t kThemeEnv[4][16][3];
 
 // Anchors (logical px on the 80x48 stage):
 //   pebbling_*  40x26, same canvas for every frame, body bottom row y=24; M0 draws it at (20,16).
@@ -164,6 +166,34 @@ extern const Sprite bored_dots;  // 11x3 bank 0
 extern const Sprite leaf_note;  // 22x14 bank 0
 extern const Sprite tiny_tracks;  // 16x3 bank 0
 extern const Sprite sweat_beads;  // 10x5 bank 2
+extern const Sprite skimmer_rest;  // 40x26 bank 2
+extern const Sprite skimmer_puff;  // 40x26 bank 2
+extern const Sprite skimmer_rest_blink;  // 40x26 bank 2
+extern const Sprite skimmer_puff_blink;  // 40x26 bank 2
+extern const Sprite skimmer_eat0;  // 40x26 bank 2
+extern const Sprite skimmer_eat1;  // 40x26 bank 2
+extern const Sprite skimmer_happy0;  // 40x26 bank 2
+extern const Sprite skimmer_happy1;  // 40x26 bank 2
+extern const Sprite skimmer_sad;  // 40x26 bank 2
+extern const Sprite skimmer_tired;  // 40x26 bank 2
+extern const Sprite skimmer_sleep;  // 40x26 bank 2
+extern const Sprite skimmer_refuse;  // 40x26 bank 2
+extern const Sprite skimmer_chew;  // 40x26 bank 2
+extern const Sprite driftle_rest;  // 40x26 bank 2
+extern const Sprite driftle_puff;  // 40x26 bank 2
+extern const Sprite driftle_rest_blink;  // 40x26 bank 2
+extern const Sprite driftle_puff_blink;  // 40x26 bank 2
+extern const Sprite driftle_eat0;  // 40x26 bank 2
+extern const Sprite driftle_eat1;  // 40x26 bank 2
+extern const Sprite driftle_happy0;  // 40x26 bank 2
+extern const Sprite driftle_happy1;  // 40x26 bank 2
+extern const Sprite driftle_sad;  // 40x26 bank 2
+extern const Sprite driftle_tired;  // 40x26 bank 2
+extern const Sprite driftle_sleep;  // 40x26 bank 2
+extern const Sprite driftle_refuse;  // 40x26 bank 2
+extern const Sprite driftle_chew;  // 40x26 bank 2
+extern const Sprite icon_shop;  // 12x12 bank 0
+extern const Sprite river_berry;  // 7x7 bank 0
 
 // Every form's 13 frames, same 40x26 canvas and bottom anchor (swap in place at (20,16)).
 // chew (Art C): chewing contentedly after a meal; alternate with eat1 or rest.
@@ -171,7 +201,7 @@ struct FormFrames {
   const Sprite *rest, *puff, *rest_blink, *puff_blink, *eat0, *eat1, *happy0, *happy1, *sad, *tired,
       *sleep, *refuse, *chew;
 };
-// 0 pebbling (baby), 1 child (Pebblit), 2 brightstone (adult), 3 cobble (adult), 4 elder.
-extern const FormFrames kForms[5];
+// 0 pebbling (baby), 1 child (Pebblit), 2 brightstone (adult), 3 cobble (adult), 4 elder, 5 skimmer, 6 driftle.
+extern const FormFrames kForms[7];
 
 }  // namespace art

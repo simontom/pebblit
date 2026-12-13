@@ -46,10 +46,38 @@ const char* souvenirName(int i) {
   return i >= 0 && i < rules::kSouvenirCount ? k[i] : "?";
 }
 
+const char* themeName(uint8_t id) {
+  static const char* k[rules::kThemeCount] = {"Dusk", "Dawn Mist", "Autumn Gold", "Moonlit Cove"};
+  return id < rules::kThemeCount ? k[id] : "?";
+}
+
+uint8_t themeCost(uint8_t id) {
+  static const uint8_t k[rules::kThemeCount] = {0, 15, 20, 25};
+  return id < rules::kThemeCount ? k[id] : 255;
+}
+
 int Pet::takeSouvenir() {
   int v = newSouvenir;
   newSouvenir = -1;
   return v;
+}
+
+uint8_t Pet::souvenirCount() const {
+  uint8_t n = 0;
+  for (int i = 0; i < rules::kSouvenirCount; ++i) n += (s.souvenirs >> i) & 1;
+  return n;
+}
+
+int Pet::awardSouvenir() {
+  uint8_t avail[rules::kSouvenirCount];
+  int n = 0;
+  for (int i = 0; i < rules::kSouvenirCount; ++i)
+    if (!((s.souvenirs >> i) & 1)) avail[n++] = uint8_t(i);
+  if (!n) return -1;
+  int pick = avail[rand(uint32_t(n))];
+  s.souvenirs |= uint16_t(1u << pick);
+  newSouvenir = int8_t(pick);
+  return pick;
 }
 
 const char* stageName(Stage st) {
@@ -60,6 +88,8 @@ const char* stageName(Stage st) {
     case Stage::Brightstone: return "Brightstone";
     case Stage::Cobble: return "Cobble";
     case Stage::Elder: return "Elder";
+    case Stage::Skimmer: return "Skimmer";
+    case Stage::Driftle: return "Driftle";
   }
   return "?";
 }
@@ -292,6 +322,7 @@ void Pet::resolveCall(Need n) {
   if (c.shown && !c.counted && n != Need::Tired) {
     ++s.ledger.answered;
     addBond(2);
+    addDew(2);
   }
   c = Call();
 }
@@ -309,19 +340,31 @@ bool Pet::attentive() const {
   return ratioOk && statsOk;
 }
 
+Stage Pet::leaningAdult() const {
+  if (!attentive()) return Stage::Cobble;
+  // Second axis (M8b): play-heavy -> Skimmer, calm/routine-heavy -> Driftle, balanced -> Brightstone.
+  uint8_t playful = s.traits[int(Trait::Playful)];
+  uint8_t calm = s.traits[int(Trait::Calm)];
+  if (playful >= 75 && playful >= calm + 10) return Stage::Skimmer;
+  if (calm >= 75 && calm >= playful + 10) return Stage::Driftle;
+  return Stage::Brightstone;
+}
+
 void Pet::updateStage() {
   if (s.stage == Stage::Pebbling && s.stageLivedMin >= rules::kPebblingMin) {
     s.stage = Stage::Child;
     s.stageLivedMin = 0;
   } else if (s.stage == Stage::Child && s.stageLivedMin >= rules::kChildMin) {
-    s.stage = attentive() ? Stage::Brightstone : Stage::Cobble;
+    s.stage = leaningAdult();
     s.adultForm = s.stage;
     s.stageLivedMin = 0;
-  } else if ((s.stage == Stage::Brightstone || s.stage == Stage::Cobble) && s.stageLivedMin >= rules::kElderAfterMin) {
+    awardSouvenir();
+  } else if (isAdult(s.stage) && s.stageLivedMin >= rules::kElderAfterMin) {
     s.adultForm = s.stage;
     s.stage = Stage::Elder;
     s.stageLivedMin = 0;
     s.sendOffAskAtMin = 0;
+    awardSouvenir();
   }
 }
 
@@ -415,11 +458,51 @@ void Pet::addBond(uint8_t n) {
     s.bondToday = 0;
     s.nuzzleToday = 0;
     s.exerciseToday = 0;
+    s.dewToday = 0;
   }
   if (s.bondToday >= 15) return;
   if (s.bondToday + n > 15) n = 15 - s.bondToday;
   s.bondToday += n;
   s.bond = uint8_t(s.bond + n > 255 ? 255 : s.bond + n);
+}
+
+void Pet::addDew(uint8_t n) {
+  addBond(0);  // rolls the day over
+  if (s.dewToday >= rules::kDewDailyCap) return;
+  if (s.dewToday + n > rules::kDewDailyCap) n = rules::kDewDailyCap - s.dewToday;
+  s.dewToday += n;
+  uint32_t next = uint32_t(s.dew) + n;
+  s.dew = uint16_t(next > 9999 ? 9999 : next);
+}
+
+void Pet::motionDew() { addDew(1); }
+
+bool Pet::buyBerry() {
+  if (s.dew < rules::kBerryCost || s.riverBerry >= rules::kBerryMax) return false;
+  s.dew -= rules::kBerryCost;
+  ++s.riverBerry;
+  return true;
+}
+
+bool Pet::buyOrSelectTheme(uint8_t id) {
+  if (id >= rules::kThemeCount) return false;
+  uint8_t bit = uint8_t(1u << id);
+  if (s.ownedThemes & bit) {
+    s.roomTheme = id;
+    return true;
+  }
+  uint8_t cost = themeCost(id);
+  if (s.dew < cost) return false;
+  s.dew -= cost;
+  s.ownedThemes |= bit;
+  s.roomTheme = id;
+  return true;
+}
+
+int Pet::buyMysteryPebble() {
+  if (s.dew < rules::kMysteryCost || souvenirCount() >= rules::kSouvenirCount) return -1;
+  s.dew -= rules::kMysteryCost;
+  return awardSouvenir();
 }
 
 void Pet::gentle() {
@@ -434,8 +517,10 @@ void Pet::gentle() {
     s.dormantMin = 0;
     if (s.wanderedOff) {  // called home from its wander: it brings a little something
       s.wanderedOff = false;
-      newSouvenir = int8_t(rand(rules::kSouvenirCount));
-      s.souvenirs |= uint16_t(1u << newSouvenir);
+      if (awardSouvenir() < 0) {
+        newSouvenir = int8_t(rand(rules::kSouvenirCount));
+        s.souvenirs |= uint16_t(1u << newSouvenir);
+      }
     }
     s.reviveActions = 0;
     s.health = 50;
@@ -491,6 +576,19 @@ Reaction Pet::feedRaindrop() {
   return Reaction::Ok;
 }
 
+Reaction Pet::feedBerry() {
+  Reaction b = blocked(s);
+  if (b != Reaction::Ok) return b;
+  if (!s.riverBerry) return Reaction::Refused;
+  if (s.full >= rules::kFullRefuse) return Reaction::Full;
+  --s.riverBerry;
+  s.full = clampAdd(s.full, 22);
+  s.joy = clampAdd(s.joy, 20);
+  addBond(3);
+  nudge(Trait::HungryHearted, 1);
+  return Reaction::Ok;
+}
+
 Reaction Pet::brushSweep() {
   if (s.dormant) {
     gentle();
@@ -505,7 +603,7 @@ Reaction Pet::brushSweep() {
 
 Reaction Pet::tuckIntoBed() {
   if (s.dormant) return Reaction::Dormant;
-  if (s.sleep == Sleep::Awake) nudge(Trait::Calm, 1);
+  if (s.sleep == Sleep::Awake) nudge(Trait::Calm, 2);
   s.sleep = Sleep::Bed;
   return Reaction::Ok;
 }
@@ -571,7 +669,7 @@ void Pet::gameResult(bool won, Game g) {
     if (s.exerciseToday < 255) ++s.exerciseToday;
     nudge(g == Game::Lift ? Trait::HungryHearted : Trait::Playful, 1);
   }
-  if (g == Game::Echo) nudge(Trait::Curious, 1);
+  if (g == Game::Echo || g == Game::Drip) nudge(Trait::Curious, 1);
 }
 
 void Pet::nudge(Trait t, int d) {
@@ -617,6 +715,7 @@ void Pet::gameResult(bool won) {
   s.joy = clampAdd(s.joy, won ? 15 : 8);
   s.energy = clampAdd(s.energy, -10);
   addBond(2);
+  addDew(won ? 3 : 1);
 }
 
 namespace {
@@ -663,6 +762,12 @@ void Pet::noteCheckIn(uint32_t epoch) {
   if (s.settings.clock == ClockState::None) return;
   int64_t local = int64_t(epoch) + s.settings.tzOffsetSec;
   int h = int(((local % 86400) + 86400) % 86400) / 3600;
+  uint32_t total = 0;
+  for (uint8_t r : s.routine) total += r;
+  if (total >= 4 && usualHourScore(epoch) >= 180) {
+    nudge(Trait::Calm, 1);
+    addDew(2);
+  }
   if (s.routine[h] == 255)  // keep the shape, forget slowly
     for (uint8_t& r : s.routine) r /= 2;
   ++s.routine[h];
