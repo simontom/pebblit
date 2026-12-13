@@ -130,8 +130,8 @@
     }
 
     h3 {
-      margin: 10px 0 4px 0;
-      font-size: 9.8pt;
+      margin: 7px 0 3px 0;
+      font-size: 9.6pt;
       color: var(--slate);
       break-after: avoid;
       page-break-after: avoid;
@@ -165,14 +165,14 @@
     }
 
     pre {
-      margin: 5px 0 8px 0;
-      padding: 7px 9px;
+      margin: 4px 0 6px 0;
+      padding: 6px 8px;
       background: #1e2238;
       color: #edf1fc;
       border-radius: 6px;
       font-family: Consolas, "Cascadia Mono", monospace;
       font-size: 6.9pt;
-      line-height: 1.42;
+      line-height: 1.38;
       white-space: pre-wrap;
       word-break: break-word;
       break-inside: avoid;
@@ -256,7 +256,7 @@
     }
 
     td {
-      padding: 3.5px 6px;
+      padding: 3px 6px;
       border-bottom: 1px solid #e2e7f2;
       vertical-align: top;
     }
@@ -376,24 +376,24 @@
     </thead>
     <tbody>
       <tr>
-        <td><strong>LEFT</strong> (short)</td>
-        <td><strong>Look</strong>: shows the four need meters (food, joy, clean, energy) and today's date (dd.mm.) at the top.</td>
+        <td><strong>LEFT</strong> (click)</td>
+        <td><strong>Look</strong>: quick peek at the four need meters (food, joy, clean, energy); click again to hide (label shows <strong>hide</strong>), or it hides by itself after 4 s.</td>
       </tr>
       <tr>
         <td><strong>LEFT</strong> (hold)</td>
-        <td><strong>Nuzzle</strong>: warm glows float up; gives Joy and Bond (the first 5 nuzzles a day count).</td>
+        <td><strong>Nuzzle</strong>: it presses against the glass and warm glows float up; gives Joy and Bond (the first 5 nuzzles a day count). While it sleeps, holding LEFT asks whether to wake it.</td>
       </tr>
       <tr>
         <td><strong>MIDDLE</strong> (short)</td>
         <td><strong>Do what it wants</strong>: the label changes (Feed, Brush, Play, Bed, Tea, Wake, Nuzzle). With no wish it says <strong>Hi!</strong>: it hops and shows its glow pattern.</td>
       </tr>
       <tr>
-        <td><strong>MIDDLE</strong> (hold)</td>
-        <td>Screen off (black). Any button turns it back on.</td>
+        <td><strong>RIGHT</strong> (click)</td>
+        <td><strong>Menu</strong>. While it sleeps this is a <strong>quiet menu</strong> with only Status and Settings, so you can check on it or change settings without waking it. To wake it, use the middle button (<strong>Wake</strong>).</td>
       </tr>
       <tr>
-        <td><strong>RIGHT</strong></td>
-        <td><strong>Menu</strong>. While it sleeps this is a <strong>quiet menu</strong> with only Status and Settings, so you can check on it or change settings without waking it. To wake it, use the middle button (<strong>Wake</strong>).</td>
+        <td><strong>RIGHT</strong> (hold)</td>
+        <td>Screen off (black) right away. Any button turns it back on.</td>
       </tr>
     </tbody>
   </table>
@@ -408,6 +408,7 @@
   <!-- SECTION 2 -->
   <h2 id="sec2">2. Reading your Pebblit</h2>
   <ul>
+    <li><strong>Top strip</strong>: the time ("~" = approximate) and today's date (dd.mm.) at the left, its name on the right beside the mood dot.</li>
     <li><strong>Thought bubble</strong> (upper left): its most urgent wish, as an icon. A small "+" means there is more than one. Order: sick &gt; hungry &gt; tired &gt; dirty &gt; bored.</li>
     <li><strong>Coloured dot</strong> (top right) and the <strong>glowing seam</strong> on its body show its mood.</li>
     <li><strong>Posture</strong>: perched high and bright = content; sunk low into the water = hungry or tired; slowly rocking = bored; shivering = sick.</li>
@@ -723,7 +724,7 @@
   <!-- SECTION 9 -->
   <h2 id="sec9">9. Motion tricks (after Motion setup)</h2>
   <ul>
-    <li><strong>Tilt</strong> the board: Pebblit rolls to that side.</li>
+    <li><strong>Tilt</strong> the board like a steering wheel (left side down &rarr; rolls left, right side down &rarr; rolls right): Pebblit glides in the water, bumps softly off the banks, and drifts back to its spot when level.</li>
     <li><strong>Shake</strong> it: Pebblit gets dizzy (stars, a sweat drop, a little less Joy). Be gentle!</li>
     <li><strong>Lay it face down for 4 seconds</strong>: Pebblit goes to bed and the screen turns off.</li>
   </ul>
@@ -732,8 +733,8 @@
   <h2 id="sec10">10. Good to know</h2>
   <ul>
     <li>Pebblit saves itself to flash; unplugging is safe.</li>
-    <li>The screen turns black after 30 seconds without a press. (The backlight of this board cannot be switched off, so "off" is a black screen.)</li>
-    <li>It only asks for the time on a brand-new board. After a reset or unplugging it carries on from the last remembered time (saved every minute), shown with "~" as approximate; WiFi sync or Settings &rarr; Clock makes it exact. Time while unplugged is not simulated: Pebblit simply waits for you.</li>
+    <li>The screen turns black after 30 seconds without activity (button presses, tilting, or reactions). (The backlight of this board cannot be switched off, so "off" is a black screen.)</li>
+    <li>It only asks for the time on a brand-new board. After a reset or unplugging it carries on from the last remembered time (saved every 10 minutes), shown with "~" as approximate; WiFi sync or Settings &rarr; Clock makes it exact. Time while unplugged is not simulated: Pebblit simply waits for you.</li>
     <li>A few minutes a day keeps it happy: a meal or two, a brush, a game, and bed at night.</li>
   </ul>
 
@@ -793,16 +794,16 @@ pio device monitor                           # serial console 115200 (help)</pre
     </thead>
     <tbody>
       <tr>
-        <td><strong>LEFT</strong> (short / hold)</td>
-        <td><strong>Look</strong> (need meters + date) &nbsp;/&nbsp; <strong>Nuzzle</strong> (first 5/day give Joy + Bond)</td>
+        <td><strong>LEFT</strong> (click / hold)</td>
+        <td><strong>Look</strong> (quick peek; click again or 4 s hides) &nbsp;/&nbsp; <strong>Nuzzle</strong> (first 5/day give Joy + Bond)</td>
       </tr>
       <tr>
-        <td><strong>MIDDLE</strong> (short / hold)</td>
-        <td><strong>Act on bubble</strong> (or <strong>Hi!</strong>, or <strong>Wake</strong> while sleeping) &nbsp;/&nbsp; <strong>Screen off</strong></td>
+        <td><strong>MIDDLE</strong> (short)</td>
+        <td><strong>Act on bubble</strong> (or <strong>Hi!</strong>, or <strong>Wake</strong> while sleeping)</td>
       </tr>
       <tr>
-        <td><strong>RIGHT</strong></td>
-        <td><strong>Menu</strong> (while sleeping: <strong>quiet menu</strong> with Status &amp; Settings only)</td>
+        <td><strong>RIGHT</strong> (click / hold)</td>
+        <td><strong>Menu</strong> (while sleeping: <strong>quiet menu</strong> with Status &amp; Settings only) &nbsp;/&nbsp; <strong>Screen off</strong></td>
       </tr>
     </tbody>
   </table>

@@ -171,8 +171,8 @@ void finishSendOff(uint32_t now);
 pet::InputGestures gestures;  // tested in test/test_gestures
 Ev queue[8];
 uint8_t qHead = 0, qLen = 0;
-bool midDown = false, midLongFired = false, swallowNextLeftShort = false;
-uint32_t midDownMs = 0;
+bool midDown = false, midLongFired = false, rightDown = false, swallowNextLeftShort = false;
+uint32_t midDownMs = 0, rightDownMs = 0;
 
 void push(Btn b, Kind k) {
   if (qLen < 8) queue[(qHead + qLen++) % 8] = {b, k};
@@ -190,13 +190,16 @@ void pollGestures(uint32_t now) {
     Btn b = Btn(uint8_t(ie.button));
     switch (ie.press) {
       case pet::Press::Down:
+        lastInputMs = now;  // any press keeps the screen on (counted from the last activity)
         if (b == Btn::M) { midDown = true; midLongFired = false; midDownMs = now; }
+        if (b == Btn::R) { rightDown = true; rightDownMs = now; }
         // timing games react the moment a button goes down (a release adds a clumsy delay)
         if (screenOn && scene == Scene::Dance && int32_t(now - dn.start) >= 0) dancePress(int(b), now);
         if (screenOn && scene == Scene::Lift && b == Btn::M) liftPress(now);
         break;
       case pet::Press::Up:
         if (b == Btn::M) midDown = false;
+        if (b == Btn::R) rightDown = false;
         break;
       case pet::Press::Short:
         if (b == Btn::L && swallowNextLeftShort) { swallowNextLeftShort = false; break; }
@@ -299,8 +302,11 @@ void softKeys(const char* l, const char* m, const char* r) {
     gfx::frameRect(kX[i] + 2, 110, kW[i] - 4, 16, C_BORDER);
     display::text(kX[i] + kW[i] / 2, 114, labels[i], C_TEXT, 1);
   }
-  // MIDDLE long-press fill (back)
-  if (midDown && !midLongFired) {
+  // long-press fill (Home: RIGHT = screen off; elsewhere: MIDDLE = back)
+  if (scene == Scene::Home && !P->s.dormant && rightDown) {
+    uint32_t t = millis() - rightDownMs;
+    if (t > 120) gfx::fillRect(kX[2] + 2, 124, (int)((kW[2] - 4) * (t > 400 ? 400 : t) / 400), 2, C_ACCENT);
+  } else if (scene != Scene::Home && midDown && !midLongFired) {
     uint32_t t = millis() - midDownMs;
     if (t > 150) gfx::fillRect(55, 124, (int)(50 * (t > 600 ? 600 : t) / 600), 2, C_ACCENT);
   }
@@ -316,16 +322,16 @@ void statusStrip(uint32_t now) {
     int m = localMinutes(nowEpoch());
     snprintf(clk, sizeof(clk), "%s%02d:%02d", cs == pet::ClockState::Approx ? "~" : "", m / 60, m % 60);
   }
-  display::text(3, 2, clk, C_DIM);
-  display::text(display::W / 2, 2, P->s.name[0] ? P->s.name : "Pebblit", C_TEXT, 1);
-  if (cs != pet::ClockState::None) {  // today's date, short (dd.mm.), beside the mood dot
+  int endX = 3 + display::text(3, 2, clk, C_DIM);
+  if (cs != pet::ClockState::None) {  // today's date, short (dd.mm.), right after the time
     char d[24];
     formatDate(nowEpoch(), d, sizeof(d), false);
-    display::text(display::W - 16, 2, d, C_DIM, 2);
+    endX = endX + 5 + display::text(endX + 5, 2, d, C_DIM);
   }
+  if (P->s.settings.paused) display::text(endX + 4, 2, "II", C_DIM);
+  display::text(122, 2, P->s.name[0] ? P->s.name : "Pebblit", C_TEXT, 1);
   // mood dot: same LUT entry as the glow-seam
   gfx::fillEllipse(display::W - 9, 5, 3, 3, C_SEAM);
-  if (P->s.settings.paused) display::text(44, 2, "II", C_DIM);
 }
 
 void drawPips(int x, int y, const art::Sprite& glyph, uint8_t value, const char* label = nullptr) {
@@ -702,7 +708,7 @@ void drawHome(uint32_t now) {
   }
   drawToast(now);
   if (P->s.dormant) softKeys("Nuzzle", "Tea", "Brush");
-  else softKeys(now < peekUntilMs ? "Look" : "Nuzzle", bubbleAction(), "Menu");
+  else softKeys(nuzzling ? "nuzzle" : now < peekUntilMs ? "hide" : "Look", bubbleAction(), "Menu");
 }
 
 struct Item {
@@ -1450,22 +1456,27 @@ void handle(const Ev& e, uint32_t now) {
         }
         break;
       }
-      // LEFT (user 2026-12-13): click = nuzzle, hold = Look (meters shown while held + 2 s)
-      if (e.b == Btn::L && e.k == Kind::Short) {
+      // LEFT (user 2026-12-13): click = Look toggle (a quick peep; hides by itself after 4 s), hold = nuzzle
+      if (e.b == Btn::L && e.k == Kind::Short) peekUntilMs = now < peekUntilMs ? 0 : now + 4000;
+      if (e.b == Btn::L && e.k == Kind::HoldStart) {
+        peekUntilMs = 0;
         if (P->asleep()) scene = Scene::WakeAsk;
         else {
-          nuzzleGlowUntil = now + 1600;
+          nuzzling = true;
           react(P->nuzzle(), Anim::None, now);
         }
       }
-      if (e.b == Btn::L && e.k == Kind::HoldStart) peekUntilMs = now + 600000;
-      if (e.b == Btn::L && e.k == Kind::HoldEnd) peekUntilMs = now + 2000;
+      if (e.b == Btn::L && e.k == Kind::HoldEnd) nuzzling = false;
       if (e.b == Btn::M && e.k == Kind::Short) bubbleAct(now);
-      if (e.b == Btn::M && e.k == Kind::Long) {  // put down now: the screen goes black at once
+      if (e.b == Btn::R && (e.k == Kind::Repeat || e.k == Kind::Long)) {  // hold Menu (~0.4 s) = put down now: black at once
+        gestures.swallowHeld();  // no further repeats (they would wake the screen again)
         screenOn = false;
         nuzzling = false;
+        rightDown = false;
+        peekUntilMs = 0;
         display::sleep(true);
         P->setScreenOn(false);
+        forceSave();
       }
       if (e.b == Btn::R && e.k == Kind::Short) {  // asleep: the quiet menu (Status, Settings), no waking
         bool quiet = P->asleep();
@@ -1821,6 +1832,35 @@ void drawMotionSetup(uint32_t now) {
   softKeys("", msCaptureAt ? "..." : "ready", "");
 }
 
+// Tilt rolling (user: make it more playable): a little physics. The tilt (mg along the calibrated axis)
+// accelerates it, water friction slows it, it bumps softly off the banks and drifts home when level.
+float rollPos = 0, rollVel = 0;
+uint32_t lastRollMs = 0;
+void rollStep(uint32_t now) {
+  float dt = lastRollMs ? (now - lastRollMs) / 1000.0f : 0;
+  lastRollMs = now;
+  if (dt > 0.2f) dt = 0.2f;
+  const auto& cal = motion.cal();
+  bool canRoll = scene == Scene::Home && !P->s.dormant && P->s.sleep == Sleep::Awake && anim == Anim::None &&
+                 cal.valid && imu::ok();
+  float tilt = 0;
+  if (canRoll) {
+    tilt = lastAcc[cal.tiltAxis] * cal.tiltSign / 1000.0f;  // about sin(angle)
+    if (tilt > -0.045f && tilt < 0.045f) tilt = 0;         // dead zone: a level desk stays still
+  }
+  if (tilt != 0) lastInputMs = now;                          // playing by tilting keeps the screen on
+  float acc = tilt * 320.0f;                                 // logical px/s^2
+  if (tilt == 0) acc = -rollPos * 6.0f;                      // drift back to its spot
+  rollVel += acc * dt;
+  rollVel *= tilt == 0 ? 0.90f : 0.97f;                      // water friction
+  rollPos += rollVel * dt;
+  const float kEdge = 26;
+  if (rollPos > kEdge) { rollPos = kEdge; rollVel = -rollVel * 0.35f; }   // soft bump off the bank
+  if (rollPos < -kEdge) { rollPos = -kEdge; rollVel = -rollVel * 0.35f; }
+  if (!canRoll && rollPos > -0.5f && rollPos < 0.5f) rollPos = rollVel = 0;
+  rollX = int(rollPos + (rollPos >= 0 ? 0.5f : -0.5f));
+}
+
 void motionStep(uint32_t now) {
   if (!imu::ok() || !screenOn || int32_t(now - nextImuMs) < 0) return;
   nextImuMs = now + 20;  // 50 Hz
@@ -2026,7 +2066,7 @@ void consoleLine(const char* line) {
     char which[4] = "", how[8] = "";
     sscanf(line, "%*s %3s %7s", which, how);
     Btn b = which[0] == 'l' ? Btn::L : which[0] == 'r' ? Btn::R : Btn::M;
-    Kind k = !strcmp(how, "long") ? Kind::Long : !strcmp(how, "hold") ? Kind::HoldStart : !strcmp(how, "release") ? Kind::HoldEnd : Kind::Short;
+    Kind k = !strcmp(how, "long") ? Kind::Long : !strcmp(how, "repeat") ? Kind::Repeat : !strcmp(how, "hold") ? Kind::HoldStart : !strcmp(how, "release") ? Kind::HoldEnd : Kind::Short;
     if (k == Kind::Short && scene == Scene::Dance) dancePress(int(b), millis());       // as if pressed down
     else if (k == Kind::Short && scene == Scene::Lift && b == Btn::M) liftPress(millis());
     else push(b, k);
@@ -2113,8 +2153,10 @@ void consoleLine(const char* line) {
     net::startSync();
     Serial.println("ntp: syncing...");
   } else if (!strcmp(cmd, "imu")) {
-    Serial.printf("acc mg: %d %d %d, lean %d, face-down %d\n", lastAcc[0], lastAcc[1], lastAcc[2], motion.lean(),
-                  motion.faceDown());
+    const auto& c = motion.cal();
+    Serial.printf("acc mg: %d %d %d, lean %d, face-down %d, cal valid %d tilt axis %d sign %d up axis %d sign %d\n",
+                  lastAcc[0], lastAcc[1], lastAcc[2], motion.lean(), motion.faceDown(),
+                  int(c.valid), int(c.tiltAxis), int(c.tiltSign), int(c.upAxis), int(c.upSign));
   } else if (!strcmp(cmd, "hatch")) {
     P->hatch();
     if (scene == Scene::Hatch) scene = Scene::Home;
@@ -2180,13 +2222,15 @@ void update(uint32_t now) {
   led::update(now);
   maybeSave(now);
 
-  uint32_t frameMs = (scene == Scene::Leaves || scene == Scene::Echo) ? kGameFrameMs : kIdleFrameMs;
+  bool rolling = rollX != 0 || rollVel > 1 || rollVel < -1;
+  uint32_t frameMs = (scene == Scene::Leaves || scene == Scene::Echo || rolling) ? kGameFrameMs : kIdleFrameMs;
   if ((int32_t)(now - nextFrameMs) < 0) return;
   nextFrameMs = now + frameMs;
   ++frame;
   if (!screenOn) return;
 
   if (anim != Anim::None) {
+    lastInputMs = now;  // a reaction playing is activity too
     if (++animFrame >= animLen(anim)) {
       if (anim == Anim::Farewell) finishSendOff(now);
       anim = Anim::None;
@@ -2194,12 +2238,7 @@ void update(uint32_t now) {
   }
   if (P->s.groggy && anim == Anim::None && (frame % 64) == 0) P->s.groggy = false;
   if (scene == Scene::Hatch) hatchStep(now);
-  {  // tilt: roll toward the low side, back to the spot when level
-    bool canRoll = scene == Scene::Home && !P->s.dormant && P->s.sleep == Sleep::Awake && anim == Anim::None;
-    int target = canRoll ? motion.lean() * 12 : 0;
-    if (rollX < target) rollX += 2;
-    if (rollX > target) rollX -= 2;
-  }
+  rollStep(now);
   if (scene == Scene::Leaves) leavesStep(now);
   if (scene == Scene::Echo) echoStep(now);
   if (scene == Scene::Lift) liftStep(now);

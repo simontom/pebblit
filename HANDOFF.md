@@ -68,8 +68,8 @@ Other projects in the repo: `board_test/` (hardware test sketch, Adafruit lib), 
   **Brightstone** (attentive) or **Cobble** (uneven) with an evolution flash; child dreams of its leaning form.
 - Home: need bubble (priority sick > hungry > tired > burrs > bored, "+" when more), mood dot +
   glow-seam colour/pulse, posture by mood, burrs in the fluff, night palette in quiet hours.
-- Buttons on Home: L click = nuzzle, hold L = Look (labelled meters), M = act on the bubble or "Hi!",
-  M long = screen off, R = menu. **While asleep R opens a quiet menu (Status, Settings only)** and never asks to
+- Buttons on Home: L click = Look (quick peek at meters, click again or 4 s hides), hold L = nuzzle, M = act on the bubble or "Hi!",
+  R = menu, hold R = screen off. **While asleep R opens a quiet menu (Status, Settings only)** and never asks to
   wake it (user, 2026-12-13); waking is M ("Wake").
 - Care: Pantry (cracker / rain drop), Brush (alternate L/R), Bed, Mend (tea), Status (Needs/Life),
   Settings (clock, time zone, summer time, quiet hours, pause, WiFi setup, sync time, motion setup,
@@ -92,9 +92,9 @@ Other projects in the repo: `board_test/` (hardware test sketch, Adafruit lib), 
 - State overlays (Art D): mud spots by Clean (<60/<40/<20), dust + smell (<20), sniffle drip (sick), tummy
   rumble (hungry), "..." (bored), sweat beads (1 min after a workout), leaf note + rolled trail (exploring).
   The fever blush sprite exists but is unused (world bible: no blush cheeks).
-- Top strip: time ("~" approx), name, date dd.mm. (always), mood dot. Life page: age + hatch date dd.mm.yyyy.
+- Top strip: time ("~" approx) and date dd.mm. on the left, name on the right beside the mood dot. Life page: age + hatch date dd.mm.yyyy.
   Clock screen: hour, minute, day, month, year.
-- Screen sleeps after 30 s (black). LED pulses softly for needs / sick while the screen is off.
+- Screen sleeps after 30 s without activity (presses, tilting, reactions). LED pulses softly for needs / sick while the screen is off.
 
 ## 5. Rule decisions made during implementation (all documented in PLAN.md "Progress")
 - Joy does not fall while asleep (needed for contract 3: fed 3x + brushed 1x never gets sick).

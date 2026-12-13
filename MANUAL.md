@@ -14,18 +14,17 @@ always shows what each button does right now.
 
 | On the home screen | What it does |
 |---|---|
-| **LEFT** (click) | **Nuzzle**: it presses against the glass and warm glows float up; gives Joy and Bond (the first 5 nuzzles a day count) |
-| **LEFT** (hold) | **Look**: the four need meters (food, joy, clean, energy), shown while you hold and 2 s after |
+| **LEFT** (click) | **Look**: quick peek at the four need meters (food, joy, clean, energy); click again to hide (label shows **hide**), or it hides by itself after 4 s |
+| **LEFT** (hold) | **Nuzzle**: it presses against the glass and warm glows float up; gives Joy and Bond (the first 5 nuzzles a day count). While it sleeps, holding LEFT asks whether to wake it |
 | **MIDDLE** (short) | **Do what it wants**: the label changes (Feed, Brush, Play, Bed, Tea, Wake, Nuzzle). With no wish it says **Hi!**: it hops and shows its glow pattern |
-| **MIDDLE** (hold) | Screen off (black) right away. Any button turns it back on |
-| **RIGHT** | **Menu**. While it sleeps this is a **quiet menu** with only Status and Settings, so you can check on it or change settings without waking it. To wake it, use the middle button (**Wake**). |
+| **RIGHT** (click) | **Menu**. While it sleeps this is a **quiet menu** with only Status and Settings, so you can check on it or change settings without waking it. To wake it, use the middle button (**Wake**). |
+| **RIGHT** (hold) | Screen off (black) right away. Any button turns it back on |
 
 Elsewhere: LEFT/RIGHT move, MIDDLE chooses, **MIDDLE hold = back**.
 
 ## 2. Reading your Pebblit
 
-- **Top strip**: the time on the left ("~" = approximate), its name in the middle, today's date (dd.mm.) and the
-  mood dot on the right.
+- **Top strip**: the time ("~" = approximate) and today's date (dd.mm.) at the left, its name on the right beside the mood dot.
 
 - **Thought bubble** (upper left): its most urgent wish, as an icon. A small "+" means there is more than one.
   Order: sick > hungry > tired > dirty > bored.
@@ -139,14 +138,14 @@ Your password is stored only on the device.
 
 ## 9. Motion tricks (after Motion setup)
 
-- **Tilt** the board: Pebblit rolls to that side.
+- **Tilt** the board like a steering wheel (left side down → rolls left, right side down → rolls right): Pebblit glides in the water, bumps softly off the banks, and drifts back to its spot when level.
 - **Shake** it: Pebblit gets dizzy (stars, a sweat drop, a little less Joy). Be gentle!
 - **Lay it face down for 4 seconds**: Pebblit goes to bed and the screen turns off.
 
 ## 10. Good to know
 
 - Pebblit saves itself to flash; unplugging is safe.
-- The screen turns black after 30 seconds without a press. (The backlight of this board cannot be switched
+- The screen turns black after 30 seconds without activity (button presses, tilting, or reactions). (The backlight of this board cannot be switched
   off, so "off" is a black screen.)
 - It only asks for the time on a brand-new board. After a reset or unplugging it carries on from the last
   remembered time (saved every 10 minutes), shown with "~" as approximate; WiFi sync or Settings → Clock makes it
