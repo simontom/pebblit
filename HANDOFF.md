@@ -76,7 +76,7 @@ Other projects in the repo: `board_test/` (hardware test sketch, Adafruit lib), 
   **Reset pet** (own warning screen, hold OK to erase), about).
 - Games (R → Play): Three Leaves (track the pebble under swapping leaves), Echo Glow (repeat light sequences,
   from the child stage), and **exercise**: **Pebble Lift** (stop the swinging marker in the green zone to lift an
-  acorn, a pebble, a river stone on a twig barbell; zone shrinks each lift) and **River Dance** (16 notes L/M/R
+  acorn, a pebble, a river stone on a twig barbell; zone shrinks each lift) and **River Dance** (12 notes L/M/R
   glide into a ring, press the matching button; the pet dances on the beat). A workout also costs Fullness 4,
   Clean 4, Energy 5 extra, and gives Health +3 for the first 2 workouts a day; personal bests saved (schema 6).
 - Motion: tilt → it rolls; shake → dizzy (Joy -5, floor 30); face-down 4 s → bed. Needs Settings →
@@ -99,6 +99,9 @@ Other projects in the repo: `board_test/` (hardware test sketch, Adafruit lib), 
 - Joy does not fall while asleep (needed for contract 3: fed 3x + brushed 1x never gets sick).
 - Nuzzle gives Joy only for the first 5 nuzzles a day (no spamming).
 - Workouts: Clean -10 (dance) / -6 (lift).
+- Timing games (user, 2026-12-13: were too hard): presses count on button-DOWN (not release). Lift: swing
+  2.4/2.1/1.8 s, green zone ±22/19/16 % around 65 %. Dance: 12 notes, beat 780 ms (900 Pebbling), ±300 ms
+  window, win at half.
 - Bedtime (19:00-07:00 quiet hours) decays at 3/8 rate so a 12 h night costs what a 9.5 h night did.
 - Bed rest lasts at least 30 min; Energy 0 forces a nap in the same minute.
 - First `advanceTo()` on an unanchored pet just anchors (no 72 h catch-up).

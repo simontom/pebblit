@@ -100,7 +100,7 @@ struct LiftGame {
 } lf;
 // River Dance: press the button of each note as it reaches the ring
 struct DanceGame {
-  static constexpr int kNotes = 16;
+  static constexpr int kNotes = 12;
   uint8_t lane[kNotes];
   uint8_t state[kNotes];  // 0 pending, 1 hit, 2 missed
   uint32_t start = 0, beat = 520;
@@ -177,6 +177,9 @@ void push(Btn b, Kind k) {
   if (qLen < 8) queue[(qHead + qLen++) % 8] = {b, k};
 }
 
+void dancePress(int lane, uint32_t now);
+void liftPress(uint32_t now);
+
 void pollGestures(uint32_t now) {
   buttons::poll(now);
   gestures.update(now, buttons::held(buttons::LEFT), buttons::held(buttons::MID), buttons::held(buttons::RIGHT));
@@ -187,6 +190,9 @@ void pollGestures(uint32_t now) {
     switch (ie.press) {
       case pet::Press::Down:
         if (b == Btn::M) { midDown = true; midLongFired = false; midDownMs = now; }
+        // timing games react the moment a button goes down (a release adds a clumsy delay)
+        if (screenOn && scene == Scene::Dance && int32_t(now - dn.start) >= 0) dancePress(int(b), now);
+        if (screenOn && scene == Scene::Lift && b == Btn::M) liftPress(now);
         break;
       case pet::Press::Up:
         if (b == Btn::M) midDown = false;
@@ -1176,8 +1182,8 @@ void drawEcho(uint32_t now) {
 }
 
 // ---------------------------------------------------------------- exercise
-uint32_t liftPeriod() { return 1500 - lf.round * 350; }
-int liftZoneHalf() { return 15 - lf.round * 4; }  // of 100; centred at 70
+uint32_t liftPeriod() { return 2400 - lf.round * 300; }  // slow swing (user: was too hard)
+int liftZoneHalf() { return 22 - lf.round * 3; }  // of 100; centred at 65
 
 void liftStart(uint32_t now) {
   lf = LiftGame();
@@ -1213,7 +1219,7 @@ void liftStep(uint32_t now) {
 
 void liftPress(uint32_t now) {
   if (lf.phase != 0) return;
-  lf.ok = abs(lf.meter - 70) <= liftZoneHalf();
+  lf.ok = abs(lf.meter - 65) <= liftZoneHalf();
   if (lf.ok) ++lf.lifted;
   lf.phase = 1;
   lf.until = now + 1300;
@@ -1225,7 +1231,7 @@ void drawLift(uint32_t now) {
   int x = 146, y0 = 20, h = 80;
   gfx::fillRect(x - 1, y0 - 1, 10, h + 2, C_OUTLINE);
   gfx::fillRect(x, y0, 8, h, C_CELL);
-  int zc = y0 + h - 70 * h / 100, zh = liftZoneHalf() * h / 100;
+  int zc = y0 + h - 65 * h / 100, zh = liftZoneHalf() * h / 100;
   gfx::fillRect(x, zc - zh, 8, zh * 2, uint8_t(13));
   int my = y0 + h - lf.meter * h / 100;
   gfx::fillRect(x - 3, my - 1, 14, 3, C_WHITE);
@@ -1243,7 +1249,7 @@ void danceStart(uint32_t now) {
     do dn.lane[i] = uint8_t(esp_random() % 3);
     while (i >= 2 && dn.lane[i] == dn.lane[i - 1] && dn.lane[i] == dn.lane[i - 2]);  // never 3 alike in a row
   }
-  dn.beat = P->s.stage == Stage::Pebbling ? 620 : 520;
+  dn.beat = P->s.stage == Stage::Pebbling ? 900 : 780;  // relaxed tempo (user: was too fast)
   dn.start = now + 1500;  // a count-in before the first note
   scene = Scene::Dance;
 }
@@ -1251,7 +1257,7 @@ void danceStart(uint32_t now) {
 uint32_t noteTime(int i) { return dn.start + uint32_t(i + 2) * dn.beat; }
 
 void danceFinish(uint32_t now) {
-  bool won = dn.hits >= DanceGame::kNotes * 2 / 3;
+  bool won = dn.hits >= DanceGame::kNotes / 2;
   if (dn.hits > P->s.danceBest) P->s.danceBest = uint8_t(dn.hits);
   P->gameResult(won, pet::Game::Dance);
   sweatyUntil = now + 60000;
@@ -1265,7 +1271,7 @@ void danceFinish(uint32_t now) {
 
 void danceStep(uint32_t now) {
   for (int i = 0; i < DanceGame::kNotes; ++i)
-    if (dn.state[i] == 0 && int32_t(now - noteTime(i)) > 180) {
+    if (dn.state[i] == 0 && int32_t(now - noteTime(i)) > 300) {
       dn.state[i] = 2;  // went past the ring
       dn.combo = 0;
     }
@@ -1276,7 +1282,7 @@ void dancePress(int lane, uint32_t now) {
   for (int i = 0; i < DanceGame::kNotes; ++i) {
     if (dn.state[i] != 0) continue;
     int32_t d = int32_t(now - noteTime(i));
-    if (d < -180) break;  // nothing near the ring yet
+    if (d < -300) break;  // nothing near the ring yet (wide, forgiving window)
     if (dn.lane[i] == lane) {
       dn.state[i] = 1;
       ++dn.hits;
@@ -1302,7 +1308,7 @@ void drawDance(uint32_t now) {
   const uint8_t kCol[3] = {C_ACCENT, C_WHITE, uint8_t(13)};
   for (int i = 0; i < DanceGame::kNotes; ++i) {
     if (dn.state[i] == 1) continue;
-    int x = rx + int((int32_t(noteTime(i) - now)) * 34 / int32_t(dn.beat));
+    int x = rx + int((int32_t(noteTime(i) - now)) * 30 / int32_t(dn.beat));
     if (x < 4 || x > 156) continue;
     gfx::fillEllipse(x, ry, 6, 6, dn.state[i] == 2 ? C_CELL : kCol[dn.lane[i]]);
     display::text(x, ry - 3, kL[dn.lane[i]], C_OUTLINE, 1);
@@ -1478,11 +1484,8 @@ void handle(const Ev& e, uint32_t now) {
         else danceStart(now);
       }
       break;
-    case Scene::Lift:
-      if (e.b == Btn::M && e.k == Kind::Short) liftPress(now);
-      break;
+    case Scene::Lift:   // presses are taken on button-down in pollGestures
     case Scene::Dance:
-      if (e.k == Kind::Short && int32_t(now - dn.start) >= 0) dancePress(int(e.b), now);
       break;
     case Scene::Echo:
       if (ec.phase == 1 && e.k == Kind::Short) {
@@ -1991,7 +1994,9 @@ void consoleLine(const char* line) {
     sscanf(line, "%*s %3s %7s", which, how);
     Btn b = which[0] == 'l' ? Btn::L : which[0] == 'r' ? Btn::R : Btn::M;
     Kind k = !strcmp(how, "long") ? Kind::Long : !strcmp(how, "hold") ? Kind::HoldStart : !strcmp(how, "release") ? Kind::HoldEnd : Kind::Short;
-    push(b, k);
+    if (k == Kind::Short && scene == Scene::Dance) dancePress(int(b), millis());       // as if pressed down
+    else if (k == Kind::Short && scene == Scene::Lift && b == Btn::M) liftPress(millis());
+    else push(b, k);
     Serial.println("ok");
   } else if (!strcmp(cmd, "do")) {  // care actions for testing: do nuzzle|brush|tea|cracker|rain|bed
     char what[10] = "";

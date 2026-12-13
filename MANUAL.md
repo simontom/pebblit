@@ -56,8 +56,8 @@ Elsewhere: LEFT/RIGHT move, MIDDLE chooses, **MIDDLE hold = back**.
 |---|---|---|
 | **Three Leaves** | A pebble hides under one of three leaves; the leaves swap. Pick the right leaf. | always |
 | **Echo Glow** | Three stones glow in a sequence. Repeat it with LEFT/MIDDLE/RIGHT. It gets longer each round. | child form |
-| **Pebble Lift** | Weightlifting! A white marker swings up and down the meter on the right. Press **MIDDLE** when it is in the **green zone**. Three lifts: acorn, pebble, river stone. Each lift is heavier, the zone is smaller and the marker faster. | always |
-| **River Dance** | Notes marked L, M, R glide in from the right. Press the matching button just as each note reaches the ring. Pebblit dances to the beat. | always |
+| **Pebble Lift** | Weightlifting! A white marker swings up and down the meter on the right. Press **MIDDLE** when it is in the **green zone** (the press counts the moment the button goes down). Three lifts: acorn, pebble, river stone. Each lift is heavier, the zone is smaller and the marker faster. | always |
+| **River Dance** | 12 notes marked L, M, R glide in slowly from the right. Press the matching button as each note reaches the ring (the timing is forgiving). Hit at least half to win. Pebblit dances to the beat. | always |
 
 All games give **Joy** and **Bond**. Its **favourite game** gives extra Joy.
 
