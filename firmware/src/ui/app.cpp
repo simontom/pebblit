@@ -706,20 +706,32 @@ struct Item {
 const Item kItems[] = {{"Pantry", &art::icon_pantry}, {"Brush", &art::icon_brush},   {"Play", &art::icon_play},
                        {"Bed", &art::icon_bed},       {"Mend", &art::icon_mend},     {"Status", &art::icon_status},
                        {"Settings", &art::icon_settings}};
-constexpr int kItemCount = sizeof(kItems) / sizeof(kItems[0]);
+constexpr int kAllItems = sizeof(kItems) / sizeof(kItems[0]);
+// While it sleeps, the menu is quiet: only Status and Settings (nothing that needs it awake).
+int menuIds[kAllItems];
+int kItemCount = kAllItems;
+void buildMenu() {
+  kItemCount = 0;
+  bool quiet = P->asleep();
+  for (int i = 0; i < kAllItems; ++i)
+    if (!quiet || i == 5 || i == 6) menuIds[kItemCount++] = i;
+  if (carouselIdx >= kItemCount) carouselIdx = 0;
+}
 
 void drawCarousel(uint32_t now) {
+  buildMenu();
   drawStage(now);
   gfx::fillRect(20, 20, 120, 80, C_STRIP);
   gfx::frameRect(20, 20, 120, 80, C_BORDER);
   for (int d = -1; d <= 1; ++d) {
     int i = (carouselIdx + d + kItemCount) % kItemCount;
-    if (d == 0) gfx::blit(*kItems[i].icon, 62, 28, 3);
-    else gfx::blit(*kItems[i].icon, d < 0 ? 26 : 110, 40, 2);
+    if (d == 0) gfx::blit(*kItems[menuIds[i]].icon, 62, 28, 3);
+    else if (kItemCount > 2 || d > 0) gfx::blit(*kItems[menuIds[i]].icon, d < 0 ? 26 : 110, 40, 2);
   }
-  display::text(80, 80, kItems[carouselIdx].name, C_TEXT, 1);
-  for (int i = 0; i < kItemCount; ++i) gfx::fillRect(52 + i * 8, 92, 4, 3, i == carouselIdx ? C_TEXT : C_CELL);
+  display::text(80, 80, kItems[menuIds[carouselIdx]].name, C_TEXT, 1);
+  for (int i = 0; i < kItemCount; ++i) gfx::fillRect(80 - kItemCount * 4 + i * 8, 92, 4, 3, i == carouselIdx ? C_TEXT : C_CELL);
   statusStrip(now);
+  drawToast(now);
   softKeys("<", "OK", ">");
 }
 
@@ -1428,9 +1440,14 @@ void handle(const Ev& e, uint32_t now) {
       if (e.b == Btn::M && e.k == Kind::Long) {  // put down now
         screenOn = false;
       }
-      if (e.b == Btn::R && e.k == Kind::Short) {
-        if (P->asleep()) scene = Scene::WakeAsk;
-        else scene = Scene::Carousel;
+      if (e.b == Btn::R && e.k == Kind::Short) {  // asleep: the quiet menu (Status, Settings), no waking
+        bool quiet = P->asleep();
+        if (quiet) {
+          carouselIdx = 0;
+          showToast("shh - quiet menu", now);
+        }
+        scene = Scene::Carousel;
+        buildMenu();
       }
       break;
     case Scene::SendOff:
@@ -1503,9 +1520,10 @@ void handle(const Ev& e, uint32_t now) {
       scene = Scene::Home;
       break;
     case Scene::Carousel:
+      buildMenu();
       if ((e.b == Btn::L) && (e.k == Kind::Short || e.k == Kind::Repeat)) carouselIdx = (carouselIdx + kItemCount - 1) % kItemCount;
       if ((e.b == Btn::R) && (e.k == Kind::Short || e.k == Kind::Repeat)) carouselIdx = (carouselIdx + 1) % kItemCount;
-      if (e.b == Btn::M && e.k == Kind::Short) openItem(carouselIdx, now);
+      if (e.b == Btn::M && e.k == Kind::Short) openItem(menuIds[carouselIdx], now);
       if (e.b == Btn::M && e.k == Kind::Long) scene = Scene::Home;
       break;
     case Scene::Pantry:

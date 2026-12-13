@@ -15,6 +15,9 @@ This revision answers every issue from the latest critic round. Blockers and maj
   - **Echo Song (M3b) becomes "Echo Glow":** repeat growing sequences of left/middle/right glows.
   - `ISound` is dropped from the core boundary; `MoodLight` carries all signalling. GPIO25 is a free pin (kept as `INPUT_PULLDOWN`). Checks 1 and 8 (speaker parts) and the sound pipeline (5.2) no longer apply; the mute chord is dropped.
 
+- **Quiet menu while asleep (user, 2026-12-13):** the Menu button must not ask to wake the pet. While Pebblit sleeps (bed, nap or night), **Menu opens a quiet menu with only Status and Settings**; feeding, brushing, games, bed and tea are hidden because they need it awake. Waking stays on the middle button ("Wake"), which still asks "Wake it up?". Holding Left (nuzzle) while it sleeps still asks too. Deep sleep (Dormant) keeps its own keys (Nuzzle / Tea / Brush).
+- **Other user decisions, 2026-12-12/13:** no biological sex and no pronoun setting (it stays "it"); the Dewstone waits for Nudge / Listen / Wait before it warms up, and holding Wait opens the menu; dates are shown as dd.mm.yyyy.
+
 These override anything below that disagrees.
 
 - **Names:** Pebblit, Dewstone, Pebbling, Brightstone, Cobble, Skimmer and Driftle are accepted. **Pebblit** is also the game's title.

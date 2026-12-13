@@ -18,7 +18,7 @@ always shows what each button does right now.
 | **LEFT** (hold) | **Nuzzle**: warm glows float up; gives Joy and Bond (the first 5 nuzzles a day count) |
 | **MIDDLE** (short) | **Do what it wants**: the label changes (Feed, Brush, Play, Bed, Tea, Wake, Nuzzle). With no wish it says **Hi!**: it hops and shows its glow pattern |
 | **MIDDLE** (hold) | Screen off (black). Any button turns it back on |
-| **RIGHT** | **Menu** |
+| **RIGHT** | **Menu**. While it sleeps this is a **quiet menu** with only Status and Settings, so you can check on it or change settings without waking it. To wake it, use the middle button (**Wake**). |
 
 Elsewhere: LEFT/RIGHT move, MIDDLE chooses, **MIDDLE hold = back**.
 
