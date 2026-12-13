@@ -955,8 +955,9 @@ void drawHatch(uint32_t now) {
   animateSeam(now, uint16_t(k > 1000 ? 1000 : k));
   statusStrip(now);
   if (hatchPhase == 0) {  // it waits for you: any of the three starts it warming
-    display::text(80, 16, "a stone in the shallows...", C_TEXT, 1);
-    display::text(80, 28, "hold OK: settings", C_DIM, 1);
+    gfx::fillRect(0, 13, display::W, 27, C_STRIP);
+    display::text(80, 16, "a stone in the shallows", C_TEXT, 1);
+    display::text(80, 28, "hold Wait: menu", C_DIM, 1);
   } else if (hatchPhase == 1) {
     uint32_t left = (pet::rules::kDewstoneMin * 60000ul - (now - hatchStartMs)) / 1000;
     char t[32];
@@ -1656,7 +1657,7 @@ void handle(const Ev& e, uint32_t now) {
       break;
     }
     case Scene::Hatch:
-      if (e.b == Btn::M && e.k == Kind::Long) {  // a Dewstone can't eat or play yet: Settings only
+      if (e.b == Btn::R && e.k == Kind::Long) {  // hold Wait = menu (the menu is on the right later too); Settings only
         settingsIdx = 0;
         editing = false;
         scene = Scene::Settings;

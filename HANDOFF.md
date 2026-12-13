@@ -64,7 +64,7 @@ Other projects in the repo: `board_test/` (hardware test sketch, Adafruit lib), 
 | `art/preview.png` | Picture of every sprite/scene; `art/PROVENANCE.txt` (all art made from scratch by Claude) |
 
 ## 4. What works today (v0.9 "desk pet on USB")
-- Dewstone hatch: waits for Nudge/Listen/Wait (user likes that), then ~4 min with a countdown; hold OK = Settings → name picker → Pebbling (24 h lived) → Pebblit child (96 h) → adult
+- Dewstone hatch: waits for Nudge/Listen/Wait (user likes that), then ~4 min with a countdown; hold Wait (R) = Settings → name picker → Pebbling (24 h lived) → Pebblit child (96 h) → adult
   **Brightstone** (attentive) or **Cobble** (uneven) with an evolution flash; child dreams of its leaning form.
 - Home: need bubble (priority sick > hungry > tired > burrs > bored, "+" when more), mood dot +
   glow-seam colour/pulse, posture by mood, burrs in the fluff, night palette in quiet hours.

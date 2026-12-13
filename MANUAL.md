@@ -69,7 +69,7 @@ Your best lift and best dance are remembered.
 
 | Form | When |
 |---|---|
-| **Dewstone** | An egg-like dewy stone in the shallows. It waits for you: **Nudge** (it wobbles), **Listen** (a faint hum) or **Wait** all start it warming up, and it hatches about **4 minutes** later (a countdown shows at the top). **Hold OK** for Settings (e.g. to set the clock). Then you **give it a name**. |
+| **Dewstone** | An egg-like dewy stone in the shallows. It waits for you: **Nudge** (it wobbles), **Listen** (a faint hum) or **Wait** all start it warming up, and it hatches about **4 minutes** later (a countdown shows at the top). **Hold Wait** for the menu (Settings, e.g. to set the clock), on the right like the Menu button later. Then you **give it a name**. |
 | **Pebbling** | A tiny fluff ball, for its first **24 hours** of life. |
 | **Pebblit** (child) | For the next **4 days**. It dreams of what it might become. |
 | **Brightstone** or **Cobble** | The adult. **Brightstone** if you answered most of its wishes and kept it well; **Cobble** if care was uneven. Both are lovable. |
