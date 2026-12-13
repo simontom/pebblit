@@ -134,6 +134,7 @@ LEFT/RIGHT change it, MIDDLE saves.
 | WiFi setup | Lets Pebblit fetch the exact time from the internet (see below). |
 | Sync time | Fetch the time now; shows when it last synced. |
 | Motion setup | Teach it which way is down (lay flat, tilt left, tilt right, face down). Needed for the motion tricks. |
+| Rotate 180 | Flip the screen upside down (180°) — also swaps LEFT/RIGHT buttons and tilt direction so it stays natural. |
 | **Reset pet** | **Erases your Pebblit for good** and starts a new Dewstone. A warning screen asks "Really reset?": you must **hold MIDDLE** to erase; any short press cancels. Its souvenirs go with it; the Journal of past stones, WiFi and motion settings are kept. |
 | About | Version. |
 

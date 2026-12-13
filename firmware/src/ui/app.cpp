@@ -198,7 +198,11 @@ void liftPress(uint32_t now);
 
 void pollGestures(uint32_t now) {
   buttons::poll(now);
-  gestures.update(now, buttons::held(buttons::LEFT), buttons::held(buttons::MID), buttons::held(buttons::RIGHT));
+  bool flip = P && P->s.settings.rotate180;
+  bool lHeld = buttons::held(flip ? buttons::RIGHT : buttons::LEFT);
+  bool mHeld = buttons::held(buttons::MID);
+  bool rHeld = buttons::held(flip ? buttons::LEFT : buttons::RIGHT);
+  gestures.update(now, lHeld, mHeld, rHeld);
   pet::InputEvent ie;
   while (gestures.next(ie)) {
     motion.buttonEdge(now);
@@ -312,7 +316,8 @@ void softKeys(const char* l, const char* m, const char* r) {
   gfx::fillRect(0, 108, display::W, 20, C_BLACK);
   for (int i = 0; i < 3; ++i) {
     if (!labels[i] || !*labels[i]) continue;
-    bool held = buttons::held(buttons::Id(i));
+    buttons::Id phys = (P && P->s.settings.rotate180 && i != 1) ? buttons::Id(2 - i) : buttons::Id(i);
+    bool held = buttons::held(phys);
     gfx::fillRect(kX[i] + 2, 110, kW[i] - 4, 16, held ? C_CELL_HELD : C_CELL);
     gfx::frameRect(kX[i] + 2, 110, kW[i] - 4, 16, C_BORDER);
     if (labels[i][0] == '^' && !labels[i][1]) {
@@ -946,10 +951,10 @@ void drawStatus(uint32_t now) {
   softKeys("<", "back", ">");
 }
 
-enum SetId : uint8_t { S_CLOCK, S_ZONE, S_SUMMER, S_QFROM, S_QUNTIL, S_PAUSE, S_WIFI, S_SYNC, S_MOTION, S_NEW, S_ABOUT };
+enum SetId : uint8_t { S_CLOCK, S_ZONE, S_SUMMER, S_QFROM, S_QUNTIL, S_PAUSE, S_WIFI, S_SYNC, S_MOTION, S_ROTATE, S_NEW, S_ABOUT };
 const char* kSettings[] = {"Clock",       "Time zone", "Summer time", "Quiet from",   "Quiet until", "Pause",
-                           "WiFi setup",  "Sync time", "Motion setup", "Reset pet",    "About"};
-constexpr int kSettingCount = 11;
+                           "WiFi setup",  "Sync time", "Motion setup", "Rotate 180",  "Reset pet",   "About"};
+constexpr int kSettingCount = 12;
 bool confirmNew = false, editing = false;
 int settingsTop = 0;
 bool syncRequested = false;  // a manual sync: report failure too
@@ -972,6 +977,7 @@ void settingValue(int i, char* v, size_t n) {
       else snprintf(v, n, "%s", net::haveCreds() ? "not yet" : "-");
       break;
     case S_MOTION: snprintf(v, n, "%s", !imu::ok() ? "no sensor" : motion.cal().valid ? "done" : "not set"); break;
+    case S_ROTATE: snprintf(v, n, "%s", st.rotate180 ? "on" : "off"); break;
     case S_NEW: snprintf(v, n, "..."); break;
     case S_ABOUT: snprintf(v, n, "v0.9"); break;
   }
@@ -1483,9 +1489,10 @@ void dripStep(uint32_t now) {
   bool stunned = int32_t(dr.stunUntil - now) > 0;
   int step = stunned ? 1 : 2;
   int dir = 0;
-  if (buttons::held(buttons::LEFT)) dir -= 1;
-  if (buttons::held(buttons::RIGHT)) dir += 1;
-  if (dir == 0 && motion.cal().valid) dir = motion.lean();
+  bool flip = P->s.settings.rotate180;
+  if (buttons::held(flip ? buttons::RIGHT : buttons::LEFT)) dir -= 1;
+  if (buttons::held(flip ? buttons::LEFT : buttons::RIGHT)) dir += 1;
+  if (dir == 0 && motion.cal().valid) dir = flip ? -motion.lean() : motion.lean();
   dr.px += int16_t(dir * step);
   if (dr.px < 12) dr.px = 12;
   if (dr.px > 68) dr.px = 68;
@@ -1919,6 +1926,11 @@ void handle(const Ev& e, uint32_t now) {
           msStep = 0;
           msCaptureAt = 0;
         }
+        if (settingsIdx == S_ROTATE) {
+          st.rotate180 = !st.rotate180;
+          display::setFlipped(st.rotate180);
+          markDirty(true);
+        }
         if (settingsIdx == S_NEW) scene = Scene::ResetAsk;  // destructive: its own confirm screen
         if (settingsIdx == S_ABOUT) {
           char m[32];
@@ -2122,6 +2134,7 @@ void rollStep(uint32_t now) {
   float tilt = 0;
   if (canRoll) {
     tilt = lastAcc[cal.tiltAxis] * cal.tiltSign / 1000.0f;  // about sin(angle)
+    if (P->s.settings.rotate180) tilt = -tilt;
     const float kDead = 0.12f;                              // ~7 deg dead zone: steady in hand / on desk
     if (tilt > -kDead && tilt < kDead) tilt = 0;
     else tilt = tilt > 0 ? tilt - kDead : tilt + kDead;     // smooth start past dead zone
@@ -2293,6 +2306,7 @@ void showClockSet() {
 
 void begin(pet::Pet& p, bool havePet) {
   P = &p;
+  display::setFlipped(P->s.settings.rotate180);
   bool imuOk = imu::begin();
   pet::ImuCal cal;
   if (imuOk && imu::loadCal(cal)) motion.setCal(cal);

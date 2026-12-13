@@ -50,6 +50,7 @@ struct Settings {
   bool paused = false;
   int8_t zoneHours = 1;              // standard-time offset from UTC
   bool euSummer = true;              // EU summer time: last Sun Mar 01:00 UTC .. last Sun Oct 01:00 UTC
+  bool rotate180 = false;            // flip display 180 deg (also swaps L/R buttons & tilt)
 };
 
 struct Ledger {
