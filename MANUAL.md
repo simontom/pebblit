@@ -67,7 +67,7 @@ Your best lift and best dance are remembered.
 
 | Form | When |
 |---|---|
-| **Dewstone** | An egg-like dewy stone. Hatches in about 4 minutes; then you **give it a name**. |
+| **Dewstone** | An egg-like dewy stone. It warms up by itself and hatches in about **4 minutes** (a countdown shows at the top); Nudge and Listen make it wobble and hum. **Menu** on the right button opens Settings (e.g. to set the clock) while you wait. Then you **give it a name**. |
 | **Pebbling** | A tiny fluff ball, for its first **24 hours** of life. |
 | **Pebblit** (child) | For the next **4 days**. It dreams of what it might become. |
 | **Brightstone** or **Cobble** | The adult. **Brightstone** if you answered most of its wishes and kept it well; **Cobble** if care was uneven. Both are lovable. |

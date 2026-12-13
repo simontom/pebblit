@@ -9,6 +9,7 @@ This file is the entry point for anyone (human or AI) continuing the work.
 - **Hardware facts verified on this board:** [docs/hw_findings.md](docs/hw_findings.md).
 - **World / art bible:** [docs/world_bible.md](docs/world_bible.md). **Originality rules + log:** [docs/originality.md](docs/originality.md).
 - **Play-test checklist:** [docs/smoke_test.md](docs/smoke_test.md).
+- **Player's manual:** [MANUAL.md](MANUAL.md) (keep it in step with gameplay changes).
 - **Git:** local repo in this folder, every milestone committed (`git log --oneline`).
 
 ## 1. Build, flash, test
@@ -63,7 +64,7 @@ Other projects in the repo: `board_test/` (hardware test sketch, Adafruit lib), 
 | `art/preview.png` | Picture of every sprite/scene; `art/PROVENANCE.txt` (all art made from scratch by Claude) |
 
 ## 4. What works today (v0.9 "desk pet on USB")
-- Dewstone hatch (~4 min) → name picker → Pebbling (24 h lived) → Pebblit child (96 h) → adult
+- Dewstone hatch (~4 min, starts by itself with a countdown; R = Menu opens Settings) → name picker → Pebbling (24 h lived) → Pebblit child (96 h) → adult
   **Brightstone** (attentive) or **Cobble** (uneven) with an evolution flash; child dreams of its leaning form.
 - Home: need bubble (priority sick > hungry > tired > burrs > bored, "+" when more), mood dot +
   glow-seam colour/pulse, posture by mood, burrs in the fluff, night palette in quiet hours.
@@ -71,7 +72,7 @@ Other projects in the repo: `board_test/` (hardware test sketch, Adafruit lib), 
   M long = screen off, R = menu.
 - Care: Pantry (cracker / rain drop), Brush (alternate L/R), Bed, Mend (tea), Status (Needs/Life),
   Settings (clock, time zone, summer time, quiet hours, pause, WiFi setup, sync time, motion setup,
-  new Dewstone, about).
+  **Reset pet** (own warning screen, hold OK to erase), about).
 - Games (R → Play): Three Leaves (track the pebble under swapping leaves), Echo Glow (repeat light sequences,
   from the child stage), and **exercise**: **Pebble Lift** (stop the swinging marker in the green zone to lift an
   acorn, a pebble, a river stone on a twig barbell; zone shrinks each lift) and **River Dance** (16 notes L/M/R
@@ -91,6 +92,7 @@ Other projects in the repo: `board_test/` (hardware test sketch, Adafruit lib), 
 ## 5. Rule decisions made during implementation (all documented in PLAN.md "Progress")
 - Joy does not fall while asleep (needed for contract 3: fed 3x + brushed 1x never gets sick).
 - Nuzzle gives Joy only for the first 5 nuzzles a day (no spamming).
+- Workouts: Clean -10 (dance) / -6 (lift).
 - Bedtime (19:00-07:00 quiet hours) decays at 3/8 rate so a 12 h night costs what a 9.5 h night did.
 - Bed rest lasts at least 30 min; Energy 0 forces a nap in the same minute.
 - First `advanceTo()` on an unanchored pet just anchors (no 72 h catch-up).

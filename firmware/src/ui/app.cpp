@@ -915,8 +915,13 @@ void drawHatch(uint32_t now) {
   if (hatchPhase >= 2) k = 1000;
   animateSeam(now, uint16_t(k > 1000 ? 1000 : k));
   statusStrip(now);
-  if (hatchPhase == 0) display::text(80, 16, "a stone in the shallows...", C_TEXT, 1);
-  softKeys("Nudge", "Listen", "Wait");
+  if (hatchPhase <= 1) {
+    uint32_t left = hatchPhase == 1 ? (pet::rules::kDewstoneMin * 60000ul - (now - hatchStartMs)) / 1000 : 240;
+    char t[32];
+    snprintf(t, sizeof(t), "warming up... %lu:%02lu", (unsigned long)(left / 60), (unsigned long)(left % 60));
+    display::text(80, 16, t, C_TEXT, 1);
+  }
+  softKeys("Nudge", "Listen", "Menu");
 }
 
 // Three Leaves -------------------------------------------------------------------
@@ -1498,7 +1503,7 @@ void handle(const Ev& e, uint32_t now) {
       auto& st = P->s.settings;
       if (e.k == Kind::Long && e.b == Btn::M) {
         editing = false;
-        scene = Scene::Home;
+        scene = P->s.stage == Stage::Dewstone ? Scene::Hatch : Scene::Home;
         break;
       }
       if (e.k != Kind::Short && e.k != Kind::Repeat) break;
@@ -1608,11 +1613,13 @@ void handle(const Ev& e, uint32_t now) {
     }
     case Scene::Hatch:
       if (e.k != Kind::Short) break;
-      hatchWobbleUntil = now + 500;
-      if (hatchPhase == 0) {
-        hatchPhase = 1;
-        hatchStartMs = now;
+      if (e.b == Btn::R) {  // a Dewstone can't eat or play yet: the menu is just Settings
+        settingsIdx = 0;
+        editing = false;
+        scene = Scene::Settings;
+        break;
       }
+      hatchWobbleUntil = now + 500;
       if (e.b == Btn::M) showToast("...a faint hum", now);
       break;
     case Scene::Leaves:
@@ -1794,6 +1801,10 @@ void netStep(uint32_t now) {
 }
 
 void hatchStep(uint32_t now) {
+  if (hatchPhase == 0) {  // it starts warming by itself; nudges only make it wobble
+    hatchPhase = 1;
+    hatchStartMs = now;
+  }
   if (hatchPhase == 1 && now - hatchStartMs >= pet::rules::kDewstoneMin * 60000ull) {
     hatchPhase = 2;
     hatchPhaseMs = now;
