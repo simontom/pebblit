@@ -708,7 +708,7 @@ void drawHome(uint32_t now) {
   }
   drawToast(now);
   if (P->s.dormant) softKeys("Nuzzle", "Tea", "Brush");
-  else softKeys(nuzzling ? "nuzzle" : now < peekUntilMs ? "hide" : "Look", bubbleAction(), "Menu");
+  else softKeys(nuzzling ? "Nuzzle" : now < peekUntilMs ? "Hide" : "Look", bubbleAction(), "Menu");
 }
 
 struct Item {
@@ -1846,17 +1846,19 @@ void rollStep(uint32_t now) {
   float tilt = 0;
   if (canRoll) {
     tilt = lastAcc[cal.tiltAxis] * cal.tiltSign / 1000.0f;  // about sin(angle)
-    if (tilt > -0.045f && tilt < 0.045f) tilt = 0;         // dead zone: a level desk stays still
+    const float kDead = 0.12f;                              // ~7 deg dead zone: steady in hand / on desk
+    if (tilt > -kDead && tilt < kDead) tilt = 0;
+    else tilt = tilt > 0 ? tilt - kDead : tilt + kDead;     // smooth start past dead zone
   }
-  if (tilt != 0) lastInputMs = now;                          // playing by tilting keeps the screen on
-  float acc = tilt * 320.0f;                                 // logical px/s^2
-  if (tilt == 0) acc = -rollPos * 6.0f;                      // drift back to its spot
+  if (tilt != 0) lastInputMs = now;                         // playing by tilting keeps the screen on
+  float acc = tilt * 90.0f;                                 // gentle water acceleration (logical px/s^2)
+  if (tilt == 0) acc = -rollPos * 4.5f;                     // drift back to its spot when level
   rollVel += acc * dt;
-  rollVel *= tilt == 0 ? 0.90f : 0.97f;                      // water friction
+  rollVel *= tilt == 0 ? 0.86f : 0.88f;                     // water friction
   rollPos += rollVel * dt;
-  const float kEdge = 26;
-  if (rollPos > kEdge) { rollPos = kEdge; rollVel = -rollVel * 0.35f; }   // soft bump off the bank
-  if (rollPos < -kEdge) { rollPos = -kEdge; rollVel = -rollVel * 0.35f; }
+  const float kEdge = 14;                                   // stays in open water between the moss banks
+  if (rollPos > kEdge) { rollPos = kEdge; rollVel = -rollVel * 0.25f; }   // soft bump off the bank
+  if (rollPos < -kEdge) { rollPos = -kEdge; rollVel = -rollVel * 0.25f; }
   if (!canRoll && rollPos > -0.5f && rollPos < 0.5f) rollPos = rollVel = 0;
   rollX = int(rollPos + (rollPos >= 0 ? 0.5f : -0.5f));
 }

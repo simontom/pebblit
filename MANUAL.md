@@ -14,7 +14,7 @@ always shows what each button does right now.
 
 | On the home screen | What it does |
 |---|---|
-| **LEFT** (click) | **Look**: quick peek at the four need meters (food, joy, clean, energy); click again to hide (label shows **hide**), or it hides by itself after 4 s |
+| **LEFT** (click) | **Look**: quick peek at the four need meters (food, joy, clean, energy); click again to hide (label shows **Hide**), or it hides by itself after 4 s |
 | **LEFT** (hold) | **Nuzzle**: it presses against the glass and warm glows float up; gives Joy and Bond (the first 5 nuzzles a day count). While it sleeps, holding LEFT asks whether to wake it |
 | **MIDDLE** (short) | **Do what it wants**: the label changes (Feed, Brush, Play, Bed, Tea, Wake, Nuzzle). With no wish it says **Hi!**: it hops and shows its glow pattern |
 | **RIGHT** (click) | **Menu**. While it sleeps this is a **quiet menu** with only Status and Settings, so you can check on it or change settings without waking it. To wake it, use the middle button (**Wake**). |
