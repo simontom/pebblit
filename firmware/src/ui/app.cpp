@@ -608,9 +608,15 @@ void drawStage(uint32_t now) {
     else if (f < 10) gfx::blitStage(f % 2 ? art::splash1 : art::splash0, mx - 5, PET_LY + 1);
     else if (f >= 16) gfx::blitStage(art::sparkle_big, PET_LX + 30, PET_LY - 1);
   }
-  if (anim == Anim::Brush) {  // the leaf brush sweeps across the fluff, a burr flies off
-    gfx::blitStage(f % 2 ? art::bristle1 : art::bristle0, PET_LX + 2 + f * 3 + rollX, PET_LY + 1 + (f % 2));
-    if (f >= 2) gfx::blitStage(art::burr, PET_LX + 28 + f * 2, PET_LY + 2 - f * 2);
+  if (anim == Anim::Brush) {  // the leaf brush sweeps across the fluff from the pressed side, a burr flies off
+    bool fromRight = (brushLast == int(Btn::R));
+    const art::Sprite& br = f % 2 ? art::bristle1 : art::bristle0;
+    int brX = fromRight ? (bx + 38 - br.w - f * 3) : (bx + 2 + f * 3);
+    gfx::blitStage(br, brX, by + 1 + (f % 2), fromRight);
+    if (f >= 2) {
+      int buX = fromRight ? (bx + 12 - art::burr.w - f * 2) : (bx + 28 + f * 2);
+      gfx::blitStage(art::burr, buX, by + 2 - f * 2);
+    }
   }
   if (anim == Anim::Tea) {
     if (f < 18) {
