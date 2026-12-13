@@ -42,18 +42,23 @@ void update(uint32_t now) {
     case Pattern::Off: write(0); break;
     case Pattern::Test: write(1000); break;
     case Pattern::NeedPulse: {
-      uint32_t c = t % 12000;
-      write(c < 400 ? pulse(c, 400) : (c >= 600 && c < 1000) ? pulse(c - 600, 400) : 0);
+      // Gentle dimmed double-fade every 8 s (~13% peak duty) to call you over without glaring
+      uint32_t c = t % 8000;
+      uint32_t v = c < 500 ? pulse(c, 500) : (c >= 750 && c < 1250) ? pulse(c - 750, 500) : 0;
+      write(v * 36 / 100);
       break;
     }
     case Pattern::SickPulse: {
-      uint32_t c = t % 12000;
-      write(c < 750 && (c % 250) < 160 ? pulse(c % 250, 160) : 0);
+      // Distinct dimmed triple-fade every 6 s (~25% peak duty)
+      uint32_t c = t % 6000;
+      uint32_t v = (c < 900 && (c % 300) < 200) ? pulse(c % 300, 200) : 0;
+      write(v * 50 / 100);
       break;
     }
     case Pattern::Breathe: {
+      // Soft slow breathe (~9% peak duty) while Dormant
       uint32_t c = t % 4000;
-      write(pulse(c, 4000) * 6 / 10);
+      write(pulse(c, 4000) * 30 / 100);
       break;
     }
     case Pattern::Blink:
