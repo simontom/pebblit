@@ -1,4 +1,4 @@
-#include "app.h"
+#include "ui_internal.h"
 
 #include <Arduino.h>
 #include <sys/time.h>
@@ -10,25 +10,55 @@
 #include <cstring>
 #include <ctime>
 
-#include "game_dance.h"
-#include "game_drip.h"
-#include "game_echo.h"
-#include "game_leaves.h"
-#include "game_lift.h"
-#include "gen/art.h"
 #include "gestures.h"
 #include "hal/buttons.h"
 #include "hal/display.h"
 #include "hal/imu.h"
-#include "motion.h"
-#include "pcg32.h"
-#include "time_math.h"
 #include "hal/led.h"
 #include "hal/net.h"
 #include "hal/save.h"
-#include "ui/gfx.h"
 
 namespace app {
+
+uint32_t nowEpoch() { return uint32_t(time(nullptr)); }
+
+void setEpoch(uint32_t e) {
+  timeval tv{time_t(e), 0};
+  settimeofday(&tv, nullptr);
+}
+
+void drawPips(int x, int y, const art::Sprite& glyph, uint8_t value, const char* label) {
+  if (label) {  // name first, then glyph + pips
+    display::text(x, y - 1, label, C_DIM);
+    x += 40;
+  }
+  gfx::blit(glyph, x, y, 1);
+  int n = (value + 10) / 20;  // 0..5
+  for (int i = 0; i < 5; ++i) gfx::fillRect(x + 10 + i * 8, y + 1, 6, 4, i < n ? C_TEXT : C_CELL);
+}
+
+const art::FormFrames& formFor(pet::Stage st) {
+  switch (st) {
+    case pet::Stage::Child: return art::kForms[1];
+    case pet::Stage::Brightstone: return art::kForms[2];
+    case pet::Stage::Cobble: return art::kForms[3];
+    case pet::Stage::Elder: return art::kForms[4];
+    case pet::Stage::Skimmer: return art::kForms[5];
+    case pet::Stage::Driftle: return art::kForms[6];
+    default: return art::kForms[0];
+  }
+}
+
+const char* weatherToast(pet::Weather w) {
+  switch (w) {
+    case pet::Weather::Mist: return "mist drifts in";
+    case pet::Weather::Rain: return "rain begins...";
+    case pet::Weather::Storm: return "a storm rolls in";
+    case pet::Weather::Snow: return "snowflakes drift";
+    default: return "the sky clears";
+  }
+}
+
 namespace {
 
 using pet::Need;
@@ -38,137 +68,29 @@ using pet::Sleep;
 using pet::Stage;
 using pet::Weather;
 
-// ---------------------------------------------------------------- colours (fb indices)
-constexpr uint8_t C_BLACK = 0, C_TEXT = 1, C_CELL = 2, C_CELL_HELD = 3, C_WARN = 4, C_WHITE = 5, C_DIM = 6,
-                  C_STRIP = 7, C_BORDER = 8, C_ACCENT = 9;
-constexpr uint8_t E_MOSS_DARK = 16 + 5, E_MOSS = 16 + 6, E_MOSS_LIGHT = 16 + 7, E_WATER_LIGHT = 16 + 10,
-                  E_FOAM = 16 + 11, E_GLOW = 16 + 12;
-constexpr uint8_t W_PETAL = 48, W_LEAF = 49;  // extra seasonal particle LUT slots
-constexpr uint8_t C_SEAM = 32 + 10;      // animated: the glow-seam and the mood dot share it
-constexpr uint8_t C_OUTLINE = 32 + 1;
+AppContext g_ctx;
+const char* kWeights[3] = {"acorn", "pebble", "river stone"};
 
-constexpr uint32_t kIdleFrameMs = 125, kGameFrameMs = 40;
-constexpr uint32_t kScreenOffMs = 30000;
-constexpr int PET_LX = 20, PET_LY = 16;  // 40x26 canvas, bottom at logical row 42
-
-// ---------------------------------------------------------------- state
-pet::Pet* P = nullptr;
-enum class Scene : uint8_t { Hatch, Name, ClockSet, Home, Carousel, Pantry, Brush, Status, Settings, Leaves, WakeAsk, SendOff, MotionSetup, PlayPick, Echo, WifiSetup, Lift, Dance, ResetAsk, Drip, Shop };
-Scene scene = Scene::Home;
-bool screenOn = true;
-uint32_t lastInputMs = 0, frame = 0, nextFrameMs = 0;
-bool dirty = false, urgentSave = false;
-uint32_t dirtySinceMs = 0, lastSaveMs = 0;
-
-// reaction animation on Home
-enum class Anim : uint8_t { None, Eat, Snack, Happy, Refuse, Brush, Revive, Wake, Evolve, Farewell, Dizzy, Tea, Tuck, Hi, Read };
-
-// Length of each reaction in render frames (125 ms each).
-int animLen(Anim a) {
-  switch (a) {
-    case Anim::Eat: return 28;
-    case Anim::Snack: return 22;
-    case Anim::Brush: return 8;
-    case Anim::Revive: return 20;
-    case Anim::Wake: return 16;
-    case Anim::Evolve: return 48;
-    case Anim::Farewell: return 56;
-    case Anim::Dizzy: return 28;
-    case Anim::Tea: return 30;
-    case Anim::Tuck: return 20;
-    case Anim::Read: return 36;
-    default: return 14;
-  }
-}
-Anim anim = Anim::None;
-int animFrame = 0;
-uint32_t peekUntilMs = 0;
-bool nuzzling = false;
-uint32_t nextBlinkMs = 2000, blinkUntilMs = 0;
-uint32_t toastUntilMs = 0;
-uint32_t greetStartMs = 0, greetEndMs = 0, lastCheckInMs = 0;
-bool sendOffAsked = false;
-// motion
-pet::MotionGestures motion;
-uint32_t nextImuMs = 0;
-#define STAGE_PY(ly) (gfx::STAGE_Y + (ly) * 2)
-uint32_t sweatyUntil = 0, nuzzleGlowUntil = 0;  // sweat beads for a minute after a workout
-int rollX = 0;  // logical px the pet has rolled from its spot (tilt)
-int16_t lastAcc[3] = {0, 0, 1000};
-bool autoFlipped = false;
-uint32_t autoFlipSince = 0;
 bool isFlipped() {
-  if (!P) return false;
-  if (P->s.settings.rotateMode == 1) return true;
-  if (P->s.settings.rotateMode == 2) return autoFlipped;
+  if (!g_ctx.pet) return false;
+  if (g_ctx.pet->s.settings.rotateMode == 1) return true;
+  if (g_ctx.pet->s.settings.rotateMode == 2) return g_ctx.autoFlipped;
   return false;
 }
-// weather visuals (transient UI state)
-uint32_t nextLightningMs = 0, nextSnowDustMs = 0;
-uint8_t lightningStage = 0;  // 2 = peak flash, 1 = tail, 0 = off
-uint8_t snowDust = 0;        // 0..3 frost specks settled on Pebblit's back during Snow
-uint8_t snowPuffFrames = 0;  // celebratory puff burst when shaking/brushing snow off
-Weather lastShownWeather = Weather::Clear;
-bool weatherInit = false;
-// motion setup: flat, left, right, face-down averages
-int playIdx = 0;
-pet::Pcg32 gameRng;
-pet::games::LeavesGame lv;
-pet::games::EchoGame ec;
-pet::games::LiftGame lf;
-pet::games::DanceGame dn;
-pet::games::DripGame dr;
-const char* kWeights[3] = {"acorn", "pebble", "river stone"};
-int msStep = 0;
-uint32_t msCaptureAt = 0;
-int32_t msSum[3] = {};
-int msN = 0;
-int16_t msAvg[4][3] = {};
-char toast[40] = "";
-
-// scene-local state
-int carouselIdx = 0, pantryIdx = 0, statusPage = 0, settingsIdx = 0, shopIdx = 0;
-int brushLast = -1, brushSweeps = 0;
-// clock set
-int csField = 0, csHour = 12, csMin = 0, csDay = 1, csMon = 1, csYear = 2026;
-uint32_t csBaseEpoch = 0;
-// name
-char nameBuf[9] = "";
-int nameLen = 0, nameChar = 0;
-// hatch
-uint32_t hatchStartMs = 0, hatchWobbleUntil = 0;
-int hatchPhase = 0;  // 0 waiting for first touch, 1 brightening, 2 rising, 3 eyes open
-uint32_t hatchPhaseMs = 0;
 
 // ---------------------------------------------------------------- helpers
-uint32_t nowEpoch() { return uint32_t(time(nullptr)); }
-
-void setEpoch(uint32_t e) {
-  timeval tv{time_t(e), 0};
-  settimeofday(&tv, nullptr);
-}
-
 void showToast(const char* s, uint32_t now, uint32_t ms = 1800) {
-  snprintf(toast, sizeof(toast), "%s", s);
-  toastUntilMs = now + ms;
-}
-
-bool activeDeadline(uint32_t now, uint32_t& untilMs) {
-  if (!untilMs) return false;
-  if (pet::timeReached(now, untilMs)) {
-    untilMs = 0;
-    return false;
-  }
-  return true;
+  snprintf(g_ctx.toast, sizeof(g_ctx.toast), "%s", s);
+  g_ctx.toastUntilMs = now + ms;
 }
 
 void startAnim(Anim a) {
-  anim = a;
-  animFrame = 0;
+  g_ctx.anim = a;
+  g_ctx.animFrame = 0;
 }
 
 void formatDate(uint32_t epoch, char* out, size_t n, bool year = true) {  // dd.mm.yyyy or dd.mm., local time
-  time_t t = time_t(int64_t(epoch) + P->s.settings.tzOffsetSec);
+  time_t t = time_t(int64_t(epoch) + g_ctx.pet->s.settings.tzOffsetSec);
   struct tm tmv;
   gmtime_r(&t, &tmv);
   if (year) snprintf(out, n, "%02d.%02d.%04d", tmv.tm_mday % 100, (tmv.tm_mon + 1) % 100, (tmv.tm_year + 1900) % 10000);
@@ -176,7 +98,7 @@ void formatDate(uint32_t epoch, char* out, size_t n, bool year = true) {  // dd.
 }
 
 int localMinutes(uint32_t epoch) {
-  int64_t l = int64_t(epoch) + P->s.settings.tzOffsetSec;
+  int64_t l = int64_t(epoch) + g_ctx.pet->s.settings.tzOffsetSec;
   return int(((l % 86400) + 86400) % 86400) / 60;
 }
 
@@ -190,12 +112,7 @@ void finishSendOff(uint32_t now);
 pet::InputGestures gestures;  // tested in test/test_gestures
 Ev queue[8];
 uint8_t qHead = 0, qLen = 0;
-bool midDown = false, midLongFired = false, rightDown = false, swallowNextLeftShort = false;
-uint32_t midDownMs = 0, rightDownMs = 0;
-
-void push(Btn b, Kind k) {
-  if (qLen < 8) queue[(qHead + qLen++) % 8] = {b, k};
-}
+bool swallowNextLeftShort = false;
 
 void pollGestures(uint32_t now) {
   buttons::poll(now);
@@ -206,27 +123,27 @@ void pollGestures(uint32_t now) {
   gestures.update(now, lHeld, mHeld, rHeld);
   pet::InputEvent ie;
   while (gestures.next(ie)) {
-    motion.buttonEdge(now);
+    g_ctx.motion.buttonEdge(now);
     Btn b = Btn(uint8_t(ie.button));
     switch (ie.press) {
       case pet::Press::Down:
-        lastInputMs = now;  // any press keeps the screen on (counted from the last activity)
-        if (b == Btn::M) { midDown = true; midLongFired = false; midDownMs = now; }
-        if (b == Btn::R) { rightDown = true; rightDownMs = now; }
-        if (screenOn) push(b, Kind::Down);
+        g_ctx.lastInputMs = now;  // any press keeps the screen on (counted from the last activity)
+        if (b == Btn::M) { g_ctx.midDown = true; g_ctx.midLongFired = false; g_ctx.midDownMs = now; }
+        if (b == Btn::R) { g_ctx.rightDown = true; g_ctx.rightDownMs = now; }
+        if (g_ctx.screenOn) pushEvent(b, Kind::Down);
         break;
       case pet::Press::Up:
-        if (b == Btn::M) midDown = false;
-        if (b == Btn::R) rightDown = false;
+        if (b == Btn::M) g_ctx.midDown = false;
+        if (b == Btn::R) g_ctx.rightDown = false;
         break;
       case pet::Press::Short:
         if (b == Btn::L && swallowNextLeftShort) { swallowNextLeftShort = false; break; }
-        push(b, Kind::Short);
+        pushEvent(b, Kind::Short);
         break;
-      case pet::Press::Long: midLongFired = true; push(b, Kind::Long); break;
-      case pet::Press::Repeat: push(b, Kind::Repeat); break;
-      case pet::Press::NuzzleStart: push(b, Kind::HoldStart); break;
-      case pet::Press::NuzzleEnd: swallowNextLeftShort = true; push(b, Kind::HoldEnd); break;
+      case pet::Press::Long: g_ctx.midLongFired = true; pushEvent(b, Kind::Long); break;
+      case pet::Press::Repeat: pushEvent(b, Kind::Repeat); break;
+      case pet::Press::NuzzleStart: pushEvent(b, Kind::HoldStart); break;
+      case pet::Press::NuzzleEnd: swallowNextLeftShort = true; pushEvent(b, Kind::HoldEnd); break;
       default: break;
     }
   }
@@ -247,12 +164,12 @@ struct Mood {
 };
 
 Mood currentMood() {
-  const auto& s = P->s;
+  const auto& s = g_ctx.pet->s;
   if (s.stage == Stage::Dewstone) return {255, 184, 92, 4000};
   if (s.dormant) return {204, 164, 255, 4000};
   if (s.sick) return {255, 140, 132, 0};
-  if (P->asleep()) return {204, 164, 255, 5000};
-  switch (P->topNeed()) {
+  if (g_ctx.pet->asleep()) return {204, 164, 255, 5000};
+  switch (g_ctx.pet->topNeed()) {
     case Need::Hungry: return {255, 140, 132, 1500};
     case Need::Tired: return {204, 164, 255, 2500};
     case Need::Mossy:
@@ -264,11 +181,11 @@ Mood currentMood() {
 void animateSeam(uint32_t now, uint16_t brightOverride = 0) {
   Mood m = currentMood();
   uint32_t k;
-  if (greetEndMs != greetStartMs && pet::inTimeWindow(now, greetStartMs, greetEndMs)) {  // glow motif plays on seam
+  if (g_ctx.greetEndMs != g_ctx.greetStartMs && pet::inTimeWindow(now, g_ctx.greetStartMs, g_ctx.greetEndMs)) {  // glow motif plays on seam
     static const Mood kMotifColour[4] = {{255, 184, 92, 0}, {150, 222, 255, 0}, {255, 140, 132, 0}, {204, 164, 255, 0}};
-    uint32_t t = now - greetStartMs;
+    uint32_t t = now - g_ctx.greetStartMs;
     for (int i = 0; i < 5; ++i) {
-      auto st = P->motif(i);
+      auto st = g_ctx.pet->motif(i);
       uint32_t d = st.len * 100u;
       if (t < d) {
         m = kMotifColour[st.colour];
@@ -286,25 +203,25 @@ void animateSeam(uint32_t now, uint16_t brightOverride = 0) {
   } else {
     uint32_t t = now % m.periodMs, h = m.periodMs / 2;
     uint32_t tri = t < h ? t : m.periodMs - t;
-    k = (P->s.dormant ? 300 : 650) + tri * 350 / h;
+    k = (g_ctx.pet->s.dormant ? 300 : 650) + tri * 350 / h;
   }
   if (k > 1000) k = 1000;
   gfx::setColour(C_SEAM, m.r * k / 1000, m.g * k / 1000, m.b * k / 1000);
 }
 
 void updateLed() {
-  if (screenOn) {
+  if (g_ctx.screenOn) {
     led::Pattern cur = led::get();
     if (cur != led::Pattern::StormPulse && cur != led::Pattern::Blink && cur != led::Pattern::Test)
       led::set(led::Pattern::Off);
     return;
   }
-  const auto& s = P->s;
-  bool quiet = P->inQuietHours(nowEpoch());
+  const auto& s = g_ctx.pet->s;
+  bool quiet = g_ctx.pet->inQuietHours(nowEpoch());
   if (s.stage == Stage::Dewstone) led::set(led::Pattern::Off);
   else if (s.sick) led::set(led::Pattern::SickPulse);
   else if (s.dormant) led::set(led::Pattern::Breathe);
-  else if (!quiet && !P->asleep() && P->topNeed() != Need::None && P->topNeed() != Need::Tired)
+  else if (!quiet && !g_ctx.pet->asleep() && g_ctx.pet->topNeed() != Need::None && g_ctx.pet->topNeed() != Need::Tired)
     led::set(led::Pattern::NeedPulse);
   else led::set(led::Pattern::Off);
 }
@@ -332,11 +249,11 @@ void softKeys(const char* l, const char* m, const char* r) {
   }
   // long-press fill (Home: RIGHT = screen off; elsewhere: MIDDLE = back)
   uint32_t nowMs = millis();
-  if (scene == Scene::Home && !P->s.dormant && rightDown) {
-    uint32_t t = nowMs - rightDownMs;
+  if (g_ctx.scene == Scene::Home && !g_ctx.pet->s.dormant && g_ctx.rightDown) {
+    uint32_t t = nowMs - g_ctx.rightDownMs;
     if (t > 120) gfx::fillRect(kX[2] + 2, 124, (int)((kW[2] - 4) * (t > 400 ? 400 : t) / 400), 2, C_ACCENT);
-  } else if (scene != Scene::Home && midDown && !midLongFired) {
-    uint32_t t = nowMs - midDownMs;
+  } else if (g_ctx.scene != Scene::Home && g_ctx.midDown && !g_ctx.midLongFired) {
+    uint32_t t = nowMs - g_ctx.midDownMs;
     if (t > 150) gfx::fillRect(55, 124, (int)(50 * (t > 600 ? 600 : t) / 600), 2, C_ACCENT);
   }
 }
@@ -344,7 +261,7 @@ void softKeys(const char* l, const char* m, const char* r) {
 void statusStrip() {
   gfx::fillRect(0, 0, display::W, 12, C_STRIP);
   char clk[8];
-  auto cs = P->s.settings.clock;
+  auto cs = g_ctx.pet->s.settings.clock;
   if (cs == pet::ClockState::None) {
     snprintf(clk, sizeof(clk), "--:--");
   } else {
@@ -357,85 +274,54 @@ void statusStrip() {
     formatDate(nowEpoch(), d, sizeof(d), false);
     endX = endX + 5 + display::text(endX + 5, 2, d, C_DIM);
   }
-  if (P->s.settings.paused) display::text(endX + 4, 2, "II", C_DIM);
-  display::text(122, 2, P->s.name[0] ? P->s.name : "Pebblit", C_TEXT, 1);
+  if (g_ctx.pet->s.settings.paused) display::text(endX + 4, 2, "II", C_DIM);
+  display::text(122, 2, g_ctx.pet->s.name[0] ? g_ctx.pet->s.name : "Pebblit", C_TEXT, 1);
   // mood dot: same LUT entry as the glow-seam
   gfx::fillEllipse(display::W - 9, 5, 3, 3, C_SEAM);
 }
 
-void drawPips(int x, int y, const art::Sprite& glyph, uint8_t value, const char* label = nullptr) {
-  if (label) {  // name first, then glyph + pips
-    display::text(x, y - 1, label, C_DIM);
-    x += 40;
-  }
-  gfx::blit(glyph, x, y, 1);
-  int n = (value + 10) / 20;  // 0..5
-  for (int i = 0; i < 5; ++i) gfx::fillRect(x + 10 + i * 8, y + 1, 6, 4, i < n ? C_TEXT : C_CELL);
-}
-
 void drawToast(uint32_t now) {
-  if (!toast[0]) return;
-  if (pet::timeReached(now, toastUntilMs)) {
-    toast[0] = '\0';
+  if (!g_ctx.toast[0]) return;
+  if (pet::timeReached(now, g_ctx.toastUntilMs)) {
+    g_ctx.toast[0] = '\0';
+    g_ctx.toastUntilMs = 0;
     return;
   }
-  int w = display::textWidth(toast) + 8;
+  int w = display::textWidth(g_ctx.toast) + 8;
   gfx::fillRect(80 - w / 2, 16, w, 12, C_CELL);
   gfx::frameRect(80 - w / 2, 16, w, 12, C_BORDER);
-  display::text(80, 18, toast, C_TEXT, 1);
+  display::text(80, 18, g_ctx.toast, C_TEXT, 1);
 }
 
 // ---------------------------------------------------------------- the pet on stage
-const art::FormFrames& formFor(Stage st) {
-  switch (st) {
-    case Stage::Child: return art::kForms[1];
-    case Stage::Brightstone: return art::kForms[2];
-    case Stage::Cobble: return art::kForms[3];
-    case Stage::Elder: return art::kForms[4];
-    case Stage::Skimmer: return art::kForms[5];
-    case Stage::Driftle: return art::kForms[6];
-    default: return art::kForms[0];
-  }
-}
-
-const art::FormFrames& form() { return formFor(P->s.stage); }
+const art::FormFrames& form() { return formFor(g_ctx.pet->s.stage); }
 
 const art::Sprite& idleFrame(uint32_t now, bool& puff) {
   puff = (now % 3200) >= 1600;
-  if (pet::timeReached(now, nextBlinkMs)) {
+  if (pet::timeReached(now, g_ctx.nextBlinkMs)) {
     uint32_t blinkEnd = now + 140;
-    blinkUntilMs = blinkEnd ? blinkEnd : 1u;
-    nextBlinkMs = now + 2500 + esp_random() % 4000;
+    g_ctx.blinkUntilMs = blinkEnd ? blinkEnd : 1u;
+    g_ctx.nextBlinkMs = now + 2500 + esp_random() % 4000;
   }
-  bool blink = activeDeadline(now, blinkUntilMs);
+  bool blink = activeDeadline(now, g_ctx.blinkUntilMs);
   return puff ? (blink ? *form().puff_blink : *form().puff)
               : (blink ? *form().rest_blink : *form().rest);
 }
 
 void drawBurrs(int bx, int by, bool flip) {
   static const int8_t kPos[4][2] = {{9, 6}, {27, 4}, {16, 3}, {32, 10}};
-  int n = P->burrs();
+  int n = g_ctx.pet->burrs();
   for (int i = 0; i < n; ++i) {
     int lx = flip ? (40 - art::burr.w - kPos[i][0]) : kPos[i][0];
     gfx::blitStage(art::burr, bx + lx, by + kPos[i][1]);
   }
 }
 
-const char* weatherToast(Weather w) {
-  switch (w) {
-    case Weather::Mist: return "mist drifts in";
-    case Weather::Rain: return "rain begins...";
-    case Weather::Storm: return "a storm rolls in";
-    case Weather::Snow: return "snowflakes drift";
-    default: return "the sky clears";
-  }
-}
-
 void triggerSnowPuff(uint32_t now) {
-  snowDust = 0;
-  snowPuffFrames = 8;
-  nextSnowDustMs = now + 15000;
-  if (P->shakeOffSnow()) {
+  g_ctx.weather.snowDust = 0;
+  g_ctx.weather.snowPuffFrames = 8;
+  g_ctx.weather.nextSnowDustMs = now + 15000;
+  if (g_ctx.pet->shakeOffSnow()) {
     showToast("fluffy snow puff!", now);
     app::markDirty();
   }
@@ -447,47 +333,47 @@ int posMod(int v, int m) {
 }
 
 void weatherStep(uint32_t now) {
-  Weather w = P->weather();
-  if (!weatherInit) {
-    lastShownWeather = w;
-    weatherInit = true;
-  } else if (w != lastShownWeather) {
-    lastShownWeather = w;
-    snowDust = 0;
-    nextSnowDustMs = 0;
-    lightningStage = 0;
-    nextLightningMs = 0;
-    if (screenOn && scene == Scene::Home && P->s.stage != Stage::Dewstone) showToast(weatherToast(w), now);
+  Weather w = g_ctx.pet->weather();
+  if (!g_ctx.weather.init) {
+    g_ctx.weather.lastShown = w;
+    g_ctx.weather.init = true;
+  } else if (w != g_ctx.weather.lastShown) {
+    g_ctx.weather.lastShown = w;
+    g_ctx.weather.snowDust = 0;
+    g_ctx.weather.nextSnowDustMs = 0;
+    g_ctx.weather.lightningStage = 0;
+    g_ctx.weather.nextLightningMs = 0;
+    if (g_ctx.screenOn && g_ctx.scene == Scene::Home && g_ctx.pet->s.stage != Stage::Dewstone) showToast(weatherToast(w), now);
   }
-  bool onStage = (scene == Scene::Home || scene == Scene::Carousel || scene == Scene::Pantry ||
-                  scene == Scene::Brush || scene == Scene::WakeAsk || scene == Scene::SendOff);
+  bool onStage = (g_ctx.scene == Scene::Home || g_ctx.scene == Scene::Carousel || g_ctx.scene == Scene::Pantry ||
+                  g_ctx.scene == Scene::Brush || g_ctx.scene == Scene::WakeAsk || g_ctx.scene == Scene::SendOff);
   if (w == Weather::Storm && onStage) {
-    if (lightningStage > 0) {
-      --lightningStage;
-    } else if (nextLightningMs == 0) {
-      nextLightningMs = now + 5000 + esp_random() % 7000;
-    } else if (int32_t(now - nextLightningMs) >= 0) {
-      lightningStage = 2;
-      nextLightningMs = now + 10000 + esp_random() % 8000;
-      if (screenOn && !P->inQuietHours(nowEpoch()) && led::get() == led::Pattern::Off)
+    if (g_ctx.weather.lightningStage > 0) {
+      --g_ctx.weather.lightningStage;
+    } else if (g_ctx.weather.nextLightningMs == 0) {
+      g_ctx.weather.nextLightningMs = now + 5000 + esp_random() % 7000;
+    } else if (int32_t(now - g_ctx.weather.nextLightningMs) >= 0) {
+      g_ctx.weather.lightningStage = 2;
+      g_ctx.weather.nextLightningMs = now + 10000 + esp_random() % 8000;
+      if (g_ctx.screenOn && !g_ctx.pet->inQuietHours(nowEpoch()) && led::get() == led::Pattern::Off)
         led::set(led::Pattern::StormPulse);
     }
   } else {
-    lightningStage = 0;
-    nextLightningMs = 0;
+    g_ctx.weather.lightningStage = 0;
+    g_ctx.weather.nextLightningMs = 0;
   }
-  bool canSnow = (w == Weather::Snow && !P->s.dormant && P->s.sleep == Sleep::Awake && P->s.stage != Stage::Dewstone);
+  bool canSnow = (w == Weather::Snow && !g_ctx.pet->s.dormant && g_ctx.pet->s.sleep == Sleep::Awake && g_ctx.pet->s.stage != Stage::Dewstone);
   if (!canSnow) {
-    snowDust = 0;
-    nextSnowDustMs = 0;
-  } else if (scene == Scene::Home && anim == Anim::None && rollX == 0) {
-    if (nextSnowDustMs == 0) nextSnowDustMs = now + 8000;
-    else if (snowDust < 3 && int32_t(now - nextSnowDustMs) >= 0) {
-      ++snowDust;
-      nextSnowDustMs = now + 8000;
+    g_ctx.weather.snowDust = 0;
+    g_ctx.weather.nextSnowDustMs = 0;
+  } else if (g_ctx.scene == Scene::Home && g_ctx.anim == Anim::None && g_ctx.rollX == 0) {
+    if (g_ctx.weather.nextSnowDustMs == 0) g_ctx.weather.nextSnowDustMs = now + 8000;
+    else if (g_ctx.weather.snowDust < 3 && int32_t(now - g_ctx.weather.nextSnowDustMs) >= 0) {
+      ++g_ctx.weather.snowDust;
+      g_ctx.weather.nextSnowDustMs = now + 8000;
     }
   }
-  if (snowPuffFrames > 0) --snowPuffFrames;
+  if (g_ctx.weather.snowPuffFrames > 0) --g_ctx.weather.snowPuffFrames;
 }
 
 void drawRainStreak(int sx, int sy, int len, int slant, uint8_t col) {
@@ -597,7 +483,7 @@ void drawWeatherFront(uint32_t now, Weather weather, int bx, int by, bool petPre
     static const uint8_t kSpY[5] = {34, 36, 44, 43, 45};
     for (int i = 0; i < nSplash; ++i) {
       int ph = (st + i * 3) % 6;
-      int sx = kSpX[i] * 2, sy = STAGE_PY(kSpY[i]);
+      int sx = kSpX[i] * 2, sy = stagePy(kSpY[i]);
       if (ph == 0) gfx::fillRect(sx, sy - 1, 2, 2, E_FOAM);
       else if (ph == 1) gfx::fillRect(sx - 2, sy, 6, 1, E_WATER_LIGHT);
     }
@@ -610,22 +496,22 @@ void drawWeatherFront(uint32_t now, Weather weather, int bx, int by, bool petPre
     }
     // Subtle 1-logical-px frost specks perched on the foreground moss mounds
     static const uint8_t kMossSnow[6][2] = {{4, 41}, {8, 43}, {12, 42}, {69, 43}, {73, 42}, {76, 45}};
-    for (auto& p : kMossSnow) gfx::fillRect(p[0] * 2, STAGE_PY(p[1]), 2, 2, E_FOAM);
+    for (auto& p : kMossSnow) gfx::fillRect(p[0] * 2, stagePy(p[1]), 2, 2, E_FOAM);
     // Light 1-logical-px frost specks hugging Pebblit's back contour (never floating above head)
-    if (petPresent && snowDust > 0 && anim == Anim::None) {
-      int yOff = (P->s.stage == Stage::Skimmer) ? 4 : (P->s.stage == Stage::Elder) ? 2 : 0;
+    if (petPresent && g_ctx.weather.snowDust > 0 && g_ctx.anim == Anim::None) {
+      int yOff = (g_ctx.pet->s.stage == Stage::Skimmer) ? 4 : (g_ctx.pet->s.stage == Stage::Elder) ? 2 : 0;
       static const int8_t kBackSnow[3][2] = {{11, 7}, {20, 6}, {28, 8}};
-      for (int i = 0; i < snowDust && i < 3; ++i)
-        gfx::fillRect((bx + kBackSnow[i][0]) * 2, STAGE_PY(by + kBackSnow[i][1] + yOff), 2, 2, C_WHITE);
+      for (int i = 0; i < g_ctx.weather.snowDust && i < 3; ++i)
+        gfx::fillRect((bx + kBackSnow[i][0]) * 2, stagePy(by + kBackSnow[i][1] + yOff), 2, 2, C_WHITE);
     }
   }
-  if (snowPuffFrames > 0) {
-    int step = 8 - snowPuffFrames;
+  if (g_ctx.weather.snowPuffFrames > 0) {
+    int step = 8 - g_ctx.weather.snowPuffFrames;
     static const int8_t kDx[8] = {-3, -2, -1, 0, 1, 2, 3, 0};
     static const int8_t kDy[8] = {-1, -2, -3, -3, -3, -2, -1, -2};
     for (int i = 0; i < 8; ++i) {
       int sx = (bx + 20) * 2 + kDx[i] * (3 + step * 2);
-      int sy = STAGE_PY(by + 7) + kDy[i] * (2 + step);
+      int sy = stagePy(by + 7) + kDy[i] * (2 + step);
       gfx::fillRect(sx, sy, 2, 2, (i % 2) ? C_WHITE : E_FOAM);
     }
   }
@@ -633,11 +519,11 @@ void drawWeatherFront(uint32_t now, Weather weather, int bx, int by, bool petPre
 }
 
 void drawStage(uint32_t now) {
-  const auto& s = P->s;
-  bool night = P->inQuietHours(nowEpoch()) || s.sleep == Sleep::Bedtime;
-  Season curSeason = P->season();
-  Weather curWeather = P->weather();
-  uint8_t flashAmt = lightningStage == 2 ? 180 : lightningStage == 1 ? 80 : 0;
+  const auto& s = g_ctx.pet->s;
+  bool night = g_ctx.pet->inQuietHours(nowEpoch()) || s.sleep == Sleep::Bedtime;
+  Season curSeason = g_ctx.pet->season();
+  Weather curWeather = g_ctx.pet->weather();
+  uint8_t flashAmt = g_ctx.weather.lightningStage == 2 ? 180 : g_ctx.weather.lightningStage == 1 ? 80 : 0;
   gfx::envPalette(night, s.roomTheme, curSeason, curWeather, flashAmt);
   gfx::sickTint(s.sick);
   gfx::blitStage(art::riverbank, 0, 0);
@@ -656,9 +542,9 @@ void drawStage(uint32_t now) {
   bool puff = false;
 
   static const int8_t kHop[] = {0, -2, -4, -5, -4, -2, 0, 1, 0, -2, -3, -2, 0, 0};
-  const int f = animFrame;
+  const int f = g_ctx.animFrame;
   bool idleDream = false;
-  if (anim == Anim::Tuck) {  // yawn, sink, settle into the moss bed
+  if (g_ctx.anim == Anim::Tuck) {  // yawn, sink, settle into the moss bed
     body = f < 6 ? form().eat0 : f < 12 ? form().tired : form().sleep;
     dy = f < 6 ? -1 : f < 12 ? 1 : 1;
   } else if (s.dormant) {
@@ -667,19 +553,19 @@ void drawStage(uint32_t now) {
   } else if (s.sleep != Sleep::Awake) {
     body = form().sleep;
     dy = ((now / 1600) % 2);
-  } else if (scene == Scene::Lift) {
-    bool up = lf.phase() == 1 && lf.roundOk();
-    body = up ? form().happy1 : lf.phase() == 1 ? form().refuse : form().eat0;  // strain, then triumph or wobble
+  } else if (g_ctx.scene == Scene::Lift) {
+    bool up = g_ctx.lift.phase() == 1 && g_ctx.lift.roundOk();
+    body = up ? form().happy1 : g_ctx.lift.phase() == 1 ? form().refuse : form().eat0;  // strain, then triumph or wobble
     dy = up ? -2 : 1;
-    if (lf.phase() == 0) dx = ((now / 90) % 2) ? 1 : 0;  // trembling with effort
-  } else if (scene == Scene::Dance && int32_t(now - dn.startMs()) > 0) {
-    uint32_t t = now - dn.startMs(), k = t / dn.beatMs();
+    if (g_ctx.lift.phase() == 0) dx = ((now / 90) % 2) ? 1 : 0;  // trembling with effort
+  } else if (g_ctx.scene == Scene::Dance && int32_t(now - g_ctx.dance.startMs()) > 0) {
+    uint32_t t = now - g_ctx.dance.startMs(), k = t / g_ctx.dance.beatMs();
     body = k % 2 ? form().happy0 : form().happy1;
     flip = k % 4 >= 2;
     dx = k % 4 == 1 ? 3 : k % 4 == 3 ? -3 : 0;
-    dy = (t % dn.beatMs()) < dn.beatMs() / 3 ? -3 : 0;
-  } else if (anim != Anim::None) {
-    switch (anim) {
+    dy = (t % g_ctx.dance.beatMs()) < g_ctx.dance.beatMs() / 3 ? -3 : 0;
+  } else if (g_ctx.anim != Anim::None) {
+    switch (g_ctx.anim) {
       case Anim::Eat:
         if (f < 6) { body = form().eat0; dy = -1; }                         // mouth open, leaning in
         else if (f == 6) { body = form().chew; }                           // chomp!
@@ -737,11 +623,11 @@ void drawStage(uint32_t now) {
         break;
       default: break;
     }
-  } else if (nuzzling || int32_t(nuzzleGlowUntil - now) > 0) {
+  } else if (g_ctx.nuzzling || int32_t(g_ctx.nuzzleGlowUntil - now) > 0) {
     body = form().happy0;
     dy = 2;  // presses toward the glass
   } else {
-    Need n = P->topNeed();
+    Need n = g_ctx.pet->topNeed();
     if (n == Need::Hungry || n == Need::Tired) {
       body = n == Need::Tired ? form().tired : form().sad;
       dy = 2;  // sunk low into the water
@@ -750,13 +636,13 @@ void drawStage(uint32_t now) {
       dx = ((now / 600) % 4 == 1) ? 1 : ((now / 600) % 4 == 3) ? -1 : 0;  // slow rocking
     } else if (s.sick) {
       body = &idleFrame(now, puff);
-      dx = (frame % 4 == 0) ? 1 : (frame % 4 == 2 ? -1 : 0);  // shiver
+      dx = (g_ctx.frame % 4 == 0) ? 1 : (g_ctx.frame % 4 == 2 ? -1 : 0);  // shiver
     } else {
       body = &idleFrame(now, puff);
       dy = -1;  // perched high: content
       uint32_t ph = now % 8000;  // every 8 s, a little personality moment
       if (ph < 1600) {
-        switch (P->dominant()) {
+        switch (g_ctx.pet->dominant()) {
           case pet::Trait::Curious:  // looks around
             flip = ph < 800;
             dx = ph < 800 ? -2 : 2;
@@ -783,26 +669,26 @@ void drawStage(uint32_t now) {
     }
     if (s.groggy && (now / 4000) % 2 == 0) body = form().tired;
     if (curWeather == Weather::Storm) {  // hunkers down slightly in a storm, blinks at distant sky-flash
-      dy += (P->dominant() == pet::Trait::Shy) ? 2 : 1;
-      if (lightningStage > 0) {
+      dy += (g_ctx.pet->dominant() == pet::Trait::Shy) ? 2 : 1;
+      if (g_ctx.weather.lightningStage > 0) {
         body = form().rest_blink;
-        dx += (lightningStage == 2 ? -1 : 1);
+        dx += (g_ctx.weather.lightningStage == 2 ? -1 : 1);
       }
     }
   }
 
-  const int bx = PET_LX + dx + rollX, by = PET_LY + dy;
+  const int bx = PET_LX + dx + g_ctx.rollX, by = PET_LY + dy;
   if (s.wanderedOff && s.dormant) {  // only its leaf note is here, and a rolled trail leading downstream
     gfx::blitStage(art::leaf_note, 29, 25);
     gfx::blitStage(art::tiny_tracks, 51, 36);
   } else
     gfx::blitStage(*body, bx, by, flip);
   if (s.sleep == Sleep::Bed && !s.dormant) gfx::blitStage(art::moss_bed, 17, 33);  // over the pet's base
-  if (!s.dormant && s.sleep == Sleep::Awake && scene != Scene::Lift && scene != Scene::Dance) drawBurrs(bx, by, flip);
-  if (scene == Scene::Lift) {  // a twig barbell with a weight on each end
-    bool up = lf.phase() == 1 && lf.roundOk();
-    int barY = STAGE_PY(PET_LY + (up ? -5 : 9));
-    int cx = (PET_LX + 20 + dx) * 2, w = 3 + lf.round() * 2;
+  if (!s.dormant && s.sleep == Sleep::Awake && g_ctx.scene != Scene::Lift && g_ctx.scene != Scene::Dance) drawBurrs(bx, by, flip);
+  if (g_ctx.scene == Scene::Lift) {  // a twig barbell with a weight on each end
+    bool up = g_ctx.lift.phase() == 1 && g_ctx.lift.roundOk();
+    int barY = stagePy(PET_LY + (up ? -5 : 9));
+    int cx = (PET_LX + 20 + dx) * 2, w = 3 + g_ctx.lift.round() * 2;
     gfx::fillRect(cx - 34, barY - 1, 68, 4, C_OUTLINE);
     gfx::fillRect(cx - 33, barY, 66, 2, uint8_t(11));
     for (int sd = -1; sd <= 1; sd += 2) {
@@ -810,40 +696,40 @@ void drawStage(uint32_t now) {
       gfx::fillEllipse(cx + sd * 34, barY + 1, w, w + 1, uint8_t(32 + 4));
       gfx::fillEllipse(cx + sd * 34 - 1, barY - 1, w / 2, w / 2, uint8_t(32 + 5));
     }
-    if (lf.phase() == 0) gfx::blitStage(art::sweat_drop, PET_LX + 34 + dx, PET_LY + 3 + int((now / 150) % 4));
+    if (g_ctx.lift.phase() == 0) gfx::blitStage(art::sweat_drop, PET_LX + 34 + dx, PET_LY + 3 + int((now / 150) % 4));
     if (up) {
       gfx::blitStage(art::sparkle_big, PET_LX + 2, PET_LY - 6);
       gfx::blitStage(art::sparkle_big, PET_LX + 32, PET_LY - 4);
     }
   }
-  if (anim == Anim::Dizzy)  // little stars circling its head
+  if (g_ctx.anim == Anim::Dizzy)  // little stars circling its head
     for (int i = 0; i < 3; ++i) {
-      int a = (animFrame * 2 + i * 4) % 12;
+      int a = (g_ctx.animFrame * 2 + i * 4) % 12;
       static const int8_t kCx[12] = {0, 3, 5, 6, 5, 3, 0, -3, -5, -6, -5, -3}, kCy[12] = {-3, -3, -2, 0, 2, 3, 3, 3, 2, 0, -2, -3};
-      gfx::blitStage((i % 2) ? art::sparkle0 : art::sparkle1, PET_LX + 18 + rollX + kCx[a] * 2, PET_LY - 3 + kCy[a]);
+      gfx::blitStage((i % 2) ? art::sparkle0 : art::sparkle1, PET_LX + 18 + g_ctx.rollX + kCx[a] * 2, PET_LY - 3 + kCy[a]);
     }
-  const bool present = !s.dormant && scene != Scene::Hatch;
+  const bool present = !s.dormant && g_ctx.scene != Scene::Hatch;
   if (present && s.clean < 60) {  // dirt: one spot, then two, then three (under the waterline)
     gfx::blitStage(art::mud_spot_a, bx + 5, by + 16);
     if (s.clean < 40) gfx::blitStage(art::mud_spot_b, bx + 25, by + 18);
     if (s.clean < 20) gfx::blitStage(art::mud_spot_c, bx + 5, by + 10);
   }
-  gfx::blitStage((frame / 4) % 2 ? art::waterline1 : art::waterline0, (gfx::STAGE_LW - 48) / 2, 38);
+  gfx::blitStage((g_ctx.frame / 4) % 2 ? art::waterline1 : art::waterline0, (gfx::STAGE_LW - 48) / 2, 38);
   bool backSnowOk = present && s.sleep == Sleep::Awake && body != form().sad && body != form().tired;
   drawWeatherFront(now, curWeather, bx, by, backSnowOk);
   if (s.dormant && !s.wanderedOff) gfx::blitStage(art::leaf_blanket, 19, 37);
-  if (present && s.sleep == Sleep::Awake && anim == Anim::None) {
-    const bool alt = (frame / 4) % 2;
+  if (present && s.sleep == Sleep::Awake && g_ctx.anim == Anim::None) {
+    const bool alt = (g_ctx.frame / 4) % 2;
     if (s.clean < 20) {  // very dirty: dust and a little smell
       gfx::blitStage(alt ? art::dust_puff1 : art::dust_puff0, bx - 6, by + 13);
-      gfx::blitStage(alt ? art::stink_wisp1 : art::stink_wisp0, alt ? bx + 2 : bx + 34, by - 2 - int(frame % 4) / 2);
+      gfx::blitStage(alt ? art::stink_wisp1 : art::stink_wisp0, alt ? bx + 2 : bx + 34, by - 2 - int(g_ctx.frame % 4) / 2);
     }
     if (s.sick && (now / 2500) % 2 == 0) gfx::blitStage(art::sniffle_drip, bx + 18, by + 13);
-    if (scene == Scene::Home) {
-      Need n = P->topNeed();
+    if (g_ctx.scene == Scene::Home) {
+      Need n = g_ctx.pet->topNeed();
       if (n == Need::Hungry && (now / 700) % 2 == 0) gfx::blitStage(art::tummy_rumble, bx + 37, by + 13);
       if (n == Need::Bored) gfx::blitStage(art::bored_dots, bx + 31, by);
-      if (int32_t(sweatyUntil - now) > 0) gfx::blitStage(art::sweat_beads, bx + 14, by + 6);
+      if (int32_t(g_ctx.sweatyUntil - now) > 0) gfx::blitStage(art::sweat_beads, bx + 14, by + 6);
     }
   }  // tucked up to the chin, after the waterline
 
@@ -859,8 +745,8 @@ void drawStage(uint32_t now) {
     gfx::blitStage(art::cracker, bx + 31, by - 7);
   }
   // reaction overlays
-  const int mx = PET_LX + 17 + rollX, my = PET_LY + 15;  // the mouth
-  if (anim == Anim::Eat) {
+  const int mx = PET_LX + 17 + g_ctx.rollX, my = PET_LY + 15;  // the mouth
+  if (g_ctx.anim == Anim::Eat) {
     if (f < 6) {  // the cracker arcs in from the right
       int x = mx + 26 - f * 26 / 5, y = my - 12 + f * 12 / 5 - f * (5 - f) / 2;
       gfx::blitStage(art::cracker, x, y);
@@ -874,13 +760,13 @@ void drawStage(uint32_t now) {
       gfx::blitStage(art::sparkle_big, PET_LX + 30, PET_LY - 2 + (f - 20) / 2);
     }
   }
-  if (anim == Anim::Snack) {
+  if (g_ctx.anim == Anim::Snack) {
     if (f < 6) gfx::blitStage(art::raindrop, mx + 1, PET_LY - 10 + f * 3);  // the drop falls in
     else if (f < 10) gfx::blitStage(f % 2 ? art::splash1 : art::splash0, mx - 5, PET_LY + 1);
     else if (f >= 16) gfx::blitStage(art::sparkle_big, PET_LX + 30, PET_LY - 1);
   }
-  if (anim == Anim::Brush) {  // the leaf brush sweeps across the fluff from the pressed side, a burr flies off
-    bool fromRight = (brushLast == int(Btn::R));
+  if (g_ctx.anim == Anim::Brush) {  // the leaf brush sweeps across the fluff from the pressed side, a burr flies off
+    bool fromRight = (g_ctx.brushLast == int(Btn::R));
     const art::Sprite& br = f % 2 ? art::bristle1 : art::bristle0;
     int brX = fromRight ? (bx + 38 - br.w - f * 3) : (bx + 2 + f * 3);
     gfx::blitStage(br, brX, by + 1 + (f % 2), fromRight);
@@ -889,62 +775,62 @@ void drawStage(uint32_t now) {
       gfx::blitStage(art::burr, buX, by + 2 - f * 2);
     }
   }
-  if (anim == Anim::Tea) {
+  if (g_ctx.anim == Anim::Tea) {
     if (f < 18) {
       int x = f < 5 ? mx + 26 - f * 3 : mx + 9;
-      gfx::blitStage((frame / 3) % 2 ? art::teacup1 : art::teacup0, x, my - 4);
+      gfx::blitStage((g_ctx.frame / 3) % 2 ? art::teacup1 : art::teacup0, x, my - 4);
     } else {
       for (int i = 0; i < 2; ++i)  // warmth spreads through it
         gfx::blitStage(art::warmth_puff, PET_LX + 10 + i * 16, PET_LY + 2 - (f - 18) - i * 3);
     }
   }
-  if (anim == Anim::Tuck && f >= 12) {
+  if (g_ctx.anim == Anim::Tuck && f >= 12) {
     gfx::blitStage(art::moss_bed, 17, 33);
     gfx::blitStage(art::zz_big, PET_LX + 30, PET_LY - 2 - (f - 12) / 2);
   }
-  if (anim == Anim::Read) {
+  if (g_ctx.anim == Anim::Read) {
     // Open storybook in front of Pebblit, turning pages every ~0.75 s
     gfx::blitStage((f / 6) % 2 ? art::book1 : art::book0, PET_LX + 15, PET_LY + 19);
     if (f >= 10 && f < 28 && (f % 8) < 4)
       gfx::blitStage(art::warmth_puff, PET_LX + 28, PET_LY + 2 - (f % 8));
     if (f >= 28) gfx::blitStage(art::sparkle_big, PET_LX + 30, PET_LY - 2);
   }
-  if (anim == Anim::Refuse || anim == Anim::Dizzy)
+  if (g_ctx.anim == Anim::Refuse || g_ctx.anim == Anim::Dizzy)
     gfx::blitStage(art::sweat_drop, bx + 33, by + 2 + (f % 8) / 2);
-  if (anim == Anim::Hi || anim == Anim::Revive) {
+  if (g_ctx.anim == Anim::Hi || g_ctx.anim == Anim::Revive) {
     gfx::blitStage(art::sparkle_big, PET_LX + 2, PET_LY - 3 + (f % 4));
     gfx::blitStage(art::sparkle_big, PET_LX + 32, PET_LY - 1 - (f % 4));
   }
-  if ((nuzzling || int32_t(nuzzleGlowUntil - now) > 0) && anim == Anim::None)  // warm glows float up after a nuzzle
+  if ((g_ctx.nuzzling || int32_t(g_ctx.nuzzleGlowUntil - now) > 0) && g_ctx.anim == Anim::None)  // warm glows float up after a nuzzle
     for (int i = 0; i < 2; ++i) {
-      int t = int((frame + i * 6) % 12);
+      int t = int((g_ctx.frame + i * 6) % 12);
       gfx::blitStage(art::warmth_puff, bx + 12 + i * 12, by + 4 - t);
     }
-  if (anim == Anim::Evolve && animFrame < 32 && animFrame % 3 == 0)  // shrink-and-grow flash
+  if (g_ctx.anim == Anim::Evolve && g_ctx.animFrame < 32 && g_ctx.animFrame % 3 == 0)  // shrink-and-grow flash
     gfx::blitStage(art::evolve_flash, PET_LX, PET_LY);
   if (s.stage == Stage::Child && s.sleep != Sleep::Awake && !s.dormant) {  // dreams of its leaning form
     gfx::fillEllipse(134, 30, 22, 14, C_STRIP);
     gfx::fillEllipse(112, 46, 3, 3, C_STRIP);
-    gfx::blitSolid(*formFor(P->leaningAdult()).rest, 114, 18, 1, C_DIM);
+    gfx::blitSolid(*formFor(g_ctx.pet->leaningAdult()).rest, 114, 18, 1, C_DIM);
   }
-  if (anim == Anim::Happy || anim == Anim::Revive || anim == Anim::Evolve) {
+  if (g_ctx.anim == Anim::Happy || g_ctx.anim == Anim::Revive || g_ctx.anim == Anim::Evolve) {
     for (int i = 0; i < 3; ++i) {
-      int x = PET_LX + 4 + int((animFrame * 7 + i * 13) % 32);
-      int y = PET_LY + int((animFrame * 3 + i * 5) % 12);
-      gfx::blitStage((animFrame + i) % 2 ? art::sparkle0 : art::sparkle1, x, y);
+      int x = PET_LX + 4 + int((g_ctx.animFrame * 7 + i * 13) % 32);
+      int y = PET_LY + int((g_ctx.animFrame * 3 + i * 5) % 12);
+      gfx::blitStage((g_ctx.animFrame + i) % 2 ? art::sparkle0 : art::sparkle1, x, y);
     }
   }
 }
 
 void drawBubble(uint32_t now) {
-  Need n = P->topNeed();
-  const auto& s = P->s;
+  Need n = g_ctx.pet->topNeed();
+  const auto& s = g_ctx.pet->s;
   if (s.dormant) {
     gfx::fillRect(4, 15, 152, 12, C_CELL);
     display::text(80, 17, s.wanderedOff ? "exploring - call it home" : "deep asleep - wake gently", C_TEXT, 1);
     return;
   }
-  if (n == Need::None || anim != Anim::None) return;
+  if (n == Need::None || g_ctx.anim != Anim::None) return;
   // thought bubble, upper left, with the need's icon
   gfx::fillEllipse(24, 32, 17, 14, C_WHITE);
   gfx::fillEllipse(44, 50, 3, 3, C_WHITE);
@@ -958,15 +844,15 @@ void drawBubble(uint32_t now) {
     default: break;
   }
   gfx::blit(*icon, 12, 20, 2);
-  if (P->needCount() > 1) gfx::fillEllipse(38, 22, 2, 2, C_WARN);  // "+" more needs waiting
-  P->markShown(n);
+  if (g_ctx.pet->needCount() > 1) gfx::fillEllipse(38, 22, 2, 2, C_WARN);  // "+" more needs waiting
+  g_ctx.pet->markShown(n);
   (void)now;
 }
 
 const char* bubbleAction() {
-  if (P->s.dormant) return "Nuzzle";
-  if (P->asleep()) return "Wake";
-  switch (P->topNeed()) {
+  if (g_ctx.pet->s.dormant) return "Nuzzle";
+  if (g_ctx.pet->asleep()) return "Wake";
+  switch (g_ctx.pet->topNeed()) {
     case Need::Hungry: return "Feed";
     case Need::Mossy: return "Brush";
     case Need::Bored: return "Play";
@@ -977,12 +863,12 @@ const char* bubbleAction() {
 }
 
 // ---------------------------------------------------------------- scenes: draw
-bool peeking(uint32_t now) { return activeDeadline(now, peekUntilMs); }
+bool peeking(uint32_t now) { return activeDeadline(now, g_ctx.peekUntilMs); }
 
 void drawHome(uint32_t now) {
-  if (!sendOffAsked && anim == Anim::None && P->sendOffOffered() && !P->asleep()) {
-    sendOffAsked = true;
-    scene = Scene::SendOff;
+  if (!g_ctx.sendOffAsked && g_ctx.anim == Anim::None && g_ctx.pet->sendOffOffered() && !g_ctx.pet->asleep()) {
+    g_ctx.sendOffAsked = true;
+    g_ctx.scene = Scene::SendOff;
   }
   drawStage(now);
   drawBubble(now);
@@ -990,14 +876,14 @@ void drawHome(uint32_t now) {
   if (peeking(now)) {  // status peek overlay
     gfx::fillRect(50, 16, 106, 50, C_STRIP);
     gfx::frameRect(50, 16, 106, 50, C_BORDER);
-    drawPips(54, 20, art::glyph_cracker, P->s.full, "food");
-    drawPips(54, 31, art::glyph_spark, P->s.joy, "joy");
-    drawPips(54, 42, art::glyph_droplet, P->s.clean, "clean");
-    drawPips(54, 53, art::glyph_moon, P->s.energy, "energy");
+    drawPips(54, 20, art::glyph_cracker, g_ctx.pet->s.full, "food");
+    drawPips(54, 31, art::glyph_spark, g_ctx.pet->s.joy, "joy");
+    drawPips(54, 42, art::glyph_droplet, g_ctx.pet->s.clean, "clean");
+    drawPips(54, 53, art::glyph_moon, g_ctx.pet->s.energy, "energy");
   }
   drawToast(now);
-  if (P->s.dormant) softKeys("Nuzzle", "Tea", "Brush");
-  else softKeys(nuzzling ? "Nuzzle" : peeking(now) ? "Hide" : "Look", bubbleAction(), "Menu");
+  if (g_ctx.pet->s.dormant) softKeys("Nuzzle", "Tea", "Brush");
+  else softKeys(g_ctx.nuzzling ? "Nuzzle" : peeking(now) ? "Hide" : "Look", bubbleAction(), "Menu");
 }
 
 struct Item {
@@ -1008,18 +894,17 @@ const Item kItems[] = {{"Pantry", &art::icon_pantry}, {"Brush", &art::icon_brush
                        {"Read", &art::icon_read},     {"Bed", &art::icon_bed},       {"Mend", &art::icon_mend},
                        {"Status", &art::icon_status}, {"Settings", &art::icon_settings}, {"Shop", &art::icon_shop}};
 constexpr int kAllItems = sizeof(kItems) / sizeof(kItems[0]);
-// Indices into kItems - keep in step with the table above (openItem / bubbleAct / buildMenu use these).
-enum ItemId : int { kItPantry, kItBrush, kItPlay, kItRead, kItBed, kItMend, kItStatus, kItSettings, kItShop, kItCount };
+// Indices into kItems - ItemId is defined in ui_internal.h.
 static_assert(kItCount == kAllItems, "ItemId out of step with kItems");
 // While it sleeps, the menu is quiet: only Status and Settings (nothing that needs it awake).
 int menuIds[kAllItems];
 int kItemCount = kAllItems;
 void buildMenu() {
   kItemCount = 0;
-  bool quiet = P->asleep();
+  bool quiet = g_ctx.pet->asleep();
   for (int i = 0; i < kAllItems; ++i)
     if (!quiet || i == kItStatus || i == kItSettings) menuIds[kItemCount++] = i;
-  if (carouselIdx >= kItemCount) carouselIdx = 0;
+  if (g_ctx.carouselIdx >= kItemCount) g_ctx.carouselIdx = 0;
 }
 
 void drawCarousel(uint32_t now) {
@@ -1028,12 +913,12 @@ void drawCarousel(uint32_t now) {
   gfx::fillRect(20, 20, 120, 80, C_STRIP);
   gfx::frameRect(20, 20, 120, 80, C_BORDER);
   for (int d = -1; d <= 1; ++d) {
-    int i = (carouselIdx + d + kItemCount) % kItemCount;
+    int i = (g_ctx.carouselIdx + d + kItemCount) % kItemCount;
     if (d == 0) gfx::blit(*kItems[menuIds[i]].icon, 62, 28, 3);
     else if (kItemCount > 2 || d > 0) gfx::blit(*kItems[menuIds[i]].icon, d < 0 ? 26 : 110, 40, 2);
   }
-  display::text(80, 80, kItems[menuIds[carouselIdx]].name, C_TEXT, 1);
-  for (int i = 0; i < kItemCount; ++i) gfx::fillRect(80 - kItemCount * 4 + i * 8, 92, 4, 3, i == carouselIdx ? C_TEXT : C_CELL);
+  display::text(80, 80, kItems[menuIds[g_ctx.carouselIdx]].name, C_TEXT, 1);
+  for (int i = 0; i < kItemCount; ++i) gfx::fillRect(80 - kItemCount * 4 + i * 8, 92, 4, 3, i == g_ctx.carouselIdx ? C_TEXT : C_CELL);
   statusStrip();
   drawToast(now);
   softKeys("<", "OK", ">");
@@ -1041,23 +926,23 @@ void drawCarousel(uint32_t now) {
 
 void drawPantry(uint32_t now) {
   drawStage(now);
-  bool hasBerry = P->s.riverBerry > 0;
+  bool hasBerry = g_ctx.pet->s.riverBerry > 0;
   int count = hasBerry ? 3 : 2;
-  if (pantryIdx >= count) pantryIdx = 0;
+  if (g_ctx.pantryIdx >= count) g_ctx.pantryIdx = 0;
   gfx::fillRect(16, 24, 128, 64, C_STRIP);
   gfx::frameRect(16, 24, 128, 64, C_BORDER);
   for (int i = 0; i < count; ++i) {
     int x = hasBerry ? (24 + i * 40) : (40 + i * 52);
     int w = hasBerry ? 32 : 36;
-    if (i == pantryIdx) gfx::frameRect(x - 2, 30, w, 36, C_ACCENT);
+    if (i == g_ctx.pantryIdx) gfx::frameRect(x - 2, 30, w, 36, C_ACCENT);
     if (i == 0) gfx::blit(art::cracker, x + (hasBerry ? 2 : 1), 38, 3);
     else if (i == 1) gfx::blit(art::raindrop, x + (hasBerry ? 6 : 6), 36, 3);
     else gfx::blit(art::river_berry, x + 3, 36, 3);
   }
   char label[28];
-  if (pantryIdx == 0) snprintf(label, sizeof(label), "Mineral cracker");
-  else if (pantryIdx == 1) snprintf(label, sizeof(label), "Rain drop");
-  else snprintf(label, sizeof(label), "River Berry (x%u)", P->s.riverBerry);
+  if (g_ctx.pantryIdx == 0) snprintf(label, sizeof(label), "Mineral cracker");
+  else if (g_ctx.pantryIdx == 1) snprintf(label, sizeof(label), "Rain drop");
+  else snprintf(label, sizeof(label), "River Berry (x%u)", g_ctx.pet->s.riverBerry);
   display::text(80, 72, label, C_TEXT, 1);
   statusStrip();
   drawToast(now);
@@ -1065,19 +950,19 @@ void drawPantry(uint32_t now) {
 }
 
 void drawShop(uint32_t now) {
-  const auto& s = P->s;
+  const auto& s = g_ctx.pet->s;
   memset(display::fb, C_STRIP, sizeof(display::fb));
   statusStrip();
   char hdr[28];
   snprintf(hdr, sizeof(hdr), "Dew Shop  %u dew", s.dew);
   display::text(80, 15, hdr, C_ACCENT, 1);
   static constexpr int kRows = 7;  // 0 berry, 1..4 themes 0..3, 5 mystery pebble, 6 back
-  int top = shopIdx > 3 ? shopIdx - 3 : 0;
+  int top = g_ctx.shopIdx > 3 ? g_ctx.shopIdx - 3 : 0;
   if (top > kRows - 5) top = kRows - 5;
   for (int row = 0; row < 5 && top + row < kRows; ++row) {
     int i = top + row;
     int y = 27 + row * 15;
-    if (i == shopIdx) gfx::fillRect(6, y - 1, 148, 13, C_CELL);
+    if (i == g_ctx.shopIdx) gfx::fillRect(6, y - 1, 148, 13, C_CELL);
     char left[22], right[14];
     if (i == 0) {
       snprintf(left, sizeof(left), "River Berry x%u", s.riverBerry);
@@ -1090,24 +975,24 @@ void drawShop(uint32_t now) {
       else snprintf(right, sizeof(right), "%u dew", pet::themeCost(th));
     } else if (i == 5) {
       snprintf(left, sizeof(left), "Mystery Pebble");
-      if (P->souvenirCount() >= pet::rules::kSouvenirCount) snprintf(right, sizeof(right), "all 8!");
+      if (g_ctx.pet->souvenirCount() >= pet::rules::kSouvenirCount) snprintf(right, sizeof(right), "all 8!");
       else snprintf(right, sizeof(right), "%u dew", pet::rules::kMysteryCost);
     } else {
       snprintf(left, sizeof(left), "< Back");
       right[0] = 0;
     }
-    display::text(10, y + 2, left, i == shopIdx ? C_TEXT : C_DIM);
-    if (right[0]) display::text(150, y + 2, right, i == shopIdx ? C_ACCENT : C_DIM, 2);
+    display::text(10, y + 2, left, i == g_ctx.shopIdx ? C_TEXT : C_DIM);
+    if (right[0]) display::text(150, y + 2, right, i == g_ctx.shopIdx ? C_ACCENT : C_DIM, 2);
   }
   drawToast(now);
   const char* mid = "Buy";
-  if (shopIdx == 6) mid = "Back";
-  else if (shopIdx >= 1 && shopIdx <= 4) {
-    uint8_t th = uint8_t(shopIdx - 1);
+  if (g_ctx.shopIdx == 6) mid = "Back";
+  else if (g_ctx.shopIdx >= 1 && g_ctx.shopIdx <= 4) {
+    uint8_t th = uint8_t(g_ctx.shopIdx - 1);
     if (s.roomTheme == th) mid = "OK";
     else if (s.ownedThemes & (1u << th)) mid = "Use";
     else mid = "Buy";
-  } else if (shopIdx == 5 && P->souvenirCount() >= pet::rules::kSouvenirCount) {
+  } else if (g_ctx.shopIdx == 5 && g_ctx.pet->souvenirCount() >= pet::rules::kSouvenirCount) {
     mid = "Done";
   }
   softKeys("^", mid, "v");
@@ -1116,36 +1001,36 @@ void drawShop(uint32_t now) {
 void drawBrush(uint32_t now) {
   drawStage(now);
   statusStrip();
-  drawPips(30, 16, art::glyph_droplet, P->s.clean, "clean");
+  drawPips(30, 16, art::glyph_droplet, g_ctx.pet->s.clean, "clean");
   drawToast(now);
-  softKeys(brushLast == 0 ? "" : "sweep", "done", brushLast == 2 ? "" : "sweep");
+  softKeys(g_ctx.brushLast == 0 ? "" : "sweep", "done", g_ctx.brushLast == 2 ? "" : "sweep");
 }
 
 void drawStatus() {
   memset(display::fb, C_STRIP, sizeof(display::fb));
   statusStrip();
-  const auto& s = P->s;
+  const auto& s = g_ctx.pet->s;
   char line[40];
-  if (statusPage == 0) {
+  if (g_ctx.statusPage == 0) {
     display::text(80, 16, "Needs", C_TEXT, 1);
     drawPips(28, 32, art::glyph_cracker, s.full, "food");
     drawPips(28, 46, art::glyph_spark, s.joy, "joy");
     drawPips(28, 60, art::glyph_droplet, s.clean, "clean");
     drawPips(28, 74, art::glyph_moon, s.energy, "energy");
     if (s.sick) display::text(80, 92, "has the sniffles", C_WARN, 1);
-  } else if (statusPage == 2) {
+  } else if (g_ctx.statusPage == 2) {
     display::text(80, 16, "Personality", C_TEXT, 1);
     static const char* kNames[5] = {"curious", "playful", "shy", "foodie", "calm"};
     for (int i = 0; i < 5; ++i) {
       int y = 30 + i * 11;
-      display::text(28, y, kNames[i], int(P->dominant()) == i ? C_ACCENT : C_DIM);
+      display::text(28, y, kNames[i], int(g_ctx.pet->dominant()) == i ? C_ACCENT : C_DIM);
       gfx::fillRect(80, y + 1, 50, 5, C_CELL);
       gfx::fillRect(80, y + 1, s.traits[i] / 2, 5, C_TEXT);
     }
-    snprintf(line, sizeof(line), "%s, loves %s", P->earlyBird() ? "early bird" : "night owl",
-             P->favouriteFood() == pet::Food::Cracker ? "crackers" : "rain");
+    snprintf(line, sizeof(line), "%s, loves %s", g_ctx.pet->earlyBird() ? "early bird" : "night owl",
+             g_ctx.pet->favouriteFood() == pet::Food::Cracker ? "crackers" : "rain");
     display::text(80, 88, line, C_TEXT, 1);
-  } else if (statusPage == 3) {
+  } else if (g_ctx.statusPage == 3) {
     display::text(80, 16, "Journal", C_TEXT, 1);
     char past[400];
     save::readPast(past, sizeof(past));
@@ -1169,8 +1054,8 @@ void drawStatus() {
     uint32_t d = s.totalLivedMin / 1440, h = (s.totalLivedMin / 60) % 24;
     snprintf(line, sizeof(line), "age %lud %luh  dew %u", (unsigned long)d, (unsigned long)h, s.dew);
     display::text(80, 40, line, C_DIM, 1);
-    snprintf(line, sizeof(line), "%s, %s%s", pet::seasonName(P->season()), pet::weatherName(P->weather()),
-             (P->seasonOverridden() || P->weatherOverridden()) ? "*" : "");
+    snprintf(line, sizeof(line), "%s, %s%s", pet::seasonName(g_ctx.pet->season()), pet::weatherName(g_ctx.pet->weather()),
+             (g_ctx.pet->seasonOverridden() || g_ctx.pet->weatherOverridden()) ? "*" : "");
     display::text(80, 52, line, C_ACCENT, 1);
     int w = s.bond / 52 + 1;  // 1..5 warmth glyphs, never a meter
     for (int i = 0; i < w; ++i) gfx::blit(art::glyph_warmth, 80 - w * 9 + i * 18, 65, 2);
@@ -1184,7 +1069,7 @@ void drawStatus() {
     }
   }
   char pg[16];
-  snprintf(pg, sizeof(pg), "%d/4", statusPage + 1);
+  snprintf(pg, sizeof(pg), "%d/4", g_ctx.statusPage + 1);
   display::text(156, 16, pg, C_DIM, 2);
   softKeys("<", "back", ">");
 }
@@ -1193,14 +1078,11 @@ enum SetId : uint8_t { S_CLOCK, S_ZONE, S_SUMMER, S_QFROM, S_QUNTIL, S_PAUSE, S_
 const char* kSettings[] = {"Clock",       "Time zone", "Summer time", "Quiet from",   "Quiet until", "Pause",
                            "WiFi setup",  "Sync time", "Motion setup", "Rotate 180",  "Reset pet",   "About"};
 constexpr int kSettingCount = 12;
-bool editing = false;
-int settingsTop = 0;
-bool syncRequested = false;  // a manual sync: report failure too
 
 bool editable(int i) { return i == S_ZONE || i == S_QFROM || i == S_QUNTIL; }
 
 void settingValue(int i, char* v, size_t n) {
-  const auto& st = P->s.settings;
+  const auto& st = g_ctx.pet->s.settings;
   v[0] = 0;
   switch (i) {
     case S_ZONE: snprintf(v, n, "UTC%+d", st.zoneHours); break;
@@ -1214,7 +1096,7 @@ void settingValue(int i, char* v, size_t n) {
       else if (net::lastSyncMs()) snprintf(v, n, "%lum ago", (unsigned long)((millis() - net::lastSyncMs()) / 60000));
       else snprintf(v, n, "%s", net::haveCreds() ? "not yet" : "-");
       break;
-    case S_MOTION: snprintf(v, n, "%s", !imu::ok() ? "no sensor" : motion.cal().valid ? "done" : "not set"); break;
+    case S_MOTION: snprintf(v, n, "%s", !imu::ok() ? "no sensor" : g_ctx.motion.cal().valid ? "done" : "not set"); break;
     case S_ROTATE: snprintf(v, n, "%s", st.rotateMode == 1 ? "on" : st.rotateMode == 2 ? "auto" : "off"); break;
     case S_NEW: snprintf(v, n, "..."); break;
     case S_ABOUT: snprintf(v, n, "v0.9"); break;
@@ -1225,22 +1107,22 @@ void drawSettings(uint32_t now) {
   memset(display::fb, C_STRIP, sizeof(display::fb));
   statusStrip();
   constexpr int kRows = 6;
-  if (settingsIdx < settingsTop) settingsTop = settingsIdx;
-  if (settingsIdx >= settingsTop + kRows) settingsTop = settingsIdx - kRows + 1;
+  if (g_ctx.settingsIdx < g_ctx.settingsTop) g_ctx.settingsTop = g_ctx.settingsIdx;
+  if (g_ctx.settingsIdx >= g_ctx.settingsTop + kRows) g_ctx.settingsTop = g_ctx.settingsIdx - kRows + 1;
   char v[24];
-  for (int r = 0; r < kRows && settingsTop + r < kSettingCount; ++r) {
-    int i = settingsTop + r, y = 18 + r * 15;
-    if (i == settingsIdx) gfx::fillRect(4, y - 3, 148, 13, editing ? C_CELL_HELD : C_CELL);
-    display::text(8, y, kSettings[i], i == settingsIdx ? C_TEXT : C_DIM);
+  for (int r = 0; r < kRows && g_ctx.settingsTop + r < kSettingCount; ++r) {
+    int i = g_ctx.settingsTop + r, y = 18 + r * 15;
+    if (i == g_ctx.settingsIdx) gfx::fillRect(4, y - 3, 148, 13, g_ctx.editing ? C_CELL_HELD : C_CELL);
+    display::text(8, y, kSettings[i], i == g_ctx.settingsIdx ? C_TEXT : C_DIM);
     settingValue(i, v, sizeof(v));
     display::text(148, y, v, C_TEXT, 2);
   }
   // scroll bar
-  int h = 90 * kRows / kSettingCount, y0 = 15 + 90 * settingsTop / kSettingCount;
+  int h = 90 * kRows / kSettingCount, y0 = 15 + 90 * g_ctx.settingsTop / kSettingCount;
   gfx::fillRect(155, 15, 2, 90, C_CELL);
   gfx::fillRect(155, y0, 2, h, C_TEXT);
   drawToast(now);
-  if (editing) softKeys("-", "save", "+");
+  if (g_ctx.editing) softKeys("-", "save", "+");
   else softKeys("up", "OK", "down");
 }
 
@@ -1250,7 +1132,7 @@ void drawResetAsk() {
   gfx::frameRect(6, 16, 148, 88, C_WARN);
   display::text(80, 22, "Really reset?", C_WARN, 1);
   char l[32];
-  snprintf(l, sizeof(l), "%s and all", P->s.name[0] ? P->s.name : "your Pebblit");
+  snprintf(l, sizeof(l), "%s and all", g_ctx.pet->s.name[0] ? g_ctx.pet->s.name : "your Pebblit");
   display::text(80, 38, l, C_TEXT, 1);
   display::text(80, 50, "its progress will be", C_TEXT, 1);
   display::text(80, 62, "erased for good.", C_TEXT, 1);
@@ -1286,8 +1168,8 @@ void drawClockSet(uint32_t now) {
   struct F { int x, y, w; const char* label; } f[5] = {
       {56, 26, 36, "hour"}, {104, 26, 36, "min"}, {36, 62, 30, "day"}, {80, 62, 30, "month"}, {128, 62, 44, "year"}};
   for (int i = 0; i < 5; ++i) {
-    if (i == csField) gfx::fillRect(f[i].x - f[i].w / 2, f[i].y - 4, f[i].w, 16, C_CELL);
-    int v = i == 0 ? csHour : i == 1 ? csMin : i == 2 ? csDay : i == 3 ? csMon : csYear;
+    if (i == g_ctx.csField) gfx::fillRect(f[i].x - f[i].w / 2, f[i].y - 4, f[i].w, 16, C_CELL);
+    int v = i == 0 ? g_ctx.csHour : i == 1 ? g_ctx.csMin : i == 2 ? g_ctx.csDay : i == 3 ? g_ctx.csMon : g_ctx.csYear;
     snprintf(s, sizeof(s), i == 4 ? "%04d" : "%02d", v % 10000);
     display::text(f[i].x, f[i].y, s, C_TEXT, 1);
     display::text(f[i].x, f[i].y + 14, f[i].label, C_DIM, 1);
@@ -1296,7 +1178,7 @@ void drawClockSet(uint32_t now) {
   display::text(58, 62, ".", C_TEXT, 1);
   display::text(102, 62, ".", C_TEXT, 1);
   display::text(80, 94, net::state() == net::State::Syncing ? "fetching the time..." : "M long = skip", C_DIM, 1);
-  softKeys("-", csField < 4 ? "next" : "done", "+");
+  softKeys("-", g_ctx.csField < 4 ? "next" : "done", "+");
   (void)now;
 }
 
@@ -1306,12 +1188,12 @@ void drawName(uint32_t now) {
   gfx::frameRect(10, 18, 140, 70, C_BORDER);
   display::text(80, 24, "Name your pebble", C_TEXT, 1);
   char shown[12];
-  snprintf(shown, sizeof(shown), "%s", nameBuf);
+  snprintf(shown, sizeof(shown), "%s", g_ctx.nameBuf);
   display::text(80, 44, shown, C_TEXT, 1);
   static const char kChars[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
   char c[8];
-  if (nameChar == 26) snprintf(c, sizeof(c), "[done]");
-  else snprintf(c, sizeof(c), "%c", kChars[nameChar]);
+  if (g_ctx.nameChar == 26) snprintf(c, sizeof(c), "[done]");
+  else snprintf(c, sizeof(c), "%c", kChars[g_ctx.nameChar]);
   gfx::fillRect(60, 56, 40, 20, C_CELL);
   display::text(80, 62, c, C_ACCENT, 1);
   display::text(80, 80, "M long = delete", C_DIM, 1);
@@ -1319,35 +1201,35 @@ void drawName(uint32_t now) {
 }
 
 void drawHatch(uint32_t now) {
-  gfx::nightPalette(false, P->s.roomTheme);
+  gfx::nightPalette(false, g_ctx.pet->s.roomTheme);
   gfx::sickTint(false);
   gfx::blitStage(art::riverbank, 0, 0);
-  const art::Sprite* stone = hatchPhase >= 3 ? &art::dewstone_eyes : hatchPhase >= 1 ? &art::dewstone_glow : &art::dewstone_dark;
-  bool wobbling = activeDeadline(now, hatchWobbleUntil);
+  const art::Sprite* stone = g_ctx.hatchPhase >= 3 ? &art::dewstone_eyes : g_ctx.hatchPhase >= 1 ? &art::dewstone_glow : &art::dewstone_dark;
+  bool wobbling = activeDeadline(now, g_ctx.hatchWobbleUntil);
   int wob = wobbling ? ((now / 80) % 2 ? 1 : -1) : 0;
   int rise = 0;
-  if (hatchPhase == 2) rise = -int((now - hatchPhaseMs) / 400);
+  if (g_ctx.hatchPhase == 2) rise = -int((now - g_ctx.hatchPhaseMs) / 400);
   if (rise < -4) rise = -4;
-  if (hatchPhase >= 3) rise = -4;
+  if (g_ctx.hatchPhase >= 3) rise = -4;
   gfx::blitStage(*stone, 24 + wob, 22 + 4 + rise);  // rises to the (24,22) anchor
   // ripples when nudged
   if (wobbling) {
-    int r = int(12 + (hatchWobbleUntil - now) / 40 % 10);
+    int r = int(12 + (g_ctx.hatchWobbleUntil - now) / 40 % 10);
     gfx::fillRect(80 - r * 2, gfx::STAGE_Y + 92, r * 4, 1, E_FOAM);
   }
-  gfx::blitStage((frame / 4) % 2 ? art::waterline1 : art::waterline0, (gfx::STAGE_LW - 48) / 2, 38);
+  gfx::blitStage((g_ctx.frame / 4) % 2 ? art::waterline1 : art::waterline0, (gfx::STAGE_LW - 48) / 2, 38);
   // seam brightness = progress
   uint32_t k = 300;
-  if (hatchPhase == 1) k = 300 + uint32_t(700ull * (now - hatchStartMs) / (pet::rules::kDewstoneMin * 60000ull));
-  if (hatchPhase >= 2) k = 1000;
+  if (g_ctx.hatchPhase == 1) k = 300 + uint32_t(700ull * (now - g_ctx.hatchStartMs) / (pet::rules::kDewstoneMin * 60000ull));
+  if (g_ctx.hatchPhase >= 2) k = 1000;
   animateSeam(now, uint16_t(k > 1000 ? 1000 : k));
   statusStrip();
-  if (hatchPhase == 0) {  // it waits for you: any of the three starts it warming
+  if (g_ctx.hatchPhase == 0) {  // it waits for you: any of the three starts it warming
     gfx::fillRect(0, 13, display::W, 27, C_STRIP);
     display::text(80, 16, "a stone in the shallows", C_TEXT, 1);
     display::text(80, 28, "hold Wait: menu", C_DIM, 1);
-  } else if (hatchPhase == 1) {
-    uint32_t left = (pet::rules::kDewstoneMin * 60000ul - (now - hatchStartMs)) / 1000;
+  } else if (g_ctx.hatchPhase == 1) {
+    uint32_t left = (pet::rules::kDewstoneMin * 60000ul - (now - g_ctx.hatchStartMs)) / 1000;
     char t[32];
     snprintf(t, sizeof(t), "warming up... %lu:%02lu", (unsigned long)(left / 60), (unsigned long)(left % 60));
     display::text(80, 16, t, C_TEXT, 1);
@@ -1358,22 +1240,18 @@ void drawHatch(uint32_t now) {
 // Mini-games ---------------------------------------------------------------------
 void finishGameOutcome(const pet::games::GameOutcome& out, uint32_t now) {
   if (out.aborted) {
-    gestures.swallowHeld();
-    rightDown = false;
-    midDown = false;
-    scene = Scene::Home;
+    setScene(g_ctx, Scene::Home, now, true);
     return;
   }
   if (!out.finished) return;
-  bool newBest = P->gameResult(out.won, out.game, out.score);
-  if (out.workout) sweatyUntil = now + 60000u;
+  bool newBest = g_ctx.pet->gameResult(out.won, out.game, out.score);
+  if (out.workout) g_ctx.sweatyUntil = now + 60000u;
   if (out.game == pet::Game::Drip) {
-    gestures.swallowHeld();
-    rightDown = false;
-    lastInputMs = now;
+    swallowHeldButtons(g_ctx);
+    g_ctx.lastInputMs = now;
   }
   markDirty(true);
-  scene = Scene::Home;
+  g_ctx.scene = Scene::Home;
   startAnim(out.won ? Anim::Happy : Anim::None);
   char msg[32];
   switch (out.game) {
@@ -1406,8 +1284,8 @@ void finishGameOutcome(const pet::games::GameOutcome& out, uint32_t now) {
 int slotX(int slot) { return 30 + slot * 50; }
 
 void leavesStart(uint32_t now) {
-  lv.start(now, gameRng);
-  scene = Scene::Leaves;
+  g_ctx.leaves.start(now, g_ctx.gameRng);
+  g_ctx.scene = Scene::Leaves;
 }
 
 void drawLeaf(int cx, int cy, bool lifted) {
@@ -1419,24 +1297,24 @@ void drawLeaf(int cx, int cy, bool lifted) {
 }
 
 void drawLeaves(uint32_t now) {
-  bool night = P->inQuietHours(nowEpoch()) || P->s.sleep == Sleep::Bedtime;
-  gfx::envPalette(night, P->s.roomTheme, P->season(), P->weather(), 0);
+  bool night = g_ctx.pet->inQuietHours(nowEpoch()) || g_ctx.pet->s.sleep == Sleep::Bedtime;
+  gfx::envPalette(night, g_ctx.pet->s.roomTheme, g_ctx.pet->season(), g_ctx.pet->weather(), 0);
   gfx::blitStage(art::riverbank, 0, 0);
   int base = 78;
-  int t = lv.swapProgressPermille(now);
-  int ph = lv.phase();
-  int hid = lv.hiddenLeaf();
-  int pk = lv.pickedLeaf();
+  int t = g_ctx.leaves.swapProgressPermille(now);
+  int ph = g_ctx.leaves.phase();
+  int hid = g_ctx.leaves.hiddenLeaf();
+  int pk = g_ctx.leaves.pickedLeaf();
   for (int i = 0; i < 3; ++i) {
-    int x = slotX(lv.slotOfLeaf(i)), y = base;
-    if (ph == 1 && (i == lv.swapA() || i == lv.swapB())) {
-      int other = i == lv.swapA() ? lv.swapB() : lv.swapA();
-      int x0 = slotX(lv.slotOfLeaf(i)), x1 = slotX(lv.slotOfLeaf(other));
+    int x = slotX(g_ctx.leaves.slotOfLeaf(i)), y = base;
+    if (ph == 1 && (i == g_ctx.leaves.swapA() || i == g_ctx.leaves.swapB())) {
+      int other = i == g_ctx.leaves.swapA() ? g_ctx.leaves.swapB() : g_ctx.leaves.swapA();
+      int x0 = slotX(g_ctx.leaves.slotOfLeaf(i)), x1 = slotX(g_ctx.leaves.slotOfLeaf(other));
       x = x0 + (x1 - x0) * t / 1000;
       int arc = (t * (1000 - t)) * 40 / 1000000;
-      y = base + (i == lv.swapA() ? -arc : arc / 3);
+      y = base + (i == g_ctx.leaves.swapA() ? -arc : arc / 3);
     }
-    bool showReveal = (ph == 0 && (now - lv.phaseStartMs()) < 1400u);
+    bool showReveal = (ph == 0 && (now - g_ctx.leaves.phaseStartMs()) < 1400u);
     bool lifted = (showReveal && i == hid) || (ph >= 3 && (i == hid || i == pk));
     if ((showReveal && i == hid) || (ph >= 3 && i == hid)) {
       gfx::fillEllipse(x, base + 2, 5, 4, C_OUTLINE);
@@ -1446,7 +1324,7 @@ void drawLeaves(uint32_t now) {
     drawLeaf(x, y, lifted);
   }
   char s[32];
-  snprintf(s, sizeof(s), "round %d/3   found %d", lv.round() + 1, lv.wins());
+  snprintf(s, sizeof(s), "round %d/3   found %d", g_ctx.leaves.round() + 1, g_ctx.leaves.wins());
   statusStrip();
   display::text(80, 18, s, C_TEXT, 1);
   if (ph == 3) display::text(80, 32, pk == hid ? "found it!" : "not there...", C_ACCENT, 1);
@@ -1454,7 +1332,7 @@ void drawLeaves(uint32_t now) {
   else softKeys("", "", "");
 }
 
-void leavesStep(uint32_t now) { finishGameOutcome(lv.step(now, gameRng), now); }
+void leavesStep(uint32_t now) { finishGameOutcome(g_ctx.leaves.step(now, g_ctx.gameRng), now); }
 
 // ---------------------------------------------------------------- scenes: input
 void react(Reaction r, Anim okAnim, uint32_t now) {
@@ -1462,7 +1340,7 @@ void react(Reaction r, Anim okAnim, uint32_t now) {
     case Reaction::Ok: startAnim(okAnim); break;
     case Reaction::Revived: {
       startAnim(Anim::Revive);
-      int sv = P->takeSouvenir();
+      int sv = g_ctx.pet->takeSouvenir();
       static char msg[40];
       if (sv >= 0) snprintf(msg, sizeof(msg), "brought a %s", pet::souvenirName(sv));
       showToast(sv >= 0 ? msg : "it wakes up!", now, sv >= 0 ? 3500 : 1500);
@@ -1479,31 +1357,31 @@ void react(Reaction r, Anim okAnim, uint32_t now) {
 }
 
 void openPlay(uint32_t now) {
-  Reaction r = P->canPlay();
+  Reaction r = g_ctx.pet->canPlay();
   if (r != Reaction::Ok) {
-    scene = Scene::Home;
+    g_ctx.scene = Scene::Home;
     react(r, Anim::None, now);
     return;
   }
-  playIdx = 0;
-  scene = Scene::PlayPick;
+  g_ctx.playIdx = 0;
+  g_ctx.scene = Scene::PlayPick;
 }
 
 void echoStart(uint32_t now) {
   std::array<uint8_t, 5> motif{};
-  for (int i = 0; i < 5; ++i) motif[size_t(i)] = P->motif(i).colour;
-  ec.start(now, motif, gameRng);
-  scene = Scene::Echo;
+  for (int i = 0; i < 5; ++i) motif[size_t(i)] = g_ctx.pet->motif(i).colour;
+  g_ctx.echo.start(now, motif, g_ctx.gameRng);
+  g_ctx.scene = Scene::Echo;
 }
 
-void echoStep(uint32_t now) { finishGameOutcome(ec.step(now), now); }
+void echoStep(uint32_t now) { finishGameOutcome(g_ctx.echo.step(now), now); }
 
 void drawEcho() {
-  bool night = P->inQuietHours(nowEpoch()) || P->s.sleep == Sleep::Bedtime;
-  gfx::envPalette(night, P->s.roomTheme, P->season(), P->weather(), 0);
+  bool night = g_ctx.pet->inQuietHours(nowEpoch()) || g_ctx.pet->s.sleep == Sleep::Bedtime;
+  gfx::envPalette(night, g_ctx.pet->s.roomTheme, g_ctx.pet->season(), g_ctx.pet->weather(), 0);
   gfx::blitStage(art::riverbank, 0, 0);
   static const uint8_t kGlow[3][3] = {{255, 184, 92}, {150, 222, 255}, {255, 140, 132}};
-  int lit = ec.litStone();
+  int lit = g_ctx.echo.litStone();
   for (int i = 0; i < 3; ++i) {  // three stones in the shallows; the lit one glows its colour
     int x = 30 + i * 50, y = 70;
     gfx::fillEllipse(x, y + 2, 17, 10, C_OUTLINE);
@@ -1513,21 +1391,21 @@ void drawEcho() {
   if (lit >= 0) gfx::setColour(C_SEAM, kGlow[lit][0], kGlow[lit][1], kGlow[lit][2]);
   statusStrip();
   char s[24];
-  snprintf(s, sizeof(s), "length %d", ec.length());
+  snprintf(s, sizeof(s), "length %d", g_ctx.echo.length());
   display::text(80, 18, s, C_TEXT, 1);
-  if (ec.phase() == 1) display::text(80, 32, "your turn", C_ACCENT, 1);
-  if (ec.phase() == 2) display::text(80, 32, ec.roundOk() ? "lovely!" : "oops...", C_ACCENT, 1);
-  if (ec.phase() == 1) softKeys("glow", "glow", "glow");
+  if (g_ctx.echo.phase() == 1) display::text(80, 32, "your turn", C_ACCENT, 1);
+  if (g_ctx.echo.phase() == 2) display::text(80, 32, g_ctx.echo.roundOk() ? "lovely!" : "oops...", C_ACCENT, 1);
+  if (g_ctx.echo.phase() == 1) softKeys("glow", "glow", "glow");
   else softKeys("", "", "");
 }
 
 // ---------------------------------------------------------------- exercise
 void liftStart(uint32_t now) {
-  lf.start(now);
-  scene = Scene::Lift;
+  g_ctx.lift.start(now);
+  g_ctx.scene = Scene::Lift;
 }
 
-void liftStep(uint32_t now) { finishGameOutcome(lf.step(now), now); }
+void liftStep(uint32_t now) { finishGameOutcome(g_ctx.lift.step(now), now); }
 
 void drawLift(uint32_t now) {
   drawStage(now);
@@ -1535,55 +1413,55 @@ void drawLift(uint32_t now) {
   int x = 146, y0 = 20, h = 80;
   gfx::fillRect(x - 1, y0 - 1, 10, h + 2, C_OUTLINE);
   gfx::fillRect(x, y0, 8, h, C_CELL);
-  int zc = y0 + h - 65 * h / 100, zh = lf.zoneHalf() * h / 100;
+  int zc = y0 + h - 65 * h / 100, zh = g_ctx.lift.zoneHalf() * h / 100;
   gfx::fillRect(x, zc - zh, 8, zh * 2, uint8_t(13));
-  int my = y0 + h - lf.meter() * h / 100;
+  int my = y0 + h - g_ctx.lift.meter() * h / 100;
   gfx::fillRect(x - 3, my - 1, 14, 3, C_WHITE);
   statusStrip();
-  int r = lf.round() < 3 ? lf.round() : 2;
+  int r = g_ctx.lift.round() < 3 ? g_ctx.lift.round() : 2;
   char t[28];
   snprintf(t, sizeof(t), "lift %d/3: %s", r + 1, kWeights[r]);
   display::text(70, 16, t, C_TEXT, 1);
-  if (lf.phase() == 1) display::text(70, 28, lf.roundOk() ? "hup! lifted!" : "oof... too heavy", C_ACCENT, 1);
-  softKeys("", lf.phase() == 0 ? "LIFT!" : "", "");
+  if (g_ctx.lift.phase() == 1) display::text(70, 28, g_ctx.lift.roundOk() ? "hup! lifted!" : "oof... too heavy", C_ACCENT, 1);
+  softKeys("", g_ctx.lift.phase() == 0 ? "LIFT!" : "", "");
 }
 
 void danceStart(uint32_t now) {
-  dn.start(now, P->s.stage == Stage::Pebbling, gameRng);
-  scene = Scene::Dance;
+  g_ctx.dance.start(now, g_ctx.pet->s.stage == Stage::Pebbling, g_ctx.gameRng);
+  g_ctx.scene = Scene::Dance;
 }
 
-void danceStep(uint32_t now) { finishGameOutcome(dn.step(now), now); }
+void danceStep(uint32_t now) { finishGameOutcome(g_ctx.dance.step(now), now); }
 
 void drawDance(uint32_t now) {
   drawStage(now);
   // the note track: notes glide from the right into the ring on the left
   gfx::fillRect(0, 88, 160, 20, C_STRIP);
   int rx = 18, ry = 98;
-  gfx::fillEllipse(rx, ry, 9, 9, dn.flashing(now) ? (dn.flashOk() ? uint8_t(13) : C_SEAM) : C_BORDER);
+  gfx::fillEllipse(rx, ry, 9, 9, g_ctx.dance.flashing(now) ? (g_ctx.dance.flashOk() ? uint8_t(13) : C_SEAM) : C_BORDER);
   gfx::fillEllipse(rx, ry, 7, 7, C_STRIP);
   static const char* kL[3] = {"L", "M", "R"};
   const uint8_t kCol[3] = {C_ACCENT, C_WHITE, uint8_t(13)};
   for (int i = 0; i < pet::games::DanceGame::kNotes; ++i) {
-    uint8_t st = dn.noteState(i);
+    uint8_t st = g_ctx.dance.noteState(i);
     if (st == 1) continue;
-    int x = rx + int((int32_t(dn.noteTime(i) - now)) * 30 / int32_t(dn.beatMs()));
+    int x = rx + int((int32_t(g_ctx.dance.noteTime(i) - now)) * 30 / int32_t(g_ctx.dance.beatMs()));
     if (x < 4 || x > 156) continue;
-    uint8_t lane = dn.lane(i);
+    uint8_t lane = g_ctx.dance.lane(i);
     gfx::fillEllipse(x, ry, 6, 6, st == 2 ? C_CELL : kCol[lane]);
     display::text(x, ry - 3, kL[lane], C_OUTLINE, 1);
   }
   statusStrip();
   char t[28];
-  if (int32_t(now - dn.startMs()) < 0) snprintf(t, sizeof(t), "get ready...");
-  else snprintf(t, sizeof(t), "steps %d  combo %d", dn.hits(), dn.combo());
+  if (int32_t(now - g_ctx.dance.startMs()) < 0) snprintf(t, sizeof(t), "get ready...");
+  else snprintf(t, sizeof(t), "steps %d  combo %d", g_ctx.dance.hits(), g_ctx.dance.combo());
   display::text(80, 16, t, C_TEXT, 1);
   softKeys("L", "M", "R");
 }
 
 void dripStart(uint32_t now) {
-  dr.start(now);
-  scene = Scene::Drip;
+  g_ctx.drip.start(now);
+  g_ctx.scene = Scene::Drip;
 }
 
 void dripStep(uint32_t now) {
@@ -1591,29 +1469,29 @@ void dripStep(uint32_t now) {
   bool flip = isFlipped();
   ci.leftHeld = buttons::held(flip ? buttons::RIGHT : buttons::LEFT);
   ci.rightHeld = buttons::held(flip ? buttons::LEFT : buttons::RIGHT);
-  if (motion.cal().valid && imu::ok()) {
-    const auto& cal = motion.cal();
+  if (g_ctx.motion.cal().valid && imu::ok()) {
+    const auto& cal = g_ctx.motion.cal();
     ci.hasTilt = true;
-    ci.tiltNorm = lastAcc[cal.tiltAxis] * cal.tiltSign / 1000.0f;
+    ci.tiltNorm = g_ctx.lastAcc[cal.tiltAxis] * cal.tiltSign / 1000.0f;
     if (flip) ci.tiltNorm = -ci.tiltNorm;
   }
-  finishGameOutcome(dr.step(now, ci, gameRng), now);
+  finishGameOutcome(g_ctx.drip.step(now, ci, g_ctx.gameRng), now);
 }
 
 void drawDrip(uint32_t now) {
-  bool night = P->inQuietHours(nowEpoch()) || P->s.sleep == Sleep::Bedtime;
-  gfx::envPalette(night, P->s.roomTheme, P->season(), P->weather(), 0);
+  bool night = g_ctx.pet->inQuietHours(nowEpoch()) || g_ctx.pet->s.sleep == Sleep::Bedtime;
+  gfx::envPalette(night, g_ctx.pet->s.roomTheme, g_ctx.pet->season(), g_ctx.pet->weather(), 0);
   gfx::blitStage(art::riverbank, 0, 0);
-  bool stunned = dr.stunned(now);
-  bool happy = dr.celebratingCatch(now);
+  bool stunned = g_ctx.drip.stunned(now);
+  bool happy = g_ctx.drip.celebratingCatch(now);
   const art::FormFrames& F = form();
-  const art::Sprite* body = stunned ? F.sad : (happy ? F.happy0 : ((frame / 4) % 2 ? F.puff : F.rest));
-  int px = dr.playerLogicalX();
+  const art::Sprite* body = stunned ? F.sad : (happy ? F.happy0 : ((g_ctx.frame / 4) % 2 ? F.puff : F.rest));
+  int px = g_ctx.drip.playerLogicalX();
   int bx = px - 20;
   gfx::blitStage(*body, bx, PET_LY);
-  gfx::blitStage((frame / 4) % 2 ? art::waterline1 : art::waterline0, (gfx::STAGE_LW - 48) / 2, 38);
+  gfx::blitStage((g_ctx.frame / 4) % 2 ? art::waterline1 : art::waterline0, (gfx::STAGE_LW - 48) / 2, 38);
   for (int i = 0; i < pet::games::DripGame::kMaxDrops; ++i) {
-    const auto& drop = dr.drop(i);
+    const auto& drop = g_ctx.drip.drop(i);
     if (!drop.active) continue;
     if (drop.grit) gfx::blitStage(art::burr, drop.x - 3, drop.y);
     else gfx::blitStage(art::raindrop, drop.x - 2, drop.y);
@@ -1622,7 +1500,7 @@ void drawDrip(uint32_t now) {
   if (stunned) gfx::blitStage(art::sweat_drop, px + 10, PET_LY + 2);
   statusStrip();
   char t[28];
-  snprintf(t, sizeof(t), "drips %d   %lus", dr.caught(), (unsigned long)dr.remainingSec(now));
+  snprintf(t, sizeof(t), "drips %d   %lus", g_ctx.drip.caught(), (unsigned long)g_ctx.drip.remainingSec(now));
   display::text(80, 16, t, C_TEXT, 1);
   softKeys("<", "Tilt/L/R", ">");
 }
@@ -1630,7 +1508,7 @@ void drawDrip(uint32_t now) {
 int playItems(int* ids) {  // 0 Three Leaves, 1 Echo Glow, 2 Pebble Lift, 3 River Dance, 4 Drip Catch
   int n = 0;
   ids[n++] = 0;
-  if (P->s.stage != Stage::Pebbling) ids[n++] = 1;
+  if (g_ctx.pet->s.stage != Stage::Pebbling) ids[n++] = 1;
   ids[n++] = 2;
   ids[n++] = 3;
   ids[n++] = 4;
@@ -1648,8 +1526,8 @@ void drawPlayPick(uint32_t now) {
   display::text(80, y0 + 3, "Play", C_TEXT, 1);
   static const char* names[5] = {"Three Leaves", "Echo Glow", "Pebble Lift", "River Dance", "Drip Catch"};
   for (int i = 0; i < n; ++i) {
-    if (i == playIdx) gfx::fillRect(30, y0 + 15 + i * rowH, 100, 11, C_CELL);
-    display::text(80, y0 + 17 + i * rowH, names[ids[i]], i == playIdx ? C_TEXT : C_DIM, 1);
+    if (i == g_ctx.playIdx) gfx::fillRect(30, y0 + 15 + i * rowH, 100, 11, C_CELL);
+    display::text(80, y0 + 17 + i * rowH, names[ids[i]], i == g_ctx.playIdx ? C_TEXT : C_DIM, 1);
   }
   statusStrip();
   softKeys("up", "play", "down");
@@ -1657,24 +1535,24 @@ void drawPlayPick(uint32_t now) {
 
 void openItem(int idx, uint32_t now) {
   switch (idx) {
-    case kItPantry: scene = Scene::Pantry; pantryIdx = 0; break;
+    case kItPantry: g_ctx.scene = Scene::Pantry; g_ctx.pantryIdx = 0; break;
     case kItBrush:
-      if (P->s.dormant || !P->asleep()) {
-        scene = Scene::Brush;
-        brushLast = -1;
-        brushSweeps = 0;
+      if (g_ctx.pet->s.dormant || !g_ctx.pet->asleep()) {
+        g_ctx.scene = Scene::Brush;
+        g_ctx.brushLast = -1;
+        g_ctx.brushSweeps = 0;
       } else {
-        scene = Scene::Home;
+        g_ctx.scene = Scene::Home;
         react(Reaction::Asleep, Anim::None, now);
       }
       break;
     case kItPlay: openPlay(now); break;
     case kItRead: {
-      scene = Scene::Home;
-      Reaction r = P->readBook();
+      g_ctx.scene = Scene::Home;
+      Reaction r = g_ctx.pet->readBook();
       react(r, Anim::Read, now);
       if (r == Reaction::Ok) {
-        Weather w = P->weather();
+        Weather w = g_ctx.pet->weather();
         if (w == Weather::Storm) showToast("snug through the storm", now, 3500);
         else if (w == Weather::Rain) showToast("cozy in the rain", now, 3500);
         else {
@@ -1685,63 +1563,63 @@ void openItem(int idx, uint32_t now) {
       }
       break;
     }
-    case kItBed: scene = Scene::Home; react(P->tuckIntoBed(), Anim::Tuck, now); showToast("tucked into the moss bed", now); break;
-    case kItMend: scene = Scene::Home; react(P->mend(), Anim::Tea, now); if (P->s.teaGiven) showToast("warm tea... now rest", now); break;
-    case kItStatus: scene = Scene::Status; statusPage = 0; break;
-    case kItSettings: scene = Scene::Settings; settingsIdx = 0; editing = false; break;
-    case kItShop: scene = Scene::Shop; shopIdx = 0; break;
+    case kItBed: g_ctx.scene = Scene::Home; react(g_ctx.pet->tuckIntoBed(), Anim::Tuck, now); showToast("tucked into the moss bed", now); break;
+    case kItMend: g_ctx.scene = Scene::Home; react(g_ctx.pet->mend(), Anim::Tea, now); if (g_ctx.pet->s.teaGiven) showToast("warm tea... now rest", now); break;
+    case kItStatus: g_ctx.scene = Scene::Status; g_ctx.statusPage = 0; break;
+    case kItSettings: g_ctx.scene = Scene::Settings; g_ctx.settingsIdx = 0; g_ctx.editing = false; break;
+    case kItShop: g_ctx.scene = Scene::Shop; g_ctx.shopIdx = 0; break;
   }
 }
 
 void bubbleAct(uint32_t now) {
-  if (P->s.dormant) {
-    react(P->nuzzle(), Anim::None, now);
+  if (g_ctx.pet->s.dormant) {
+    react(g_ctx.pet->nuzzle(), Anim::None, now);
     return;
   }
-  if (P->asleep()) {
-    scene = Scene::WakeAsk;
+  if (g_ctx.pet->asleep()) {
+    g_ctx.scene = Scene::WakeAsk;
     return;
   }
-  switch (P->topNeed()) {
-    case Need::Hungry: react(P->feedCracker(), Anim::Eat, now); break;
+  switch (g_ctx.pet->topNeed()) {
+    case Need::Hungry: react(g_ctx.pet->feedCracker(), Anim::Eat, now); break;
     case Need::Mossy: openItem(kItBrush, now); break;
     case Need::Bored: openPlay(now); break;
     case Need::Tired: openItem(kItBed, now); break;
     case Need::Sick: openItem(kItMend, now); break;
     default:  // nothing needed: say hi - a hop and its glow motif
       startAnim(Anim::Hi);
-      greetStartMs = now;
-      greetEndMs = now;
-      for (int i = 0; i < 5; ++i) greetEndMs += P->motif(i).len * 100u;
+      g_ctx.greetStartMs = now;
+      g_ctx.greetEndMs = now;
+      for (int i = 0; i < 5; ++i) g_ctx.greetEndMs += g_ctx.pet->motif(i).len * 100u;
       break;
   }
 }
 
 void finishName() {
-  if (!nameLen) snprintf(nameBuf, sizeof(nameBuf), "PIP");
-  snprintf(P->s.name, sizeof(P->s.name), "%s", nameBuf);
+  if (!g_ctx.nameLen) snprintf(g_ctx.nameBuf, sizeof(g_ctx.nameBuf), "PIP");
+  snprintf(g_ctx.pet->s.name, sizeof(g_ctx.pet->s.name), "%s", g_ctx.nameBuf);
   markDirty(true);
-  scene = Scene::Home;
+  g_ctx.scene = Scene::Home;
   startAnim(Anim::Happy);
 }
 
 void applyClock(bool skip) {
   uint32_t old = nowEpoch();
-  auto& st = P->s.settings;
+  auto& st = g_ctx.pet->s.settings;
   if (skip) {
     if (st.clock == pet::ClockState::Known) st.clock = pet::ClockState::Approx;
   } else {
     // the chosen local date and time; the summer-time offset is applied for that date
-    int64_t local = int64_t(pet::daysFromCivil(csYear, unsigned(csMon), unsigned(csDay))) * 86400 + csHour * 3600 + csMin * 60;
+    int64_t local = int64_t(pet::daysFromCivil(g_ctx.csYear, unsigned(g_ctx.csMon), unsigned(g_ctx.csDay))) * 86400 + g_ctx.csHour * 3600 + g_ctx.csMin * 60;
     uint32_t e = uint32_t(local - st.tzOffsetSec);
-    P->updateTz(e);
+    g_ctx.pet->updateTz(e);
     e = uint32_t(local - st.tzOffsetSec);
     setEpoch(e);
-    P->onClockStepped(old, e);  // the correction itself is never simulated
+    g_ctx.pet->onClockStepped(old, e);  // the correction itself is never simulated
     st.clock = pet::ClockState::Known;
   }
   markDirty(true);
-  scene = P->s.stage == Stage::Dewstone ? Scene::Hatch : Scene::Home;
+  g_ctx.scene = g_ctx.pet->s.stage == Stage::Dewstone ? Scene::Hatch : Scene::Home;
 }
 
 bool toGamePress(Kind k, pet::games::PressKind& out) {
@@ -1752,20 +1630,19 @@ bool toGamePress(Kind k, pet::games::PressKind& out) {
 }
 
 void handle(const Ev& e, uint32_t now) {
-  bool inGame = scene == Scene::Leaves || scene == Scene::Echo || scene == Scene::Lift || scene == Scene::Dance ||
-                scene == Scene::Drip;
+  bool inGame = sceneTraits(g_ctx.scene).isGame;
   if (e.k == Kind::Down && !inGame) return;
-  if (e.k != Kind::Down) P->input();
-  switch (scene) {
+  if (e.k != Kind::Down) g_ctx.pet->input();
+  switch (g_ctx.scene) {
     case Scene::Home:
-      if (P->s.dormant) {  // three gentle actions revive
+      if (g_ctx.pet->s.dormant) {  // three gentle actions revive
         if (e.k != Kind::Short) break;
-        if (e.b == Btn::L) react(P->nuzzle(), Anim::None, now);
-        if (e.b == Btn::M) react(P->mend(), Anim::None, now);
-        if (e.b == Btn::R) react(P->brushSweep(), Anim::None, now);
-        if (P->s.dormant && P->s.reviveActions) {
+        if (e.b == Btn::L) react(g_ctx.pet->nuzzle(), Anim::None, now);
+        if (e.b == Btn::M) react(g_ctx.pet->mend(), Anim::None, now);
+        if (e.b == Btn::R) react(g_ctx.pet->brushSweep(), Anim::None, now);
+        if (g_ctx.pet->s.dormant && g_ctx.pet->s.reviveActions) {
           char t[24];
-          snprintf(t, sizeof(t), "stirring... %d/3", P->s.reviveActions);
+          snprintf(t, sizeof(t), "stirring... %d/3", g_ctx.pet->s.reviveActions);
           showToast(t, now);
         }
         break;
@@ -1773,63 +1650,56 @@ void handle(const Ev& e, uint32_t now) {
       // LEFT (user 2026-12-13): click = Look toggle (a quick peep; hides by itself after 4 s), hold = nuzzle
       if (e.b == Btn::L && e.k == Kind::Short) {
         uint32_t peekEnd = now + 4000;
-        peekUntilMs = peeking(now) ? 0 : (peekEnd ? peekEnd : 1u);
+        g_ctx.peekUntilMs = peeking(now) ? 0 : (peekEnd ? peekEnd : 1u);
       }
       if (e.b == Btn::L && e.k == Kind::HoldStart) {
-        peekUntilMs = 0;
-        if (P->asleep()) scene = Scene::WakeAsk;
+        g_ctx.peekUntilMs = 0;
+        if (g_ctx.pet->asleep()) g_ctx.scene = Scene::WakeAsk;
         else {
-          nuzzling = true;
-          Reaction r = P->nuzzle();
+          g_ctx.nuzzling = true;
+          Reaction r = g_ctx.pet->nuzzle();
           react(r, Anim::None, now);
-          if (r == Reaction::Ok && P->weather() == Weather::Storm && !P->s.dormant) showToast("safe with you", now);
+          if (r == Reaction::Ok && g_ctx.pet->weather() == Weather::Storm && !g_ctx.pet->s.dormant) showToast("safe with you", now);
         }
       }
-      if (e.b == Btn::L && e.k == Kind::HoldEnd) nuzzling = false;
+      if (e.b == Btn::L && e.k == Kind::HoldEnd) g_ctx.nuzzling = false;
       if (e.b == Btn::M && e.k == Kind::Short) bubbleAct(now);
       if (e.b == Btn::R && (e.k == Kind::Repeat || e.k == Kind::Long)) {  // hold Menu (~0.4 s) = put down now: black at once
-        gestures.swallowHeld();  // no further repeats (they would wake the screen again)
-        screenOn = false;
-        nuzzling = false;
-        rightDown = false;
-        peekUntilMs = 0;
-        display::sleep(true);
-        P->setScreenOn(false);
-        forceSave();
+        sleepScreenNow(g_ctx);
       }
       if (e.b == Btn::R && e.k == Kind::Short) {  // asleep: the quiet menu (Status, Settings), no waking
-        bool quiet = P->asleep();
+        bool quiet = g_ctx.pet->asleep();
         if (quiet) {
-          carouselIdx = 0;
+          g_ctx.carouselIdx = 0;
           showToast("shh - quiet menu", now);
         }
-        scene = Scene::Carousel;
+        g_ctx.scene = Scene::Carousel;
         buildMenu();
       }
       break;
     case Scene::SendOff:
       if (e.k != Kind::Short) break;
       if (e.b == Btn::M) {
-        scene = Scene::Home;
+        g_ctx.scene = Scene::Home;
         startAnim(Anim::Farewell);
       } else {
-        P->sendOffLater();
+        g_ctx.pet->sendOffLater();
         markDirty(true);
-        scene = Scene::Home;
+        g_ctx.scene = Scene::Home;
         showToast("not yet - stay a while", now);
       }
       break;
     case Scene::PlayPick:
       if (e.k != Kind::Short && e.k != Kind::Long) break;
-      if (e.b == Btn::M && e.k == Kind::Long) { scene = Scene::Home; break; }
+      if (e.b == Btn::M && e.k == Kind::Long) { g_ctx.scene = Scene::Home; break; }
       {
         int ids[5], n = playItems(ids);
-        if (e.b == Btn::L) playIdx = (playIdx + n - 1) % n;
-        else if (e.b == Btn::R) playIdx = (playIdx + 1) % n;
-        else if (ids[playIdx] == 0) leavesStart(now);
-        else if (ids[playIdx] == 1) echoStart(now);
-        else if (ids[playIdx] == 2) liftStart(now);
-        else if (ids[playIdx] == 3) danceStart(now);
+        if (e.b == Btn::L) g_ctx.playIdx = (g_ctx.playIdx + n - 1) % n;
+        else if (e.b == Btn::R) g_ctx.playIdx = (g_ctx.playIdx + 1) % n;
+        else if (ids[g_ctx.playIdx] == 0) leavesStart(now);
+        else if (ids[g_ctx.playIdx] == 1) echoStart(now);
+        else if (ids[g_ctx.playIdx] == 2) liftStart(now);
+        else if (ids[g_ctx.playIdx] == 3) danceStart(now);
         else dripStart(now);
       }
       break;
@@ -1841,92 +1711,92 @@ void handle(const Ev& e, uint32_t now) {
       pet::games::PressKind pk;
       if (!toGamePress(e.k, pk)) break;
       pet::Button btn = pet::Button(uint8_t(e.b));
-      if (scene == Scene::Leaves) lv.onButton(btn, pk, now);
-      else if (scene == Scene::Echo) ec.onButton(btn, pk, now);
-      else if (scene == Scene::Lift) lf.onButton(btn, pk, now);
-      else if (scene == Scene::Dance) dn.onButton(btn, pk, now);
-      else dr.onButton(btn, pk, now);
+      if (g_ctx.scene == Scene::Leaves) g_ctx.leaves.onButton(btn, pk, now);
+      else if (g_ctx.scene == Scene::Echo) g_ctx.echo.onButton(btn, pk, now);
+      else if (g_ctx.scene == Scene::Lift) g_ctx.lift.onButton(btn, pk, now);
+      else if (g_ctx.scene == Scene::Dance) g_ctx.dance.onButton(btn, pk, now);
+      else g_ctx.drip.onButton(btn, pk, now);
       break;
     }
     case Scene::MotionSetup:
       if (e.b == Btn::M && e.k == Kind::Long) {
-        scene = Scene::Settings;
+        g_ctx.scene = Scene::Settings;
         break;
       }
-      if (e.b == Btn::M && e.k == Kind::Short && !msCaptureAt && msStep < 4) {
-        msCaptureAt = now + 1500;  // let it settle, then average 1 s
-        msSum[0] = msSum[1] = msSum[2] = 0;
-        msN = 0;
+      if (e.b == Btn::M && e.k == Kind::Short && !g_ctx.msCaptureAt && g_ctx.msStep < 4) {
+        g_ctx.msCaptureAt = now + 1500;  // let it settle, then average 1 s
+        g_ctx.msSum[0] = g_ctx.msSum[1] = g_ctx.msSum[2] = 0;
+        g_ctx.msN = 0;
       }
       break;
     case Scene::WakeAsk:
       if (e.k != Kind::Short) break;
       if (e.b == Btn::M) {
-        react(P->wake(), Anim::Wake, now);
+        react(g_ctx.pet->wake(), Anim::Wake, now);
         showToast("*yawn*", now);
       }
-      scene = Scene::Home;
+      g_ctx.scene = Scene::Home;
       break;
     case Scene::Carousel:
       buildMenu();
-      if ((e.b == Btn::L) && (e.k == Kind::Short || e.k == Kind::Repeat)) carouselIdx = (carouselIdx + kItemCount - 1) % kItemCount;
-      if ((e.b == Btn::R) && (e.k == Kind::Short || e.k == Kind::Repeat)) carouselIdx = (carouselIdx + 1) % kItemCount;
-      if (e.b == Btn::M && e.k == Kind::Short) openItem(menuIds[carouselIdx], now);
-      if (e.b == Btn::M && e.k == Kind::Long) scene = Scene::Home;
+      if ((e.b == Btn::L) && (e.k == Kind::Short || e.k == Kind::Repeat)) g_ctx.carouselIdx = (g_ctx.carouselIdx + kItemCount - 1) % kItemCount;
+      if ((e.b == Btn::R) && (e.k == Kind::Short || e.k == Kind::Repeat)) g_ctx.carouselIdx = (g_ctx.carouselIdx + 1) % kItemCount;
+      if (e.b == Btn::M && e.k == Kind::Short) openItem(menuIds[g_ctx.carouselIdx], now);
+      if (e.b == Btn::M && e.k == Kind::Long) g_ctx.scene = Scene::Home;
       break;
     case Scene::Pantry: {
-      int count = P->s.riverBerry > 0 ? 3 : 2;
-      if (e.b == Btn::L && e.k == Kind::Short) pantryIdx = (pantryIdx + count - 1) % count;
-      if (e.b == Btn::R && e.k == Kind::Short) pantryIdx = (pantryIdx + 1) % count;
+      int count = g_ctx.pet->s.riverBerry > 0 ? 3 : 2;
+      if (e.b == Btn::L && e.k == Kind::Short) g_ctx.pantryIdx = (g_ctx.pantryIdx + count - 1) % count;
+      if (e.b == Btn::R && e.k == Kind::Short) g_ctx.pantryIdx = (g_ctx.pantryIdx + 1) % count;
       if (e.b == Btn::M && e.k == Kind::Short) {
-        scene = Scene::Home;
-        if (pantryIdx == 2 && P->s.riverBerry > 0) {
-          Reaction r = P->feedBerry();
+        g_ctx.scene = Scene::Home;
+        if (g_ctx.pantryIdx == 2 && g_ctx.pet->s.riverBerry > 0) {
+          Reaction r = g_ctx.pet->feedBerry();
           react(r, Anim::Snack, now);
           if (r == Reaction::Ok) showToast("yummy river berry!", now);
         } else {
-          bool fav = (pantryIdx == 0) == (P->favouriteFood() == pet::Food::Cracker);
-          Reaction r = pantryIdx == 0 ? P->feedCracker() : P->feedRaindrop();
-          react(r, pantryIdx == 0 ? Anim::Eat : Anim::Snack, now);
+          bool fav = (g_ctx.pantryIdx == 0) == (g_ctx.pet->favouriteFood() == pet::Food::Cracker);
+          Reaction r = g_ctx.pantryIdx == 0 ? g_ctx.pet->feedCracker() : g_ctx.pet->feedRaindrop();
+          react(r, g_ctx.pantryIdx == 0 ? Anim::Eat : Anim::Snack, now);
           if (r == Reaction::Ok) {
-            Weather w = P->weather();
-            if (pantryIdx == 1 && w == Weather::Storm) showToast("caught a storm drop!", now);
-            else if (pantryIdx == 1 && w == Weather::Rain) showToast("fresh from the sky!", now);
+            Weather w = g_ctx.pet->weather();
+            if (g_ctx.pantryIdx == 1 && w == Weather::Storm) showToast("caught a storm drop!", now);
+            else if (g_ctx.pantryIdx == 1 && w == Weather::Rain) showToast("fresh from the sky!", now);
             else if (fav) showToast("its favourite!", now);
           }
         }
       }
-      if (e.b == Btn::M && e.k == Kind::Long) scene = Scene::Carousel;
+      if (e.b == Btn::M && e.k == Kind::Long) g_ctx.scene = Scene::Carousel;
       break;
     }
     case Scene::Shop:
-      if (e.b == Btn::M && e.k == Kind::Long) { scene = Scene::Home; break; }
+      if (e.b == Btn::M && e.k == Kind::Long) { g_ctx.scene = Scene::Home; break; }
       if (e.k != Kind::Short && e.k != Kind::Repeat) break;
-      if (e.b == Btn::L) shopIdx = (shopIdx + 6) % 7;
-      else if (e.b == Btn::R) shopIdx = (shopIdx + 1) % 7;
+      if (e.b == Btn::L) g_ctx.shopIdx = (g_ctx.shopIdx + 6) % 7;
+      else if (e.b == Btn::R) g_ctx.shopIdx = (g_ctx.shopIdx + 1) % 7;
       else if (e.b == Btn::M) {
-        if (shopIdx == 6) {
-          scene = Scene::Home;
-        } else if (shopIdx == 0) {
-          if (P->buyBerry()) { showToast("bought River Berry!", now); markDirty(true); }
-          else showToast(P->s.riverBerry >= pet::rules::kBerryMax ? "pantry full (max 9)" : "not enough dew", now);
-        } else if (shopIdx >= 1 && shopIdx <= 4) {
-          uint8_t th = uint8_t(shopIdx - 1);
-          bool had = (P->s.ownedThemes & (1u << th)) != 0;
-          if (P->buyOrSelectTheme(th)) {
+        if (g_ctx.shopIdx == 6) {
+          g_ctx.scene = Scene::Home;
+        } else if (g_ctx.shopIdx == 0) {
+          if (g_ctx.pet->buyBerry()) { showToast("bought River Berry!", now); markDirty(true); }
+          else showToast(g_ctx.pet->s.riverBerry >= pet::rules::kBerryMax ? "pantry full (max 9)" : "not enough dew", now);
+        } else if (g_ctx.shopIdx >= 1 && g_ctx.shopIdx <= 4) {
+          uint8_t th = uint8_t(g_ctx.shopIdx - 1);
+          bool had = (g_ctx.pet->s.ownedThemes & (1u << th)) != 0;
+          if (g_ctx.pet->buyOrSelectTheme(th)) {
             showToast(had ? "theme applied!" : "new theme unlocked!", now);
             markDirty(true);
           } else showToast("not enough dew", now);
         } else {
-          int sv = P->buyMysteryPebble();
+          int sv = g_ctx.pet->buyMysteryPebble();
           if (sv >= 0) {
-            P->takeSouvenir();
+            g_ctx.pet->takeSouvenir();
             char msg[36];
             snprintf(msg, sizeof(msg), "found: %s!", pet::souvenirName(sv));
             showToast(msg, now, 3000);
             markDirty(true);
           } else {
-            showToast(P->souvenirCount() >= pet::rules::kSouvenirCount ? "all 8 collected!" : "not enough dew", now);
+            showToast(g_ctx.pet->souvenirCount() >= pet::rules::kSouvenirCount ? "all 8 collected!" : "not enough dew", now);
           }
         }
       }
@@ -1934,94 +1804,94 @@ void handle(const Ev& e, uint32_t now) {
     case Scene::Brush:
       if ((e.b == Btn::L || e.b == Btn::R) && e.k == Kind::Short) {
         int side = int(e.b);
-        if (side != brushLast) {  // alternate L and R to sweep
-          brushLast = side;
-          Reaction r = P->brushSweep();
-          ++brushSweeps;
+        if (side != g_ctx.brushLast) {  // alternate L and R to sweep
+          g_ctx.brushLast = side;
+          Reaction r = g_ctx.pet->brushSweep();
+          ++g_ctx.brushSweeps;
           startAnim(Anim::Brush);
-          if (snowDust > 0) triggerSnowPuff(now);
+          if (g_ctx.weather.snowDust > 0) triggerSnowPuff(now);
           if (r == Reaction::Revived) {
-            scene = Scene::Home;
+            g_ctx.scene = Scene::Home;
             react(r, Anim::Revive, now);
           }
           markDirty();
         }
       }
       if (e.b == Btn::M) {
-        scene = Scene::Home;
-        if (brushSweeps && P->s.clean >= 90) startAnim(Anim::Happy);
+        g_ctx.scene = Scene::Home;
+        if (g_ctx.brushSweeps && g_ctx.pet->s.clean >= 90) startAnim(Anim::Happy);
       }
       break;
     case Scene::Status:
-      if (e.b == Btn::L && e.k == Kind::Short) statusPage = (statusPage + 3) % 4;
-      if (e.b == Btn::R && e.k == Kind::Short) statusPage = (statusPage + 1) % 4;
-      if (e.b == Btn::M) scene = Scene::Home;
+      if (e.b == Btn::L && e.k == Kind::Short) g_ctx.statusPage = (g_ctx.statusPage + 3) % 4;
+      if (e.b == Btn::R && e.k == Kind::Short) g_ctx.statusPage = (g_ctx.statusPage + 1) % 4;
+      if (e.b == Btn::M) g_ctx.scene = Scene::Home;
       break;
     case Scene::Settings: {
-      auto& st = P->s.settings;
+      auto& st = g_ctx.pet->s.settings;
       if (e.k == Kind::Long && e.b == Btn::M) {
-        editing = false;
-        scene = P->s.stage == Stage::Dewstone ? Scene::Hatch : Scene::Home;
+        g_ctx.editing = false;
+        g_ctx.scene = g_ctx.pet->s.stage == Stage::Dewstone ? Scene::Hatch : Scene::Home;
         break;
       }
       if (e.k != Kind::Short && e.k != Kind::Repeat) break;
-      if (editing) {  // L/R change the value, M saves
+      if (g_ctx.editing) {  // L/R change the value, M saves
         if (e.b == Btn::M) {
-          editing = false;
-          P->updateTz(nowEpoch());
+          g_ctx.editing = false;
+          g_ctx.pet->updateTz(nowEpoch());
           markDirty(true);
         } else {
           int d = e.b == Btn::R ? 1 : -1;
-          if (settingsIdx == S_ZONE) st.zoneHours = int8_t(st.zoneHours + d > 14 ? -12 : st.zoneHours + d < -12 ? 14 : st.zoneHours + d);
+          if (g_ctx.settingsIdx == S_ZONE) st.zoneHours = int8_t(st.zoneHours + d > 14 ? -12 : st.zoneHours + d < -12 ? 14 : st.zoneHours + d);
           else {
-            uint16_t& v = settingsIdx == S_QFROM ? st.quietStartMin : st.quietEndMin;
+            uint16_t& v = g_ctx.settingsIdx == S_QFROM ? st.quietStartMin : st.quietEndMin;
             v = uint16_t((v / 60 + (d > 0 ? 1 : 23)) % 24 * 60);
           }
         }
         break;
       }
       if (e.b == Btn::L) {
-        settingsIdx = (settingsIdx + kSettingCount - 1) % kSettingCount;
+        g_ctx.settingsIdx = (g_ctx.settingsIdx + kSettingCount - 1) % kSettingCount;
       } else if (e.b == Btn::R) {
-        settingsIdx = (settingsIdx + 1) % kSettingCount;
+        g_ctx.settingsIdx = (g_ctx.settingsIdx + 1) % kSettingCount;
       } else if (e.b == Btn::M && e.k == Kind::Short) {
-        if (editable(settingsIdx)) editing = true;
-        if (settingsIdx == S_CLOCK) showClockSet();
-        if (settingsIdx == S_SUMMER) {
+        if (editable(g_ctx.settingsIdx)) g_ctx.editing = true;
+        if (g_ctx.settingsIdx == S_CLOCK) showClockSet();
+        if (g_ctx.settingsIdx == S_SUMMER) {
           st.euSummer = !st.euSummer;
-          P->updateTz(nowEpoch());
+          g_ctx.pet->updateTz(nowEpoch());
           markDirty(true);
         }
-        if (settingsIdx == S_PAUSE) {
+        if (g_ctx.settingsIdx == S_PAUSE) {
           st.paused = !st.paused;
           markDirty(true);
           showToast(st.paused ? "napping in the moss bed" : "welcome back", now);
         }
-        if (settingsIdx == S_WIFI) {
+        if (g_ctx.settingsIdx == S_WIFI) {
           net::startSetupAp();
-          scene = Scene::WifiSetup;
+          g_ctx.scene = Scene::WifiSetup;
         }
-        if (settingsIdx == S_SYNC) {
+        if (g_ctx.settingsIdx == S_SYNC) {
           if (!net::haveCreds()) showToast("do WiFi setup first", now);
           else {
-            syncRequested = true;
+            g_ctx.syncRequested = true;
             net::startSync();
           }
         }
-        if (settingsIdx == S_MOTION && imu::ok()) {
-          scene = Scene::MotionSetup;
-          msStep = 0;
-          msCaptureAt = 0;
+        if (g_ctx.settingsIdx == S_MOTION && imu::ok()) {
+          g_ctx.scene = Scene::MotionSetup;
+          g_ctx.msStep = 0;
+          g_ctx.msCaptureAt = 0;
         }
-        if (settingsIdx == S_ROTATE) {
+        if (g_ctx.settingsIdx == S_ROTATE) {
           st.rotateMode = uint8_t((st.rotateMode + 1) % 3);
-          if (st.rotateMode == 2 && (!imu::ok() || !motion.cal().valid))
+          if (st.rotateMode == 2 && (!imu::ok() || !g_ctx.motion.cal().valid))
             showToast("do Motion setup for auto", now, 2500);
           display::setFlipped(isFlipped());
           markDirty(true);
         }
-        if (settingsIdx == S_NEW) scene = Scene::ResetAsk;  // destructive: its own confirm screen
-        if (settingsIdx == S_ABOUT) {
+        if (g_ctx.settingsIdx == S_NEW) g_ctx.scene = Scene::ResetAsk;  // destructive: its own confirm screen
+        if (g_ctx.settingsIdx == S_ABOUT) {
           char m[32];
           snprintf(m, sizeof(m), "MAC %s", net::macAddr());
           showToast(m, now, 5000);
@@ -2036,14 +1906,14 @@ void handle(const Ev& e, uint32_t now) {
         delay(100);
         ESP.restart();
       } else if (e.k == Kind::Short) {
-        scene = Scene::Settings;
+        g_ctx.scene = Scene::Settings;
         showToast("nothing was erased", now);
       }
       break;
     case Scene::WifiSetup:
       if (e.b == Btn::M) {
         net::stopSetupAp();
-        scene = Scene::Settings;
+        g_ctx.scene = Scene::Settings;
       }
       break;
     case Scene::ClockSet: {
@@ -2055,48 +1925,48 @@ void handle(const Ev& e, uint32_t now) {
       if (e.b == Btn::L && (e.k == Kind::Short || e.k == Kind::Repeat)) step = -1;
       if (e.b == Btn::R && (e.k == Kind::Short || e.k == Kind::Repeat)) step = +1;
       if (step) {
-        if (csField == 0) csHour = (csHour + step + 24) % 24;
-        if (csField == 1) csMin = (csMin + step * (e.k == Kind::Repeat ? 5 : 1) + 60) % 60;
-        if (csField == 2) csDay = (csDay - 1 + step + monthDays(csMon, csYear)) % monthDays(csMon, csYear) + 1;
-        if (csField == 3) csMon = (csMon - 1 + step + 12) % 12 + 1;
-        if (csField == 4) csYear = csYear + step < 2024 ? 2024 : csYear + step > 2099 ? 2099 : csYear + step;
-        if (csDay > monthDays(csMon, csYear)) csDay = monthDays(csMon, csYear);
+        if (g_ctx.csField == 0) g_ctx.csHour = (g_ctx.csHour + step + 24) % 24;
+        if (g_ctx.csField == 1) g_ctx.csMin = (g_ctx.csMin + step * (e.k == Kind::Repeat ? 5 : 1) + 60) % 60;
+        if (g_ctx.csField == 2) g_ctx.csDay = (g_ctx.csDay - 1 + step + monthDays(g_ctx.csMon, g_ctx.csYear)) % monthDays(g_ctx.csMon, g_ctx.csYear) + 1;
+        if (g_ctx.csField == 3) g_ctx.csMon = (g_ctx.csMon - 1 + step + 12) % 12 + 1;
+        if (g_ctx.csField == 4) g_ctx.csYear = g_ctx.csYear + step < 2024 ? 2024 : g_ctx.csYear + step > 2099 ? 2099 : g_ctx.csYear + step;
+        if (g_ctx.csDay > monthDays(g_ctx.csMon, g_ctx.csYear)) g_ctx.csDay = monthDays(g_ctx.csMon, g_ctx.csYear);
       }
       if (e.b == Btn::M && e.k == Kind::Short) {
-        if (csField < 4) ++csField;
+        if (g_ctx.csField < 4) ++g_ctx.csField;
         else applyClock(false);
       }
       break;
     }
     case Scene::Name: {
-      if ((e.b == Btn::L) && (e.k == Kind::Short || e.k == Kind::Repeat)) nameChar = (nameChar + 26) % 27;
-      if ((e.b == Btn::R) && (e.k == Kind::Short || e.k == Kind::Repeat)) nameChar = (nameChar + 1) % 27;
+      if ((e.b == Btn::L) && (e.k == Kind::Short || e.k == Kind::Repeat)) g_ctx.nameChar = (g_ctx.nameChar + 26) % 27;
+      if ((e.b == Btn::R) && (e.k == Kind::Short || e.k == Kind::Repeat)) g_ctx.nameChar = (g_ctx.nameChar + 1) % 27;
       if (e.b == Btn::M && e.k == Kind::Short) {
-        if (nameChar == 26 || nameLen == 8) finishName();
+        if (g_ctx.nameChar == 26 || g_ctx.nameLen == 8) finishName();
         else {
-          nameBuf[nameLen++] = char('A' + nameChar);
-          nameBuf[nameLen] = 0;
-          if (nameLen == 8) nameChar = 26;
+          g_ctx.nameBuf[g_ctx.nameLen++] = char('A' + g_ctx.nameChar);
+          g_ctx.nameBuf[g_ctx.nameLen] = 0;
+          if (g_ctx.nameLen == 8) g_ctx.nameChar = 26;
         }
       }
-      if (e.b == Btn::M && e.k == Kind::Long && nameLen) nameBuf[--nameLen] = 0;
+      if (e.b == Btn::M && e.k == Kind::Long && g_ctx.nameLen) g_ctx.nameBuf[--g_ctx.nameLen] = 0;
       break;
     }
     case Scene::Hatch:
       if (e.b == Btn::R && e.k == Kind::Long) {  // hold Wait = menu (the menu is on the right later too); Settings only
-        settingsIdx = 0;
-        editing = false;
-        scene = Scene::Settings;
+        g_ctx.settingsIdx = 0;
+        g_ctx.editing = false;
+        g_ctx.scene = Scene::Settings;
         break;
       }
       if (e.k != Kind::Short) break;
-      if (hatchPhase == 0) {  // Nudge, Listen or Wait: it starts to warm up
-        hatchPhase = 1;
-        hatchStartMs = now;
+      if (g_ctx.hatchPhase == 0) {  // Nudge, Listen or Wait: it starts to warm up
+        g_ctx.hatchPhase = 1;
+        g_ctx.hatchStartMs = now;
       }
       if (e.b != Btn::R) {
         uint32_t wobbleEnd = now + 500;
-        hatchWobbleUntil = wobbleEnd ? wobbleEnd : 1u;  // Wait just lets it be
+        g_ctx.hatchWobbleUntil = wobbleEnd ? wobbleEnd : 1u;  // Wait just lets it be
       }
       if (e.b == Btn::M) showToast("...a faint hum", now);
       if (e.b == Btn::R) showToast("you wait quietly", now);
@@ -2105,46 +1975,46 @@ void handle(const Ev& e, uint32_t now) {
 }
 
 void greet(uint32_t now) {
-  if (P->s.stage == Stage::Dewstone || P->s.dormant) return;
-  greetStartMs = now + 300;
-  greetEndMs = greetStartMs;
-  for (int i = 0; i < 5; ++i) greetEndMs += P->motif(i).len * 100u;
-  if (!P->asleep()) {
-    if (P->s.bond >= 60) startAnim(Anim::Happy);          // happy hop
-    if (P->s.bond > 150) greetEndMs += 600;                // seam flares a little longer
+  if (g_ctx.pet->s.stage == Stage::Dewstone || g_ctx.pet->s.dormant) return;
+  g_ctx.greetStartMs = now + 300;
+  g_ctx.greetEndMs = g_ctx.greetStartMs;
+  for (int i = 0; i < 5; ++i) g_ctx.greetEndMs += g_ctx.pet->motif(i).len * 100u;
+  if (!g_ctx.pet->asleep()) {
+    if (g_ctx.pet->s.bond >= 60) startAnim(Anim::Happy);          // happy hop
+    if (g_ctx.pet->s.bond > 150) g_ctx.greetEndMs += 600;                // seam flares a little longer
   }
-  if (now - lastCheckInMs > 3600000ul || !lastCheckInMs) {
-    P->noteCheckIn(nowEpoch());
-    lastCheckInMs = now;
+  if (now - g_ctx.lastCheckInMs > 3600000ul || !g_ctx.lastCheckInMs) {
+    g_ctx.pet->noteCheckIn(nowEpoch());
+    g_ctx.lastCheckInMs = now;
     markDirty();
   }
 }
 
 void finishSendOff(uint32_t now) {
   char line[48];
-  snprintf(line, sizeof(line), "%s %s %lud", P->s.name[0] ? P->s.name : "?", pet::stageName(P->s.adultForm),
-           (unsigned long)(P->s.totalLivedMin / 1440));
+  snprintf(line, sizeof(line), "%s %s %lud", g_ctx.pet->s.name[0] ? g_ctx.pet->s.name : "?", pet::stageName(g_ctx.pet->s.adultForm),
+           (unsigned long)(g_ctx.pet->s.totalLivedMin / 1440));
   save::appendPast(line);
-  pet::Settings keep = P->s.settings;
-  uint16_t head = P->packMotifHead();
-  pet::Trait heir = P->dominant();
-  uint16_t keepDew = P->s.dew, keepSouv = P->s.souvenirs;
-  uint8_t keepBerry = P->s.riverBerry, keepTheme = P->s.roomTheme, keepOwned = P->s.ownedThemes;
+  pet::Settings keep = g_ctx.pet->s.settings;
+  uint16_t head = g_ctx.pet->packMotifHead();
+  pet::Trait heir = g_ctx.pet->dominant();
+  uint16_t keepDew = g_ctx.pet->s.dew, keepSouv = g_ctx.pet->s.souvenirs;
+  uint8_t keepBerry = g_ctx.pet->s.riverBerry, keepTheme = g_ctx.pet->s.roomTheme, keepOwned = g_ctx.pet->s.ownedThemes;
   uint32_t e = nowEpoch();
-  P->s = pet::PetState();
-  P->s.settings = keep;
-  P->s.dew = keepDew;
-  P->s.souvenirs = keepSouv;
-  P->s.riverBerry = keepBerry;
-  P->s.roomTheme = keepTheme;
-  P->s.ownedThemes = keepOwned;
-  P->seed((uint64_t(esp_random()) << 32) | esp_random(), (uint64_t(esp_random()) << 32) | esp_random());
-  P->s.inheritedMotif = head;
-  P->s.inheritedTrait = uint8_t(heir);  // the graduate passes on its strongest trait
-  P->s.lastSimEpoch = e;
-  hatchPhase = 0;
-  sendOffAsked = false;
-  scene = Scene::Hatch;
+  g_ctx.pet->s = pet::PetState();
+  g_ctx.pet->s.settings = keep;
+  g_ctx.pet->s.dew = keepDew;
+  g_ctx.pet->s.souvenirs = keepSouv;
+  g_ctx.pet->s.riverBerry = keepBerry;
+  g_ctx.pet->s.roomTheme = keepTheme;
+  g_ctx.pet->s.ownedThemes = keepOwned;
+  g_ctx.pet->seed((uint64_t(esp_random()) << 32) | esp_random(), (uint64_t(esp_random()) << 32) | esp_random());
+  g_ctx.pet->s.inheritedMotif = head;
+  g_ctx.pet->s.inheritedTrait = uint8_t(heir);  // the graduate passes on its strongest trait
+  g_ctx.pet->s.lastSimEpoch = e;
+  g_ctx.hatchPhase = 0;
+  g_ctx.sendOffAsked = false;
+  g_ctx.scene = Scene::Hatch;
   showToast("a new Dewstone...", now, 3000);
   markDirty(true);
 }
@@ -2153,39 +2023,39 @@ const char* kMsPrompt[4] = {"hold it flat, screen up", "tilt it to the LEFT", "t
                             "turn it screen DOWN"};
 
 void motionSetupStep(uint32_t now) {
-  if (!msCaptureAt || int32_t(now - msCaptureAt) < 0) return;
-  msSum[0] += lastAcc[0];
-  msSum[1] += lastAcc[1];
-  msSum[2] += lastAcc[2];
-  ++msN;
-  if (now - msCaptureAt < 1000) return;
-  for (int a = 0; a < 3; ++a) msAvg[msStep][a] = int16_t(msSum[a] / (msN ? msN : 1));
-  Serial.printf("motion setup %d: %d %d %d\n", msStep, msAvg[msStep][0], msAvg[msStep][1], msAvg[msStep][2]);
-  msCaptureAt = 0;
-  if (++msStep < 4) return;
+  if (!g_ctx.msCaptureAt || int32_t(now - g_ctx.msCaptureAt) < 0) return;
+  g_ctx.msSum[0] += g_ctx.lastAcc[0];
+  g_ctx.msSum[1] += g_ctx.lastAcc[1];
+  g_ctx.msSum[2] += g_ctx.lastAcc[2];
+  ++g_ctx.msN;
+  if (now - g_ctx.msCaptureAt < 1000) return;
+  for (int a = 0; a < 3; ++a) g_ctx.msAvg[g_ctx.msStep][a] = int16_t(g_ctx.msSum[a] / (g_ctx.msN ? g_ctx.msN : 1));
+  Serial.printf("motion setup %d: %d %d %d\n", g_ctx.msStep, g_ctx.msAvg[g_ctx.msStep][0], g_ctx.msAvg[g_ctx.msStep][1], g_ctx.msAvg[g_ctx.msStep][2]);
+  g_ctx.msCaptureAt = 0;
+  if (++g_ctx.msStep < 4) return;
   pet::ImuCal c;
   int best = -1;
   for (int a = 0; a < 3; ++a) {  // up axis: biggest change flat -> face down
-    int d = abs(msAvg[0][a] - msAvg[3][a]);
+    int d = abs(g_ctx.msAvg[0][a] - g_ctx.msAvg[3][a]);
     if (d > best) { best = d; c.upAxis = uint8_t(a); }
   }
-  c.upSign = msAvg[0][c.upAxis] > msAvg[3][c.upAxis] ? 1 : -1;
+  c.upSign = g_ctx.msAvg[0][c.upAxis] > g_ctx.msAvg[3][c.upAxis] ? 1 : -1;
   best = -1;
   for (int a = 0; a < 3; ++a) {  // tilt axis: biggest change left -> right (not the up axis)
     if (a == c.upAxis) continue;
-    int d = abs(msAvg[2][a] - msAvg[1][a]);
+    int d = abs(g_ctx.msAvg[2][a] - g_ctx.msAvg[1][a]);
     if (d > best) { best = d; c.tiltAxis = uint8_t(a); }
   }
-  c.tiltSign = msAvg[2][c.tiltAxis] > msAvg[1][c.tiltAxis] ? 1 : -1;
+  c.tiltSign = g_ctx.msAvg[2][c.tiltAxis] > g_ctx.msAvg[1][c.tiltAxis] ? 1 : -1;
   c.valid = best > 300;
   if (c.valid) {
-    motion.setCal(c);
+    g_ctx.motion.setCal(c);
     imu::storeCal(c);
   }
   Serial.printf("motion cal: tilt axis %d sign %d, up axis %d sign %d, %s\n", c.tiltAxis, c.tiltSign, c.upAxis, c.upSign,
                 c.valid ? "saved" : "FAILED (tilt more)");
   showToast(c.valid ? "motion learned!" : "tilt a bit more", now, 2500);
-  scene = Scene::Settings;
+  g_ctx.scene = Scene::Settings;
 }
 
 void drawMotionSetup(uint32_t now) {
@@ -2193,126 +2063,118 @@ void drawMotionSetup(uint32_t now) {
   statusStrip();
   display::text(80, 18, "Motion setup", C_TEXT, 1);
   char s[24];
-  snprintf(s, sizeof(s), "step %d of 4", msStep + 1);
+  snprintf(s, sizeof(s), "step %d of 4", g_ctx.msStep + 1);
   display::text(80, 34, s, C_DIM, 1);
-  display::text(80, 52, kMsPrompt[msStep < 4 ? msStep : 3], C_ACCENT, 1);
-  display::text(80, 70, msCaptureAt ? "hold still..." : "then press MIDDLE", C_DIM, 1);
-  if (msStep == 3) display::text(80, 84, "(MIDDLE is at the bottom)", C_DIM, 1);
+  display::text(80, 52, kMsPrompt[g_ctx.msStep < 4 ? g_ctx.msStep : 3], C_ACCENT, 1);
+  display::text(80, 70, g_ctx.msCaptureAt ? "hold still..." : "then press MIDDLE", C_DIM, 1);
+  if (g_ctx.msStep == 3) display::text(80, 84, "(MIDDLE is at the bottom)", C_DIM, 1);
   drawToast(now);
-  softKeys("", msCaptureAt ? "..." : "ready", "");
+  softKeys("", g_ctx.msCaptureAt ? "..." : "ready", "");
 }
 
 // Tilt rolling (user: make it more playable): a little physics. The tilt (mg along the calibrated axis)
 // accelerates it, water friction slows it, it bumps softly off the banks and drifts home when level.
-float rollPos = 0, rollVel = 0;
-uint32_t lastRollMs = 0;
 void rollStep(uint32_t now) {
-  float dt = lastRollMs ? (now - lastRollMs) / 1000.0f : 0;
-  lastRollMs = now;
+  float dt = g_ctx.lastRollMs ? (now - g_ctx.lastRollMs) / 1000.0f : 0;
+  g_ctx.lastRollMs = now;
   if (dt > 0.2f) dt = 0.2f;
-  const auto& cal = motion.cal();
-  bool canRoll = scene == Scene::Home && !P->s.dormant && P->s.sleep == Sleep::Awake && anim == Anim::None &&
+  const auto& cal = g_ctx.motion.cal();
+  bool canRoll = g_ctx.scene == Scene::Home && !g_ctx.pet->s.dormant && g_ctx.pet->s.sleep == Sleep::Awake && g_ctx.anim == Anim::None &&
                  cal.valid && imu::ok();
   float tilt = 0;
   if (canRoll) {
-    tilt = lastAcc[cal.tiltAxis] * cal.tiltSign / 1000.0f;  // about sin(angle)
+    tilt = g_ctx.lastAcc[cal.tiltAxis] * cal.tiltSign / 1000.0f;  // about sin(angle)
     if (isFlipped()) tilt = -tilt;
     const float kDead = 0.12f;                              // ~7 deg dead zone: steady in hand / on desk
     if (tilt > -kDead && tilt < kDead) tilt = 0;
     else tilt = tilt > 0 ? tilt - kDead : tilt + kDead;     // smooth start past dead zone
   }
   float acc = tilt * 130.0f;                                // gentle water acceleration (logical px/s^2)
-  if (tilt == 0) acc = -rollPos * 5.0f;                     // drift back to its spot when level
-  rollVel += acc * dt;
-  rollVel *= tilt == 0 ? 0.86f : 0.90f;                     // water friction
-  rollPos += rollVel * dt;
+  if (tilt == 0) acc = -g_ctx.rollPos * 5.0f;                     // drift back to its spot when level
+  g_ctx.rollVel += acc * dt;
+  g_ctx.rollVel *= tilt == 0 ? 0.86f : 0.90f;                     // water friction
+  g_ctx.rollPos += g_ctx.rollVel * dt;
   const float kEdge = 14;                                   // stays in open water between the moss banks
-  if (rollPos > kEdge) { rollPos = kEdge; rollVel = -rollVel * 0.25f; }   // soft bump off the bank
-  if (rollPos < -kEdge) { rollPos = -kEdge; rollVel = -rollVel * 0.25f; }
-  if (!canRoll && rollPos > -0.5f && rollPos < 0.5f) rollPos = rollVel = 0;
-  rollX = int(rollPos + (rollPos >= 0 ? 0.5f : -0.5f));
-  static uint32_t lastMotionDewMs = 0;
-  if (canRoll && (rollVel > 6.0f || rollVel < -6.0f)) {
-    if (snowDust > 0) triggerSnowPuff(now);
-    if (now - lastMotionDewMs > 8000) {
-      lastMotionDewMs = now;
-      P->motionDew();
+  if (g_ctx.rollPos > kEdge) { g_ctx.rollPos = kEdge; g_ctx.rollVel = -g_ctx.rollVel * 0.25f; }   // soft bump off the bank
+  if (g_ctx.rollPos < -kEdge) { g_ctx.rollPos = -kEdge; g_ctx.rollVel = -g_ctx.rollVel * 0.25f; }
+  if (!canRoll && g_ctx.rollPos > -0.5f && g_ctx.rollPos < 0.5f) g_ctx.rollPos = g_ctx.rollVel = 0;
+  g_ctx.rollX = int(g_ctx.rollPos + (g_ctx.rollPos >= 0 ? 0.5f : -0.5f));
+  if (canRoll && (g_ctx.rollVel > 6.0f || g_ctx.rollVel < -6.0f)) {
+    if (g_ctx.weather.snowDust > 0) triggerSnowPuff(now);
+    if (now - g_ctx.lastMotionDewMs > 8000) {
+      g_ctx.lastMotionDewMs = now;
+      g_ctx.pet->motionDew();
       markDirty();
     }
   }
 }
 
 void motionStep(uint32_t now) {
-  if (!imu::ok() || !screenOn || int32_t(now - nextImuMs) < 0) return;
-  nextImuMs = now + 20;  // 50 Hz
+  if (!imu::ok() || !g_ctx.screenOn || int32_t(now - g_ctx.nextImuMs) < 0) return;
+  g_ctx.nextImuMs = now + 20;  // 50 Hz
   int16_t x, y, z;
   if (!imu::read(x, y, z)) return;
-  lastAcc[0] = x;
-  lastAcc[1] = y;
-  lastAcc[2] = z;
-  if (scene == Scene::MotionSetup) {
+  g_ctx.lastAcc[0] = x;
+  g_ctx.lastAcc[1] = y;
+  g_ctx.lastAcc[2] = z;
+  if (g_ctx.scene == Scene::MotionSetup) {
     motionSetupStep(now);
     return;
   }
-  pet::Motion m = motion.update(now, x, y, z);
-  if (P->s.settings.rotateMode == 2 && motion.cal().valid) {  // Auto 180 rotation from the 3rd IMU axis
-    const auto& c = motion.cal();
+  pet::Motion m = g_ctx.motion.update(now, x, y, z);
+  if (g_ctx.pet->s.settings.rotateMode == 2 && g_ctx.motion.cal().valid) {  // Auto 180 rotation from the 3rd IMU axis
+    const auto& c = g_ctx.motion.cal();
     int vertAxis = 3 - c.upAxis - c.tiltAxis;
     int8_t cyc = ((c.upAxis + 1) % 3 == c.tiltAxis) ? 1 : -1;
-    int downMg = int(lastAcc[vertAxis]) * cyc * c.upSign * c.tiltSign;
-    bool want = autoFlipped;
+    int downMg = int(g_ctx.lastAcc[vertAxis]) * cyc * c.upSign * c.tiltSign;
+    bool want = g_ctx.autoFlipped;
     if (downMg > 450) want = true;
     else if (downMg < -450) want = false;
-    if (want != autoFlipped) {
-      if (!autoFlipSince) autoFlipSince = now;
-      else if (now - autoFlipSince >= 400) {
-        autoFlipped = want;
-        autoFlipSince = 0;
-        display::setFlipped(autoFlipped);
+    if (want != g_ctx.autoFlipped) {
+      if (!g_ctx.autoFlipSince) g_ctx.autoFlipSince = now;
+      else if (now - g_ctx.autoFlipSince >= 400) {
+        g_ctx.autoFlipped = want;
+        g_ctx.autoFlipSince = 0;
+        display::setFlipped(g_ctx.autoFlipped);
       }
     } else {
-      autoFlipSince = 0;
+      g_ctx.autoFlipSince = 0;
     }
   }
-  if (scene != Scene::Home) return;
-  const auto& s = P->s;
+  if (g_ctx.scene != Scene::Home) return;
+  const auto& s = g_ctx.pet->s;
   bool awake = !s.dormant && s.sleep == Sleep::Awake && s.stage != Stage::Dewstone;
-  if (motion.tiltMoved() && motion.cal().valid && awake) lastInputMs = now;  // active tilting keeps the screen on
+  if (g_ctx.motion.tiltMoved() && g_ctx.motion.cal().valid && awake) g_ctx.lastInputMs = now;  // active tilting keeps the screen on
   if (m == pet::Motion::Shake && awake) {
-    if (P->weather() == Weather::Snow && snowDust > 0) {
+    if (g_ctx.pet->weather() == Weather::Snow && g_ctx.weather.snowDust > 0) {
       triggerSnowPuff(now);
       startAnim(Anim::Happy);
     } else {
-      P->shaken();
+      g_ctx.pet->shaken();
       startAnim(Anim::Dizzy);
       showToast("whoa... dizzy", now);
     }
     markDirty();
   }
-  if (m == pet::Motion::FaceDown && motion.cal().valid && awake) {  // face-down = bedtime
-    P->tuckIntoBed();
-    markDirty(true);
-    screenOn = false;
-    display::sleep(true);
-    P->setScreenOn(false);
-    forceSave();
+  if (m == pet::Motion::FaceDown && g_ctx.motion.cal().valid && awake) {  // face-down = bedtime
+    g_ctx.pet->tuckIntoBed();
+    sleepScreenNow(g_ctx);
   }
 }
 
 void netStep(uint32_t now) {
-  static uint32_t lastTzMs = 0;
-  if (now - lastTzMs > 60000 || !lastTzMs) {  // summer time can switch at any hour
-    lastTzMs = now;
-    P->updateTz(nowEpoch());
+  if (now - g_ctx.lastTzMs > 60000 || !g_ctx.lastTzMs) {  // summer time can switch at any hour
+    g_ctx.lastTzMs = now;
+    g_ctx.pet->updateTz(nowEpoch());
   }
-  if (scene == Scene::WifiSetup) {
+  if (g_ctx.scene == Scene::WifiSetup) {
     net::loopSetupAp();
     if (net::setupGotCreds()) {
       delay(300);  // let the phone receive the "Saved" page
       net::stopSetupAp();
-      syncRequested = true;
+      g_ctx.syncRequested = true;
       net::startSync();
-      scene = Scene::Settings;
+      g_ctx.scene = Scene::Settings;
       showToast("connecting...", now, 3000);
     }
     return;
@@ -2321,20 +2183,20 @@ void netStep(uint32_t now) {
   if (st == net::State::Done) {
     uint32_t old = nowEpoch(), e = net::syncedEpochNow();
     setEpoch(e);
-    P->onClockStepped(old, e);  // the correction itself is never simulated
-    P->s.settings.clock = pet::ClockState::Known;
-    P->updateTz(e);
+    g_ctx.pet->onClockStepped(old, e);  // the correction itself is never simulated
+    g_ctx.pet->s.settings.clock = pet::ClockState::Known;
+    g_ctx.pet->updateTz(e);
     markDirty(true);
     net::ack();
     Serial.printf("ntp: %lu (was %lu)\n", (unsigned long)e, (unsigned long)old);
-    if (scene == Scene::ClockSet) scene = P->s.stage == Stage::Dewstone ? Scene::Hatch : Scene::Home;
-    if (syncRequested || scene == Scene::Hatch) showToast("time synced", now);
-    syncRequested = false;
+    if (g_ctx.scene == Scene::ClockSet) g_ctx.scene = g_ctx.pet->s.stage == Stage::Dewstone ? Scene::Hatch : Scene::Home;
+    if (g_ctx.syncRequested || g_ctx.scene == Scene::Hatch) showToast("time synced", now);
+    g_ctx.syncRequested = false;
   } else if (st == net::State::Failed) {
     net::ack();
     Serial.println("ntp: failed");
-    if (syncRequested) showToast("WiFi sync failed", now, 2500);
-    syncRequested = false;
+    if (g_ctx.syncRequested) showToast("WiFi sync failed", now, 2500);
+    g_ctx.syncRequested = false;
   } else if (st == net::State::Idle && net::haveCreds() && net::lastSyncMs() &&
              now - net::lastSyncMs() > 24ul * 3600ul * 1000ul) {
     net::startSync();  // daily resync keeps the RTC drift small
@@ -2342,55 +2204,84 @@ void netStep(uint32_t now) {
 }
 
 void hatchStep(uint32_t now) {
-  if (hatchPhase == 1 && now - hatchStartMs >= pet::rules::kDewstoneMin * 60000ull) {
-    hatchPhase = 2;
-    hatchPhaseMs = now;
-  } else if (hatchPhase == 2 && now - hatchPhaseMs > 2000) {
-    hatchPhase = 3;
-    hatchPhaseMs = now;
-  } else if (hatchPhase == 3 && now - hatchPhaseMs > 1500) {
-    P->hatch();
+  if (g_ctx.hatchPhase == 1 && now - g_ctx.hatchStartMs >= pet::rules::kDewstoneMin * 60000ull) {
+    g_ctx.hatchPhase = 2;
+    g_ctx.hatchPhaseMs = now;
+  } else if (g_ctx.hatchPhase == 2 && now - g_ctx.hatchPhaseMs > 2000) {
+    g_ctx.hatchPhase = 3;
+    g_ctx.hatchPhaseMs = now;
+  } else if (g_ctx.hatchPhase == 3 && now - g_ctx.hatchPhaseMs > 1500) {
+    g_ctx.pet->hatch();
     markDirty(true);
-    nameLen = 0;
-    nameBuf[0] = 0;
-    nameChar = 0;
-    scene = Scene::Name;
+    g_ctx.nameLen = 0;
+    g_ctx.nameBuf[0] = 0;
+    g_ctx.nameChar = 0;
+    g_ctx.scene = Scene::Name;
   }
 }
 
 // ---------------------------------------------------------------- save policy
 void maybeSave(uint32_t now) {
-  bool due = dirty && (urgentSave || now - dirtySinceMs > 10000);
-  if (!due && now - lastSaveMs > 300000 && dirty) due = true;
+  bool due = g_ctx.dirty && (g_ctx.urgentSave || now - g_ctx.dirtySinceMs > 10000);
+  if (!due && now - g_ctx.lastSaveMs > 300000 && g_ctx.dirty) due = true;
   if (!due) return;
-  if (save::store(P->s)) {
-    dirty = urgentSave = false;
-    lastSaveMs = now;
+  if (save::store(g_ctx.pet->s)) {
+    g_ctx.dirty = g_ctx.urgentSave = false;
+    g_ctx.lastSaveMs = now;
   }
 }
 
 // ---------------------------------------------------------------- console
 void printStat() {
-  const auto& s = P->s;
+  const auto& s = g_ctx.pet->s;
   Serial.printf("%s '%s' full %u joy %u clean %u energy %u health %u bond %u | sleep %d sick %d dormant %d armed %d imm %u\n",
                 pet::stageName(s.stage), s.name, s.full, s.joy, s.clean, s.energy, s.health, s.bond, int(s.sleep),
                 s.sick, s.dormant, s.armed, s.immunityMin);
   Serial.printf("  need %s (+%u) | lived %lu min, stage %lu min | ledger answered %u unanswered %u | epoch %lu clock %d | %s%s %s%s\n",
-                pet::needName(P->topNeed()), P->needCount(), (unsigned long)s.totalLivedMin,
+                pet::needName(g_ctx.pet->topNeed()), g_ctx.pet->needCount(), (unsigned long)s.totalLivedMin,
                 (unsigned long)s.stageLivedMin, s.ledger.answered, s.ledger.unanswered, (unsigned long)nowEpoch(),
-                int(s.settings.clock), pet::seasonName(P->season()), P->seasonOverridden() ? "*" : "",
-                pet::weatherName(P->weather()), P->weatherOverridden() ? "*" : "");
+                int(s.settings.clock), pet::seasonName(g_ctx.pet->season()), g_ctx.pet->seasonOverridden() ? "*" : "",
+                pet::weatherName(g_ctx.pet->weather()), g_ctx.pet->weatherOverridden() ? "*" : "");
 }
 
 }  // namespace
 
+// ---------------------------------------------------------------- internal core helpers
+AppContext& ctx() { return g_ctx; }
+
+void swallowHeldButtons(AppContext& c) {
+  gestures.swallowHeld();
+  c.rightDown = false;
+  c.midDown = false;
+}
+
+void setScene(AppContext& c, Scene next, uint32_t nowMs, bool swallowHeld) {
+  c.scene = next;
+  (void)nowMs;
+  if (swallowHeld) swallowHeldButtons(c);
+}
+
+void pushEvent(Btn b, Kind k) {
+  if (qLen < 8) queue[(qHead + qLen++) % 8] = {b, k};
+}
+
+void sleepScreenNow(AppContext& c) {
+  swallowHeldButtons(c);
+  c.screenOn = false;
+  c.nuzzling = false;
+  c.peekUntilMs = 0;
+  display::sleep(true);
+  if (c.pet) c.pet->setScreenOn(false);
+  forceSave();
+}
+
 // ---------------------------------------------------------------- public
-pet::Pet& thePet() { return *P; }
+pet::Pet& thePet() { return *g_ctx.pet; }
 
 void markDirty(bool urgent) {
-  if (!dirty) dirtySinceMs = millis();
-  dirty = true;
-  urgentSave |= urgent;
+  if (!g_ctx.dirty) g_ctx.dirtySinceMs = millis();
+  g_ctx.dirty = true;
+  g_ctx.urgentSave |= urgent;
 }
 
 void forceSave() {
@@ -2399,38 +2290,38 @@ void forceSave() {
 }
 
 void showClockSet() {
-  csBaseEpoch = nowEpoch();
-  int m = localMinutes(csBaseEpoch);
-  csHour = m / 60;
-  csMin = m % 60;
-  time_t t = time_t(int64_t(csBaseEpoch) + P->s.settings.tzOffsetSec);
+  g_ctx.csBaseEpoch = nowEpoch();
+  int m = localMinutes(g_ctx.csBaseEpoch);
+  g_ctx.csHour = m / 60;
+  g_ctx.csMin = m % 60;
+  time_t t = time_t(int64_t(g_ctx.csBaseEpoch) + g_ctx.pet->s.settings.tzOffsetSec);
   struct tm tmv;
   gmtime_r(&t, &tmv);
-  csDay = tmv.tm_mday;
-  csMon = tmv.tm_mon + 1;
-  csYear = tmv.tm_year + 1900;
-  csField = 0;
-  scene = Scene::ClockSet;
+  g_ctx.csDay = tmv.tm_mday;
+  g_ctx.csMon = tmv.tm_mon + 1;
+  g_ctx.csYear = tmv.tm_year + 1900;
+  g_ctx.csField = 0;
+  g_ctx.scene = Scene::ClockSet;
 }
 
 void begin(pet::Pet& p, bool havePet) {
-  P = &p;
-  gameRng.seed_((uint64_t(esp_random()) << 32) | esp_random(), (uint64_t(esp_random()) << 32) | esp_random());
+  g_ctx.pet = &p;
+  g_ctx.gameRng.seed_((uint64_t(esp_random()) << 32) | esp_random(), (uint64_t(esp_random()) << 32) | esp_random());
   display::setFlipped(isFlipped());
   bool imuOk = imu::begin();
   pet::ImuCal cal;
-  if (imuOk && imu::loadCal(cal)) motion.setCal(cal);
+  if (imuOk && imu::loadCal(cal)) g_ctx.motion.setCal(cal);
   Serial.printf("imu: %s, motion setup %s\n", imuOk ? "ok" : "not found", cal.valid ? "loaded" : "not done");
   net::begin();
   if (net::haveCreds()) net::startSync();  // the clock screen closes by itself when this succeeds
-  lastInputMs = millis();
+  g_ctx.lastInputMs = millis();
   // Ask for the time only when it is truly unknown (a brand-new board); otherwise carry on.
-  bool unknown = P->s.settings.clock == pet::ClockState::None;
+  bool unknown = g_ctx.pet->s.settings.clock == pet::ClockState::None;
   if (!havePet) {
-    scene = Scene::Hatch;
-    hatchPhase = 0;
+    g_ctx.scene = Scene::Hatch;
+    g_ctx.hatchPhase = 0;
   } else {
-    scene = Scene::Home;
+    g_ctx.scene = Scene::Home;
     greet(millis());
   }
   if (unknown) showClockSet();
@@ -2441,7 +2332,7 @@ void consoleLine(const char* line) {
   char arg[16] = "";
   long v = 0;
   int n = sscanf(line, "%15s %15s %ld", cmd, arg, &v);
-  auto& s = P->s;
+  auto& s = g_ctx.pet->s;
   if (!strcmp(cmd, "stat")) {
     printStat();
   } else if (!strcmp(cmd, "set") && n == 3) {
@@ -2453,10 +2344,10 @@ void consoleLine(const char* line) {
     else if (!strcmp(arg, "health")) s.health = val;
     else if (!strcmp(arg, "bond")) s.bond = val;
     else if (!strcmp(arg, "sick")) s.sick = val;
-    else if (!strcmp(arg, "dormant")) { s.health = 0; P->tick(); }
+    else if (!strcmp(arg, "dormant")) { s.health = 0; g_ctx.pet->tick(); }
     else if (!strcmp(arg, "wander")) { s.dormant = val != 0; s.wanderedOff = val != 0; }
     else if (!strcmp(arg, "stage")) { s.stage = Stage(val % 8); if (pet::isAdult(s.stage)) s.adultForm = s.stage; startAnim(Anim::Evolve); }
-    else if (!strcmp(arg, "adultdays")) { s.stageLivedMin = uint32_t(val) * 1440; sendOffAsked = false; }
+    else if (!strcmp(arg, "adultdays")) { s.stageLivedMin = uint32_t(val) * 1440; g_ctx.sendOffAsked = false; }
     else if (!strcmp(arg, "dew")) { s.dew = uint16_t(val); }
     else { Serial.println("set full|joy|clean|energy|health|bond|sick|dormant|stage <v>"); return; }
     markDirty(true);
@@ -2464,7 +2355,7 @@ void consoleLine(const char* line) {
   } else if ((!strcmp(cmd, "warp") || !strcmp(cmd, "ff")) && n >= 2) {
     long mins = atol(arg);
     for (long i = 0; i < mins; ++i) {
-      P->tick();
+      g_ctx.pet->tick();
       if (i % 60 == 59 || i == mins - 1) {
         Serial.printf("  +%ld min: ", i + 1);
         printStat();
@@ -2476,37 +2367,37 @@ void consoleLine(const char* line) {
     sscanf(line, "%*s %3s %7s", which, how);
     Btn b = which[0] == 'l' ? Btn::L : which[0] == 'r' ? Btn::R : Btn::M;
     Kind k = !strcmp(how, "long") ? Kind::Long : !strcmp(how, "repeat") ? Kind::Repeat : !strcmp(how, "hold") ? Kind::HoldStart : !strcmp(how, "release") ? Kind::HoldEnd : Kind::Short;
-    if (k == Kind::Short && (scene == Scene::Dance || (scene == Scene::Lift && b == Btn::M))) push(b, Kind::Down);
-    else push(b, k);
+    if (k == Kind::Short && (g_ctx.scene == Scene::Dance || (g_ctx.scene == Scene::Lift && b == Btn::M))) pushEvent(b, Kind::Down);
+    else pushEvent(b, k);
     Serial.println("ok");
   } else if (!strcmp(cmd, "do")) {  // care actions for testing: do nuzzle|brush|tea|cracker|rain|bed
     char what[10] = "";
     sscanf(line, "%*s %9s", what);
     uint32_t now = millis();
-    lastInputMs = now;
-    scene = Scene::Home;
-    if (!strcmp(what, "nuzzle")) react(P->nuzzle(), Anim::Happy, now);
-    else if (!strcmp(what, "brush")) react(P->brushSweep(), Anim::Brush, now);
-    else if (!strcmp(what, "tea")) react(P->mend(), Anim::Tea, now);
-    else if (!strcmp(what, "cracker")) react(P->feedCracker(), Anim::Eat, now);
-    else if (!strcmp(what, "rain")) react(P->feedRaindrop(), Anim::Snack, now);
-    else if (!strcmp(what, "bed")) react(P->tuckIntoBed(), Anim::Tuck, now);
-    else if (!strcmp(what, "read")) react(P->readBook(), Anim::Read, now);
-    Serial.println(toast);
+    g_ctx.lastInputMs = now;
+    g_ctx.scene = Scene::Home;
+    if (!strcmp(what, "nuzzle")) react(g_ctx.pet->nuzzle(), Anim::Happy, now);
+    else if (!strcmp(what, "brush")) react(g_ctx.pet->brushSweep(), Anim::Brush, now);
+    else if (!strcmp(what, "tea")) react(g_ctx.pet->mend(), Anim::Tea, now);
+    else if (!strcmp(what, "cracker")) react(g_ctx.pet->feedCracker(), Anim::Eat, now);
+    else if (!strcmp(what, "rain")) react(g_ctx.pet->feedRaindrop(), Anim::Snack, now);
+    else if (!strcmp(what, "bed")) react(g_ctx.pet->tuckIntoBed(), Anim::Tuck, now);
+    else if (!strcmp(what, "read")) react(g_ctx.pet->readBook(), Anim::Read, now);
+    Serial.println(g_ctx.toast);
   } else if (!strcmp(cmd, "go")) {  // jump to a scene for testing: go home|lift|dance|echo|leaves|status|settings
     char where[12] = "";
     sscanf(line, "%*s %11s", where);
     uint32_t now = millis();
-    lastInputMs = now;
+    g_ctx.lastInputMs = now;
     if (!strcmp(where, "lift")) liftStart(now);
     else if (!strcmp(where, "dance")) danceStart(now);
     else if (!strcmp(where, "drip")) dripStart(now);
     else if (!strcmp(where, "echo")) echoStart(now);
     else if (!strcmp(where, "leaves")) leavesStart(now);
-    else if (!strcmp(where, "status")) { statusPage = 0; scene = Scene::Status; }
-    else if (!strcmp(where, "settings")) { settingsIdx = 0; scene = Scene::Settings; }
-    else if (!strcmp(where, "shop")) { shopIdx = 0; scene = Scene::Shop; }
-    else scene = Scene::Home;
+    else if (!strcmp(where, "status")) { g_ctx.statusPage = 0; g_ctx.scene = Scene::Status; }
+    else if (!strcmp(where, "settings")) { g_ctx.settingsIdx = 0; g_ctx.scene = Scene::Settings; }
+    else if (!strcmp(where, "shop")) { g_ctx.shopIdx = 0; g_ctx.scene = Scene::Shop; }
+    else g_ctx.scene = Scene::Home;
     Serial.println("ok");
   } else if (!strcmp(cmd, "shot")) {  // framebuffer as hex: "SHOT", 256 LUT rgb, then 160x128 indices
     Serial.println("SHOT");
@@ -2532,9 +2423,9 @@ void consoleLine(const char* line) {
     uint32_t e = uint32_t(strtoul(arg, nullptr, 10));
     uint32_t old = nowEpoch();
     setEpoch(e);
-    P->onClockStepped(old, e);
+    g_ctx.pet->onClockStepped(old, e);
     s.settings.clock = pet::ClockState::Known;
-    if (scene == Scene::ClockSet) scene = s.stage == Stage::Dewstone ? Scene::Hatch : Scene::Home;
+    if (g_ctx.scene == Scene::ClockSet) g_ctx.scene = s.stage == Stage::Dewstone ? Scene::Hatch : Scene::Home;
     markDirty(true);
     Serial.printf("clock set to %lu (rebased)\n", (unsigned long)e);
   } else if (!strcmp(cmd, "led")) {
@@ -2560,17 +2451,17 @@ void consoleLine(const char* line) {
       Serial.printf("wifi: %s (MAC %s)\n", net::haveCreds() ? net::ssid() : "not set", net::macAddr());
     }
   } else if (!strcmp(cmd, "ntp")) {
-    syncRequested = true;
+    g_ctx.syncRequested = true;
     net::startSync();
     Serial.println("ntp: syncing...");
   } else if (!strcmp(cmd, "imu")) {
-    const auto& c = motion.cal();
+    const auto& c = g_ctx.motion.cal();
     Serial.printf("acc mg: %d %d %d, lean %d, face-down %d, cal valid %d tilt axis %d sign %d up axis %d sign %d\n",
-                  lastAcc[0], lastAcc[1], lastAcc[2], motion.lean(), motion.faceDown(),
+                  g_ctx.lastAcc[0], g_ctx.lastAcc[1], g_ctx.lastAcc[2], g_ctx.motion.lean(), g_ctx.motion.faceDown(),
                   int(c.valid), int(c.tiltAxis), int(c.tiltSign), int(c.upAxis), int(c.upSign));
   } else if (!strcmp(cmd, "hatch")) {
-    P->hatch();
-    if (scene == Scene::Hatch) scene = Scene::Home;
+    g_ctx.pet->hatch();
+    if (g_ctx.scene == Scene::Hatch) g_ctx.scene = Scene::Home;
     markDirty(true);
   } else if (!strcmp(cmd, "weather")) {
     if (n >= 2) {
@@ -2582,25 +2473,25 @@ void consoleLine(const char* line) {
       else if (!strcmp(arg, "storm")) ov = int8_t(Weather::Storm);
       else if (!strcmp(arg, "snow")) ov = int8_t(Weather::Snow);
       if (ov >= -1) {
-        P->setWeatherOverride(ov);
-        lastShownWeather = P->weather();
-        weatherInit = true;
-        snowDust = 0;
-        nextSnowDustMs = 0;
-        lightningStage = 0;
-        nextLightningMs = 0;
+        g_ctx.pet->setWeatherOverride(ov);
+        g_ctx.weather.lastShown = g_ctx.pet->weather();
+        g_ctx.weather.init = true;
+        g_ctx.weather.snowDust = 0;
+        g_ctx.weather.nextSnowDustMs = 0;
+        g_ctx.weather.lightningStage = 0;
+        g_ctx.weather.nextLightningMs = 0;
         uint32_t now = millis();
-        lastInputMs = now;
-        if (screenOn && scene == Scene::Home) showToast(weatherToast(P->weather()), now);
-        Serial.printf("weather: %s (%s)\n", pet::weatherName(P->weather()),
-                      P->weatherOverridden() ? "manual" : "auto");
+        g_ctx.lastInputMs = now;
+        if (g_ctx.screenOn && g_ctx.scene == Scene::Home) showToast(weatherToast(g_ctx.pet->weather()), now);
+        Serial.printf("weather: %s (%s)\n", pet::weatherName(g_ctx.pet->weather()),
+                      g_ctx.pet->weatherOverridden() ? "manual" : "auto");
       } else {
         Serial.println("usage: weather clear|mist|rain|storm|snow|auto");
       }
     } else {
-      Serial.printf("weather: %s (%s) | season: %s (%s)\n", pet::weatherName(P->weather()),
-                    P->weatherOverridden() ? "manual" : "auto", pet::seasonName(P->season()),
-                    P->seasonOverridden() ? "manual" : "auto");
+      Serial.printf("weather: %s (%s) | season: %s (%s)\n", pet::weatherName(g_ctx.pet->weather()),
+                    g_ctx.pet->weatherOverridden() ? "manual" : "auto", pet::seasonName(g_ctx.pet->season()),
+                    g_ctx.pet->seasonOverridden() ? "manual" : "auto");
     }
   } else if (!strcmp(cmd, "season")) {
     if (n >= 2) {
@@ -2611,17 +2502,17 @@ void consoleLine(const char* line) {
       else if (!strcmp(arg, "autumn")) ov = int8_t(Season::Autumn);
       else if (!strcmp(arg, "winter")) ov = int8_t(Season::Winter);
       if (ov >= -1) {
-        P->setSeasonOverride(ov);
-        lastInputMs = millis();
-        Serial.printf("season: %s (%s) | weather: %s (%s)\n", pet::seasonName(P->season()),
-                      P->seasonOverridden() ? "manual" : "auto", pet::weatherName(P->weather()),
-                      P->weatherOverridden() ? "manual" : "auto");
+        g_ctx.pet->setSeasonOverride(ov);
+        g_ctx.lastInputMs = millis();
+        Serial.printf("season: %s (%s) | weather: %s (%s)\n", pet::seasonName(g_ctx.pet->season()),
+                      g_ctx.pet->seasonOverridden() ? "manual" : "auto", pet::weatherName(g_ctx.pet->weather()),
+                      g_ctx.pet->weatherOverridden() ? "manual" : "auto");
       } else {
         Serial.println("usage: season spring|summer|autumn|winter|auto");
       }
     } else {
-      Serial.printf("season: %s (%s)\n", pet::seasonName(P->season()),
-                    P->seasonOverridden() ? "manual" : "auto");
+      Serial.printf("season: %s (%s)\n", pet::seasonName(g_ctx.pet->season()),
+                    g_ctx.pet->seasonOverridden() ? "manual" : "auto");
     }
   } else if (!strcmp(cmd, "reset")) {
     save::erase();
@@ -2639,88 +2530,82 @@ void update(uint32_t now) {
   netStep(now);
   Ev e;
   while (popEvent(e)) {
-    lastInputMs = now;
-    if (!screenOn) {  // a press while the screen is off only wakes it
-      screenOn = true;
-      motion.resetTiltAnchor();
+    g_ctx.lastInputMs = now;
+    if (!g_ctx.screenOn) {  // a press while the screen is off only wakes it
+      g_ctx.screenOn = true;
+      g_ctx.motion.resetTiltAnchor();
       display::sleep(false);
-      P->setScreenOn(true);
+      g_ctx.pet->setScreenOn(true);
       greet(now);
       continue;
     }
     handle(e, now);
   }
 
-  bool inGame = scene == Scene::Leaves || scene == Scene::Echo || scene == Scene::Lift || scene == Scene::Dance ||
-                scene == Scene::Drip;
-  if (inGame) P->input();
+  const SceneTraits tr = sceneTraits(g_ctx.scene);
+  if (tr.isGame) g_ctx.pet->input();
 
   // the sim follows the wall clock (catch-up included); paused or no change -> nothing runs
-  bool wasSick = P->s.sick, wasDormant = P->s.dormant;
-  Stage wasStage = P->s.stage;
-  if (P->advanceTo(nowEpoch())) {
-    if (P->s.sick != wasSick || P->s.dormant != wasDormant || P->s.stage != wasStage) markDirty(true);
+  bool wasSick = g_ctx.pet->s.sick, wasDormant = g_ctx.pet->s.dormant;
+  Stage wasStage = g_ctx.pet->s.stage;
+  if (g_ctx.pet->advanceTo(nowEpoch())) {
+    if (g_ctx.pet->s.sick != wasSick || g_ctx.pet->s.dormant != wasDormant || g_ctx.pet->s.stage != wasStage) markDirty(true);
     else markDirty();
   }
-  if (P->s.stage != wasStage && wasStage != Stage::Dewstone) {  // grew up
+  if (g_ctx.pet->s.stage != wasStage && wasStage != Stage::Dewstone) {  // grew up
     char t[28];
-    snprintf(t, sizeof(t), "grew into %s!", pet::stageName(P->s.stage));
+    snprintf(t, sizeof(t), "grew into %s!", pet::stageName(g_ctx.pet->s.stage));
     startAnim(Anim::Evolve);
     showToast(t, now, 4000);
-    if (!screenOn) {  // a big moment: wake the screen for it
-      screenOn = true;
-      motion.resetTiltAnchor();
+    if (!g_ctx.screenOn) {  // a big moment: wake the screen for it
+      g_ctx.screenOn = true;
+      g_ctx.motion.resetTiltAnchor();
       display::sleep(false);
-      lastInputMs = now;
+      g_ctx.lastInputMs = now;
     }
-  } else if (int sv = P->takeSouvenir(); sv >= 0 && scene == Scene::Home) {
+  } else if (int sv = g_ctx.pet->takeSouvenir(); sv >= 0 && g_ctx.scene == Scene::Home) {
     char t[36];
     snprintf(t, sizeof(t), "found: %s!", pet::souvenirName(sv));
     showToast(t, now, 3500);
   }
 
   // screen power: off after 30 s without input (never during the hatch or a game)
-  bool busy = inGame || (scene == Scene::Hatch && hatchPhase >= 1) || scene == Scene::ClockSet ||
-              scene == Scene::MotionSetup || scene == Scene::WifiSetup;
-  if (busy) lastInputMs = now;
-  if (screenOn && !busy && now - lastInputMs > kScreenOffMs) {
-    screenOn = false;
-    nuzzling = false;
-    scene = scene == Scene::Hatch ? Scene::Hatch : Scene::Home;
-    display::sleep(true);
-    P->setScreenOn(false);
-    forceSave();
+  bool busy = tr.alwaysKeepAwake || (g_ctx.scene == Scene::Hatch && g_ctx.hatchPhase >= 1);
+  if (busy) g_ctx.lastInputMs = now;
+  if (g_ctx.screenOn && !busy && now - g_ctx.lastInputMs > kScreenOffMs) {
+    g_ctx.scene = g_ctx.scene == Scene::Hatch ? Scene::Hatch : Scene::Home;
+    sleepScreenNow(g_ctx);
   }
-  P->setScreenOn(screenOn);
+  g_ctx.pet->setScreenOn(g_ctx.screenOn);
   updateLed();
   led::update(now);
   maybeSave(now);
 
-  bool rolling = rollX != 0 || rollVel > 1 || rollVel < -1;
-  uint32_t frameMs = (inGame || rolling) ? kGameFrameMs : kIdleFrameMs;
-  if ((int32_t)(now - nextFrameMs) < 0) return;
-  nextFrameMs = now + frameMs;
-  ++frame;
-  if (!screenOn) return;
+  bool rolling = g_ctx.rollX != 0 || g_ctx.rollVel > 1.0f || g_ctx.rollVel < -1.0f;
+  uint32_t frameMs = (tr.isGame || rolling) ? kGameFrameMs : tr.frameMs;
+  if ((int32_t)(now - g_ctx.nextFrameMs) < 0) return;
+  g_ctx.nextFrameMs = now + frameMs;
+  ++g_ctx.frame;
+  if (!g_ctx.screenOn) return;
 
-  if (anim != Anim::None) {
-    lastInputMs = now;  // a reaction playing is activity too
-    if (++animFrame >= animLen(anim)) {
-      if (anim == Anim::Farewell) finishSendOff(now);
-      anim = Anim::None;
+  if (g_ctx.anim != Anim::None) {
+    g_ctx.lastInputMs = now;  // a reaction playing is activity too
+    if (++g_ctx.animFrame >= animLen(g_ctx.anim)) {
+      if (g_ctx.anim == Anim::Farewell) finishSendOff(now);
+      g_ctx.anim = Anim::None;
     }
   }
-  if (P->s.groggy && anim == Anim::None && (frame % 64) == 0) P->s.groggy = false;
-  if (scene == Scene::Hatch) hatchStep(now);
+  if (g_ctx.pet->s.groggy && g_ctx.anim == Anim::None && (g_ctx.frame % 64) == 0) g_ctx.pet->s.groggy = false;
+  if (g_ctx.scene == Scene::Hatch) hatchStep(now);
   weatherStep(now);
   rollStep(now);
-  if (scene == Scene::Leaves) leavesStep(now);
-  if (scene == Scene::Echo) echoStep(now);
-  if (scene == Scene::Lift) liftStep(now);
-  if (scene == Scene::Dance) danceStep(now);
-  if (scene == Scene::Drip) dripStep(now);
+  if (g_ctx.scene == Scene::Leaves) leavesStep(now);
+  if (g_ctx.scene == Scene::Echo) echoStep(now);
+  if (g_ctx.scene == Scene::Lift) liftStep(now);
+  if (g_ctx.scene == Scene::Dance) danceStep(now);
+  if (g_ctx.scene == Scene::Drip) dripStep(now);
 
-  switch (scene) {
+  switch (g_ctx.scene) {
     case Scene::Home: drawHome(now); break;
     case Scene::WakeAsk:
       drawHome(now);
@@ -2757,7 +2642,7 @@ void update(uint32_t now) {
     case Scene::Hatch: drawHatch(now); break;
     case Scene::Leaves: drawLeaves(now); break;
   }
-  if (scene != Scene::Hatch && !(scene == Scene::Echo && ec.litStone() >= 0)) animateSeam(now);
+  if (g_ctx.scene != Scene::Hatch && !(g_ctx.scene == Scene::Echo && g_ctx.echo.litStone() >= 0)) animateSeam(now);
   display::push();
 }
 
