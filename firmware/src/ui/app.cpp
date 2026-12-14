@@ -15,6 +15,7 @@
 #include "hal/display.h"
 #include "hal/imu.h"
 #include "motion.h"
+#include "time_math.h"
 #include "hal/led.h"
 #include "hal/net.h"
 #include "hal/save.h"
@@ -1295,15 +1296,6 @@ int monthDays(int m, int y) {
   return m == 2 && ((y % 4 == 0 && y % 100 != 0) || y % 400 == 0) ? 29 : k[(m - 1) % 12];
 }
 
-int32_t civilDays(int y, int m, int d) {  // days since 1970-01-01
-  y -= m <= 2;
-  int era = (y >= 0 ? y : y - 399) / 400;
-  unsigned yoe = unsigned(y - era * 400);
-  unsigned doy = (153 * unsigned(m + (m > 2 ? -3 : 9)) + 2) / 5 + unsigned(d) - 1;
-  unsigned doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
-  return era * 146097 + int32_t(doe) - 719468;
-}
-
 void drawClockSet(uint32_t now) {
   memset(display::fb, C_STRIP, sizeof(display::fb));
   display::text(80, 4, "Set the clock", C_TEXT, 1);
@@ -1955,7 +1947,7 @@ void applyClock(bool skip) {
     if (st.clock == pet::ClockState::Known) st.clock = pet::ClockState::Approx;
   } else {
     // the chosen local date and time; the summer-time offset is applied for that date
-    int64_t local = int64_t(civilDays(csYear, csMon, csDay)) * 86400 + csHour * 3600 + csMin * 60;
+    int64_t local = int64_t(pet::daysFromCivil(csYear, unsigned(csMon), unsigned(csDay))) * 86400 + csHour * 3600 + csMin * 60;
     uint32_t e = uint32_t(local - st.tzOffsetSec);
     P->updateTz(e);
     e = uint32_t(local - st.tzOffsetSec);

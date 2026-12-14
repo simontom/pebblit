@@ -33,5 +33,6 @@ int main(int, char**) {
   RUN_TEST(test_pcg32_restore_continues_sequence);
   RUN_TEST(test_below_stays_in_range);
   run_save_codec_tests();
+  run_time_math_tests();
   return UNITY_END();
 }

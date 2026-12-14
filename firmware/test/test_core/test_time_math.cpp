@@ -1,0 +1,56 @@
+#include <unity.h>
+
+#include "core_suites.h"
+#include "time_math.h"
+
+namespace {
+
+void test_time_reached_handles_uint32_wraparound() {
+  constexpr uint32_t deadline = 0xFFFFFFF0u;
+  TEST_ASSERT_FALSE(pet::timeReached(0xFFFFFFE0u, deadline));
+  TEST_ASSERT_TRUE(pet::timeReached(0xFFFFFFF0u, deadline));
+  TEST_ASSERT_TRUE(pet::timeReached(0x00000010u, deadline));  // wrapped past UINT32_MAX
+
+  constexpr uint32_t postWrapDeadline = 0x00000020u;
+  TEST_ASSERT_FALSE(pet::timeReached(0xFFFFFFF0u, postWrapDeadline));
+  TEST_ASSERT_TRUE(pet::timeReached(0x00000020u, postWrapDeadline));
+  TEST_ASSERT_TRUE(pet::timeReached(0x00000025u, postWrapDeadline));
+}
+
+void test_in_time_window_handles_uint32_wraparound() {
+  constexpr uint32_t start = 0xFFFFFFE0u;
+  constexpr uint32_t end = 0x00000020u;
+  TEST_ASSERT_FALSE(pet::inTimeWindow(0xFFFFFFDFu, start, end));
+  TEST_ASSERT_TRUE(pet::inTimeWindow(0xFFFFFFE0u, start, end));
+  TEST_ASSERT_TRUE(pet::inTimeWindow(0xFFFFFFFFu, start, end));
+  TEST_ASSERT_TRUE(pet::inTimeWindow(0x00000000u, start, end));
+  TEST_ASSERT_TRUE(pet::inTimeWindow(0x0000001Fu, start, end));
+  TEST_ASSERT_FALSE(pet::inTimeWindow(0x00000020u, start, end));
+}
+
+void test_civil_calendar_roundtrip_and_leap_years() {
+  TEST_ASSERT_EQUAL_INT32(0, pet::daysFromCivil(1970, 1, 1));
+  TEST_ASSERT_EQUAL_INT32(19782, pet::daysFromCivil(2024, 2, 29));  // leap day
+
+  int y = 0;
+  unsigned m = 0, d = 0;
+  pet::civilFromDays(0, y, m, d);
+  TEST_ASSERT_EQUAL_INT(1970, y);
+  TEST_ASSERT_EQUAL_UINT32(1u, m);
+  TEST_ASSERT_EQUAL_UINT32(1u, d);
+
+  const int32_t z = pet::daysFromCivil(2026, 12, 14);
+  pet::civilFromDays(z, y, m, d);
+  TEST_ASSERT_EQUAL_INT(2026, y);
+  TEST_ASSERT_EQUAL_UINT32(12u, m);
+  TEST_ASSERT_EQUAL_UINT32(14u, d);
+}
+
+}  // namespace
+
+void run_time_math_tests() {
+  UnitySetTestFile(__FILE__);
+  RUN_TEST(test_time_reached_handles_uint32_wraparound);
+  RUN_TEST(test_in_time_window_handles_uint32_wraparound);
+  RUN_TEST(test_civil_calendar_roundtrip_and_leap_years);
+}

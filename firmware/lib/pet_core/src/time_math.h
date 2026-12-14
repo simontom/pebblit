@@ -1,0 +1,41 @@
+// Pure C++17 wrap-safe monotonic millisecond helpers and Howard Hinnant civil-calendar math.
+#pragma once
+#include <cstdint>
+
+namespace pet {
+
+// True when `now` has reached or passed `deadline` modulo 2^32 (valid for deltas < 24.8 days).
+constexpr bool timeReached(uint32_t now, uint32_t deadline) {
+  return static_cast<int32_t>(now - deadline) >= 0;
+}
+
+// True when `now` lies in the half-open interval `[start, end)` modulo 2^32.
+constexpr bool inTimeWindow(uint32_t now, uint32_t start, uint32_t end) {
+  return static_cast<int32_t>(now - start) >= 0 && static_cast<int32_t>(now - end) < 0;
+}
+
+// Days since 1970-01-01 for civil date (year, month 1..12, day 1..31) — Howard Hinnant's algorithm.
+constexpr int32_t daysFromCivil(int y, unsigned m, unsigned d) {
+  y -= m <= 2;
+  const int era = (y >= 0 ? y : y - 399) / 400;
+  const unsigned yoe = unsigned(y - era * 400);
+  const unsigned doy = (153 * (m > 2 ? m - 3u : m + 9u) + 2) / 5 + d - 1;
+  const unsigned doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+  return era * 146097 + int32_t(doe) - 719468;
+}
+
+// Civil (year, month 1..12, day 1..31) from days since 1970-01-01 — Howard Hinnant's algorithm.
+constexpr void civilFromDays(int64_t z, int& y, unsigned& m, unsigned& d) {
+  z += 719468;
+  const int64_t era = (z >= 0 ? z : z - 146096) / 146097;
+  const unsigned doe = unsigned(z - era * 146097);
+  const unsigned yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+  y = int(yoe) + int(era) * 400;
+  const unsigned doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+  const unsigned mp = (5 * doy + 2) / 153;
+  d = doy - (153 * mp + 2) / 5 + 1;
+  m = mp < 10 ? mp + 3 : mp - 9;
+  y += (m <= 2);
+}
+
+}  // namespace pet
