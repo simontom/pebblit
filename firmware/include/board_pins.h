@@ -11,7 +11,7 @@ constexpr int TFT_SCLK = 5, TFT_MOSI = 23, TFT_CS = 16, TFT_DC = 17;  // CONFIRM
 constexpr int TFT_RST  = 9;    // CONFIRMED (flash pin -> flash mode must be DIO)
 // Backlight: NOT controllable on this board (check 7, 2026-12-12). GPIO27 (LilyGO's label) and the
 // free pins 4, 14, 21, 26, 32, 33 driven low do not change it: the LED is wired always-on.
-// Brightness is fixed; "screen off" = panel sleep only (the backlight keeps drawing current).
+// Brightness is fixed; "screen off" = paint black (NEVER put the TN panel to sleep: SLPIN shows bright white!).
 constexpr int TFT_BL   = -1;
 constexpr int TFT_BL_ON_LEVEL = 1;  // kept for a possible hardware mod (transistor on GPIO27)
 // Panel: controller RAM 132x162, visible 128x160. CONFIRMED 2026-12-12: offset col 2, row 1

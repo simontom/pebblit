@@ -57,7 +57,7 @@ Other projects in the repo: `board_test/` (hardware test sketch, Adafruit lib), 
 | `src/ui/app.cpp` | **All scenes** (one big state machine): Home, Carousel, Pantry, Brush, Bed, Mend, Status, Settings, Clock set, Name, Hatch, Three Leaves, Echo Glow, Play picker, Send-off, Motion setup, WiFi setup; animations; mood dot; LED policy; save policy; console commands |
 | `src/ui/gfx.*` | 8bpp framebuffer drawing: 4bpp sprite blitter (2x), clip, ellipse, LUT night/sick tints |
 | `src/hal/display_lgfx.cpp` | LovyanGFX panel, own framebuffer → LUT → DMA strips, fb text via 1-bit sprite |
-| `src/hal/save.*` | NVS A/B pet record, CRC32, **schema 8** (schemas 1-7 migrate; 8 = dripBest, dew, shop, themes), `past` send-off lines |
+| `src/hal/save.*` | NVS A/B pet record, CRC32, **schema 9** (schemas 1-8 migrate; 9 = rotateMode 0/1/2), `past` send-off lines |
 | `src/hal/net.*` | WiFi setup AP + captive page, NTP over UDP in a background task, radio off afterwards |
 | `src/hal/imu.*` | MPU9250 driver + `imucal` (axis mapping) in NVS |
 | `src/hal/led.*`, `buttons.*`, `backlight.*` | LED patterns, debounced buttons, backlight (no-op on this board) |
@@ -106,7 +106,7 @@ Other projects in the repo: `board_test/` (hardware test sketch, Adafruit lib), 
 - Nuzzle gives Joy only for the first 5 nuzzles a day (no spamming).
 - Workouts: Clean -10 (dance) / -6 (lift).
 - Timing games (user, 2026-12-13: were too hard): presses count on button-DOWN (not release). Lift: swing
-  2.4/2.1/1.8 s, green zone ±22/19/16 % around 65 %. Dance: 12 notes, beat 780 ms (900 Pebbling), ±300 ms
+  2.2/1.9/1.6 s, green zone ±20/17/14 % around 65 %. Dance: 12 notes, beat 780 ms (900 Pebbling), ±300 ms
   window, win at half.
 - Bedtime (19:00-07:00 quiet hours) decays at 3/8 rate so a 12 h night costs what a 9.5 h night did.
 - Bed rest lasts at least 30 min; Energy 0 forces a nap in the same minute.

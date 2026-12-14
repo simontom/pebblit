@@ -88,7 +88,7 @@ struct PetState {
   uint8_t nuzzleToday = 0, bondToday = 0;
   uint32_t bondDay = 0;
   uint8_t routine[24] = {};
-  // decay accumulators, in 1/8-minute units (see Pet::tick)
+  // decay accumulators, in 1/32-minute units (see Pet::tick)
   uint16_t accFull = 0, accJoy = 0, accEnergy = 0, accHealth = 0;
   Call calls[6];                 // indexed by Need
   Ledger ledger;
@@ -192,9 +192,9 @@ class Pet {
   bool needActive(Need n) const;
   bool asleep() const { return s.sleep != Sleep::Awake; }
   bool inQuietHours(uint32_t epoch) const;
-  uint8_t burrs() const;
+  uint8_t burrs() const;         // visible burrs (0-4), from Clean
   void updateTz(uint32_t epoch);  // tzOffsetSec from zoneHours + EU summer time
-  static bool euSummerTime(uint32_t epoch);         // visible burrs (0-4), from Clean
+  static bool euSummerTime(uint32_t epoch);  // EU DST active at UTC epoch
   bool attentive() const;        // current branch lean (2.6)
   Stage leaningAdult() const;    // adult form it leans toward (Brightstone, Cobble, Skimmer, Driftle)
 
