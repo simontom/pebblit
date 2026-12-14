@@ -1,7 +1,7 @@
 # Pebblit — Player's Manual
 
 Pebblit is a small, fluffy, living river stone that lives on your desk. It hatches from a Dewstone, grows
-up through five forms, has a personality of its own, and one day graduates downriver, leaving a new
+up through five stages, has a personality of its own, and one day graduates downriver, leaving a new
 Dewstone behind. **Pebblit never dies.** The worst that can happen is a deep sleep you can always wake
 it from.
 
@@ -28,6 +28,7 @@ Elsewhere: LEFT/RIGHT move, MIDDLE chooses, **MIDDLE hold = back**.
 
 - **Thought bubble** (upper left): its most urgent wish, as an icon. A small "+" means there is more than one.
   Order: sick > hungry > tired > dirty > bored.
+- **Dream bubble** (top right, child stage only): while the Pebblit child sleeps, a pale oval shows a dim silhouette of the adult form it is currently leaning toward. It changes as your care shapes it.
 - **Coloured dot** (top right) and the **glowing seam** on its body show its mood (and flash its personal glow pattern when waking up or when you press **Hi!**):
   - **Warm gold** (slow pulse): content (or Dewstone)
   - **Soft blue** (lively pulse): dirty or bored
@@ -85,7 +86,7 @@ Your best lift and best dance are remembered.
 |---|---|
 | **Dewstone** | An egg-like dewy stone in the shallows. It waits for you: **Nudge** (it wobbles), **Listen** (a faint hum) or **Wait** all start it warming up, and it hatches about **4 minutes** later (a countdown shows at the top). **Hold Wait** for the menu (Settings, e.g. to set the clock), on the right like the Menu button later. Then you **give it a name**. |
 | **Pebbling** | A tiny fluff ball, for its first **24 hours** of life. |
-| **Pebblit** (child) | For the next **4 days**. It dreams of what it might become. |
+| **Pebblit** (child) | For the next **4 days**. It dreams of what it might become (see the **dream bubble** in section 2). |
 | **Brightstone**, **Skimmer**, **Driftle**, or **Cobble** | The adult. Attentive care grows **Brightstone** (balanced), **Skimmer** (play-heavy, sleek skipping stone), or **Driftle** (calm, routine-heavy, tranquil loaf). Uneven care grows **Cobble**. All four are lovable. |
 | **Elder** | After **10 adult days**: a smaller, polished, wise old stone. It needs a little less food. |
 
@@ -166,3 +167,5 @@ Your password is stored only on the device.
   remembered time (saved every 10 minutes), shown with "~" as approximate; WiFi sync or Settings → Clock makes it
   exact. Time while unplugged is not simulated: Pebblit simply waits for you.
 - A few minutes a day keeps it happy: a meal or two, a brush, a game, and bed at night.
+- **Dew** is earned from answered wishes, routine check-ins, games, reading, and tilting/rolling, up to 30 per day. Spend it in the Shop (Menu, Shop).
+- **Version:** Settings, About shows the firmware version (currently v0.9).
