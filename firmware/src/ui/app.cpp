@@ -1580,8 +1580,8 @@ void drawEcho(uint32_t now) {
 }
 
 // ---------------------------------------------------------------- exercise
-uint32_t liftPeriod() { return 2400 - lf.round * 300; }  // slow swing (user: was too hard)
-int liftZoneHalf() { return 22 - lf.round * 3; }  // of 100; centred at 65
+uint32_t liftPeriod() { return 2200 - lf.round * 300; }  // slow swing (user: was too hard)
+int liftZoneHalf() { return 20 - lf.round * 3; }  // of 100; centred at 65
 
 void liftStart(uint32_t now) {
   lf = LiftGame();
