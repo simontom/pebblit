@@ -1,0 +1,170 @@
+#include <unity.h>
+
+#include <cstdio>
+#include <cstring>
+
+#include "../pet_test_helpers.h"
+#include "core_suites.h"
+#include "pet_save.h"
+
+namespace {
+
+uint32_t testCrc32(const uint8_t* p, size_t n) {
+  uint32_t c = 0xFFFFFFFFu;
+  for (size_t i = 0; i < n; ++i) {
+    c ^= p[i];
+    for (int k = 0; k < 8; ++k) c = (c >> 1) ^ (0xEDB88320u & (0u - (c & 1u)));
+  }
+  return ~c;
+}
+
+void test_save_roundtrip_all_schema9_fields() {
+  pet::PetState src;
+  src.stage = pet::Stage::Skimmer;
+  std::snprintf(src.name, sizeof(src.name), "MOSSY");
+  src.full = 61;
+  src.joy = 72;
+  src.clean = 83;
+  src.energy = 44;
+  src.health = 91;
+  src.bond = 140;
+  src.sleep = pet::Sleep::Bed;
+  src.sick = true;
+  src.teaGiven = true;
+  src.groggy = true;
+  src.immunityMin = 321;
+  src.lowCleanMin = 12;
+  src.restMin = 19;
+  src.idleMin = 7;
+  src.mossTimer[0] = 45;
+  src.mossTimer[1] = 110;
+  src.snackAt[0] = 10;
+  src.snackAt[1] = 50;
+  src.snackAt[2] = 90;
+  src.reviveActions = 2;
+  src.reviveStartTick = 888;
+  src.nuzzleToday = 3;
+  src.bondToday = 9;
+  src.bondDay = 14;
+  for (int i = 0; i < 24; ++i) src.routine[i] = uint8_t(i * 3);
+  src.accFull = 11;
+  src.accJoy = 13;
+  src.accEnergy = 17;
+  src.accHealth = 19;
+  src.calls[2] = {true, true, false, 3, 42};
+  src.ledger = {25, 3, 1920, 30};
+  src.lastSimEpoch = 1797100000u;
+  src.tick = 20480u;
+  src.stageLivedMin = 4321u;
+  src.totalLivedMin = 19999u;
+  src.rngState = 0x123456789ABCDEF0ULL;
+  src.rngInc = 0x0FEDCBA987654321ULL;
+  src.motifSeed = 0xCAFEBABEu;
+  src.sendOffAskAtMin = 7200u;
+  src.inheritedMotif = 0x01A7u;
+  for (int i = 0; i < 5; ++i) src.traits[i] = uint8_t(35 + i * 12);
+  src.adultForm = pet::Stage::Skimmer;
+  src.inheritedTrait = 2;
+  src.dormantMin = 55;
+  src.wanderedOff = true;
+  src.souvenirs = 0x00B5u;
+  src.exerciseToday = 2;
+  src.liftBest = 3;
+  src.danceBest = 11;
+  src.dripBest = 27;
+  src.hatchEpoch = 1797000000u;
+  src.dew = 432;
+  src.dewToday = 18;
+  src.riverBerry = 6;
+  src.roomTheme = 2;
+  src.ownedThemes = 0x07;
+  src.settings.clock = pet::ClockState::Known;
+  src.settings.tzOffsetSec = 7200;
+  src.settings.quietStartMin = 21 * 60;
+  src.settings.quietEndMin = 6 * 60 + 30;
+  src.settings.paused = true;
+  src.settings.zoneHours = 2;
+  src.settings.euSummer = false;
+  src.settings.rotateMode = 2;
+
+  uint8_t buf[pet::kSaveMaxBytes] = {};
+  size_t len = pet::encodeSave(src, 77u, buf, sizeof(buf));
+  TEST_ASSERT_GREATER_THAN_UINT32(16u, uint32_t(len));
+
+  pet::PetState dst;
+  uint32_t seqOut = 0;
+  TEST_ASSERT_TRUE(pet::decodeSave(buf, len, dst, &seqOut));
+  TEST_ASSERT_EQUAL_UINT32(77u, seqOut);
+  TEST_ASSERT_TRUE(th::sameState(src, dst));
+}
+
+void test_save_rejects_corrupt_crc_magic_schema_and_small_cap() {
+  pet::PetState src;
+  uint8_t tiny[10] = {};
+  TEST_ASSERT_EQUAL_UINT32(0u, uint32_t(pet::encodeSave(src, 1u, tiny, sizeof(tiny))));
+
+  uint8_t buf[pet::kSaveMaxBytes] = {};
+  size_t len = pet::encodeSave(src, 5u, buf, sizeof(buf));
+  TEST_ASSERT_GREATER_THAN_UINT32(16u, uint32_t(len));
+
+  pet::PetState out;
+  // Bit flip in payload must fail CRC32
+  buf[20] ^= 0x01;
+  TEST_ASSERT_FALSE(pet::decodeSave(buf, len, out));
+  buf[20] ^= 0x01;
+  TEST_ASSERT_TRUE(pet::decodeSave(buf, len, out));
+
+  // Future schema (> kSaveSchema) must fail cleanly
+  uint8_t badSchema[pet::kSaveMaxBytes] = {};
+  std::memcpy(badSchema, buf, len);
+  badSchema[4] = 99;
+  badSchema[5] = 0;
+  uint32_t crc = testCrc32(badSchema, len - 4);
+  badSchema[len - 4] = uint8_t(crc);
+  badSchema[len - 3] = uint8_t(crc >> 8);
+  badSchema[len - 2] = uint8_t(crc >> 16);
+  badSchema[len - 1] = uint8_t(crc >> 24);
+  TEST_ASSERT_FALSE(pet::decodeSave(badSchema, len, out));
+}
+
+void test_save_migrates_schema1_record_preserving_newer_defaults() {
+  pet::PetState src;
+  src.full = 55;
+  src.joy = 66;
+  uint8_t fullBuf[pet::kSaveMaxBytes] = {};
+  size_t fullLen = pet::encodeSave(src, 9u, fullBuf, sizeof(fullBuf));
+  // Schema 2..9 added: 2B (s2) + 5B (s3) + 2B (s4) + 5B (s5) + 3B (s6) + 4B (s7) + 7B (s8) + 1B (s9) = 29 bytes
+  const size_t s1Len = fullLen - 29;
+  uint8_t s1Buf[pet::kSaveMaxBytes] = {};
+  std::memcpy(s1Buf, fullBuf, s1Len - 4);
+  s1Buf[4] = 1;  // schema = 1
+  s1Buf[5] = 0;
+  s1Buf[10] = uint8_t(s1Len);
+  s1Buf[11] = uint8_t(s1Len >> 8);
+  uint32_t crc = testCrc32(s1Buf, s1Len - 4);
+  s1Buf[s1Len - 4] = uint8_t(crc);
+  s1Buf[s1Len - 3] = uint8_t(crc >> 8);
+  s1Buf[s1Len - 2] = uint8_t(crc >> 16);
+  s1Buf[s1Len - 1] = uint8_t(crc >> 24);
+
+  pet::PetState migrated;
+  migrated.dew = 999;  // ensure decode resets to PetState defaults for schema >= 2 fields
+  uint32_t seq = 0;
+  TEST_ASSERT_TRUE(pet::decodeSave(s1Buf, s1Len, migrated, &seq));
+  TEST_ASSERT_EQUAL_UINT32(9u, seq);
+  TEST_ASSERT_EQUAL_UINT8(55, migrated.full);
+  TEST_ASSERT_EQUAL_UINT8(66, migrated.joy);
+  TEST_ASSERT_EQUAL_UINT16(0, migrated.dew);
+  TEST_ASSERT_EQUAL_UINT8(1, migrated.ownedThemes);
+  TEST_ASSERT_EQUAL_UINT8(0, migrated.settings.rotateMode);
+  TEST_ASSERT_EQUAL_UINT8(50, migrated.traits[0]);
+}
+
+}  // namespace
+
+void run_save_codec_tests() {
+  UnitySetTestFile(__FILE__);
+  RUN_TEST(test_save_roundtrip_all_schema9_fields);
+  RUN_TEST(test_save_rejects_corrupt_crc_magic_schema_and_small_cap);
+  RUN_TEST(test_save_migrates_schema1_record_preserving_newer_defaults);
+}

@@ -1,5 +1,6 @@
 #include <unity.h>
 
+#include "core_suites.h"
 #include "pcg32.h"
 
 void setUp() {}
@@ -31,5 +32,6 @@ int main(int, char**) {
   RUN_TEST(test_pcg32_reference_sequence);
   RUN_TEST(test_pcg32_restore_continues_sequence);
   RUN_TEST(test_below_stays_in_range);
+  run_save_codec_tests();
   return UNITY_END();
 }
