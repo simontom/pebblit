@@ -7,12 +7,17 @@
 #include <WiFiUdp.h>
 #include <esp_mac.h>
 
+#include <atomic>
+#include <cstdio>
+#include <cstring>
+
 namespace net {
 namespace {
 
 char g_ssid[33] = "", g_pass[65] = "";
-volatile State g_state = State::Idle;
-volatile uint32_t g_epoch = 0, g_rxMs = 0, g_lastOkMs = 0;
+char g_syncSsid[33] = "", g_syncPass[65] = "";
+std::atomic<State> g_state{State::Idle};
+std::atomic<uint32_t> g_epoch{0}, g_rxMs{0}, g_lastOkMs{0};
 char g_apPass[9] = "";
 char g_mac[18] = "";
 bool g_gotCreds = false;
@@ -53,7 +58,7 @@ void radioOff() {
 
 void syncTask(void*) {
   WiFi.mode(WIFI_STA);
-  WiFi.begin(g_ssid, g_pass);
+  WiFi.begin(g_syncSsid, g_syncPass);
   uint32_t t0 = millis();
   while (WiFi.status() != WL_CONNECTED && millis() - t0 < 12000) delay(100);
   uint32_t e = 0;
@@ -64,14 +69,15 @@ void syncTask(void*) {
       if (e) break;
     }
   }
-  g_rxMs = millis();
+  const uint32_t rx = millis();
+  g_rxMs.store(rx, std::memory_order_relaxed);
   radioOff();
   if (e) {
-    g_epoch = e;
-    g_lastOkMs = g_rxMs ? g_rxMs : 1;
-    g_state = State::Done;
+    g_epoch.store(e, std::memory_order_relaxed);
+    g_lastOkMs.store(rx ? rx : 1u, std::memory_order_relaxed);
+    g_state.store(State::Done, std::memory_order_release);
   } else {
-    g_state = State::Failed;
+    g_state.store(State::Failed, std::memory_order_release);
   }
   vTaskDelete(nullptr);
 }
@@ -97,7 +103,10 @@ void handleRoot() {
   }
   for (int i = 0; i < n && i < 20; ++i) {
     String s = WiFi.SSID(i);
+    s.replace("&", "&amp;");
     s.replace("<", "&lt;");
+    s.replace(">", "&gt;");
+    s.replace("\"", "&quot;");
     opts += "<option>" + s + "</option>";
   }
   String page = FPSTR(kPage);
@@ -160,20 +169,26 @@ void storeCreds(const char* s, const char* pw) {
 void forget() { storeCreds("", ""); }
 
 void startSync() {
-  if (!haveCreds() || g_state == State::Syncing || g_state == State::SetupAp) return;
-  g_state = State::Syncing;
-  xTaskCreatePinnedToCore(syncTask, "net", 8192, nullptr, 1, nullptr, 0);
+  State cur = g_state.load(std::memory_order_acquire);
+  if (!haveCreds() || cur == State::Syncing || cur == State::SetupAp) return;
+  std::snprintf(g_syncSsid, sizeof(g_syncSsid), "%s", g_ssid);
+  std::snprintf(g_syncPass, sizeof(g_syncPass), "%s", g_pass);
+  g_state.store(State::Syncing, std::memory_order_release);
+  if (xTaskCreatePinnedToCore(syncTask, "net", 8192, nullptr, 1, nullptr, 0) != pdPASS) {
+    g_state.store(State::Failed, std::memory_order_release);
+  }
 }
 
-State state() { return g_state; }
-uint32_t syncedEpochNow() { return g_epoch + (millis() - g_rxMs) / 1000; }
+State state() { return g_state.load(std::memory_order_acquire); }
+uint32_t syncedEpochNow() { return g_epoch.load(std::memory_order_relaxed) + (millis() - g_rxMs.load(std::memory_order_relaxed)) / 1000; }
 void ack() {
-  if (g_state == State::Done || g_state == State::Failed) g_state = State::Idle;
+  State cur = g_state.load(std::memory_order_acquire);
+  if (cur == State::Done || cur == State::Failed) g_state.store(State::Idle, std::memory_order_release);
 }
-uint32_t lastSyncMs() { return g_lastOkMs; }
+uint32_t lastSyncMs() { return g_lastOkMs.load(std::memory_order_acquire); }
 
 void startSetupAp() {
-  if (g_state == State::Syncing) return;
+  if (g_state.load(std::memory_order_acquire) == State::Syncing) return;
   snprintf(g_apPass, sizeof(g_apPass), "%08lu", (unsigned long)(esp_random() % 100000000ul));
   g_gotCreds = false;
   WiFi.mode(WIFI_AP_STA);
@@ -186,7 +201,7 @@ void startSetupAp() {
   server->on("/save", HTTP_POST, handleSave);
   server->onNotFound(handleRedirect);
   server->begin();
-  g_state = State::SetupAp;
+  g_state.store(State::SetupAp, std::memory_order_release);
 }
 
 void loopSetupAp() {
@@ -207,7 +222,7 @@ void stopSetupAp() {
   }
   WiFi.softAPdisconnect(true);
   radioOff();
-  g_state = State::Idle;
+  g_state.store(State::Idle, std::memory_order_release);
 }
 
 const char* apName() { return "Pebblit-setup"; }
