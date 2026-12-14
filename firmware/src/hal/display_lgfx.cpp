@@ -1,7 +1,11 @@
 #include "display.h"
 
 #define LGFX_USE_V1
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wunused-parameter"
+#pragma GCC diagnostic ignored "-Wnon-virtual-dtor"
 #include <LovyanGFX.hpp>
+#pragma GCC diagnostic pop
 
 #include "board_pins.h"
 

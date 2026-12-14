@@ -106,7 +106,7 @@ bool weatherInit = false;
 // motion setup: flat, left, right, face-down averages
 int playIdx = 0;
 struct Echo {
-  uint8_t seq[9];
+  uint8_t seq[9] = {};
   int len = 3, shown = 0, input = 0, phase = 0;  // 0 show, 1 your turn, 2 result
   uint32_t stepMs = 0;
   int lit = -1;
@@ -123,8 +123,8 @@ struct LiftGame {
 // River Dance: press the button of each note as it reaches the ring
 struct DanceGame {
   static constexpr int kNotes = 12;
-  uint8_t lane[kNotes];
-  uint8_t state[kNotes];  // 0 pending, 1 hit, 2 missed
+  uint8_t lane[kNotes] = {};
+  uint8_t state[kNotes] = {};  // 0 pending, 1 hit, 2 missed
   uint32_t start = 0, beat = 520;
   int hits = 0, combo = 0, bestCombo = 0;
   uint32_t flashUntil = 0;
@@ -135,11 +135,11 @@ struct DripGame {
   static constexpr int kMax = 6;
   static constexpr uint32_t kDurationMs = 30000;
   struct Drop {
-    int16_t x, y;
-    int8_t vy;
-    bool grit, active;
+    int16_t x = 0, y = 0;
+    int8_t vy = 0;
+    bool grit = false, active = false;
   };
-  Drop d[kMax];
+  Drop d[kMax] = {};
   float px = 40.0f;  // logical center X (12..68)
   float vx = 0.0f;   // logical px/s
   float tiltFilt = 0.0f;
@@ -158,7 +158,7 @@ char toast[40] = "";
 int carouselIdx = 0, pantryIdx = 0, statusPage = 0, settingsIdx = 0, shopIdx = 0;
 int brushLast = -1, brushSweeps = 0;
 // clock set
-int csField = 0, csHour = 12, csMin = 0, csDays = 0, csDay = 1, csMon = 1, csYear = 2026;
+int csField = 0, csHour = 12, csMin = 0, csDay = 1, csMon = 1, csYear = 2026;
 uint32_t csBaseEpoch = 0;
 // name
 char nameBuf[9] = "";
@@ -365,7 +365,7 @@ void softKeys(const char* l, const char* m, const char* r) {
   }
 }
 
-void statusStrip(uint32_t now) {
+void statusStrip() {
   gfx::fillRect(0, 0, display::W, 12, C_STRIP);
   char clk[8];
   auto cs = P->s.settings.clock;
@@ -820,14 +820,14 @@ void drawStage(uint32_t now) {
   if (!s.dormant && s.sleep == Sleep::Awake && scene != Scene::Lift && scene != Scene::Dance) drawBurrs(bx, by, flip);
   if (scene == Scene::Lift) {  // a twig barbell with a weight on each end
     bool up = lf.phase == 1 && lf.ok;
-    int by = STAGE_PY(PET_LY + (up ? -5 : 9));
+    int barY = STAGE_PY(PET_LY + (up ? -5 : 9));
     int cx = (PET_LX + 20 + dx) * 2, w = 3 + lf.round * 2;
-    gfx::fillRect(cx - 34, by - 1, 68, 4, C_OUTLINE);
-    gfx::fillRect(cx - 33, by, 66, 2, uint8_t(11));
+    gfx::fillRect(cx - 34, barY - 1, 68, 4, C_OUTLINE);
+    gfx::fillRect(cx - 33, barY, 66, 2, uint8_t(11));
     for (int sd = -1; sd <= 1; sd += 2) {
-      gfx::fillEllipse(cx + sd * 34, by + 1, w + 1, w + 2, C_OUTLINE);
-      gfx::fillEllipse(cx + sd * 34, by + 1, w, w + 1, uint8_t(32 + 4));
-      gfx::fillEllipse(cx + sd * 34 - 1, by - 1, w / 2, w / 2, uint8_t(32 + 5));
+      gfx::fillEllipse(cx + sd * 34, barY + 1, w + 1, w + 2, C_OUTLINE);
+      gfx::fillEllipse(cx + sd * 34, barY + 1, w, w + 1, uint8_t(32 + 4));
+      gfx::fillEllipse(cx + sd * 34 - 1, barY - 1, w / 2, w / 2, uint8_t(32 + 5));
     }
     if (lf.phase == 0) gfx::blitStage(art::sweat_drop, PET_LX + 34 + dx, PET_LY + 3 + int((now / 150) % 4));
     if (up) {
@@ -1003,7 +1003,7 @@ void drawHome(uint32_t now) {
   }
   drawStage(now);
   drawBubble(now);
-  statusStrip(now);
+  statusStrip();
   if (now < peekUntilMs) {  // status peek overlay
     gfx::fillRect(50, 16, 106, 50, C_STRIP);
     gfx::frameRect(50, 16, 106, 50, C_BORDER);
@@ -1051,7 +1051,7 @@ void drawCarousel(uint32_t now) {
   }
   display::text(80, 80, kItems[menuIds[carouselIdx]].name, C_TEXT, 1);
   for (int i = 0; i < kItemCount; ++i) gfx::fillRect(80 - kItemCount * 4 + i * 8, 92, 4, 3, i == carouselIdx ? C_TEXT : C_CELL);
-  statusStrip(now);
+  statusStrip();
   drawToast(now);
   softKeys("<", "OK", ">");
 }
@@ -1076,7 +1076,7 @@ void drawPantry(uint32_t now) {
   else if (pantryIdx == 1) snprintf(label, sizeof(label), "Rain drop");
   else snprintf(label, sizeof(label), "River Berry (x%u)", P->s.riverBerry);
   display::text(80, 72, label, C_TEXT, 1);
-  statusStrip(now);
+  statusStrip();
   drawToast(now);
   softKeys("<", "Give", ">");
 }
@@ -1084,7 +1084,7 @@ void drawPantry(uint32_t now) {
 void drawShop(uint32_t now) {
   const auto& s = P->s;
   memset(display::fb, C_STRIP, sizeof(display::fb));
-  statusStrip(now);
+  statusStrip();
   char hdr[28];
   snprintf(hdr, sizeof(hdr), "Dew Shop  %u dew", s.dew);
   display::text(80, 15, hdr, C_ACCENT, 1);
@@ -1132,15 +1132,15 @@ void drawShop(uint32_t now) {
 
 void drawBrush(uint32_t now) {
   drawStage(now);
-  statusStrip(now);
+  statusStrip();
   drawPips(30, 16, art::glyph_droplet, P->s.clean, "clean");
   drawToast(now);
   softKeys(brushLast == 0 ? "" : "sweep", "done", brushLast == 2 ? "" : "sweep");
 }
 
-void drawStatus(uint32_t now) {
+void drawStatus() {
   memset(display::fb, C_STRIP, sizeof(display::fb));
-  statusStrip(now);
+  statusStrip();
   const auto& s = P->s;
   char line[40];
   if (statusPage == 0) {
@@ -1194,9 +1194,9 @@ void drawStatus(uint32_t now) {
     snprintf(line, sizeof(line), "answered %u / missed %u", s.ledger.answered, s.ledger.unanswered);
     display::text(80, 82, line, C_DIM, 1);
     if (s.hatchEpoch) {
-      char d[24];
-      formatDate(s.hatchEpoch, d, sizeof(d));
-      snprintf(line, sizeof(line), "hatched %s", d);
+      char dateStr[24];
+      formatDate(s.hatchEpoch, dateStr, sizeof(dateStr));
+      snprintf(line, sizeof(line), "hatched %s", dateStr);
       display::text(80, 94, line, C_DIM, 1);
     }
   }
@@ -1210,7 +1210,7 @@ enum SetId : uint8_t { S_CLOCK, S_ZONE, S_SUMMER, S_QFROM, S_QUNTIL, S_PAUSE, S_
 const char* kSettings[] = {"Clock",       "Time zone", "Summer time", "Quiet from",   "Quiet until", "Pause",
                            "WiFi setup",  "Sync time", "Motion setup", "Rotate 180",  "Reset pet",   "About"};
 constexpr int kSettingCount = 12;
-bool confirmNew = false, editing = false;
+bool editing = false;
 int settingsTop = 0;
 bool syncRequested = false;  // a manual sync: report failure too
 
@@ -1240,7 +1240,7 @@ void settingValue(int i, char* v, size_t n) {
 
 void drawSettings(uint32_t now) {
   memset(display::fb, C_STRIP, sizeof(display::fb));
-  statusStrip(now);
+  statusStrip();
   constexpr int kRows = 6;
   if (settingsIdx < settingsTop) settingsTop = settingsIdx;
   if (settingsIdx >= settingsTop + kRows) settingsTop = settingsIdx - kRows + 1;
@@ -1261,9 +1261,9 @@ void drawSettings(uint32_t now) {
   else softKeys("up", "OK", "down");
 }
 
-void drawResetAsk(uint32_t now) {
+void drawResetAsk() {
   memset(display::fb, C_STRIP, sizeof(display::fb));
-  statusStrip(now);
+  statusStrip();
   gfx::frameRect(6, 16, 148, 88, C_WARN);
   display::text(80, 22, "Really reset?", C_WARN, 1);
   char l[32];
@@ -1276,9 +1276,9 @@ void drawResetAsk(uint32_t now) {
   softKeys("no", "hold:yes", "no");
 }
 
-void drawWifiSetup(uint32_t now) {
+void drawWifiSetup() {
   memset(display::fb, C_STRIP, sizeof(display::fb));
-  statusStrip(now);
+  statusStrip();
   display::text(80, 15, "WiFi setup", C_TEXT, 1);
   display::text(80, 27, "Join WiFi on phone:", C_DIM, 1);
   display::text(80, 39, net::apName(), C_ACCENT, 1);
@@ -1357,7 +1357,7 @@ void drawHatch(uint32_t now) {
   if (hatchPhase == 1) k = 300 + uint32_t(700ull * (now - hatchStartMs) / (pet::rules::kDewstoneMin * 60000ull));
   if (hatchPhase >= 2) k = 1000;
   animateSeam(now, uint16_t(k > 1000 ? 1000 : k));
-  statusStrip(now);
+  statusStrip();
   if (hatchPhase == 0) {  // it waits for you: any of the three starts it warming
     gfx::fillRect(0, 13, display::W, 27, C_STRIP);
     display::text(80, 16, "a stone in the shallows", C_TEXT, 1);
@@ -1425,7 +1425,7 @@ void drawLeaves(uint32_t now) {
   }
   char s[32];
   snprintf(s, sizeof(s), "round %d/3   found %d", lv.round + 1, lv.wins);
-  statusStrip(now);
+  statusStrip();
   display::text(80, 18, s, C_TEXT, 1);
   if (lv.phase == 3) display::text(80, 32, lv.picked == lv.hidden ? "found it!" : "not there...", C_ACCENT, 1);
   if (lv.phase == 2) softKeys("this", "this", "this");
@@ -1549,7 +1549,7 @@ void echoStep(uint32_t now) {
   }
 }
 
-void drawEcho(uint32_t now) {
+void drawEcho() {
   bool night = P->inQuietHours(nowEpoch()) || P->s.sleep == Sleep::Bedtime;
   gfx::envPalette(night, P->s.roomTheme, P->season(), P->weather(), 0);
   gfx::blitStage(art::riverbank, 0, 0);
@@ -1561,7 +1561,7 @@ void drawEcho(uint32_t now) {
     gfx::fillEllipse(x - 4, y - 3, 5, 2, 32 + 5);
   }
   if (ec.lit >= 0) gfx::setColour(C_SEAM, kGlow[ec.lit][0], kGlow[ec.lit][1], kGlow[ec.lit][2]);
-  statusStrip(now);
+  statusStrip();
   char s[24];
   snprintf(s, sizeof(s), "length %d", ec.len);
   display::text(80, 18, s, C_TEXT, 1);
@@ -1625,7 +1625,7 @@ void drawLift(uint32_t now) {
   gfx::fillRect(x, zc - zh, 8, zh * 2, uint8_t(13));
   int my = y0 + h - lf.meter * h / 100;
   gfx::fillRect(x - 3, my - 1, 14, 3, C_WHITE);
-  statusStrip(now);
+  statusStrip();
   char t[28];
   snprintf(t, sizeof(t), "lift %d/3: %s", lf.round + 1, kWeights[lf.round]);
   display::text(70, 16, t, C_TEXT, 1);
@@ -1703,7 +1703,7 @@ void drawDance(uint32_t now) {
     gfx::fillEllipse(x, ry, 6, 6, dn.state[i] == 2 ? C_CELL : kCol[dn.lane[i]]);
     display::text(x, ry - 3, kL[dn.lane[i]], C_OUTLINE, 1);
   }
-  statusStrip(now);
+  statusStrip();
   char t[28];
   if (int32_t(now - dn.start) < 0) snprintf(t, sizeof(t), "get ready...");
   else snprintf(t, sizeof(t), "steps %d  combo %d", dn.hits, dn.combo);
@@ -1834,7 +1834,7 @@ void drawDrip(uint32_t now) {
   }
   if (happy) gfx::blitStage(art::sparkle0, px - 2, PET_LY - 3);
   if (stunned) gfx::blitStage(art::sweat_drop, px + 10, PET_LY + 2);
-  statusStrip(now);
+  statusStrip();
   int rem = int((DripGame::kDurationMs > (now - dr.start) ? DripGame::kDurationMs - (now - dr.start) : 0) / 1000);
   char t[28];
   snprintf(t, sizeof(t), "drips %d   %ds", dr.caught, rem);
@@ -1866,7 +1866,7 @@ void drawPlayPick(uint32_t now) {
     if (i == playIdx) gfx::fillRect(30, y0 + 15 + i * rowH, 100, 11, C_CELL);
     display::text(80, y0 + 17 + i * rowH, names[ids[i]], i == playIdx ? C_TEXT : C_DIM, 1);
   }
-  statusStrip(now);
+  statusStrip();
   softKeys("up", "play", "down");
 }
 
@@ -1903,7 +1903,7 @@ void openItem(int idx, uint32_t now) {
     case kItBed: scene = Scene::Home; react(P->tuckIntoBed(), Anim::Tuck, now); showToast("tucked into the moss bed", now); break;
     case kItMend: scene = Scene::Home; react(P->mend(), Anim::Tea, now); if (P->s.teaGiven) showToast("warm tea... now rest", now); break;
     case kItStatus: scene = Scene::Status; statusPage = 0; break;
-    case kItSettings: scene = Scene::Settings; settingsIdx = 0; confirmNew = false; editing = false; break;
+    case kItSettings: scene = Scene::Settings; settingsIdx = 0; editing = false; break;
     case kItShop: scene = Scene::Shop; shopIdx = 0; break;
   }
 }
@@ -2194,10 +2194,8 @@ void handle(const Ev& e, uint32_t now) {
       }
       if (e.b == Btn::L) {
         settingsIdx = (settingsIdx + kSettingCount - 1) % kSettingCount;
-        confirmNew = false;
       } else if (e.b == Btn::R) {
         settingsIdx = (settingsIdx + 1) % kSettingCount;
-        confirmNew = false;
       } else if (e.b == Btn::M && e.k == Kind::Short) {
         if (editable(settingsIdx)) editing = true;
         if (settingsIdx == S_CLOCK) showClockSet();
@@ -2411,7 +2409,7 @@ void motionSetupStep(uint32_t now) {
 
 void drawMotionSetup(uint32_t now) {
   memset(display::fb, C_STRIP, sizeof(display::fb));
-  statusStrip(now);
+  statusStrip();
   display::text(80, 18, "Motion setup", C_TEXT, 1);
   char s[24];
   snprintf(s, sizeof(s), "step %d of 4", msStep + 1);
@@ -2624,7 +2622,6 @@ void showClockSet() {
   int m = localMinutes(csBaseEpoch);
   csHour = m / 60;
   csMin = m % 60;
-  csDays = 0;
   time_t t = time_t(int64_t(csBaseEpoch) + P->s.settings.tzOffsetSec);
   struct tm tmv;
   gmtime_r(&t, &tmv);
@@ -2961,10 +2958,10 @@ void update(uint32_t now) {
       softKeys("not yet", "graduate", "not yet");
       break;
     case Scene::MotionSetup: drawMotionSetup(now); break;
-    case Scene::WifiSetup: drawWifiSetup(now); break;
-    case Scene::ResetAsk: drawResetAsk(now); break;
+    case Scene::WifiSetup: drawWifiSetup(); break;
+    case Scene::ResetAsk: drawResetAsk(); break;
     case Scene::PlayPick: drawPlayPick(now); break;
-    case Scene::Echo: drawEcho(now); break;
+    case Scene::Echo: drawEcho(); break;
     case Scene::Lift: drawLift(now); break;
     case Scene::Dance: drawDance(now); break;
     case Scene::Drip: drawDrip(now); break;
@@ -2972,7 +2969,7 @@ void update(uint32_t now) {
     case Scene::Pantry: drawPantry(now); break;
     case Scene::Shop: drawShop(now); break;
     case Scene::Brush: drawBrush(now); break;
-    case Scene::Status: drawStatus(now); break;
+    case Scene::Status: drawStatus(); break;
     case Scene::Settings: drawSettings(now); break;
     case Scene::ClockSet: drawClockSet(now); break;
     case Scene::Name: drawName(now); break;

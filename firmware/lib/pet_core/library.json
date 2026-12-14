@@ -2,5 +2,21 @@
   "name": "pet_core",
   "version": "0.1.0",
   "description": "Pebblit game core: pure C++17, no Arduino headers",
-  "build": { "flags": "-std=gnu++17" }
+  "build": {
+    "flags": [
+      "-std=gnu++17",
+      "-Wall",
+      "-Wextra",
+      "-Werror",
+      "-Wshadow",
+      "-Wnon-virtual-dtor",
+      "-Wunused-parameter",
+      "-Wsign-compare",
+      "-Wformat=2",
+      "-Wduplicated-cond",
+      "-Wlogical-op",
+      "-Wnull-dereference",
+      "-Wdouble-promotion"
+    ]
+  }
 }
