@@ -53,10 +53,11 @@ Facts verified on this exact board. Every pin-dependent decision goes through
 - **40 MHz glitches** on this board (user saw visible corruption); 26.67 MHz (80/3) is clean. ESP32 SPI dividers are 80/n, so there is nothing in between. Push: 8.4 ms at 40 MHz (unusable), **12.5 ms at 26.67 MHz** with the CPU at 240 MHz.
 - CPU now 240 MHz by default (USB desk pet, user's choice).
 
-## Backlight - final (2026-12-12)
+## Backlight - final (2026-12-12, extended 2026-12-14)
 - A minimal sketch that only blinks GPIO22 (no display init, no other pin touched) still has the backlight lit: it is powered by the board, not switched by any pin.
 - Probed both levels on 27, 4, 14, 21, 26, 32, 33 (MPU INT set to open-drain first for the HIGH probe): no effect.
-- Not probed on purpose: 0, 12 (boot straps), 2, 13, 15 (SD). Only fix: a transistor in the backlight path, driven from GPIO27.
+- Probed `HIGH`, `LOW`, and `OPEN` (`INPUT`, Hi-Z) on all 11 safe output GPIOs (`0, 4, 12, 20, 21, 22, 25, 26, 27, 32, 33`) with `pin_probe` (user observation, 2026-12-13/14): `0, 12, 20, 22, 25` also had no effect.
+- Not probed in `pin_probe`: display (`5, 9, 16, 17, 23`), SD (`2, 13, 14, 15`), IMU (`18, 19`), UART (`1, 3`), flash (`6-11`), input-only (`34-39`). Only fix: a transistor in the backlight path, driven from GPIO27.
 
 ## Still unknown
-MPU INT wiring (check 18), VBAT ADC pin (19), amp enable, LED polarity (9). Untested backlight candidates: 0, 2, 12, 13, 15 (boot/flash/SD pins; not probed on purpose).
+MPU INT wiring (check 18), VBAT ADC pin (19), amp enable, LED polarity (9). Remaining untested output-capable pins for backlight: `2, 13, 15` (SD), `18, 19` (IMU), `5, 9, 16, 17, 23` (display), `1, 3` (UART).
