@@ -3,6 +3,7 @@
 #include <Arduino.h>
 #include <sys/time.h>
 
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -24,13 +25,17 @@ namespace {
 
 using pet::Need;
 using pet::Reaction;
+using pet::Season;
 using pet::Sleep;
 using pet::Stage;
+using pet::Weather;
 
 // ---------------------------------------------------------------- colours (fb indices)
 constexpr uint8_t C_BLACK = 0, C_TEXT = 1, C_CELL = 2, C_CELL_HELD = 3, C_WARN = 4, C_WHITE = 5, C_DIM = 6,
                   C_STRIP = 7, C_BORDER = 8, C_ACCENT = 9;
-constexpr uint8_t E_MOSS_DARK = 16 + 5, E_MOSS = 16 + 6, E_MOSS_LIGHT = 16 + 7, E_FOAM = 16 + 11, E_GLOW = 16 + 12;
+constexpr uint8_t E_MOSS_DARK = 16 + 5, E_MOSS = 16 + 6, E_MOSS_LIGHT = 16 + 7, E_WATER_LIGHT = 16 + 10,
+                  E_FOAM = 16 + 11, E_GLOW = 16 + 12;
+constexpr uint8_t W_PETAL = 48, W_LEAF = 49;  // extra seasonal particle LUT slots
 constexpr uint8_t C_SEAM = 32 + 10;      // animated: the glow-seam and the mood dot share it
 constexpr uint8_t C_OUTLINE = 32 + 1;
 
@@ -82,6 +87,21 @@ uint32_t nextImuMs = 0;
 uint32_t sweatyUntil = 0, nuzzleGlowUntil = 0;  // sweat beads for a minute after a workout
 int rollX = 0;  // logical px the pet has rolled from its spot (tilt)
 int16_t lastAcc[3] = {0, 0, 1000};
+bool autoFlipped = false;
+uint32_t autoFlipSince = 0;
+bool isFlipped() {
+  if (!P) return false;
+  if (P->s.settings.rotateMode == 1) return true;
+  if (P->s.settings.rotateMode == 2) return autoFlipped;
+  return false;
+}
+// weather visuals (transient UI state)
+uint32_t nextLightningMs = 0, nextSnowDustMs = 0;
+uint8_t lightningStage = 0;  // 2 = peak flash, 1 = tail, 0 = off
+uint8_t snowDust = 0;        // 0..3 frost specks settled on Pebblit's back during Snow
+uint8_t snowPuffFrames = 0;  // celebratory puff burst when shaking/brushing snow off
+Weather lastShownWeather = Weather::Clear;
+bool weatherInit = false;
 // motion setup: flat, left, right, face-down averages
 int playIdx = 0;
 struct Echo {
@@ -119,8 +139,10 @@ struct DripGame {
     bool grit, active;
   };
   Drop d[kMax];
-  int16_t px = 40;  // logical center X (12..68)
-  uint32_t start = 0, nextSpawn = 0, stunUntil = 0, catchUntil = 0;
+  float px = 40.0f;  // logical center X (12..68)
+  float vx = 0.0f;   // logical px/s
+  float tiltFilt = 0.0f;
+  uint32_t start = 0, lastStepMs = 0, nextSpawn = 0, stunUntil = 0, catchUntil = 0;
   int caught = 0, gritHits = 0;
 } dr;
 const char* kWeights[3] = {"acorn", "pebble", "river stone"};
@@ -198,7 +220,7 @@ void liftPress(uint32_t now);
 
 void pollGestures(uint32_t now) {
   buttons::poll(now);
-  bool flip = P && P->s.settings.rotate180;
+  bool flip = isFlipped();
   bool lHeld = buttons::held(flip ? buttons::RIGHT : buttons::LEFT);
   bool mHeld = buttons::held(buttons::MID);
   bool rHeld = buttons::held(flip ? buttons::LEFT : buttons::RIGHT);
@@ -296,7 +318,9 @@ void animateSeam(uint32_t now, uint16_t brightOverride = 0) {
 
 void updateLed() {
   if (screenOn) {
-    led::set(led::Pattern::Off);
+    led::Pattern cur = led::get();
+    if (cur != led::Pattern::StormPulse && cur != led::Pattern::Blink && cur != led::Pattern::Test)
+      led::set(led::Pattern::Off);
     return;
   }
   const auto& s = P->s;
@@ -316,7 +340,7 @@ void softKeys(const char* l, const char* m, const char* r) {
   gfx::fillRect(0, 108, display::W, 20, C_BLACK);
   for (int i = 0; i < 3; ++i) {
     if (!labels[i] || !*labels[i]) continue;
-    buttons::Id phys = (P && P->s.settings.rotate180 && i != 1) ? buttons::Id(2 - i) : buttons::Id(i);
+    buttons::Id phys = (isFlipped() && i != 1) ? buttons::Id(2 - i) : buttons::Id(i);
     bool held = buttons::held(phys);
     gfx::fillRect(kX[i] + 2, 110, kW[i] - 4, 16, held ? C_CELL_HELD : C_CELL);
     gfx::frameRect(kX[i] + 2, 110, kW[i] - 4, 16, C_BORDER);
@@ -415,10 +439,224 @@ void drawBurrs(int bx, int by, bool flip) {
   }
 }
 
+const char* weatherToast(Weather w) {
+  switch (w) {
+    case Weather::Mist: return "mist drifts in";
+    case Weather::Rain: return "rain begins...";
+    case Weather::Storm: return "a storm rolls in";
+    case Weather::Snow: return "snowflakes drift";
+    default: return "the sky clears";
+  }
+}
+
+void triggerSnowPuff(uint32_t now) {
+  snowDust = 0;
+  snowPuffFrames = 8;
+  nextSnowDustMs = now + 15000;
+  if (P->shakeOffSnow()) {
+    showToast("fluffy snow puff!", now);
+    app::markDirty();
+  }
+}
+
+int posMod(int v, int m) {
+  int r = v % m;
+  return r < 0 ? r + m : r;
+}
+
+void weatherStep(uint32_t now) {
+  Weather w = P->weather();
+  if (!weatherInit) {
+    lastShownWeather = w;
+    weatherInit = true;
+  } else if (w != lastShownWeather) {
+    lastShownWeather = w;
+    snowDust = 0;
+    nextSnowDustMs = 0;
+    lightningStage = 0;
+    nextLightningMs = 0;
+    if (screenOn && scene == Scene::Home && P->s.stage != Stage::Dewstone) showToast(weatherToast(w), now);
+  }
+  bool onStage = (scene == Scene::Home || scene == Scene::Carousel || scene == Scene::Pantry ||
+                  scene == Scene::Brush || scene == Scene::WakeAsk || scene == Scene::SendOff);
+  if (w == Weather::Storm && onStage) {
+    if (lightningStage > 0) {
+      --lightningStage;
+    } else if (nextLightningMs == 0) {
+      nextLightningMs = now + 5000 + esp_random() % 7000;
+    } else if (int32_t(now - nextLightningMs) >= 0) {
+      lightningStage = 2;
+      nextLightningMs = now + 10000 + esp_random() % 8000;
+      if (screenOn && !P->inQuietHours(nowEpoch()) && led::get() == led::Pattern::Off)
+        led::set(led::Pattern::StormPulse);
+    }
+  } else {
+    lightningStage = 0;
+    nextLightningMs = 0;
+  }
+  bool canSnow = (w == Weather::Snow && !P->s.dormant && P->s.sleep == Sleep::Awake && P->s.stage != Stage::Dewstone);
+  if (!canSnow) {
+    snowDust = 0;
+    nextSnowDustMs = 0;
+  } else if (scene == Scene::Home && anim == Anim::None && rollX == 0) {
+    if (nextSnowDustMs == 0) nextSnowDustMs = now + 8000;
+    else if (snowDust < 3 && int32_t(now - nextSnowDustMs) >= 0) {
+      ++snowDust;
+      nextSnowDustMs = now + 8000;
+    }
+  }
+  if (snowPuffFrames > 0) --snowPuffFrames;
+}
+
+void drawRainStreak(int sx, int sy, int len, int slant, uint8_t col) {
+  for (int k = 0; k < len; ++k) {
+    int px = sx - (k * slant) / len;
+    int py = sy + k;
+    if (px >= 0 && px < display::W && py >= gfx::STAGE_Y && py < gfx::STAGE_Y + gfx::STAGE_LH * 2)
+      display::fb[py * display::W + px] = col;
+  }
+}
+
+void drawWeatherBack(uint32_t now, Season season, Weather weather, bool night) {
+  constexpr int kStageH = gfx::STAGE_LH * 2;
+  gfx::setClip(0, gfx::STAGE_Y, display::W, kStageH);
+  switch (weather) {
+    case Weather::Clear: {
+      if (season == Season::Spring) {  // 5 drifting pink blossom petals
+        for (int i = 0; i < 5; ++i) {
+          int t = int(now / 160) + i * 19;
+          int sx = posMod(i * 31 + t * 2 + ((t / 3) % 3) - 1, display::W);
+          int sy = gfx::STAGE_Y + posMod(i * 23 + t, kStageH - 12);
+          gfx::fillRect(sx, sy, 2, 2, W_PETAL);
+        }
+      } else if (season == Season::Summer && !night) {  // 5 warm sun-motes (night already has glow-specks)
+        for (int i = 0; i < 5; ++i) {
+          if (((now / 350 + i * 2) % 4) == 0) continue;
+          int sx = posMod(i * 33 + int(now / 260) * (i % 2 ? 1 : -1), display::W);
+          int sy = gfx::STAGE_Y + 14 + (i * 15) % 52 + int((now / 600 + i) % 3) * 2;
+          gfx::fillRect(sx, sy, 2, 2, E_GLOW);
+        }
+      } else if (season == Season::Autumn) {  // 5 tumbling leaves
+        static const uint8_t kLeafCol[3] = {W_LEAF, 11, 9};
+        for (int i = 0; i < 5; ++i) {
+          int t = int(now / 150) + i * 23;
+          int sx = posMod(i * 37 + t * 2, display::W);
+          int sy = gfx::STAGE_Y + posMod(i * 19 + t * 2, kStageH - 10);
+          gfx::fillRect(sx, sy, 3, 2, kLeafCol[i % 3]);
+        }
+      } else if (season == Season::Winter) {  // 5 faint frosty horizon glints
+        for (int i = 0; i < 5; ++i) {
+          if (((now / 250 + i * 3) % 4) != 0) continue;
+          int sx = 12 + posMod(i * 31 + int(now / 1000) * 5, display::W - 24);
+          int sy = gfx::STAGE_Y + 8 + (i * 11) % 36;
+          gfx::fillRect(sx, sy, 2, 2, E_FOAM);
+        }
+      }
+      break;
+    }
+    case Weather::Mist: {  // 5 soft drifting horizontal river-mist ribbons
+      for (int i = 0; i < 5; ++i) {
+        int baseX = posMod(int(now / 180) * (i % 2 ? 1 : -1) + i * 37, display::W + 44) - 22;
+        int sy = gfx::STAGE_Y + 34 + i * 5;
+        uint8_t col = (i % 2) ? E_WATER_LIGHT : E_FOAM;
+        for (int k = 0; k < 36; k += 4) gfx::fillRect(baseX + k, sy, 3, 1, col);
+        for (int k = 2; k < 30; k += 6) gfx::fillRect(baseX + k, sy + 1, 2, 1, E_WATER_LIGHT);
+      }
+      break;
+    }
+    case Weather::Rain: {  // 12 slanted back-layer drops
+      int t = int(now / 55);
+      for (int i = 0; i < 12; ++i) {
+        int sx = posMod(i * 17 - (t + i * 5), display::W);
+        int sy = gfx::STAGE_Y + posMod(i * 19 + t * 4, kStageH);
+        drawRainStreak(sx, sy, 4, 1, E_WATER_LIGHT);
+      }
+      break;
+    }
+    case Weather::Storm: {  // 18 steeper storm streaks
+      int t = int(now / 45);
+      for (int i = 0; i < 18; ++i) {
+        int sx = posMod(i * 13 - (t * 2 + i * 7), display::W);
+        int sy = gfx::STAGE_Y + posMod(i * 17 + t * 6, kStageH);
+        drawRainStreak(sx, sy, 6, 2, E_WATER_LIGHT);
+      }
+      break;
+    }
+    case Weather::Snow: {  // 12 slow drifting snowflakes
+      int t = int(now / 170);
+      static const int8_t kSway[8] = {0, 1, 2, 1, 0, -1, -2, -1};
+      for (int i = 0; i < 12; ++i) {
+        int sx = posMod(i * 15 + 7 + kSway[(t + i) & 7] * 2, display::W);
+        int sy = gfx::STAGE_Y + posMod(i * 13 + t * 2, kStageH);
+        gfx::fillRect(sx, sy, 2, 2, E_FOAM);
+      }
+      break;
+    }
+  }
+  gfx::resetClip();
+}
+
+void drawWeatherFront(uint32_t now, Weather weather, int bx, int by, bool petPresent) {
+  constexpr int kStageH = gfx::STAGE_LH * 2;
+  gfx::setClip(0, gfx::STAGE_Y, display::W, kStageH);
+  if (weather == Weather::Rain || weather == Weather::Storm) {
+    bool storm = (weather == Weather::Storm);
+    int nDrops = storm ? 4 : 3;
+    int t = int(now / (storm ? 45 : 55));
+    for (int i = 0; i < nDrops; ++i) {
+      // Constrain foreground streaks to side lanes so crack-eyes & burrs stay unobstructed
+      int lane = (i % 2 == 0) ? (4 + ((i * 19 + 40 - (t % 40)) % 38)) : (118 + ((i * 17 + 40 - (t % 40)) % 38));
+      int sy = gfx::STAGE_Y + ((i * 29 + t * (storm ? 6 : 4)) % kStageH);
+      drawRainStreak(lane, sy, storm ? 6 : 4, storm ? 2 : 1, E_FOAM);
+    }
+    int nSplash = storm ? 5 : 3;
+    int st = int(now / 125);
+    static const uint8_t kSpX[5] = {10, 68, 22, 58, 40};
+    static const uint8_t kSpY[5] = {34, 36, 44, 43, 45};
+    for (int i = 0; i < nSplash; ++i) {
+      int ph = (st + i * 3) % 6;
+      int sx = kSpX[i] * 2, sy = STAGE_PY(kSpY[i]);
+      if (ph == 0) gfx::fillRect(sx, sy - 1, 2, 2, E_FOAM);
+      else if (ph == 1) gfx::fillRect(sx - 2, sy, 6, 1, E_WATER_LIGHT);
+    }
+  } else if (weather == Weather::Snow) {
+    int t = int(now / 170);
+    for (int i = 0; i < 3; ++i) {
+      int lane = (i % 2 == 0) ? (6 + (i * 13) % 34) : (120 + (i * 11) % 34);
+      int sy = gfx::STAGE_Y + ((i * 31 + t * 2) % kStageH);
+      gfx::fillRect(lane, sy, 2, 2, i == 0 ? C_WHITE : E_FOAM);
+    }
+    // Subtle 1-logical-px frost specks perched on the foreground moss mounds
+    static const uint8_t kMossSnow[6][2] = {{4, 41}, {8, 43}, {12, 42}, {69, 43}, {73, 42}, {76, 45}};
+    for (auto& p : kMossSnow) gfx::fillRect(p[0] * 2, STAGE_PY(p[1]), 2, 2, E_FOAM);
+    // Light 1-logical-px frost specks hugging Pebblit's back contour (never floating above head)
+    if (petPresent && snowDust > 0 && anim == Anim::None) {
+      int yOff = (P->s.stage == Stage::Skimmer) ? 4 : (P->s.stage == Stage::Elder) ? 2 : 0;
+      static const int8_t kBackSnow[3][2] = {{11, 7}, {20, 6}, {28, 8}};
+      for (int i = 0; i < snowDust && i < 3; ++i)
+        gfx::fillRect((bx + kBackSnow[i][0]) * 2, STAGE_PY(by + kBackSnow[i][1] + yOff), 2, 2, C_WHITE);
+    }
+  }
+  if (snowPuffFrames > 0) {
+    int step = 8 - snowPuffFrames;
+    static const int8_t kDx[8] = {-3, -2, -1, 0, 1, 2, 3, 0};
+    static const int8_t kDy[8] = {-1, -2, -3, -3, -3, -2, -1, -2};
+    for (int i = 0; i < 8; ++i) {
+      int sx = (bx + 20) * 2 + kDx[i] * (3 + step * 2);
+      int sy = STAGE_PY(by + 7) + kDy[i] * (2 + step);
+      gfx::fillRect(sx, sy, 2, 2, (i % 2) ? C_WHITE : E_FOAM);
+    }
+  }
+  gfx::resetClip();
+}
+
 void drawStage(uint32_t now) {
   const auto& s = P->s;
   bool night = P->inQuietHours(nowEpoch()) || s.sleep == Sleep::Bedtime;
-  gfx::nightPalette(night, s.roomTheme);
+  Season curSeason = P->season();
+  Weather curWeather = P->weather();
+  uint8_t flashAmt = lightningStage == 2 ? 180 : lightningStage == 1 ? 80 : 0;
+  gfx::envPalette(night, s.roomTheme, curSeason, curWeather, flashAmt);
   gfx::sickTint(s.sick);
   gfx::blitStage(art::riverbank, 0, 0);
   if (night) {  // drifting glow-specks over the water
@@ -428,6 +666,7 @@ void drawStage(uint32_t now) {
       gfx::fillRect(x * 2, gfx::STAGE_Y + y * 2, 2, 2, E_GLOW);
     }
   }
+  drawWeatherBack(now, curSeason, curWeather, night);
 
   int dx = 0, dy = 0;
   bool flip = false;
@@ -561,6 +800,13 @@ void drawStage(uint32_t now) {
       }
     }
     if (s.groggy && (now / 4000) % 2 == 0) body = form().tired;
+    if (curWeather == Weather::Storm) {  // hunkers down slightly in a storm, blinks at distant sky-flash
+      dy += (P->dominant() == pet::Trait::Shy) ? 2 : 1;
+      if (lightningStage > 0) {
+        body = form().rest_blink;
+        dx += (lightningStage == 2 ? -1 : 1);
+      }
+    }
   }
 
   const int bx = PET_LX + dx + rollX, by = PET_LY + dy;
@@ -601,6 +847,8 @@ void drawStage(uint32_t now) {
     if (s.clean < 20) gfx::blitStage(art::mud_spot_c, bx + 5, by + 10);
   }
   gfx::blitStage((frame / 4) % 2 ? art::waterline1 : art::waterline0, (gfx::STAGE_LW - 48) / 2, 38);
+  bool backSnowOk = present && s.sleep == Sleep::Awake && body != form().sad && body != form().tired;
+  drawWeatherFront(now, curWeather, bx, by, backSnowOk);
   if (s.dormant && !s.wanderedOff) gfx::blitStage(art::leaf_blanket, 19, 37);
   if (present && s.sleep == Sleep::Awake && anim == Anim::None) {
     const bool alt = (frame / 4) % 2;
@@ -930,12 +1178,15 @@ void drawStatus(uint32_t now) {
     display::text(80, 16, "Life", C_TEXT, 1);
     if (s.stage == Stage::Elder) snprintf(line, sizeof(line), "Elder (was %s)", pet::stageName(s.adultForm));
     else snprintf(line, sizeof(line), "%s", pet::stageName(s.stage));
-    display::text(80, 32, line, C_TEXT, 1);
+    display::text(80, 28, line, C_TEXT, 1);
     uint32_t d = s.totalLivedMin / 1440, h = (s.totalLivedMin / 60) % 24;
     snprintf(line, sizeof(line), "age %lud %luh  dew %u", (unsigned long)d, (unsigned long)h, s.dew);
-    display::text(80, 46, line, C_DIM, 1);
+    display::text(80, 40, line, C_DIM, 1);
+    snprintf(line, sizeof(line), "%s, %s%s", pet::seasonName(P->season()), pet::weatherName(P->weather()),
+             (P->seasonOverridden() || P->weatherOverridden()) ? "*" : "");
+    display::text(80, 52, line, C_ACCENT, 1);
     int w = s.bond / 52 + 1;  // 1..5 warmth glyphs, never a meter
-    for (int i = 0; i < w; ++i) gfx::blit(art::glyph_warmth, 80 - w * 9 + i * 18, 62, 2);
+    for (int i = 0; i < w; ++i) gfx::blit(art::glyph_warmth, 80 - w * 9 + i * 18, 65, 2);
     snprintf(line, sizeof(line), "answered %u / missed %u", s.ledger.answered, s.ledger.unanswered);
     display::text(80, 82, line, C_DIM, 1);
     if (s.hatchEpoch) {
@@ -977,7 +1228,7 @@ void settingValue(int i, char* v, size_t n) {
       else snprintf(v, n, "%s", net::haveCreds() ? "not yet" : "-");
       break;
     case S_MOTION: snprintf(v, n, "%s", !imu::ok() ? "no sensor" : motion.cal().valid ? "done" : "not set"); break;
-    case S_ROTATE: snprintf(v, n, "%s", st.rotate180 ? "on" : "off"); break;
+    case S_ROTATE: snprintf(v, n, "%s", st.rotateMode == 1 ? "on" : st.rotateMode == 2 ? "auto" : "off"); break;
     case S_NEW: snprintf(v, n, "..."); break;
     case S_ABOUT: snprintf(v, n, "v0.9"); break;
   }
@@ -1156,6 +1407,8 @@ void drawLeaf(int cx, int cy, bool lifted) {
 }
 
 void drawLeaves(uint32_t now) {
+  bool night = P->inQuietHours(nowEpoch()) || P->s.sleep == Sleep::Bedtime;
+  gfx::envPalette(night, P->s.roomTheme, P->season(), P->weather(), 0);
   gfx::blitStage(art::riverbank, 0, 0);
   int base = 78;
   for (int i = 0; i < 3; ++i) {
@@ -1302,6 +1555,8 @@ void echoStep(uint32_t now) {
 }
 
 void drawEcho(uint32_t now) {
+  bool night = P->inQuietHours(nowEpoch()) || P->s.sleep == Sleep::Bedtime;
+  gfx::envPalette(night, P->s.roomTheme, P->season(), P->weather(), 0);
   gfx::blitStage(art::riverbank, 0, 0);
   static const uint8_t kGlow[3][3] = {{255, 184, 92}, {150, 222, 255}, {255, 140, 132}};
   for (int i = 0; i < 3; ++i) {  // three stones in the shallows; the lit one glows its colour
@@ -1463,8 +1718,9 @@ void drawDance(uint32_t now) {
 
 void dripStart(uint32_t now) {
   dr = DripGame();
-  dr.px = 40;
+  dr.px = 40.0f;
   dr.start = now;
+  dr.lastStepMs = now;
   dr.nextSpawn = now + 400;
   scene = Scene::Drip;
 }
@@ -1486,16 +1742,46 @@ void dripStep(uint32_t now) {
     markDirty(true);
     return;
   }
+  float dt = dr.lastStepMs ? (now - dr.lastStepMs) / 1000.0f : 0.04f;
+  dr.lastStepMs = now;
+  if (dt > 0.1f) dt = 0.1f;
   bool stunned = int32_t(dr.stunUntil - now) > 0;
-  int step = stunned ? 1 : 2;
   int dir = 0;
-  bool flip = P->s.settings.rotate180;
+  bool flip = isFlipped();
   if (buttons::held(flip ? buttons::RIGHT : buttons::LEFT)) dir -= 1;
   if (buttons::held(flip ? buttons::LEFT : buttons::RIGHT)) dir += 1;
-  if (dir == 0 && motion.cal().valid) dir = flip ? -motion.lean() : motion.lean();
-  dr.px += int16_t(dir * step);
-  if (dr.px < 12) dr.px = 12;
-  if (dr.px > 68) dr.px = 68;
+  if (dir != 0) {
+    float speed = stunned ? 25.0f : 50.0f;
+    dr.px += dir * speed * dt;
+    dr.vx = 0.0f;
+  } else if (motion.cal().valid && imu::ok()) {
+    const auto& cal = motion.cal();
+    float rawTilt = lastAcc[cal.tiltAxis] * cal.tiltSign / 1000.0f;  // ~sin(angle), no dead zone
+    if (flip) rawTilt = -rawTilt;
+    if (rawTilt > 1.0f) rawTilt = 1.0f;
+    if (rawTilt < -1.0f) rawTilt = -1.0f;
+    dr.tiltFilt += (rawTilt - dr.tiltFilt) * 0.5f;  // smooth raw IMU jitter without lag
+    float scale = stunned ? 0.5f : 1.0f;
+    constexpr float kAccel = 1050.0f;   // logical px/s^2 at 1 g
+    constexpr float kDrag = 6.5f;       // 1/s: responsive braking + smooth glide
+    constexpr float kMaxSpeed = 85.0f;  // logical px/s cap so steep tilts stay controllable
+    dr.vx += dr.tiltFilt * kAccel * scale * dt;
+    dr.vx *= expf(-kDrag * dt);
+    float maxV = kMaxSpeed * scale;
+    if (dr.vx > maxV) dr.vx = maxV;
+    if (dr.vx < -maxV) dr.vx = -maxV;
+    dr.px += dr.vx * dt;
+  } else {
+    dr.vx *= expf(-6.5f * dt);
+    dr.px += dr.vx * dt;
+  }
+  if (dr.px < 12.0f) {
+    dr.px = 12.0f;
+    if (dr.vx < 0.0f) dr.vx = -dr.vx * 0.25f;
+  } else if (dr.px > 68.0f) {
+    dr.px = 68.0f;
+    if (dr.vx > 0.0f) dr.vx = -dr.vx * 0.25f;
+  }
 
   if (int32_t(now - dr.nextSpawn) >= 0) {
     for (auto& drop : dr.d) {
@@ -1512,10 +1798,11 @@ void dripStep(uint32_t now) {
     dr.nextSpawn = now + gap;
   }
 
+  int px = int(dr.px + 0.5f);
   for (auto& drop : dr.d) {
     if (!drop.active) continue;
     drop.y += drop.vy;
-    if (drop.y >= 26 && drop.y <= 38 && abs(drop.x - dr.px) <= 10) {
+    if (drop.y >= 26 && drop.y <= 38 && abs(drop.x - px) <= 10) {
       drop.active = false;
       if (drop.grit) {
         ++dr.gritHits;
@@ -1531,12 +1818,15 @@ void dripStep(uint32_t now) {
 }
 
 void drawDrip(uint32_t now) {
+  bool night = P->inQuietHours(nowEpoch()) || P->s.sleep == Sleep::Bedtime;
+  gfx::envPalette(night, P->s.roomTheme, P->season(), P->weather(), 0);
   gfx::blitStage(art::riverbank, 0, 0);
   bool stunned = int32_t(dr.stunUntil - now) > 0;
   bool happy = int32_t(dr.catchUntil - now) > 0;
   const art::FormFrames& F = form();
   const art::Sprite* body = stunned ? F.sad : (happy ? F.happy0 : ((frame / 4) % 2 ? F.puff : F.rest));
-  int bx = dr.px - 20;
+  int px = int(dr.px + 0.5f);
+  int bx = px - 20;
   gfx::blitStage(*body, bx, PET_LY);
   gfx::blitStage((frame / 4) % 2 ? art::waterline1 : art::waterline0, (gfx::STAGE_LW - 48) / 2, 38);
   for (const auto& drop : dr.d) {
@@ -1544,14 +1834,14 @@ void drawDrip(uint32_t now) {
     if (drop.grit) gfx::blitStage(art::burr, drop.x - 3, drop.y);
     else gfx::blitStage(art::raindrop, drop.x - 2, drop.y);
   }
-  if (happy) gfx::blitStage(art::sparkle0, dr.px - 2, PET_LY - 3);
-  if (stunned) gfx::blitStage(art::sweat_drop, dr.px + 10, PET_LY + 2);
+  if (happy) gfx::blitStage(art::sparkle0, px - 2, PET_LY - 3);
+  if (stunned) gfx::blitStage(art::sweat_drop, px + 10, PET_LY + 2);
   statusStrip(now);
   int rem = int((DripGame::kDurationMs > (now - dr.start) ? DripGame::kDurationMs - (now - dr.start) : 0) / 1000);
   char t[28];
   snprintf(t, sizeof(t), "drips %d   %ds", dr.caught, rem);
   display::text(80, 16, t, C_TEXT, 1);
-  softKeys("<", "tilt/L/R", ">");
+  softKeys("<", "Tilt/L/R", ">");
 }
 
 int playItems(int* ids) {  // 0 Three Leaves, 1 Echo Glow, 2 Pebble Lift, 3 River Dance, 4 Drip Catch
@@ -1601,9 +1891,14 @@ void openItem(int idx, uint32_t now) {
       Reaction r = P->readBook();
       react(r, Anim::Read, now);
       if (r == Reaction::Ok) {
-        static const char* kBooks[4] = {"reading: River Tales", "reading: Moss & Moon", "reading: Pebble Lore",
-                                        "reading: Skipping Stones"};
-        showToast(kBooks[P->rand(4)], now, 3500);
+        Weather w = P->weather();
+        if (w == Weather::Storm) showToast("snug through the storm", now, 3500);
+        else if (w == Weather::Rain) showToast("cozy in the rain", now, 3500);
+        else {
+          static const char* kBooks[4] = {"reading: River Tales", "reading: Moss & Moon", "reading: Pebble Lore",
+                                          "reading: Skipping Stones"};
+          showToast(kBooks[P->rand(4)], now, 3500);
+        }
       }
       break;
     }
@@ -1689,7 +1984,9 @@ void handle(const Ev& e, uint32_t now) {
         if (P->asleep()) scene = Scene::WakeAsk;
         else {
           nuzzling = true;
-          react(P->nuzzle(), Anim::None, now);
+          Reaction r = P->nuzzle();
+          react(r, Anim::None, now);
+          if (r == Reaction::Ok && P->weather() == Weather::Storm && !P->s.dormant) showToast("safe with you", now);
         }
       }
       if (e.b == Btn::L && e.k == Kind::HoldEnd) nuzzling = false;
@@ -1805,7 +2102,12 @@ void handle(const Ev& e, uint32_t now) {
           bool fav = (pantryIdx == 0) == (P->favouriteFood() == pet::Food::Cracker);
           Reaction r = pantryIdx == 0 ? P->feedCracker() : P->feedRaindrop();
           react(r, pantryIdx == 0 ? Anim::Eat : Anim::Snack, now);
-          if (r == Reaction::Ok && fav) showToast("its favourite!", now);
+          if (r == Reaction::Ok) {
+            Weather w = P->weather();
+            if (pantryIdx == 1 && w == Weather::Storm) showToast("caught a storm drop!", now);
+            else if (pantryIdx == 1 && w == Weather::Rain) showToast("fresh from the sky!", now);
+            else if (fav) showToast("its favourite!", now);
+          }
         }
       }
       if (e.b == Btn::M && e.k == Kind::Long) scene = Scene::Carousel;
@@ -1851,6 +2153,7 @@ void handle(const Ev& e, uint32_t now) {
           Reaction r = P->brushSweep();
           ++brushSweeps;
           startAnim(Anim::Brush);
+          if (snowDust > 0) triggerSnowPuff(now);
           if (r == Reaction::Revived) {
             scene = Scene::Home;
             react(r, Anim::Revive, now);
@@ -1927,8 +2230,10 @@ void handle(const Ev& e, uint32_t now) {
           msCaptureAt = 0;
         }
         if (settingsIdx == S_ROTATE) {
-          st.rotate180 = !st.rotate180;
-          display::setFlipped(st.rotate180);
+          st.rotateMode = uint8_t((st.rotateMode + 1) % 3);
+          if (st.rotateMode == 2 && (!imu::ok() || !motion.cal().valid))
+            showToast("do Motion setup for auto", now, 2500);
+          display::setFlipped(isFlipped());
           markDirty(true);
         }
         if (settingsIdx == S_NEW) scene = Scene::ResetAsk;  // destructive: its own confirm screen
@@ -2134,12 +2439,11 @@ void rollStep(uint32_t now) {
   float tilt = 0;
   if (canRoll) {
     tilt = lastAcc[cal.tiltAxis] * cal.tiltSign / 1000.0f;  // about sin(angle)
-    if (P->s.settings.rotate180) tilt = -tilt;
+    if (isFlipped()) tilt = -tilt;
     const float kDead = 0.12f;                              // ~7 deg dead zone: steady in hand / on desk
     if (tilt > -kDead && tilt < kDead) tilt = 0;
     else tilt = tilt > 0 ? tilt - kDead : tilt + kDead;     // smooth start past dead zone
   }
-  if (tilt != 0) lastInputMs = now;                         // playing by tilting keeps the screen on
   float acc = tilt * 130.0f;                                // gentle water acceleration (logical px/s^2)
   if (tilt == 0) acc = -rollPos * 5.0f;                     // drift back to its spot when level
   rollVel += acc * dt;
@@ -2151,10 +2455,13 @@ void rollStep(uint32_t now) {
   if (!canRoll && rollPos > -0.5f && rollPos < 0.5f) rollPos = rollVel = 0;
   rollX = int(rollPos + (rollPos >= 0 ? 0.5f : -0.5f));
   static uint32_t lastMotionDewMs = 0;
-  if (canRoll && (rollVel > 6.0f || rollVel < -6.0f) && now - lastMotionDewMs > 8000) {
-    lastMotionDewMs = now;
-    P->motionDew();
-    markDirty();
+  if (canRoll && (rollVel > 6.0f || rollVel < -6.0f)) {
+    if (snowDust > 0) triggerSnowPuff(now);
+    if (now - lastMotionDewMs > 8000) {
+      lastMotionDewMs = now;
+      P->motionDew();
+      markDirty();
+    }
   }
 }
 
@@ -2171,13 +2478,38 @@ void motionStep(uint32_t now) {
     return;
   }
   pet::Motion m = motion.update(now, x, y, z);
+  if (P->s.settings.rotateMode == 2 && motion.cal().valid) {  // Auto 180 rotation from the 3rd IMU axis
+    const auto& c = motion.cal();
+    int vertAxis = 3 - c.upAxis - c.tiltAxis;
+    int8_t cyc = ((c.upAxis + 1) % 3 == c.tiltAxis) ? 1 : -1;
+    int downMg = int(lastAcc[vertAxis]) * cyc * c.upSign * c.tiltSign;
+    bool want = autoFlipped;
+    if (downMg > 450) want = true;
+    else if (downMg < -450) want = false;
+    if (want != autoFlipped) {
+      if (!autoFlipSince) autoFlipSince = now;
+      else if (now - autoFlipSince >= 400) {
+        autoFlipped = want;
+        autoFlipSince = 0;
+        display::setFlipped(autoFlipped);
+      }
+    } else {
+      autoFlipSince = 0;
+    }
+  }
   if (scene != Scene::Home) return;
   const auto& s = P->s;
   bool awake = !s.dormant && s.sleep == Sleep::Awake && s.stage != Stage::Dewstone;
+  if (motion.tiltMoved() && motion.cal().valid && awake) lastInputMs = now;  // active tilting keeps the screen on
   if (m == pet::Motion::Shake && awake) {
-    P->shaken();
-    startAnim(Anim::Dizzy);
-    showToast("whoa... dizzy", now);
+    if (P->weather() == Weather::Snow && snowDust > 0) {
+      triggerSnowPuff(now);
+      startAnim(Anim::Happy);
+    } else {
+      P->shaken();
+      startAnim(Anim::Dizzy);
+      showToast("whoa... dizzy", now);
+    }
     markDirty();
   }
   if (m == pet::Motion::FaceDown && motion.cal().valid && awake) {  // face-down = bedtime
@@ -2266,10 +2598,11 @@ void printStat() {
   Serial.printf("%s '%s' full %u joy %u clean %u energy %u health %u bond %u | sleep %d sick %d dormant %d armed %d imm %u\n",
                 pet::stageName(s.stage), s.name, s.full, s.joy, s.clean, s.energy, s.health, s.bond, int(s.sleep),
                 s.sick, s.dormant, s.armed, s.immunityMin);
-  Serial.printf("  need %s (+%u) | lived %lu min, stage %lu min | ledger answered %u unanswered %u | epoch %lu clock %d\n",
+  Serial.printf("  need %s (+%u) | lived %lu min, stage %lu min | ledger answered %u unanswered %u | epoch %lu clock %d | %s%s %s%s\n",
                 pet::needName(P->topNeed()), P->needCount(), (unsigned long)s.totalLivedMin,
                 (unsigned long)s.stageLivedMin, s.ledger.answered, s.ledger.unanswered, (unsigned long)nowEpoch(),
-                int(s.settings.clock));
+                int(s.settings.clock), pet::seasonName(P->season()), P->seasonOverridden() ? "*" : "",
+                pet::weatherName(P->weather()), P->weatherOverridden() ? "*" : "");
 }
 
 }  // namespace
@@ -2306,7 +2639,7 @@ void showClockSet() {
 
 void begin(pet::Pet& p, bool havePet) {
   P = &p;
-  display::setFlipped(P->s.settings.rotate180);
+  display::setFlipped(isFlipped());
   bool imuOk = imu::begin();
   pet::ImuCal cal;
   if (imuOk && imu::loadCal(cal)) motion.setCal(cal);
@@ -2463,12 +2796,64 @@ void consoleLine(const char* line) {
     P->hatch();
     if (scene == Scene::Hatch) scene = Scene::Home;
     markDirty(true);
+  } else if (!strcmp(cmd, "weather")) {
+    if (n >= 2) {
+      int8_t ov = -2;
+      if (!strcmp(arg, "auto")) ov = -1;
+      else if (!strcmp(arg, "clear")) ov = int8_t(Weather::Clear);
+      else if (!strcmp(arg, "mist")) ov = int8_t(Weather::Mist);
+      else if (!strcmp(arg, "rain")) ov = int8_t(Weather::Rain);
+      else if (!strcmp(arg, "storm")) ov = int8_t(Weather::Storm);
+      else if (!strcmp(arg, "snow")) ov = int8_t(Weather::Snow);
+      if (ov >= -1) {
+        P->setWeatherOverride(ov);
+        lastShownWeather = P->weather();
+        weatherInit = true;
+        snowDust = 0;
+        nextSnowDustMs = 0;
+        lightningStage = 0;
+        nextLightningMs = 0;
+        uint32_t now = millis();
+        lastInputMs = now;
+        if (screenOn && scene == Scene::Home) showToast(weatherToast(P->weather()), now);
+        Serial.printf("weather: %s (%s)\n", pet::weatherName(P->weather()),
+                      P->weatherOverridden() ? "manual" : "auto");
+      } else {
+        Serial.println("usage: weather clear|mist|rain|storm|snow|auto");
+      }
+    } else {
+      Serial.printf("weather: %s (%s) | season: %s (%s)\n", pet::weatherName(P->weather()),
+                    P->weatherOverridden() ? "manual" : "auto", pet::seasonName(P->season()),
+                    P->seasonOverridden() ? "manual" : "auto");
+    }
+  } else if (!strcmp(cmd, "season")) {
+    if (n >= 2) {
+      int8_t ov = -2;
+      if (!strcmp(arg, "auto")) ov = -1;
+      else if (!strcmp(arg, "spring")) ov = int8_t(Season::Spring);
+      else if (!strcmp(arg, "summer")) ov = int8_t(Season::Summer);
+      else if (!strcmp(arg, "autumn")) ov = int8_t(Season::Autumn);
+      else if (!strcmp(arg, "winter")) ov = int8_t(Season::Winter);
+      if (ov >= -1) {
+        P->setSeasonOverride(ov);
+        lastInputMs = millis();
+        Serial.printf("season: %s (%s) | weather: %s (%s)\n", pet::seasonName(P->season()),
+                      P->seasonOverridden() ? "manual" : "auto", pet::weatherName(P->weather()),
+                      P->weatherOverridden() ? "manual" : "auto");
+      } else {
+        Serial.println("usage: season spring|summer|autumn|winter|auto");
+      }
+    } else {
+      Serial.printf("season: %s (%s)\n", pet::seasonName(P->season()),
+                    P->seasonOverridden() ? "manual" : "auto");
+    }
   } else if (!strcmp(cmd, "reset")) {
     save::erase();
     ESP.restart();
   } else {
     Serial.println("commands: stat | set <stat> <v> | warp <min> | heap | time <epoch> | led on|need|sick|off |"
-                   " save [dump] | hatch | reset | imu | wifi <ssid> <pass> | ntp");
+                   " save [dump] | hatch | reset | imu | wifi <ssid> <pass> | ntp |"
+                   " weather [clear|mist|rain|storm|snow|auto] | season [spring|summer|autumn|winter|auto]");
   }
 }
 
@@ -2481,6 +2866,7 @@ void update(uint32_t now) {
     lastInputMs = now;
     if (!screenOn) {  // a press while the screen is off only wakes it
       screenOn = true;
+      motion.resetTiltAnchor();
       display::sleep(false);
       P->setScreenOn(true);
       greet(now);
@@ -2503,6 +2889,7 @@ void update(uint32_t now) {
     showToast(t, now, 4000);
     if (!screenOn) {  // a big moment: wake the screen for it
       screenOn = true;
+      motion.resetTiltAnchor();
       display::sleep(false);
       lastInputMs = now;
     }
@@ -2544,6 +2931,7 @@ void update(uint32_t now) {
   }
   if (P->s.groggy && anim == Anim::None && (frame % 64) == 0) P->s.groggy = false;
   if (scene == Scene::Hatch) hatchStep(now);
+  weatherStep(now);
   rollStep(now);
   if (scene == Scene::Leaves) leavesStep(now);
   if (scene == Scene::Echo) echoStep(now);

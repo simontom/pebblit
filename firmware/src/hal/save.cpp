@@ -100,7 +100,7 @@ void fields(IOW& io, pet::PetState& s, uint16_t schema) {
     io.b(s.roomTheme);
     io.b(s.ownedThemes);
   }
-  if (schema >= 9) io.b(s.settings.rotate180);
+  if (schema >= 9) io.b(s.settings.rotateMode);
 }
 
 }  // namespace

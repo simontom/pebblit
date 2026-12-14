@@ -42,6 +42,12 @@ Elsewhere: LEFT/RIGHT move, MIDDLE chooses, **MIDDLE hold = back**.
 - **Green LED** on the board (only while the screen is off): gentle dimmed double-fade every 8 s = it needs something; triple-fade every 6 s = it is sick; soft slow breathe = deep sleep (Dormant). Pebblit makes no sound.
 - **Night**: during quiet hours (19:00–07:00 by default) the river turns to night colours and Pebblit
   sleeps. It does not call for you at night.
+- **Seasons & weather**: the nook follows the calendar (**Spring**, **Summer**, **Autumn**, **Winter**)
+  with changing weather every few hours (**Clear**, **Mist**, **Rain**, **Storm**, **Snow**) layered gently
+  over your chosen riverbank theme. During **Rain** or **Storm**, catching a **Rain drop** snack gives extra
+  Joy and +1 Dew, and **Read** feels extra cozy (+4 Joy). In a **Storm**, Pebblit hunkers down and blinks at
+  distant sky-flashes — hold **Nuzzle** to comfort it. In **Snow**, tiny frost specks settle on its back;
+  tilt, brush, or gently shake to puff them off for bonus Joy and +1 Dew.
 
 ## 3. The menu (RIGHT)
 
@@ -53,7 +59,7 @@ Elsewhere: LEFT/RIGHT move, MIDDLE chooses, **MIDDLE hold = back**.
 | Storybook | **Read** | Pebblit opens a tiny book and reads a chapter: boosts **Joy** (extra if Curious or Calm), **Bond**, **Dew**, and nudges **Curious** and **Calm** for only a little Energy. |
 | Moon | **Bed** | Tuck it into the moss bed for a rest (at least 30 minutes). |
 | Teacup | **Tea** | Medicine for the Sniffles (see section 6). |
-| Book | **Status** | 4 pages (LEFT/RIGHT): Needs, Life (form, **age** in lived days and hours, **dew**, warmth, answered/missed wishes, **hatch date**), Personality, Journal. Today's date (dd.mm.) shows at the top. |
+| Book | **Status** | 4 pages (LEFT/RIGHT): Needs, Life (form, **age** in lived days and hours, **dew**, **season & weather**, warmth, answered/missed wishes, **hatch date**), Personality, Journal. Today's date (dd.mm.) shows at the top. |
 | Cog | **Settings** | See section 8. |
 | Dewdrop stall | **Shop** | Spend **Dew** earned from answering wishes, routine check-ins, games, and tilting/rolling (up to 30 dew/day) on **River Berries**, new **riverbank themes** (Dawn Mist, Autumn Gold, Moonlit Cove), and **Mystery Pebbles** (souvenirs). |
 
@@ -134,7 +140,7 @@ LEFT/RIGHT change it, MIDDLE saves.
 | WiFi setup | Lets Pebblit fetch the exact time from the internet (see below). |
 | Sync time | Fetch the time now; shows when it last synced. |
 | Motion setup | Teach it which way is down (lay flat, tilt left, tilt right, face down). Needed for the motion tricks. |
-| Rotate 180 | Flip the screen upside down (180°) — also swaps LEFT/RIGHT buttons and tilt direction so it stays natural. |
+| Rotate 180 | **off** / **on** / **auto** (uses Motion setup to flip automatically when you turn the board upside down). Also swaps LEFT/RIGHT buttons and tilt direction so it stays natural. |
 | **Reset pet** | **Erases your Pebblit for good** and starts a new Dewstone. A warning screen asks "Really reset?": you must **hold MIDDLE** to erase; any short press cancels. Its souvenirs go with it; the Journal of past stones, WiFi and motion settings are kept. |
 | About | Version. |
 

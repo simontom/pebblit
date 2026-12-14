@@ -18,6 +18,8 @@ enum class ClockState : uint8_t { None, Approx, Known };
 enum class Trait : uint8_t { Curious, Playful, Shy, HungryHearted, Calm, None };
 enum class Food : uint8_t { Cracker, Raindrop };
 enum class Game : uint8_t { Leaves, Echo, Lift, Dance, Drip };  // Lift/Dance = exercise; Drip = Drip Catch
+enum class Season : uint8_t { Spring, Summer, Autumn, Winter };
+enum class Weather : uint8_t { Clear, Mist, Rain, Storm, Snow };
 
 // Result of a player action, for the UI to animate.
 enum class Reaction : uint8_t { Ok, Refused, Full, TooManySnacks, TooSleepy, Asleep, Dormant, Revived, Cured };
@@ -50,7 +52,7 @@ struct Settings {
   bool paused = false;
   int8_t zoneHours = 1;              // standard-time offset from UTC
   bool euSummer = true;              // EU summer time: last Sun Mar 01:00 UTC .. last Sun Oct 01:00 UTC
-  bool rotate180 = false;            // flip display 180 deg (also swaps L/R buttons & tilt)
+  uint8_t rotateMode = 0;            // 0 off, 1 on (180 deg), 2 auto (IMU)
 };
 
 struct Ledger {
@@ -148,6 +150,7 @@ class Pet {
   void gameResult(bool won);
   void gameResult(bool won, Game g);  // favourite game: +5 Joy; nudges Playful
   Reaction shaken();             // dizzy: Joy -5, never below 30 and never harmful
+  bool shakeOffSnow();           // Snow weather: shake/brush snow puff (+3 Joy, +1 Dew, once per 4h block)
   void hatch();                  // Dewstone -> Pebbling
   void seed(uint64_t seed, uint64_t seq);  // new pet: RNG state + motif seed
   uint32_t rand(uint32_t bound);  // deterministic, from the saved RNG state
@@ -195,10 +198,22 @@ class Pet {
   bool attentive() const;        // current branch lean (2.6)
   Stage leaningAdult() const;    // adult form it leans toward (Brightstone, Cobble, Skimmer, Driftle)
 
+  // --- seasons & weather (calendar + deterministic randomness; console overrides are runtime-only)
+  Season season() const;
+  Weather weather() const;
+  uint32_t weatherBlock() const;  // 4-hour local block index
+  void setSeasonOverride(int8_t v);   // -1 = auto, 0..3 = Season
+  void setWeatherOverride(int8_t v);  // -1 = auto, 0..4 = Weather
+  bool seasonOverridden() const { return seasonOverride_ >= 0; }
+  bool weatherOverridden() const { return weatherOverride_ >= 0; }
+
  private:
   bool screenOn_ = false;
   bool stayUp_ = false;          // woken during quiet hours: stays up until idle 20 min
   bool shownThisOccasion_[6] = {};
+  int8_t seasonOverride_ = -1;
+  int8_t weatherOverride_ = -1;
+  uint32_t lastSnowBlock_ = 0xFFFFFFFFu;
   uint32_t epochAtTick() const { return s.lastSimEpoch; }
   void decay();
   void updateCalls();
@@ -218,5 +233,7 @@ const char* stageName(Stage st);
 const char* souvenirName(int i);
 const char* themeName(uint8_t id);
 uint8_t themeCost(uint8_t id);
+const char* seasonName(Season s);
+const char* weatherName(Weather w);
 
 }  // namespace pet
