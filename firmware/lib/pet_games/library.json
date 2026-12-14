@@ -1,0 +1,25 @@
+{
+  "name": "pet_games",
+  "version": "0.1.0",
+  "description": "Pebblit pure C++17 mini-game controllers: no Arduino headers",
+  "dependencies": [
+    { "name": "pet_core" }
+  ],
+  "build": {
+    "flags": [
+      "-std=gnu++17",
+      "-Wall",
+      "-Wextra",
+      "-Werror",
+      "-Wshadow",
+      "-Wnon-virtual-dtor",
+      "-Wunused-parameter",
+      "-Wsign-compare",
+      "-Wformat=2",
+      "-Wduplicated-cond",
+      "-Wlogical-op",
+      "-Wnull-dereference",
+      "-Wdouble-promotion"
+    ]
+  }
+}
