@@ -1,0 +1,66 @@
+#include "game_echo.h"
+
+#include "time_math.h"
+
+namespace pet::games {
+
+void EchoGame::start(uint32_t nowMs, const std::array<uint8_t, 5>& motifColours, pet::IRng& rng) {
+  *this = EchoGame();
+  for (int i = 0; i < 9; ++i) {
+    seq_[i] = uint8_t(i < 5 ? (motifColours[size_t(i)] % 3u) : rng.below(3));
+  }
+  stepMs_ = nowMs + 800u;
+}
+
+void EchoGame::onButton(pet::Button btn, PressKind kind, uint32_t nowMs) {
+  if (phase_ != 1 || kind != PressKind::Short) return;
+  int pick = int(btn);
+  if (pick < 0 || pick > 2) return;
+  lit_ = pick;
+  stepMs_ = nowMs + 250u;
+  if (pick != int(seq_[input_])) {
+    ok_ = false;
+    phase_ = 2;
+    stepMs_ = nowMs + 1200u;
+  } else if (++input_ >= len_) {
+    best_ = len_;
+    phase_ = 2;
+    stepMs_ = nowMs + 900u;
+  }
+}
+
+GameOutcome EchoGame::step(uint32_t nowMs) {
+  GameOutcome out;
+  out.game = pet::Game::Echo;
+  if (phase_ == 0 && pet::timeReached(nowMs, stepMs_)) {
+    if (lit_ >= 0) {
+      lit_ = -1;
+      stepMs_ = nowMs + 180u;
+      if (++shown_ >= len_) {
+        phase_ = 1;
+        input_ = 0;
+      }
+    } else {
+      lit_ = int(seq_[shown_]);
+      stepMs_ = nowMs + uint32_t(520 - len_ * 30);
+    }
+  } else if (phase_ == 1 && lit_ >= 0 && pet::timeReached(nowMs, stepMs_)) {
+    lit_ = -1;
+  } else if (phase_ == 2 && pet::timeReached(nowMs, stepMs_)) {
+    if (ok_ && len_ < 9) {
+      ++len_;
+      shown_ = 0;
+      lit_ = -1;
+      phase_ = 0;
+      stepMs_ = nowMs + 600u;
+    } else {
+      phase_ = 3;
+      out.finished = true;
+      out.won = best_ >= 5;
+      out.score = uint16_t(best_);
+    }
+  }
+  return out;
+}
+
+}  // namespace pet::games

@@ -8,5 +8,7 @@ void tearDown() {}
 int main(int, char**) {
   UNITY_BEGIN();
   run_leaves_tests();
+  run_echo_tests();
+  run_lift_tests();
   return UNITY_END();
 }
