@@ -1,0 +1,207 @@
+#include "pet_internal.h"
+#include "pcg32.h"
+
+namespace pet {
+
+using detail::clampAdd;
+
+const char* souvenirName(int i) {
+  static const char* k[rules::kSouvenirCount] = {"river glass", "snail shell", "heron feather", "acorn cap",
+                                                 "smooth twig", "shiny pebble", "seed pod", "dragonfly wing"};
+  return i >= 0 && i < rules::kSouvenirCount ? k[i] : "?";
+}
+
+const char* stageName(Stage st) {
+  switch (st) {
+    case Stage::Dewstone: return "Dewstone";
+    case Stage::Pebbling: return "Pebbling";
+    case Stage::Child: return "Pebblit";
+    case Stage::Brightstone: return "Brightstone";
+    case Stage::Cobble: return "Cobble";
+    case Stage::Elder: return "Elder";
+    case Stage::Skimmer: return "Skimmer";
+    case Stage::Driftle: return "Driftle";
+  }
+  return "?";
+}
+
+int Pet::takeSouvenir() {
+  int v = newSouvenir;
+  newSouvenir = -1;
+  return v;
+}
+
+uint8_t Pet::souvenirCount() const {
+  uint8_t n = 0;
+  for (int i = 0; i < rules::kSouvenirCount; ++i) n += (s.souvenirs >> i) & 1;
+  return n;
+}
+
+int Pet::awardSouvenir() {
+  uint8_t avail[rules::kSouvenirCount];
+  int n = 0;
+  for (int i = 0; i < rules::kSouvenirCount; ++i)
+    if (!((s.souvenirs >> i) & 1)) avail[n++] = uint8_t(i);
+  if (!n) return -1;
+  int pick = avail[rand(uint32_t(n))];
+  s.souvenirs |= uint16_t(1u << pick);
+  newSouvenir = int8_t(pick);
+  return pick;
+}
+
+bool Pet::attentive() const {
+  const Ledger& l = s.ledger;
+  uint32_t calls = l.answered + l.unanswered;
+  bool ratioOk = calls == 0 || l.answered * 4 >= calls * 3;  // >= 0.75
+  bool statsOk = l.samples == 0 || l.sampleSum / l.samples >= 55;
+  return ratioOk && statsOk;
+}
+
+Stage Pet::leaningAdult() const {
+  if (!attentive()) return Stage::Cobble;
+  // Second axis (M8b): play-heavy -> Skimmer, calm/routine-heavy -> Driftle, balanced -> Brightstone.
+  uint8_t playful = s.traits[int(Trait::Playful)];
+  uint8_t calm = s.traits[int(Trait::Calm)];
+  if (playful >= 75 && playful >= calm + 10) return Stage::Skimmer;
+  if (calm >= 75 && calm >= playful + 10) return Stage::Driftle;
+  return Stage::Brightstone;
+}
+
+void Pet::updateStage() {
+  if (s.stage == Stage::Pebbling && s.stageLivedMin >= rules::kPebblingMin) {
+    s.stage = Stage::Child;
+    s.stageLivedMin = 0;
+  } else if (s.stage == Stage::Child && s.stageLivedMin >= rules::kChildMin) {
+    s.stage = leaningAdult();
+    s.adultForm = s.stage;
+    s.stageLivedMin = 0;
+    awardSouvenir();
+  } else if (isAdult(s.stage) && s.stageLivedMin >= rules::kElderAfterMin) {
+    s.adultForm = s.stage;
+    s.stage = Stage::Elder;
+    s.stageLivedMin = 0;
+    s.sendOffAskAtMin = 0;
+    awardSouvenir();
+  }
+}
+
+void Pet::hatch() {
+  if (s.stage != Stage::Dewstone) return;
+  s.stage = Stage::Pebbling;
+  s.stageLivedMin = 0;
+  s.hatchEpoch = s.lastSimEpoch;
+  s.full = 70;
+  s.joy = 80;
+  s.clean = 100;
+  s.energy = 90;
+  s.health = 80;
+  s.ledger.reset();
+  for (uint8_t& t : s.traits) t = uint8_t(40 + rand(21));  // 40-60
+  // every pet hatches with a leaning; a graduate's Dewstone inherits its parent's strongest trait
+  s.traits[s.inheritedTrait < 5 ? s.inheritedTrait : rand(5)] = 65;
+}
+
+uint32_t Pet::rand(uint32_t bound) {
+  Pcg32 r;
+  r.restore(s.rngState, s.rngInc);
+  uint32_t v = r.below(bound);
+  s.rngState = r.state();
+  return v;
+}
+
+void Pet::seed(uint64_t seed, uint64_t seq) {
+  Pcg32 r(seed, seq);
+  s.rngState = r.state();
+  s.rngInc = r.inc();
+  s.motifSeed = r.next();
+  s.rngState = r.state();
+}
+
+void Pet::nudge(Trait t, int d) {
+  if (t == Trait::None) return;
+  uint8_t& v = s.traits[int(t)];
+  v = clampAdd(v, d);
+}
+
+Trait Pet::dominant() const {
+  int best = 0;
+  for (int i = 1; i < 5; ++i)
+    if (s.traits[i] > s.traits[best]) best = i;
+  return s.traits[best] >= 60 ? Trait(best) : Trait::None;
+}
+
+Food Pet::favouriteFood() const {
+  switch (dominant()) {
+    case Trait::Curious:
+    case Trait::Playful:
+    case Trait::Shy: return Food::Raindrop;
+    default: return Food::Cracker;  // Hungry-hearted, Calm, easygoing
+  }
+}
+
+Game Pet::favouriteGame() const {
+  switch (dominant()) {
+    case Trait::Curious:
+    case Trait::Calm: return Game::Echo;
+    default: return Game::Leaves;
+  }
+}
+
+bool Pet::earlyBird() const {
+  uint32_t sum = 0, w = 0;
+  for (int h = 0; h < 24; ++h) {
+    sum += uint32_t(s.routine[h]) * h;
+    w += s.routine[h];
+  }
+  return w == 0 || sum / w < 13;  // average check-in hour before 13:00
+}
+
+bool Pet::sendOffOffered() const {
+  if (s.stage != Stage::Elder || s.dormant) return false;
+  uint32_t at = s.sendOffAskAtMin ? s.sendOffAskAtMin : rules::kSendOffAfterMin;
+  return s.stageLivedMin >= at;
+}
+
+void Pet::sendOffLater() { s.sendOffAskAtMin = s.stageLivedMin + rules::kSendOffRetryMin; }
+
+void Pet::noteCheckIn(uint32_t epoch) {
+  if (s.settings.clock == ClockState::None) return;
+  int64_t local = int64_t(epoch) + s.settings.tzOffsetSec;
+  int h = int(((local % 86400) + 86400) % 86400) / 3600;
+  uint32_t total = 0;
+  for (uint8_t r : s.routine) total += r;
+  if (total >= 4 && usualHourScore(epoch) >= 180) {
+    nudge(Trait::Calm, 1);
+    addDew(2);
+  }
+  if (s.routine[h] == 255)  // keep the shape, forget slowly
+    for (uint8_t& r : s.routine) r /= 2;
+  ++s.routine[h];
+}
+
+uint8_t Pet::usualHourScore(uint32_t epoch) const {
+  int64_t local = int64_t(epoch) + s.settings.tzOffsetSec;
+  int h = int(((local % 86400) + 86400) % 86400) / 3600;
+  uint8_t peak = 0;
+  for (uint8_t r : s.routine) peak = r > peak ? r : peak;
+  return peak ? uint8_t(uint32_t(s.routine[h]) * 255 / peak) : 0;
+}
+
+uint16_t Pet::packMotifHead() const {
+  MotifStep a = motif(0), b = motif(1);
+  return uint16_t(0x100 | a.colour | ((a.len - 2) << 2) | (b.colour << 4) | ((b.len - 2) << 6));
+}
+
+Pet::MotifStep Pet::motif(int i) const {
+  if ((s.inheritedMotif & 0x100) && i < 2) {  // a Dewstone keeps its parent's first two steps
+    uint8_t v = uint8_t(s.inheritedMotif >> (i * 4));
+    return {uint8_t(v & 3), uint8_t(2 + ((v >> 2) & 3))};
+  }
+  uint32_t x = s.motifSeed ^ (0x9E3779B9u * uint32_t(i + 1));
+  x ^= x >> 15;
+  x *= 0x2C1B3C6Du;
+  x ^= x >> 12;
+  return {uint8_t(x & 3), uint8_t(2 + ((x >> 8) % 4))};
+}
+
+}  // namespace pet
