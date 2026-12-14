@@ -4,3 +4,4 @@
 !docs/**/*.jpeg
 __pycache__/
 /graft/
+/.superpowers/
