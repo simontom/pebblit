@@ -1024,6 +1024,9 @@ const Item kItems[] = {{"Pantry", &art::icon_pantry}, {"Brush", &art::icon_brush
                        {"Read", &art::icon_read},     {"Bed", &art::icon_bed},       {"Mend", &art::icon_mend},
                        {"Status", &art::icon_status}, {"Settings", &art::icon_settings}, {"Shop", &art::icon_shop}};
 constexpr int kAllItems = sizeof(kItems) / sizeof(kItems[0]);
+// Indices into kItems - keep in step with the table above (openItem / bubbleAct / buildMenu use these).
+enum ItemId : int { kItPantry, kItBrush, kItPlay, kItRead, kItBed, kItMend, kItStatus, kItSettings, kItShop, kItCount };
+static_assert(kItCount == kAllItems, "ItemId out of step with kItems");
 // While it sleeps, the menu is quiet: only Status and Settings (nothing that needs it awake).
 int menuIds[kAllItems];
 int kItemCount = kAllItems;
@@ -1031,7 +1034,7 @@ void buildMenu() {
   kItemCount = 0;
   bool quiet = P->asleep();
   for (int i = 0; i < kAllItems; ++i)
-    if (!quiet || i == 6 || i == 7) menuIds[kItemCount++] = i;
+    if (!quiet || i == kItStatus || i == kItSettings) menuIds[kItemCount++] = i;
   if (carouselIdx >= kItemCount) carouselIdx = 0;
 }
 
@@ -1877,8 +1880,8 @@ void drawPlayPick(uint32_t now) {
 
 void openItem(int idx, uint32_t now) {
   switch (idx) {
-    case 0: scene = Scene::Pantry; pantryIdx = 0; break;
-    case 1:
+    case kItPantry: scene = Scene::Pantry; pantryIdx = 0; break;
+    case kItBrush:
       if (P->s.dormant || !P->asleep()) {
         scene = Scene::Brush;
         brushLast = -1;
@@ -1888,8 +1891,8 @@ void openItem(int idx, uint32_t now) {
         react(Reaction::Asleep, Anim::None, now);
       }
       break;
-    case 2: openPlay(now); break;
-    case 3: {
+    case kItPlay: openPlay(now); break;
+    case kItRead: {
       scene = Scene::Home;
       Reaction r = P->readBook();
       react(r, Anim::Read, now);
@@ -1905,11 +1908,11 @@ void openItem(int idx, uint32_t now) {
       }
       break;
     }
-    case 4: scene = Scene::Home; react(P->tuckIntoBed(), Anim::Tuck, now); showToast("tucked into the moss bed", now); break;
-    case 5: scene = Scene::Home; react(P->mend(), Anim::Tea, now); if (P->s.teaGiven) showToast("warm tea... now rest", now); break;
-    case 6: scene = Scene::Status; statusPage = 0; break;
-    case 7: scene = Scene::Settings; settingsIdx = 0; confirmNew = false; editing = false; break;
-    case 8: scene = Scene::Shop; shopIdx = 0; break;
+    case kItBed: scene = Scene::Home; react(P->tuckIntoBed(), Anim::Tuck, now); showToast("tucked into the moss bed", now); break;
+    case kItMend: scene = Scene::Home; react(P->mend(), Anim::Tea, now); if (P->s.teaGiven) showToast("warm tea... now rest", now); break;
+    case kItStatus: scene = Scene::Status; statusPage = 0; break;
+    case kItSettings: scene = Scene::Settings; settingsIdx = 0; confirmNew = false; editing = false; break;
+    case kItShop: scene = Scene::Shop; shopIdx = 0; break;
   }
 }
 
@@ -1924,10 +1927,10 @@ void bubbleAct(uint32_t now) {
   }
   switch (P->topNeed()) {
     case Need::Hungry: react(P->feedCracker(), Anim::Eat, now); break;
-    case Need::Mossy: openItem(1, now); break;
+    case Need::Mossy: openItem(kItBrush, now); break;
     case Need::Bored: openPlay(now); break;
-    case Need::Tired: openItem(3, now); break;
-    case Need::Sick: openItem(4, now); break;
+    case Need::Tired: openItem(kItBed, now); break;
+    case Need::Sick: openItem(kItMend, now); break;
     default:  // nothing needed: say hi - a hop and its glow motif
       startAnim(Anim::Hi);
       greetStartMs = now;
