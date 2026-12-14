@@ -1413,6 +1413,26 @@ static void test_game_result_updates_personal_bests_and_clamps() {
   TEST_ASSERT_FALSE(P.gameResult(true, Game::Echo, 7));
 }
 
+static void test_roll_day_resets_daily_caps_independently_of_bond() {
+  freshPet(P);
+  P.s.bondDay = 0;
+  P.s.bondToday = 15;
+  P.s.nuzzleToday = 5;
+  P.s.exerciseToday = 2;
+  P.s.dewToday = rules::kDewDailyCap;
+
+  // Advance across day boundary (tick >= 1440) and trigger motionDew() without calling addBond(>0)
+  P.s.tick = 1440;
+  uint16_t dewBefore = P.s.dew;
+  P.motionDew();
+  TEST_ASSERT_EQUAL_UINT32(1u, P.s.bondDay);
+  TEST_ASSERT_EQUAL_UINT8(0, P.s.bondToday);
+  TEST_ASSERT_EQUAL_UINT8(0, P.s.nuzzleToday);
+  TEST_ASSERT_EQUAL_UINT8(0, P.s.exerciseToday);
+  TEST_ASSERT_EQUAL_UINT8(1, P.s.dewToday);
+  TEST_ASSERT_EQUAL_UINT16(dewBefore + 1, P.s.dew);
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_fullness_decay_by_stage);
@@ -1505,5 +1525,6 @@ int main(int, char**) {
   RUN_TEST(test_weather_and_season_overrides);
   RUN_TEST(test_weather_gameplay_bonuses);
   RUN_TEST(test_game_result_updates_personal_bests_and_clamps);
+  RUN_TEST(test_roll_day_resets_daily_caps_independently_of_bond);
   return UNITY_END();
 }

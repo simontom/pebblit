@@ -452,7 +452,7 @@ void Pet::seed(uint64_t seed, uint64_t seq) {
   s.rngState = r.state();
 }
 
-void Pet::addBond(uint8_t n) {
+void Pet::rollDay() {
   uint32_t day = s.tick / 1440;
   if (day != s.bondDay) {
     s.bondDay = day;
@@ -461,6 +461,10 @@ void Pet::addBond(uint8_t n) {
     s.exerciseToday = 0;
     s.dewToday = 0;
   }
+}
+
+void Pet::addBond(uint8_t n) {
+  rollDay();
   if (s.bondToday >= 15) return;
   if (s.bondToday + n > 15) n = 15 - s.bondToday;
   s.bondToday += n;
@@ -468,7 +472,7 @@ void Pet::addBond(uint8_t n) {
 }
 
 void Pet::addDew(uint8_t n) {
-  addBond(0);  // rolls the day over
+  rollDay();
   if (s.dewToday >= rules::kDewDailyCap) return;
   if (s.dewToday + n > rules::kDewDailyCap) n = rules::kDewDailyCap - s.dewToday;
   s.dewToday += n;
@@ -637,7 +641,7 @@ Reaction Pet::nuzzle() {
     return s.dormant ? Reaction::Ok : Reaction::Revived;
   }
   if (s.sleep != Sleep::Awake) return Reaction::Asleep;
-  addBond(0);  // rolls the day over
+  rollDay();
   if (s.nuzzleToday < 5) {  // Joy and Bond both count only for the first 5 nuzzles a day
     ++s.nuzzleToday;
     nudge(Trait::Shy, -1);
@@ -693,6 +697,7 @@ bool Pet::gameResult(bool won, Game g, uint16_t score) {
   if (g == favouriteGame()) s.joy = clampAdd(s.joy, 5);
   nudge(Trait::Playful, 2);
   if (g == Game::Lift || g == Game::Dance) {  // a workout: hungrier, a bit sweaty, fitter
+    rollDay();
     s.full = clampAdd(s.full, -4);
     s.clean = clampAdd(s.clean, g == Game::Dance ? -10 : -6);  // dancing splashes mud about
     s.energy = clampAdd(s.energy, -5);
