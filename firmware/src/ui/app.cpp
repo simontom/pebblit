@@ -181,6 +181,15 @@ void showToast(const char* s, uint32_t now, uint32_t ms = 1800) {
   toastUntilMs = now + ms;
 }
 
+bool activeDeadline(uint32_t now, uint32_t& untilMs) {
+  if (!untilMs) return false;
+  if (pet::timeReached(now, untilMs)) {
+    untilMs = 0;
+    return false;
+  }
+  return true;
+}
+
 void startAnim(Anim a) {
   anim = a;
   animFrame = 0;
@@ -398,7 +407,11 @@ void drawPips(int x, int y, const art::Sprite& glyph, uint8_t value, const char*
 }
 
 void drawToast(uint32_t now) {
-  if (!toast[0] || pet::timeReached(now, toastUntilMs)) return;
+  if (!toast[0]) return;
+  if (pet::timeReached(now, toastUntilMs)) {
+    toast[0] = '\0';
+    return;
+  }
   int w = display::textWidth(toast) + 8;
   gfx::fillRect(80 - w / 2, 16, w, 12, C_CELL);
   gfx::frameRect(80 - w / 2, 16, w, 12, C_BORDER);
@@ -427,7 +440,7 @@ const art::Sprite& idleFrame(uint32_t now, bool& puff) {
     blinkUntilMs = blinkEnd ? blinkEnd : 1u;
     nextBlinkMs = now + 2500 + esp_random() % 4000;
   }
-  bool blink = blinkUntilMs != 0 && !pet::timeReached(now, blinkUntilMs);
+  bool blink = activeDeadline(now, blinkUntilMs);
   return puff ? (blink ? *form().puff_blink : *form().puff)
               : (blink ? *form().rest_blink : *form().rest);
 }
@@ -997,7 +1010,7 @@ const char* bubbleAction() {
 }
 
 // ---------------------------------------------------------------- scenes: draw
-bool peeking(uint32_t now) { return peekUntilMs != 0 && !pet::timeReached(now, peekUntilMs); }
+bool peeking(uint32_t now) { return activeDeadline(now, peekUntilMs); }
 
 void drawHome(uint32_t now) {
   if (!sendOffAsked && anim == Anim::None && P->sendOffOffered() && !P->asleep()) {
@@ -1343,7 +1356,7 @@ void drawHatch(uint32_t now) {
   gfx::sickTint(false);
   gfx::blitStage(art::riverbank, 0, 0);
   const art::Sprite* stone = hatchPhase >= 3 ? &art::dewstone_eyes : hatchPhase >= 1 ? &art::dewstone_glow : &art::dewstone_dark;
-  bool wobbling = hatchWobbleUntil != 0 && !pet::timeReached(now, hatchWobbleUntil);
+  bool wobbling = activeDeadline(now, hatchWobbleUntil);
   int wob = wobbling ? ((now / 80) % 2 ? 1 : -1) : 0;
   int rise = 0;
   if (hatchPhase == 2) rise = -int((now - hatchPhaseMs) / 400);
