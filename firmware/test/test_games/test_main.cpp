@@ -10,5 +10,7 @@ int main(int, char**) {
   run_leaves_tests();
   run_echo_tests();
   run_lift_tests();
+  run_dance_tests();
+  run_drip_tests();
   return UNITY_END();
 }
