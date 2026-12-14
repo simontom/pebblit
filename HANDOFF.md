@@ -10,6 +10,7 @@ This file is the entry point for anyone (human or AI) continuing the work.
 - **World / art bible:** [docs/world_bible.md](docs/world_bible.md). **Originality rules + log:** [docs/originality.md](docs/originality.md).
 - **Play-test checklist:** [docs/smoke_test.md](docs/smoke_test.md).
 - **Player's manual:** [MANUAL.md](MANUAL.md) (keep it in step with gameplay changes).
+- **Clean-code & 4-phase refactoring roadmap (specs, plans & worker handoff):** [docs/superpowers/REFACTORING_HANDOFF.md](docs/superpowers/REFACTORING_HANDOFF.md).
 - **Git:** local repo in this folder, every milestone committed (`git log --oneline`).
 
 ## 1. Build, flash, test
