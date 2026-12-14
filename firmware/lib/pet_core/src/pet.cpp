@@ -568,7 +568,10 @@ Reaction Pet::feedRaindrop() {
     if (t && lived() - t < 240) ++recent;
   if (recent >= 3) return Reaction::TooManySnacks;
   s.full = clampAdd(s.full, 8);
-  s.joy = clampAdd(s.joy, favouriteFood() == Food::Raindrop ? 15 : 10);
+  Weather w = weather();
+  bool freshRain = (w == Weather::Rain || w == Weather::Storm);
+  s.joy = clampAdd(s.joy, (favouriteFood() == Food::Raindrop ? 15 : 10) + (freshRain ? 5 : 0));
+  if (freshRain) addDew(1);
   nudge(Trait::HungryHearted, 1);
   s.snackAt[0] = s.snackAt[1];
   s.snackAt[1] = s.snackAt[2];
@@ -648,7 +651,9 @@ Reaction Pet::readBook() {
   if (b != Reaction::Ok) return b;
   if (s.energy < 10) return Reaction::TooSleepy;
   bool loves = dominant() == Trait::Curious || dominant() == Trait::Calm;
-  s.joy = clampAdd(s.joy, loves ? 12 : 8);
+  Weather w = weather();
+  bool cozyRain = (w == Weather::Rain || w == Weather::Storm);
+  s.joy = clampAdd(s.joy, (loves ? 12 : 8) + (cozyRain ? 4 : 0));
   s.energy = clampAdd(s.energy, -4);
   addBond(1);
   addDew(1);
@@ -669,6 +674,17 @@ Reaction Pet::shaken() {
   if (b != Reaction::Ok) return b;
   if (s.joy > 30) s.joy = clampAdd(s.joy, s.joy - 5 < 30 ? 30 - s.joy : -5);
   return Reaction::Ok;
+}
+
+bool Pet::shakeOffSnow() {
+  if (s.dormant || s.sleep != Sleep::Awake) return false;
+  if (weather() != Weather::Snow) return false;
+  uint32_t blk = weatherBlock();
+  if (lastSnowBlock_ == blk) return false;
+  lastSnowBlock_ = blk;
+  s.joy = clampAdd(s.joy, 3);
+  addDew(1);
+  return true;
 }
 
 void Pet::gameResult(bool won, Game g) {
@@ -748,7 +764,82 @@ int32_t lastSunday(int y, unsigned m, unsigned lastDay) {
   if (wd < 0) wd += 7;
   return d - wd;
 }
+// civil (year, month 1..12, day 1..31) from days since 1970-01-01 (Howard Hinnant's algorithm)
+void civilFromDays(int64_t z, int& y, unsigned& m, unsigned& d) {
+  z += 719468;
+  const int64_t era = (z >= 0 ? z : z - 146096) / 146097;
+  const unsigned doe = unsigned(z - era * 146097);
+  const unsigned yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+  y = int(yoe) + int(era) * 400;
+  const unsigned doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+  const unsigned mp = (5 * doy + 2) / 153;
+  d = doy - (153 * mp + 2) / 5 + 1;
+  m = mp + (mp < 10 ? 3 : -9);
+  y += (m <= 2);
+}
 }  // namespace
+
+Season Pet::season() const {
+  if (seasonOverride_ >= 0 && seasonOverride_ <= 3) return Season(seasonOverride_);
+  if (s.settings.clock == ClockState::None) return Season::Spring;
+  int64_t local = int64_t(s.lastSimEpoch) + s.settings.tzOffsetSec;
+  int64_t days = local >= 0 ? (local / 86400) : ((local - 86399) / 86400);
+  int y = 0;
+  unsigned m = 1, d = 1;
+  civilFromDays(days, y, m, d);
+  if (m >= 3 && m <= 5) return Season::Spring;
+  if (m >= 6 && m <= 8) return Season::Summer;
+  if (m >= 9 && m <= 11) return Season::Autumn;
+  return Season::Winter;
+}
+
+uint32_t Pet::weatherBlock() const {
+  if (s.settings.clock == ClockState::None) return 0;
+  int64_t local = int64_t(s.lastSimEpoch) + s.settings.tzOffsetSec;
+  int64_t days = local >= 0 ? (local / 86400) : ((local - 86399) / 86400);
+  int64_t rem = local - days * 86400;
+  uint32_t hour = uint32_t(rem / 3600);
+  return uint32_t(days) * 6u + (hour / 4u);
+}
+
+Weather Pet::weather() const {
+  if (weatherOverride_ >= 0 && weatherOverride_ <= 4) return Weather(weatherOverride_);
+  if (s.settings.clock == ClockState::None) return Weather::Clear;
+  uint32_t blk = weatherBlock();
+  // Pure throwaway RNG: deterministic per pet & 4h block, never touches s.rngState.
+  Pcg32 w(uint64_t(blk) ^ (uint64_t(s.motifSeed) << 32), 0x57454154484552ULL | 1ULL);
+  uint32_t roll = w.below(100);
+  // Cumulative weights for Clear, Mist, Rain, Storm, Snow (sum = 100)
+  static const uint8_t kWeights[4][4] = {
+      {45, 60, 90, 100},  // Spring: 45 Clear, 15 Mist, 30 Rain, 10 Storm,  0 Snow
+      {60, 70, 85, 100},  // Summer: 60 Clear, 10 Mist, 15 Rain, 15 Storm,  0 Snow
+      {40, 65, 90, 100},  // Autumn: 40 Clear, 25 Mist, 25 Rain, 10 Storm,  0 Snow
+      {45, 60, 70, 70},   // Winter: 45 Clear, 15 Mist, 10 Rain,  0 Storm, 30 Snow
+  };
+  const uint8_t* cut = kWeights[int(season())];
+  if (roll < cut[0]) return Weather::Clear;
+  if (roll < cut[1]) return Weather::Mist;
+  if (roll < cut[2]) return Weather::Rain;
+  if (roll < cut[3]) return Weather::Storm;
+  return Weather::Snow;
+}
+
+void Pet::setSeasonOverride(int8_t v) { seasonOverride_ = (v >= 0 && v <= 3) ? v : -1; }
+void Pet::setWeatherOverride(int8_t v) {
+  weatherOverride_ = (v >= 0 && v <= 4) ? v : -1;
+  lastSnowBlock_ = 0xFFFFFFFFu;
+}
+
+const char* seasonName(Season s) {
+  static const char* k[] = {"Spring", "Summer", "Autumn", "Winter"};
+  return k[int(s) & 3];
+}
+
+const char* weatherName(Weather w) {
+  static const char* k[] = {"Clear", "Mist", "Rain", "Storm", "Snow"};
+  int i = int(w);
+  return (i >= 0 && i < 5) ? k[i] : "Clear";
+}
 
 bool Pet::euSummerTime(uint32_t epoch) {
   int32_t days = int32_t(epoch / 86400);

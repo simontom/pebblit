@@ -1732,6 +1732,9 @@ void dripStep(uint32_t now) {
     bool best = dr.caught > P->s.dripBest;
     if (best) P->s.dripBest = uint8_t(dr.caught > 255 ? 255 : dr.caught);
     P->gameResult(won, pet::Game::Drip);
+    gestures.swallowHeld();
+    rightDown = false;
+    lastInputMs = now;
     scene = Scene::Home;
     startAnim(won ? Anim::Happy : Anim::None);
     char msg[32];
@@ -2875,6 +2878,10 @@ void update(uint32_t now) {
     handle(e, now);
   }
 
+  bool inGame = scene == Scene::Leaves || scene == Scene::Echo || scene == Scene::Lift || scene == Scene::Dance ||
+                scene == Scene::Drip;
+  if (inGame) P->input();
+
   // the sim follows the wall clock (catch-up included); paused or no change -> nothing runs
   bool wasSick = P->s.sick, wasDormant = P->s.dormant;
   Stage wasStage = P->s.stage;
@@ -2900,8 +2907,9 @@ void update(uint32_t now) {
   }
 
   // screen power: off after 30 s without input (never during the hatch or a game)
-  bool busy = scene == Scene::Leaves || scene == Scene::Echo || scene == Scene::Lift || scene == Scene::Dance || scene == Scene::Drip || (scene == Scene::Hatch && hatchPhase >= 1) || scene == Scene::ClockSet || scene == Scene::MotionSetup ||
-              scene == Scene::WifiSetup;
+  bool busy = inGame || (scene == Scene::Hatch && hatchPhase >= 1) || scene == Scene::ClockSet ||
+              scene == Scene::MotionSetup || scene == Scene::WifiSetup;
+  if (busy) lastInputMs = now;
   if (screenOn && !busy && now - lastInputMs > kScreenOffMs) {
     screenOn = false;
     nuzzling = false;

@@ -11,6 +11,7 @@ enum class Pattern : uint8_t {
   SickPulse,   // 3 quick pulses, repeated every 12 s
   Breathe,     // slow steady breathing (dormant glow, hatching)
   Blink,       // one short blink, then Off
+  StormPulse,  // gentle one-shot sky-flash pulse (~260 ms, ~25% peak), then Off
   Test,        // full on (console `led`)
 };
 

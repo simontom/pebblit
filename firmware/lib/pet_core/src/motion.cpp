@@ -25,6 +25,19 @@ Motion MotionGestures::update(uint32_t now, int16_t x, int16_t y, int16_t z) {
   const int up = a[cal_.upAxis] * cal_.upSign;
   const bool locked = int32_t(now - lockUntil_) < 0;
 
+  // --- active tilt movement (a steady resting tilt does not count as activity)
+  tiltMoved_ = false;
+  if (!hasTiltAnchor_) {
+    tiltAnchorMg_ = int16_t(tilt);
+    hasTiltAnchor_ = true;
+  } else {
+    int d = tilt - tiltAnchorMg_;
+    if (d >= kTiltMoveMg || d <= -kTiltMoveMg) {
+      tiltAnchorMg_ = int16_t(tilt);
+      tiltMoved_ = true;
+    }
+  }
+
   // --- lean (only while roughly screen-up)
   int8_t want = lean_;
   if (up < 300) want = 0;

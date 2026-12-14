@@ -1269,6 +1269,128 @@ static void test_exercise_costs_and_health_cap() {
   TEST_ASSERT_EQUAL_UINT8(64, P.s.clean);  // two dances: -10 each
 }
 
+static void test_season_from_calendar_months_and_clockless() {
+  freshPet(P);
+  P.s.settings.tzOffsetSec = 0;
+  // Clockless defaults to Spring + Clear
+  P.s.settings.clock = pet::ClockState::None;
+  TEST_ASSERT_EQUAL(pet::Season::Spring, P.season());
+  TEST_ASSERT_EQUAL(pet::Weather::Clear, P.weather());
+
+  P.s.settings.clock = pet::ClockState::Known;
+  // Mid-month UTC epochs for 2026 (Jan 15 .. Dec 15)
+  static const uint32_t kMonthEpochs[12] = {
+      1768478400u, 1771156800u, 1773576000u, 1776254400u, 1778846400u, 1781524800u,
+      1784116800u, 1786795200u, 1789473600u, 1792065600u, 1794744000u, 1797336000u};
+  static const pet::Season kExpected[12] = {
+      pet::Season::Winter, pet::Season::Winter, pet::Season::Spring, pet::Season::Spring,
+      pet::Season::Spring, pet::Season::Summer, pet::Season::Summer, pet::Season::Summer,
+      pet::Season::Autumn, pet::Season::Autumn, pet::Season::Autumn, pet::Season::Winter};
+  for (int m = 0; m < 12; ++m) {
+    P.s.lastSimEpoch = kMonthEpochs[m];
+    TEST_ASSERT_EQUAL(kExpected[m], P.season());
+  }
+}
+
+static void test_weather_deterministic_and_season_weights() {
+  freshPet(P);
+  P.s.settings.tzOffsetSec = 0;
+  P.s.settings.clock = pet::ClockState::Known;
+  uint64_t rngBefore = P.s.rngState;
+
+  // Same 4-hour block produces identical weather; querying never mutates s.rngState
+  P.s.lastSimEpoch = 1768478400u;  // 2026-01-15 12:00 UTC (Winter)
+  pet::Weather w0 = P.weather();
+  P.s.lastSimEpoch += 3 * 3600u;   // still in the same 12:00..15:59 block
+  TEST_ASSERT_EQUAL(w0, P.weather());
+  TEST_ASSERT_EQUAL_UINT64(rngBefore, P.s.rngState);
+
+  // Sample 120 blocks in Winter: Snow occurs, Storm never occurs
+  bool sawSnow = false, sawStorm = false, sawClear = false;
+  for (uint32_t i = 0; i < 120; ++i) {
+    P.s.lastSimEpoch = 1768478400u + i * 4u * 3600u;
+    if (P.season() != pet::Season::Winter) break;
+    pet::Weather w = P.weather();
+    if (w == pet::Weather::Snow) sawSnow = true;
+    if (w == pet::Weather::Storm) sawStorm = true;
+    if (w == pet::Weather::Clear) sawClear = true;
+  }
+  TEST_ASSERT_TRUE(sawSnow);
+  TEST_ASSERT_TRUE(sawClear);
+  TEST_ASSERT_FALSE(sawStorm);
+
+  // Sample 120 blocks in Summer: Storm occurs, Snow never occurs
+  sawSnow = sawStorm = false;
+  for (uint32_t i = 0; i < 120; ++i) {
+    P.s.lastSimEpoch = 1781524800u + i * 4u * 3600u;  // June 2026
+    if (P.season() != pet::Season::Summer) break;
+    pet::Weather w = P.weather();
+    if (w == pet::Weather::Snow) sawSnow = true;
+    if (w == pet::Weather::Storm) sawStorm = true;
+  }
+  TEST_ASSERT_TRUE(sawStorm);
+  TEST_ASSERT_FALSE(sawSnow);
+}
+
+static void test_weather_and_season_overrides() {
+  freshPet(P);
+  P.s.settings.clock = pet::ClockState::None;
+  TEST_ASSERT_FALSE(P.seasonOverridden());
+  TEST_ASSERT_FALSE(P.weatherOverridden());
+  P.setSeasonOverride(int8_t(pet::Season::Autumn));
+  P.setWeatherOverride(int8_t(pet::Weather::Storm));
+  TEST_ASSERT_TRUE(P.seasonOverridden());
+  TEST_ASSERT_TRUE(P.weatherOverridden());
+  TEST_ASSERT_EQUAL(pet::Season::Autumn, P.season());
+  TEST_ASSERT_EQUAL(pet::Weather::Storm, P.weather());
+  P.setSeasonOverride(-1);
+  P.setWeatherOverride(-1);
+  TEST_ASSERT_FALSE(P.seasonOverridden());
+  TEST_ASSERT_FALSE(P.weatherOverridden());
+  TEST_ASSERT_EQUAL(pet::Season::Spring, P.season());
+  TEST_ASSERT_EQUAL(pet::Weather::Clear, P.weather());
+}
+
+static void test_weather_gameplay_bonuses() {
+  freshPet(P);
+  P.s.full = 40;
+  P.s.joy = 40;
+  P.s.energy = 60;
+  P.s.dew = 0;
+  P.s.dewToday = 0;
+  // Clear: baseline raindrop (+10 joy, 0 dew) and baseline reading (+8 joy, +1 dew)
+  for (auto& t : P.s.traits) t = 50;  // neutral dominant trait
+  P.setWeatherOverride(int8_t(pet::Weather::Clear));
+  TEST_ASSERT_EQUAL(Reaction::Ok, P.feedRaindrop());
+  TEST_ASSERT_EQUAL_UINT8(50, P.s.joy);
+  TEST_ASSERT_EQUAL_UINT16(0, P.s.dew);
+  TEST_ASSERT_EQUAL(Reaction::Ok, P.readBook());
+  TEST_ASSERT_EQUAL_UINT8(58, P.s.joy);
+  TEST_ASSERT_EQUAL_UINT16(1, P.s.dew);
+
+  // Rain: fresh raindrop (+15 joy, +1 dew) and cozy reading (+12 joy, +1 dew)
+  P.s.joy = 40;
+  P.setWeatherOverride(int8_t(pet::Weather::Rain));
+  TEST_ASSERT_EQUAL(Reaction::Ok, P.feedRaindrop());
+  TEST_ASSERT_EQUAL_UINT8(55, P.s.joy);
+  TEST_ASSERT_EQUAL_UINT16(2, P.s.dew);
+  TEST_ASSERT_EQUAL(Reaction::Ok, P.readBook());
+  TEST_ASSERT_EQUAL_UINT8(67, P.s.joy);
+  TEST_ASSERT_EQUAL_UINT16(3, P.s.dew);
+
+  // Snow: shakeOffSnow gives +3 joy, +1 dew once per 4-hour block; no-op outside Snow
+  TEST_ASSERT_FALSE(P.shakeOffSnow());
+  P.setWeatherOverride(int8_t(pet::Weather::Snow));
+  uint8_t joyBefore = P.s.joy;
+  uint16_t dewBefore = P.s.dew;
+  TEST_ASSERT_TRUE(P.shakeOffSnow());
+  TEST_ASSERT_EQUAL_UINT8(joyBefore + 3, P.s.joy);
+  TEST_ASSERT_EQUAL_UINT16(dewBefore + 1, P.s.dew);
+  TEST_ASSERT_FALSE(P.shakeOffSnow());  // capped in the same 4h block
+  P.s.lastSimEpoch += 4u * 3600u;       // next 4h block allows it again
+  TEST_ASSERT_TRUE(P.shakeOffSnow());
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_fullness_decay_by_stage);
@@ -1356,5 +1478,9 @@ int main(int, char**) {
   RUN_TEST(test_traits_leaning_favourites_and_decay);
   RUN_TEST(test_two_pets_can_differ_in_personality);
   RUN_TEST(test_chronotype_from_routine);
+  RUN_TEST(test_season_from_calendar_months_and_clockless);
+  RUN_TEST(test_weather_deterministic_and_season_weights);
+  RUN_TEST(test_weather_and_season_overrides);
+  RUN_TEST(test_weather_gameplay_bonuses);
   return UNITY_END();
 }

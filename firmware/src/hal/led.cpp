@@ -65,6 +65,10 @@ void update(uint32_t now) {
       write(t < 120 ? 1000 : 0);
       if (t >= 120) g_pattern = Pattern::Off;
       break;
+    case Pattern::StormPulse:
+      write(pulse(t, 260) * 50 / 100);  // squared in write() -> ~25% peak duty
+      if (t >= 260) g_pattern = Pattern::Off;
+      break;
   }
 }
 

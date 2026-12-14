@@ -95,6 +95,47 @@ static void test_calibrated_axes() {
   TEST_ASSERT_EQUAL_INT8(1, g.lean());
 }
 
+static void test_steady_tilt_does_not_report_tilt_moved() {
+  MotionGestures g;
+  uint32_t t = 1000;
+  // Resting at a steady ~30 deg tilt with +-20 mg noise never triggers tiltMoved after initial anchor.
+  g.update(t, 500, 0, 860);
+  TEST_ASSERT_FALSE(g.tiltMoved());
+  for (int i = 0; i < 100; ++i) {
+    t += 20;
+    int16_t noise = (i % 2 == 0) ? 20 : -20;
+    g.update(t, int16_t(500 + noise), 0, 860);
+    TEST_ASSERT_FALSE(g.tiltMoved());
+  }
+}
+
+static void test_active_tilting_reports_tilt_moved() {
+  MotionGestures g;
+  uint32_t t = 1000;
+  g.update(t, 0, 0, 1000);
+  TEST_ASSERT_FALSE(g.tiltMoved());
+  // Tilting past kTiltMoveMg (80 mg) reports activity once, then stays quiet while held steady.
+  g.update(t += 20, 300, 0, 950);
+  TEST_ASSERT_TRUE(g.tiltMoved());
+  g.update(t += 20, 310, 0, 950);
+  TEST_ASSERT_FALSE(g.tiltMoved());
+  // Tilting the other way reports activity again.
+  g.update(t += 20, -200, 0, 980);
+  TEST_ASSERT_TRUE(g.tiltMoved());
+}
+
+static void test_reset_tilt_anchor_ignores_resting_tilt_on_wake() {
+  MotionGestures g;
+  uint32_t t = 1000;
+  g.update(t, 0, 0, 1000);
+  g.resetTiltAnchor();
+  // Board moved to a resting tilt while screen was off: first sample after wake re-anchors quietly.
+  g.update(t += 20, 500, 0, 860);
+  TEST_ASSERT_FALSE(g.tiltMoved());
+  g.update(t += 20, 515, 0, 860);
+  TEST_ASSERT_FALSE(g.tiltMoved());
+}
+
 static void test_shaken_costs_joy_but_never_below_30() {
   pet::Pet p;
   p.hatch();
@@ -118,6 +159,9 @@ int main(int, char**) {
   RUN_TEST(test_button_lockout_suppresses_shake_peaks);
   RUN_TEST(test_face_down_after_4s_and_back_up);
   RUN_TEST(test_calibrated_axes);
+  RUN_TEST(test_steady_tilt_does_not_report_tilt_moved);
+  RUN_TEST(test_active_tilting_reports_tilt_moved);
+  RUN_TEST(test_reset_tilt_anchor_ignores_resting_tilt_on_wake);
   RUN_TEST(test_shaken_costs_joy_but_never_below_30);
   return UNITY_END();
 }
