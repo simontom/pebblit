@@ -7,7 +7,7 @@
 namespace app {
 
 enum class Btn : uint8_t { L = 0, M = 1, R = 2 };
-enum class Kind : uint8_t { Short, Long, Repeat, HoldStart, HoldEnd };
+enum class Kind : uint8_t { Down, Short, Long, Repeat, HoldStart, HoldEnd };
 struct Ev {
   Btn b;
   Kind k;

@@ -3,18 +3,25 @@
 #include <Arduino.h>
 #include <sys/time.h>
 
+#include <array>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <ctime>
 
+#include "game_dance.h"
+#include "game_drip.h"
+#include "game_echo.h"
+#include "game_leaves.h"
+#include "game_lift.h"
 #include "gen/art.h"
 #include "gestures.h"
 #include "hal/buttons.h"
 #include "hal/display.h"
 #include "hal/imu.h"
 #include "motion.h"
+#include "pcg32.h"
 #include "time_math.h"
 #include "hal/led.h"
 #include "hal/net.h"
@@ -105,47 +112,12 @@ Weather lastShownWeather = Weather::Clear;
 bool weatherInit = false;
 // motion setup: flat, left, right, face-down averages
 int playIdx = 0;
-struct Echo {
-  uint8_t seq[9] = {};
-  int len = 3, shown = 0, input = 0, phase = 0;  // 0 show, 1 your turn, 2 result
-  uint32_t stepMs = 0;
-  int lit = -1;
-  bool ok = true;
-  int best = 0;
-} ec;
-// Pebble Lift: stop the swinging power marker in the green zone to lift 3 ever-heavier weights
-struct LiftGame {
-  int round = 0, lifted = 0, phase = 0;  // phase 0 aim, 1 result shown
-  uint32_t t0 = 0, until = 0;
-  bool ok = false;
-  int meter = 0;
-} lf;
-// River Dance: press the button of each note as it reaches the ring
-struct DanceGame {
-  static constexpr int kNotes = 12;
-  uint8_t lane[kNotes] = {};
-  uint8_t state[kNotes] = {};  // 0 pending, 1 hit, 2 missed
-  uint32_t start = 0, beat = 520;
-  int hits = 0, combo = 0, bestCombo = 0;
-  uint32_t flashUntil = 0;
-  bool flashOk = false;
-} dn;
-// Drip Catch (M5b): 30 s round, tilt or L/R to catch rain drops and dodge grit
-struct DripGame {
-  static constexpr int kMax = 6;
-  static constexpr uint32_t kDurationMs = 30000;
-  struct Drop {
-    int16_t x = 0, y = 0;
-    int8_t vy = 0;
-    bool grit = false, active = false;
-  };
-  Drop d[kMax] = {};
-  float px = 40.0f;  // logical center X (12..68)
-  float vx = 0.0f;   // logical px/s
-  float tiltFilt = 0.0f;
-  uint32_t start = 0, lastStepMs = 0, nextSpawn = 0, stunUntil = 0, catchUntil = 0;
-  int caught = 0, gritHits = 0;
-} dr;
+pet::Pcg32 gameRng;
+pet::games::LeavesGame lv;
+pet::games::EchoGame ec;
+pet::games::LiftGame lf;
+pet::games::DanceGame dn;
+pet::games::DripGame dr;
 const char* kWeights[3] = {"acorn", "pebble", "river stone"};
 int msStep = 0;
 uint32_t msCaptureAt = 0;
@@ -225,9 +197,6 @@ void push(Btn b, Kind k) {
   if (qLen < 8) queue[(qHead + qLen++) % 8] = {b, k};
 }
 
-void dancePress(int lane, uint32_t now);
-void liftPress(uint32_t now);
-
 void pollGestures(uint32_t now) {
   buttons::poll(now);
   bool flip = isFlipped();
@@ -244,9 +213,7 @@ void pollGestures(uint32_t now) {
         lastInputMs = now;  // any press keeps the screen on (counted from the last activity)
         if (b == Btn::M) { midDown = true; midLongFired = false; midDownMs = now; }
         if (b == Btn::R) { rightDown = true; rightDownMs = now; }
-        // timing games react the moment a button goes down (a release adds a clumsy delay)
-        if (screenOn && scene == Scene::Dance && int32_t(now - dn.start) >= 0) dancePress(int(b), now);
-        if (screenOn && scene == Scene::Lift && b == Btn::M) liftPress(now);
+        if (screenOn) push(b, Kind::Down);
         break;
       case pet::Press::Up:
         if (b == Btn::M) midDown = false;
@@ -701,16 +668,16 @@ void drawStage(uint32_t now) {
     body = form().sleep;
     dy = ((now / 1600) % 2);
   } else if (scene == Scene::Lift) {
-    bool up = lf.phase == 1 && lf.ok;
-    body = up ? form().happy1 : lf.phase == 1 ? form().refuse : form().eat0;  // strain, then triumph or wobble
+    bool up = lf.phase() == 1 && lf.roundOk();
+    body = up ? form().happy1 : lf.phase() == 1 ? form().refuse : form().eat0;  // strain, then triumph or wobble
     dy = up ? -2 : 1;
-    if (lf.phase == 0) dx = ((now / 90) % 2) ? 1 : 0;  // trembling with effort
-  } else if (scene == Scene::Dance && int32_t(now - dn.start) > 0) {
-    uint32_t t = now - dn.start, k = t / dn.beat;
+    if (lf.phase() == 0) dx = ((now / 90) % 2) ? 1 : 0;  // trembling with effort
+  } else if (scene == Scene::Dance && int32_t(now - dn.startMs()) > 0) {
+    uint32_t t = now - dn.startMs(), k = t / dn.beatMs();
     body = k % 2 ? form().happy0 : form().happy1;
     flip = k % 4 >= 2;
     dx = k % 4 == 1 ? 3 : k % 4 == 3 ? -3 : 0;
-    dy = (t % dn.beat) < dn.beat / 3 ? -3 : 0;
+    dy = (t % dn.beatMs()) < dn.beatMs() / 3 ? -3 : 0;
   } else if (anim != Anim::None) {
     switch (anim) {
       case Anim::Eat:
@@ -833,9 +800,9 @@ void drawStage(uint32_t now) {
   if (s.sleep == Sleep::Bed && !s.dormant) gfx::blitStage(art::moss_bed, 17, 33);  // over the pet's base
   if (!s.dormant && s.sleep == Sleep::Awake && scene != Scene::Lift && scene != Scene::Dance) drawBurrs(bx, by, flip);
   if (scene == Scene::Lift) {  // a twig barbell with a weight on each end
-    bool up = lf.phase == 1 && lf.ok;
+    bool up = lf.phase() == 1 && lf.roundOk();
     int barY = STAGE_PY(PET_LY + (up ? -5 : 9));
-    int cx = (PET_LX + 20 + dx) * 2, w = 3 + lf.round * 2;
+    int cx = (PET_LX + 20 + dx) * 2, w = 3 + lf.round() * 2;
     gfx::fillRect(cx - 34, barY - 1, 68, 4, C_OUTLINE);
     gfx::fillRect(cx - 33, barY, 66, 2, uint8_t(11));
     for (int sd = -1; sd <= 1; sd += 2) {
@@ -843,7 +810,7 @@ void drawStage(uint32_t now) {
       gfx::fillEllipse(cx + sd * 34, barY + 1, w, w + 1, uint8_t(32 + 4));
       gfx::fillEllipse(cx + sd * 34 - 1, barY - 1, w / 2, w / 2, uint8_t(32 + 5));
     }
-    if (lf.phase == 0) gfx::blitStage(art::sweat_drop, PET_LX + 34 + dx, PET_LY + 3 + int((now / 150) % 4));
+    if (lf.phase() == 0) gfx::blitStage(art::sweat_drop, PET_LX + 34 + dx, PET_LY + 3 + int((now / 150) % 4));
     if (up) {
       gfx::blitStage(art::sparkle_big, PET_LX + 2, PET_LY - 6);
       gfx::blitStage(art::sparkle_big, PET_LX + 32, PET_LY - 4);
@@ -1388,26 +1355,59 @@ void drawHatch(uint32_t now) {
   softKeys("Nudge", "Listen", "Wait");
 }
 
-// Three Leaves -------------------------------------------------------------------
-struct Leaves {
-  int round = 0, wins = 0;
-  int pos[3] = {0, 1, 2};  // slot of leaf i
-  int hidden = 0;          // leaf hiding the pebble
-  int swapsLeft = 0, swapA = 0, swapB = 1, swapT = 0, swapLen = 12;
-  int phase = 0;           // 0 show, 1 swapping, 2 pick, 3 reveal, 4 done
-  uint32_t phaseMs = 0;
-  int picked = -1;
-} lv;
+// Mini-games ---------------------------------------------------------------------
+void finishGameOutcome(const pet::games::GameOutcome& out, uint32_t now) {
+  if (out.aborted) {
+    gestures.swallowHeld();
+    rightDown = false;
+    midDown = false;
+    scene = Scene::Home;
+    return;
+  }
+  if (!out.finished) return;
+  bool newBest = P->gameResult(out.won, out.game, out.score);
+  if (out.workout) sweatyUntil = now + 60000u;
+  if (out.game == pet::Game::Drip) {
+    gestures.swallowHeld();
+    rightDown = false;
+    lastInputMs = now;
+  }
+  markDirty(true);
+  scene = Scene::Home;
+  startAnim(out.won ? Anim::Happy : Anim::None);
+  char msg[32];
+  switch (out.game) {
+    case pet::Game::Leaves:
+      showToast(out.won ? "what a game!" : "good try!", now);
+      break;
+    case pet::Game::Echo:
+      snprintf(msg, sizeof(msg), "echoed %u glows%s", unsigned(out.score), out.won ? "!" : "");
+      showToast(msg, now, 2500);
+      break;
+    case pet::Game::Lift:
+      if (out.score == 3u) snprintf(msg, sizeof(msg), "lifted a river stone!");
+      else snprintf(msg, sizeof(msg), "lifted %u of 3", unsigned(out.score));
+      showToast(msg, now, 2500);
+      break;
+    case pet::Game::Dance:
+      snprintf(msg, sizeof(msg), "danced %u/%d steps%s", unsigned(out.score), pet::games::DanceGame::kNotes,
+               out.won ? "!" : "");
+      showToast(msg, now, 2500);
+      break;
+    case pet::Game::Drip:
+      if (newBest && out.score > 0u) snprintf(msg, sizeof(msg), "caught %u! new best!", unsigned(out.score));
+      else if (out.won) snprintf(msg, sizeof(msg), "caught %u drips!", unsigned(out.score));
+      else snprintf(msg, sizeof(msg), "caught %u - nice try!", unsigned(out.score));
+      showToast(msg, now, 3000);
+      break;
+  }
+}
 
 int slotX(int slot) { return 30 + slot * 50; }
 
-void leavesStartRound(uint32_t now) {
-  lv.phase = 0;
-  lv.phaseMs = now;
-  lv.hidden = int(P->rand(3));
-  lv.swapsLeft = 3 + lv.round * 2;
-  lv.swapLen = 14 - lv.round * 3;
-  lv.picked = -1;
+void leavesStart(uint32_t now) {
+  lv.start(now, gameRng);
+  scene = Scene::Leaves;
 }
 
 void drawLeaf(int cx, int cy, bool lifted) {
@@ -1423,17 +1423,22 @@ void drawLeaves(uint32_t now) {
   gfx::envPalette(night, P->s.roomTheme, P->season(), P->weather(), 0);
   gfx::blitStage(art::riverbank, 0, 0);
   int base = 78;
+  int t = lv.swapProgressPermille(now);
+  int ph = lv.phase();
+  int hid = lv.hiddenLeaf();
+  int pk = lv.pickedLeaf();
   for (int i = 0; i < 3; ++i) {
-    int x = slotX(lv.pos[i]), y = base;
-    if (lv.phase == 1 && (i == lv.swapA || i == lv.swapB)) {
-      int other = i == lv.swapA ? lv.swapB : lv.swapA;
-      int x0 = slotX(lv.pos[i]), x1 = slotX(lv.pos[other]);
-      x = x0 + (x1 - x0) * lv.swapT / lv.swapLen;
-      int arc = (lv.swapT * (lv.swapLen - lv.swapT)) * 40 / (lv.swapLen * lv.swapLen);
-      y = base + (i == lv.swapA ? -arc : arc / 3);
+    int x = slotX(lv.slotOfLeaf(i)), y = base;
+    if (ph == 1 && (i == lv.swapA() || i == lv.swapB())) {
+      int other = i == lv.swapA() ? lv.swapB() : lv.swapA();
+      int x0 = slotX(lv.slotOfLeaf(i)), x1 = slotX(lv.slotOfLeaf(other));
+      x = x0 + (x1 - x0) * t / 1000;
+      int arc = (t * (1000 - t)) * 40 / 1000000;
+      y = base + (i == lv.swapA() ? -arc : arc / 3);
     }
-    bool lifted = (lv.phase == 0 && i == lv.hidden && now - lv.phaseMs < 1400) || (lv.phase >= 3 && (i == lv.hidden || i == lv.picked));
-    if ((lv.phase == 0 && now - lv.phaseMs < 1400 && i == lv.hidden) || (lv.phase >= 3 && i == lv.hidden)) {
+    bool showReveal = (ph == 0 && (now - lv.phaseStartMs()) < 1400u);
+    bool lifted = (showReveal && i == hid) || (ph >= 3 && (i == hid || i == pk));
+    if ((showReveal && i == hid) || (ph >= 3 && i == hid)) {
       gfx::fillEllipse(x, base + 2, 5, 4, C_OUTLINE);
       gfx::fillEllipse(x, base + 1, 4, 3, 32 + 5);
       gfx::fillRect(x - 1, base - 1, 2, 1, C_WHITE);  // the glint
@@ -1441,55 +1446,15 @@ void drawLeaves(uint32_t now) {
     drawLeaf(x, y, lifted);
   }
   char s[32];
-  snprintf(s, sizeof(s), "round %d/3   found %d", lv.round + 1, lv.wins);
+  snprintf(s, sizeof(s), "round %d/3   found %d", lv.round() + 1, lv.wins());
   statusStrip();
   display::text(80, 18, s, C_TEXT, 1);
-  if (lv.phase == 3) display::text(80, 32, lv.picked == lv.hidden ? "found it!" : "not there...", C_ACCENT, 1);
-  if (lv.phase == 2) softKeys("this", "this", "this");
+  if (ph == 3) display::text(80, 32, pk == hid ? "found it!" : "not there...", C_ACCENT, 1);
+  if (ph == 2) softKeys("this", "this", "this");
   else softKeys("", "", "");
 }
 
-void leavesStep(uint32_t now) {
-  switch (lv.phase) {
-    case 0:
-      if (now - lv.phaseMs > 1900) {
-        lv.phase = 1;
-        lv.swapT = 0;
-        lv.swapA = int(P->rand(3));
-        lv.swapB = (lv.swapA + 1 + int(P->rand(2))) % 3;
-      }
-      break;
-    case 1:
-      if (++lv.swapT >= lv.swapLen) {
-        int t = lv.pos[lv.swapA];
-        lv.pos[lv.swapA] = lv.pos[lv.swapB];
-        lv.pos[lv.swapB] = t;
-        if (--lv.swapsLeft <= 0) {
-          lv.phase = 2;
-        } else {
-          lv.swapT = 0;
-          lv.swapA = int(P->rand(3));
-          lv.swapB = (lv.swapA + 1 + int(P->rand(2))) % 3;
-        }
-      }
-      break;
-    case 3:
-      if (now - lv.phaseMs > 1500) {
-        if (++lv.round >= 3) {
-          bool won = lv.wins >= 2;
-          P->gameResult(won, pet::Game::Leaves);
-          markDirty(true);
-          scene = Scene::Home;
-          startAnim(won ? Anim::Happy : Anim::None);
-          showToast(won ? "what a game!" : "good try!", now);
-        } else {
-          leavesStartRound(now);
-        }
-      }
-      break;
-    default: break;
-  }
-}
+void leavesStep(uint32_t now) { finishGameOutcome(lv.step(now, gameRng), now); }
 
 // ---------------------------------------------------------------- scenes: input
 void react(Reaction r, Anim okAnim, uint32_t now) {
@@ -1525,112 +1490,44 @@ void openPlay(uint32_t now) {
 }
 
 void echoStart(uint32_t now) {
-  ec = Echo();
-  for (int i = 0; i < 9; ++i) ec.seq[i] = uint8_t(i < 5 ? P->motif(i).colour % 3 : esp_random() % 3);
-  ec.stepMs = now + 800;
+  std::array<uint8_t, 5> motif{};
+  for (int i = 0; i < 5; ++i) motif[size_t(i)] = P->motif(i).colour;
+  ec.start(now, motif, gameRng);
   scene = Scene::Echo;
 }
 
-void echoStep(uint32_t now) {
-  if (ec.phase == 0 && int32_t(now - ec.stepMs) >= 0) {  // show the sequence, one glow at a time
-    if (ec.lit >= 0) {
-      ec.lit = -1;
-      ec.stepMs = now + 180;
-      if (++ec.shown >= ec.len) {
-        ec.phase = 1;
-        ec.input = 0;
-      }
-    } else {
-      ec.lit = ec.seq[ec.shown];
-      ec.stepMs = now + 520 - ec.len * 30;
-    }
-  } else if (ec.phase == 1 && ec.lit >= 0 && int32_t(now - ec.stepMs) >= 0) {
-    ec.lit = -1;
-  } else if (ec.phase == 2 && int32_t(now - ec.stepMs) >= 0) {
-    if (ec.ok && ec.len < 9) {
-      ++ec.len;
-      ec.shown = 0;
-      ec.lit = -1;
-      ec.phase = 0;
-      ec.stepMs = now + 600;
-    } else {
-      bool won = ec.best >= 5;
-      P->gameResult(won, pet::Game::Echo);
-      markDirty(true);
-      scene = Scene::Home;
-      startAnim(won ? Anim::Happy : Anim::None);
-      char t[28];
-      snprintf(t, sizeof(t), "echoed %d glows%s", ec.best, won ? "!" : "");
-      showToast(t, now, 2500);
-    }
-  }
-}
+void echoStep(uint32_t now) { finishGameOutcome(ec.step(now), now); }
 
 void drawEcho() {
   bool night = P->inQuietHours(nowEpoch()) || P->s.sleep == Sleep::Bedtime;
   gfx::envPalette(night, P->s.roomTheme, P->season(), P->weather(), 0);
   gfx::blitStage(art::riverbank, 0, 0);
   static const uint8_t kGlow[3][3] = {{255, 184, 92}, {150, 222, 255}, {255, 140, 132}};
+  int lit = ec.litStone();
   for (int i = 0; i < 3; ++i) {  // three stones in the shallows; the lit one glows its colour
     int x = 30 + i * 50, y = 70;
     gfx::fillEllipse(x, y + 2, 17, 10, C_OUTLINE);
-    gfx::fillEllipse(x, y, 15, 8, ec.lit == i ? uint8_t(C_SEAM) : uint8_t(32 + 4));
+    gfx::fillEllipse(x, y, 15, 8, lit == i ? uint8_t(C_SEAM) : uint8_t(32 + 4));
     gfx::fillEllipse(x - 4, y - 3, 5, 2, 32 + 5);
   }
-  if (ec.lit >= 0) gfx::setColour(C_SEAM, kGlow[ec.lit][0], kGlow[ec.lit][1], kGlow[ec.lit][2]);
+  if (lit >= 0) gfx::setColour(C_SEAM, kGlow[lit][0], kGlow[lit][1], kGlow[lit][2]);
   statusStrip();
   char s[24];
-  snprintf(s, sizeof(s), "length %d", ec.len);
+  snprintf(s, sizeof(s), "length %d", ec.length());
   display::text(80, 18, s, C_TEXT, 1);
-  if (ec.phase == 1) display::text(80, 32, "your turn", C_ACCENT, 1);
-  if (ec.phase == 2) display::text(80, 32, ec.ok ? "lovely!" : "oops...", C_ACCENT, 1);
-  if (ec.phase == 1) softKeys("glow", "glow", "glow");
+  if (ec.phase() == 1) display::text(80, 32, "your turn", C_ACCENT, 1);
+  if (ec.phase() == 2) display::text(80, 32, ec.roundOk() ? "lovely!" : "oops...", C_ACCENT, 1);
+  if (ec.phase() == 1) softKeys("glow", "glow", "glow");
   else softKeys("", "", "");
 }
 
 // ---------------------------------------------------------------- exercise
-uint32_t liftPeriod() { return 2200 - lf.round * 300; }  // slow swing (user: was too hard)
-int liftZoneHalf() { return 20 - lf.round * 3; }  // of 100; centred at 65
-
 void liftStart(uint32_t now) {
-  lf = LiftGame();
-  lf.t0 = now;
+  lf.start(now);
   scene = Scene::Lift;
 }
 
-void liftFinish(uint32_t now) {
-  bool won = lf.lifted >= 2;
-  if (lf.lifted > P->s.liftBest) P->s.liftBest = uint8_t(lf.lifted);
-  P->gameResult(won, pet::Game::Lift);
-  sweatyUntil = now + 60000;
-  markDirty(true);
-  scene = Scene::Home;
-  startAnim(won ? Anim::Happy : Anim::None);
-  char t[28];
-  snprintf(t, sizeof(t), lf.lifted == 3 ? "lifted a river stone!" : "lifted %d of 3", lf.lifted);
-  showToast(t, now, 2500);
-}
-
-void liftStep(uint32_t now) {
-  if (lf.phase == 0) {
-    uint32_t per = liftPeriod(), ph = (now - lf.t0) % per;
-    lf.meter = int(ph < per / 2 ? ph * 200 / per : (per - ph) * 200 / per);  // 0..100..0
-  } else if (int32_t(now - lf.until) >= 0) {
-    if (++lf.round >= 3) liftFinish(now);
-    else {
-      lf.phase = 0;
-      lf.t0 = now;
-    }
-  }
-}
-
-void liftPress(uint32_t now) {
-  if (lf.phase != 0) return;
-  lf.ok = abs(lf.meter - 65) <= liftZoneHalf();
-  if (lf.ok) ++lf.lifted;
-  lf.phase = 1;
-  lf.until = now + 1300;
-}
+void liftStep(uint32_t now) { finishGameOutcome(lf.step(now), now); }
 
 void drawLift(uint32_t now) {
   drawStage(now);
@@ -1638,213 +1535,85 @@ void drawLift(uint32_t now) {
   int x = 146, y0 = 20, h = 80;
   gfx::fillRect(x - 1, y0 - 1, 10, h + 2, C_OUTLINE);
   gfx::fillRect(x, y0, 8, h, C_CELL);
-  int zc = y0 + h - 65 * h / 100, zh = liftZoneHalf() * h / 100;
+  int zc = y0 + h - 65 * h / 100, zh = lf.zoneHalf() * h / 100;
   gfx::fillRect(x, zc - zh, 8, zh * 2, uint8_t(13));
-  int my = y0 + h - lf.meter * h / 100;
+  int my = y0 + h - lf.meter() * h / 100;
   gfx::fillRect(x - 3, my - 1, 14, 3, C_WHITE);
   statusStrip();
+  int r = lf.round() < 3 ? lf.round() : 2;
   char t[28];
-  snprintf(t, sizeof(t), "lift %d/3: %s", lf.round + 1, kWeights[lf.round]);
+  snprintf(t, sizeof(t), "lift %d/3: %s", r + 1, kWeights[r]);
   display::text(70, 16, t, C_TEXT, 1);
-  if (lf.phase == 1) display::text(70, 28, lf.ok ? "hup! lifted!" : "oof... too heavy", C_ACCENT, 1);
-  softKeys("", lf.phase == 0 ? "LIFT!" : "", "");
+  if (lf.phase() == 1) display::text(70, 28, lf.roundOk() ? "hup! lifted!" : "oof... too heavy", C_ACCENT, 1);
+  softKeys("", lf.phase() == 0 ? "LIFT!" : "", "");
 }
 
 void danceStart(uint32_t now) {
-  dn = DanceGame();
-  for (int i = 0; i < DanceGame::kNotes; ++i) {
-    do dn.lane[i] = uint8_t(esp_random() % 3);
-    while (i >= 2 && dn.lane[i] == dn.lane[i - 1] && dn.lane[i] == dn.lane[i - 2]);  // never 3 alike in a row
-  }
-  dn.beat = P->s.stage == Stage::Pebbling ? 900 : 780;  // relaxed tempo (user: was too fast)
-  dn.start = now + 1500;  // a count-in before the first note
+  dn.start(now, P->s.stage == Stage::Pebbling, gameRng);
   scene = Scene::Dance;
 }
 
-uint32_t noteTime(int i) { return dn.start + uint32_t(i + 2) * dn.beat; }
-
-void danceFinish(uint32_t now) {
-  bool won = dn.hits >= DanceGame::kNotes / 2;
-  if (dn.hits > P->s.danceBest) P->s.danceBest = uint8_t(dn.hits);
-  P->gameResult(won, pet::Game::Dance);
-  sweatyUntil = now + 60000;
-  markDirty(true);
-  scene = Scene::Home;
-  startAnim(won ? Anim::Happy : Anim::None);
-  char t[28];
-  snprintf(t, sizeof(t), "danced %d/%d steps%s", dn.hits, DanceGame::kNotes, won ? "!" : "");
-  showToast(t, now, 2500);
-}
-
-void danceStep(uint32_t now) {
-  for (int i = 0; i < DanceGame::kNotes; ++i)
-    if (dn.state[i] == 0 && int32_t(now - noteTime(i)) > 300) {
-      dn.state[i] = 2;  // went past the ring
-      dn.combo = 0;
-    }
-  if (int32_t(now - noteTime(DanceGame::kNotes - 1)) > 900) danceFinish(now);
-}
-
-void dancePress(int lane, uint32_t now) {
-  for (int i = 0; i < DanceGame::kNotes; ++i) {
-    if (dn.state[i] != 0) continue;
-    int32_t d = int32_t(now - noteTime(i));
-    if (d < -300) break;  // nothing near the ring yet (wide, forgiving window)
-    if (dn.lane[i] == lane) {
-      dn.state[i] = 1;
-      ++dn.hits;
-      if (++dn.combo > dn.bestCombo) dn.bestCombo = dn.combo;
-      dn.flashOk = true;
-    } else {
-      dn.combo = 0;
-      dn.flashOk = false;
-    }
-    dn.flashUntil = now + 200;
-    return;
-  }
-}
+void danceStep(uint32_t now) { finishGameOutcome(dn.step(now), now); }
 
 void drawDance(uint32_t now) {
   drawStage(now);
   // the note track: notes glide from the right into the ring on the left
   gfx::fillRect(0, 88, 160, 20, C_STRIP);
   int rx = 18, ry = 98;
-  gfx::fillEllipse(rx, ry, 9, 9, int32_t(now - dn.flashUntil) < 0 ? (dn.flashOk ? uint8_t(13) : C_SEAM) : C_BORDER);
+  gfx::fillEllipse(rx, ry, 9, 9, dn.flashing(now) ? (dn.flashOk() ? uint8_t(13) : C_SEAM) : C_BORDER);
   gfx::fillEllipse(rx, ry, 7, 7, C_STRIP);
   static const char* kL[3] = {"L", "M", "R"};
   const uint8_t kCol[3] = {C_ACCENT, C_WHITE, uint8_t(13)};
-  for (int i = 0; i < DanceGame::kNotes; ++i) {
-    if (dn.state[i] == 1) continue;
-    int x = rx + int((int32_t(noteTime(i) - now)) * 30 / int32_t(dn.beat));
+  for (int i = 0; i < pet::games::DanceGame::kNotes; ++i) {
+    uint8_t st = dn.noteState(i);
+    if (st == 1) continue;
+    int x = rx + int((int32_t(dn.noteTime(i) - now)) * 30 / int32_t(dn.beatMs()));
     if (x < 4 || x > 156) continue;
-    gfx::fillEllipse(x, ry, 6, 6, dn.state[i] == 2 ? C_CELL : kCol[dn.lane[i]]);
-    display::text(x, ry - 3, kL[dn.lane[i]], C_OUTLINE, 1);
+    uint8_t lane = dn.lane(i);
+    gfx::fillEllipse(x, ry, 6, 6, st == 2 ? C_CELL : kCol[lane]);
+    display::text(x, ry - 3, kL[lane], C_OUTLINE, 1);
   }
   statusStrip();
   char t[28];
-  if (int32_t(now - dn.start) < 0) snprintf(t, sizeof(t), "get ready...");
-  else snprintf(t, sizeof(t), "steps %d  combo %d", dn.hits, dn.combo);
+  if (int32_t(now - dn.startMs()) < 0) snprintf(t, sizeof(t), "get ready...");
+  else snprintf(t, sizeof(t), "steps %d  combo %d", dn.hits(), dn.combo());
   display::text(80, 16, t, C_TEXT, 1);
   softKeys("L", "M", "R");
 }
 
 void dripStart(uint32_t now) {
-  dr = DripGame();
-  dr.px = 40.0f;
-  dr.start = now;
-  dr.lastStepMs = now;
-  dr.nextSpawn = now + 400;
+  dr.start(now);
   scene = Scene::Drip;
 }
 
 void dripStep(uint32_t now) {
-  uint32_t elapsed = now - dr.start;
-  if (elapsed >= DripGame::kDurationMs) {
-    bool won = dr.caught >= 10;
-    bool best = dr.caught > P->s.dripBest;
-    if (best) P->s.dripBest = uint8_t(dr.caught > 255 ? 255 : dr.caught);
-    P->gameResult(won, pet::Game::Drip);
-    gestures.swallowHeld();
-    rightDown = false;
-    lastInputMs = now;
-    scene = Scene::Home;
-    startAnim(won ? Anim::Happy : Anim::None);
-    char msg[32];
-    if (best && dr.caught > 0) snprintf(msg, sizeof(msg), "caught %d! new best!", dr.caught);
-    else if (won) snprintf(msg, sizeof(msg), "caught %d drips!", dr.caught);
-    else snprintf(msg, sizeof(msg), "caught %d - nice try!", dr.caught);
-    showToast(msg, now, 3000);
-    markDirty(true);
-    return;
-  }
-  float dt = dr.lastStepMs ? (now - dr.lastStepMs) / 1000.0f : 0.04f;
-  dr.lastStepMs = now;
-  if (dt > 0.1f) dt = 0.1f;
-  bool stunned = int32_t(dr.stunUntil - now) > 0;
-  int dir = 0;
+  pet::games::ContinuousInput ci;
   bool flip = isFlipped();
-  if (buttons::held(flip ? buttons::RIGHT : buttons::LEFT)) dir -= 1;
-  if (buttons::held(flip ? buttons::LEFT : buttons::RIGHT)) dir += 1;
-  if (dir != 0) {
-    float speed = stunned ? 25.0f : 50.0f;
-    dr.px += dir * speed * dt;
-    dr.vx = 0.0f;
-  } else if (motion.cal().valid && imu::ok()) {
+  ci.leftHeld = buttons::held(flip ? buttons::RIGHT : buttons::LEFT);
+  ci.rightHeld = buttons::held(flip ? buttons::LEFT : buttons::RIGHT);
+  if (motion.cal().valid && imu::ok()) {
     const auto& cal = motion.cal();
-    float rawTilt = lastAcc[cal.tiltAxis] * cal.tiltSign / 1000.0f;  // ~sin(angle), no dead zone
-    if (flip) rawTilt = -rawTilt;
-    if (rawTilt > 1.0f) rawTilt = 1.0f;
-    if (rawTilt < -1.0f) rawTilt = -1.0f;
-    dr.tiltFilt += (rawTilt - dr.tiltFilt) * 0.5f;  // smooth raw IMU jitter without lag
-    float scale = stunned ? 0.5f : 1.0f;
-    constexpr float kAccel = 1050.0f;   // logical px/s^2 at 1 g
-    constexpr float kDrag = 6.5f;       // 1/s: responsive braking + smooth glide
-    constexpr float kMaxSpeed = 85.0f;  // logical px/s cap so steep tilts stay controllable
-    dr.vx += dr.tiltFilt * kAccel * scale * dt;
-    dr.vx *= expf(-kDrag * dt);
-    float maxV = kMaxSpeed * scale;
-    if (dr.vx > maxV) dr.vx = maxV;
-    if (dr.vx < -maxV) dr.vx = -maxV;
-    dr.px += dr.vx * dt;
-  } else {
-    dr.vx *= expf(-6.5f * dt);
-    dr.px += dr.vx * dt;
+    ci.hasTilt = true;
+    ci.tiltNorm = lastAcc[cal.tiltAxis] * cal.tiltSign / 1000.0f;
+    if (flip) ci.tiltNorm = -ci.tiltNorm;
   }
-  if (dr.px < 12.0f) {
-    dr.px = 12.0f;
-    if (dr.vx < 0.0f) dr.vx = -dr.vx * 0.25f;
-  } else if (dr.px > 68.0f) {
-    dr.px = 68.0f;
-    if (dr.vx > 0.0f) dr.vx = -dr.vx * 0.25f;
-  }
-
-  if (int32_t(now - dr.nextSpawn) >= 0) {
-    for (auto& drop : dr.d) {
-      if (!drop.active) {
-        drop.active = true;
-        drop.x = int16_t(8 + P->rand(65));
-        drop.y = 0;
-        drop.grit = P->rand(4) == 0;  // 25% grit
-        drop.vy = int8_t(1 + (P->rand(3) == 0 ? 1 : 0));
-        break;
-      }
-    }
-    uint32_t gap = elapsed > 18000 ? 480 : 650;
-    dr.nextSpawn = now + gap;
-  }
-
-  int px = int(dr.px + 0.5f);
-  for (auto& drop : dr.d) {
-    if (!drop.active) continue;
-    drop.y += drop.vy;
-    if (drop.y >= 26 && drop.y <= 38 && abs(drop.x - px) <= 10) {
-      drop.active = false;
-      if (drop.grit) {
-        ++dr.gritHits;
-        dr.stunUntil = now + 450;
-      } else {
-        ++dr.caught;
-        dr.catchUntil = now + 260;
-      }
-    } else if (drop.y > 44) {
-      drop.active = false;
-    }
-  }
+  finishGameOutcome(dr.step(now, ci, gameRng), now);
 }
 
 void drawDrip(uint32_t now) {
   bool night = P->inQuietHours(nowEpoch()) || P->s.sleep == Sleep::Bedtime;
   gfx::envPalette(night, P->s.roomTheme, P->season(), P->weather(), 0);
   gfx::blitStage(art::riverbank, 0, 0);
-  bool stunned = int32_t(dr.stunUntil - now) > 0;
-  bool happy = int32_t(dr.catchUntil - now) > 0;
+  bool stunned = dr.stunned(now);
+  bool happy = dr.celebratingCatch(now);
   const art::FormFrames& F = form();
   const art::Sprite* body = stunned ? F.sad : (happy ? F.happy0 : ((frame / 4) % 2 ? F.puff : F.rest));
-  int px = int(dr.px + 0.5f);
+  int px = dr.playerLogicalX();
   int bx = px - 20;
   gfx::blitStage(*body, bx, PET_LY);
   gfx::blitStage((frame / 4) % 2 ? art::waterline1 : art::waterline0, (gfx::STAGE_LW - 48) / 2, 38);
-  for (const auto& drop : dr.d) {
+  for (int i = 0; i < pet::games::DripGame::kMaxDrops; ++i) {
+    const auto& drop = dr.drop(i);
     if (!drop.active) continue;
     if (drop.grit) gfx::blitStage(art::burr, drop.x - 3, drop.y);
     else gfx::blitStage(art::raindrop, drop.x - 2, drop.y);
@@ -1852,9 +1621,8 @@ void drawDrip(uint32_t now) {
   if (happy) gfx::blitStage(art::sparkle0, px - 2, PET_LY - 3);
   if (stunned) gfx::blitStage(art::sweat_drop, px + 10, PET_LY + 2);
   statusStrip();
-  int rem = int((DripGame::kDurationMs > (now - dr.start) ? DripGame::kDurationMs - (now - dr.start) : 0) / 1000);
   char t[28];
-  snprintf(t, sizeof(t), "drips %d   %ds", dr.caught, rem);
+  snprintf(t, sizeof(t), "drips %d   %lus", dr.caught(), (unsigned long)dr.remainingSec(now));
   display::text(80, 16, t, C_TEXT, 1);
   softKeys("<", "Tilt/L/R", ">");
 }
@@ -1976,8 +1744,18 @@ void applyClock(bool skip) {
   scene = P->s.stage == Stage::Dewstone ? Scene::Hatch : Scene::Home;
 }
 
+bool toGamePress(Kind k, pet::games::PressKind& out) {
+  if (k == Kind::Down) { out = pet::games::PressKind::Down; return true; }
+  if (k == Kind::Short) { out = pet::games::PressKind::Short; return true; }
+  if (k == Kind::Long) { out = pet::games::PressKind::Long; return true; }
+  return false;
+}
+
 void handle(const Ev& e, uint32_t now) {
-  P->input();
+  bool inGame = scene == Scene::Leaves || scene == Scene::Echo || scene == Scene::Lift || scene == Scene::Dance ||
+                scene == Scene::Drip;
+  if (e.k == Kind::Down && !inGame) return;
+  if (e.k != Kind::Down) P->input();
   switch (scene) {
     case Scene::Home:
       if (P->s.dormant) {  // three gentle actions revive
@@ -2048,38 +1826,28 @@ void handle(const Ev& e, uint32_t now) {
         int ids[5], n = playItems(ids);
         if (e.b == Btn::L) playIdx = (playIdx + n - 1) % n;
         else if (e.b == Btn::R) playIdx = (playIdx + 1) % n;
-        else if (ids[playIdx] == 0) {
-          lv = Leaves();
-          leavesStartRound(now);
-          scene = Scene::Leaves;
-        } else if (ids[playIdx] == 1) echoStart(now);
+        else if (ids[playIdx] == 0) leavesStart(now);
+        else if (ids[playIdx] == 1) echoStart(now);
         else if (ids[playIdx] == 2) liftStart(now);
         else if (ids[playIdx] == 3) danceStart(now);
         else dripStart(now);
       }
       break;
-    case Scene::Drip:
-      if (e.b == Btn::M && e.k == Kind::Long) scene = Scene::Home;
-      break;
-    case Scene::Lift:   // presses are taken on button-down in pollGestures
-    case Scene::Dance:
-      break;
+    case Scene::Leaves:
     case Scene::Echo:
-      if (ec.phase == 1 && e.k == Kind::Short) {
-        int pick = int(e.b);
-        ec.lit = pick;
-        ec.stepMs = now + 250;
-        if (pick != ec.seq[ec.input]) {
-          ec.ok = false;
-          ec.phase = 2;
-          ec.stepMs = now + 1200;
-        } else if (++ec.input >= ec.len) {
-          ec.best = ec.len;
-          ec.phase = 2;
-          ec.stepMs = now + 900;
-        }
-      }
+    case Scene::Lift:
+    case Scene::Dance:
+    case Scene::Drip: {
+      pet::games::PressKind pk;
+      if (!toGamePress(e.k, pk)) break;
+      pet::Button btn = pet::Button(uint8_t(e.b));
+      if (scene == Scene::Leaves) lv.onButton(btn, pk, now);
+      else if (scene == Scene::Echo) ec.onButton(btn, pk, now);
+      else if (scene == Scene::Lift) lf.onButton(btn, pk, now);
+      else if (scene == Scene::Dance) dn.onButton(btn, pk, now);
+      else dr.onButton(btn, pk, now);
       break;
+    }
     case Scene::MotionSetup:
       if (e.b == Btn::M && e.k == Kind::Long) {
         scene = Scene::Settings;
@@ -2332,16 +2100,6 @@ void handle(const Ev& e, uint32_t now) {
       }
       if (e.b == Btn::M) showToast("...a faint hum", now);
       if (e.b == Btn::R) showToast("you wait quietly", now);
-      break;
-    case Scene::Leaves:
-      if (lv.phase == 2 && e.k == Kind::Short) {
-        int slot = int(e.b);
-        for (int i = 0; i < 3; ++i)
-          if (lv.pos[i] == slot) lv.picked = i;
-        if (lv.picked == lv.hidden) ++lv.wins;
-        lv.phase = 3;
-        lv.phaseMs = now;
-      }
       break;
   }
 }
@@ -2657,6 +2415,7 @@ void showClockSet() {
 
 void begin(pet::Pet& p, bool havePet) {
   P = &p;
+  gameRng.seed_((uint64_t(esp_random()) << 32) | esp_random(), (uint64_t(esp_random()) << 32) | esp_random());
   display::setFlipped(isFlipped());
   bool imuOk = imu::begin();
   pet::ImuCal cal;
@@ -2717,8 +2476,7 @@ void consoleLine(const char* line) {
     sscanf(line, "%*s %3s %7s", which, how);
     Btn b = which[0] == 'l' ? Btn::L : which[0] == 'r' ? Btn::R : Btn::M;
     Kind k = !strcmp(how, "long") ? Kind::Long : !strcmp(how, "repeat") ? Kind::Repeat : !strcmp(how, "hold") ? Kind::HoldStart : !strcmp(how, "release") ? Kind::HoldEnd : Kind::Short;
-    if (k == Kind::Short && scene == Scene::Dance) dancePress(int(b), millis());       // as if pressed down
-    else if (k == Kind::Short && scene == Scene::Lift && b == Btn::M) liftPress(millis());
+    if (k == Kind::Short && (scene == Scene::Dance || (scene == Scene::Lift && b == Btn::M))) push(b, Kind::Down);
     else push(b, k);
     Serial.println("ok");
   } else if (!strcmp(cmd, "do")) {  // care actions for testing: do nuzzle|brush|tea|cracker|rain|bed
@@ -2744,7 +2502,7 @@ void consoleLine(const char* line) {
     else if (!strcmp(where, "dance")) danceStart(now);
     else if (!strcmp(where, "drip")) dripStart(now);
     else if (!strcmp(where, "echo")) echoStart(now);
-    else if (!strcmp(where, "leaves")) { lv = Leaves(); leavesStartRound(now); scene = Scene::Leaves; }
+    else if (!strcmp(where, "leaves")) leavesStart(now);
     else if (!strcmp(where, "status")) { statusPage = 0; scene = Scene::Status; }
     else if (!strcmp(where, "settings")) { settingsIdx = 0; scene = Scene::Settings; }
     else if (!strcmp(where, "shop")) { shopIdx = 0; scene = Scene::Shop; }
@@ -2999,7 +2757,7 @@ void update(uint32_t now) {
     case Scene::Hatch: drawHatch(now); break;
     case Scene::Leaves: drawLeaves(now); break;
   }
-  if (scene != Scene::Hatch && !(scene == Scene::Echo && ec.lit >= 0)) animateSeam(now);
+  if (scene != Scene::Hatch && !(scene == Scene::Echo && ec.litStone() >= 0)) animateSeam(now);
   display::push();
 }
 
