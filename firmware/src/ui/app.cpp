@@ -288,10 +288,9 @@ Mood currentMood() {
 void animateSeam(uint32_t now, uint16_t brightOverride = 0) {
   Mood m = currentMood();
   uint32_t k;
-  uint32_t nowMs = millis();
-  if (nowMs >= greetStartMs && nowMs < greetEndMs) {  // the glow motif plays on the seam
+  if (greetEndMs != greetStartMs && pet::inTimeWindow(now, greetStartMs, greetEndMs)) {  // glow motif plays on seam
     static const Mood kMotifColour[4] = {{255, 184, 92, 0}, {150, 222, 255, 0}, {255, 140, 132, 0}, {204, 164, 255, 0}};
-    uint32_t t = nowMs - greetStartMs;
+    uint32_t t = now - greetStartMs;
     for (int i = 0; i < 5; ++i) {
       auto st = P->motif(i);
       uint32_t d = st.len * 100u;
@@ -356,11 +355,12 @@ void softKeys(const char* l, const char* m, const char* r) {
     }
   }
   // long-press fill (Home: RIGHT = screen off; elsewhere: MIDDLE = back)
+  uint32_t nowMs = millis();
   if (scene == Scene::Home && !P->s.dormant && rightDown) {
-    uint32_t t = millis() - rightDownMs;
+    uint32_t t = nowMs - rightDownMs;
     if (t > 120) gfx::fillRect(kX[2] + 2, 124, (int)((kW[2] - 4) * (t > 400 ? 400 : t) / 400), 2, C_ACCENT);
   } else if (scene != Scene::Home && midDown && !midLongFired) {
-    uint32_t t = millis() - midDownMs;
+    uint32_t t = nowMs - midDownMs;
     if (t > 150) gfx::fillRect(55, 124, (int)(50 * (t > 600 ? 600 : t) / 600), 2, C_ACCENT);
   }
 }
@@ -398,7 +398,7 @@ void drawPips(int x, int y, const art::Sprite& glyph, uint8_t value, const char*
 }
 
 void drawToast(uint32_t now) {
-  if (now >= toastUntilMs) return;
+  if (!toast[0] || pet::timeReached(now, toastUntilMs)) return;
   int w = display::textWidth(toast) + 8;
   gfx::fillRect(80 - w / 2, 16, w, 12, C_CELL);
   gfx::frameRect(80 - w / 2, 16, w, 12, C_BORDER);
@@ -422,11 +422,12 @@ const art::FormFrames& form() { return formFor(P->s.stage); }
 
 const art::Sprite& idleFrame(uint32_t now, bool& puff) {
   puff = (now % 3200) >= 1600;
-  if (now >= nextBlinkMs) {
-    blinkUntilMs = now + 140;
+  if (pet::timeReached(now, nextBlinkMs)) {
+    uint32_t blinkEnd = now + 140;
+    blinkUntilMs = blinkEnd ? blinkEnd : 1u;
     nextBlinkMs = now + 2500 + esp_random() % 4000;
   }
-  bool blink = now < blinkUntilMs;
+  bool blink = blinkUntilMs != 0 && !pet::timeReached(now, blinkUntilMs);
   return puff ? (blink ? *form().puff_blink : *form().puff)
               : (blink ? *form().rest_blink : *form().rest);
 }
@@ -996,6 +997,8 @@ const char* bubbleAction() {
 }
 
 // ---------------------------------------------------------------- scenes: draw
+bool peeking(uint32_t now) { return peekUntilMs != 0 && !pet::timeReached(now, peekUntilMs); }
+
 void drawHome(uint32_t now) {
   if (!sendOffAsked && anim == Anim::None && P->sendOffOffered() && !P->asleep()) {
     sendOffAsked = true;
@@ -1004,7 +1007,7 @@ void drawHome(uint32_t now) {
   drawStage(now);
   drawBubble(now);
   statusStrip();
-  if (now < peekUntilMs) {  // status peek overlay
+  if (peeking(now)) {  // status peek overlay
     gfx::fillRect(50, 16, 106, 50, C_STRIP);
     gfx::frameRect(50, 16, 106, 50, C_BORDER);
     drawPips(54, 20, art::glyph_cracker, P->s.full, "food");
@@ -1014,7 +1017,7 @@ void drawHome(uint32_t now) {
   }
   drawToast(now);
   if (P->s.dormant) softKeys("Nuzzle", "Tea", "Brush");
-  else softKeys(nuzzling ? "Nuzzle" : now < peekUntilMs ? "Hide" : "Look", bubbleAction(), "Menu");
+  else softKeys(nuzzling ? "Nuzzle" : peeking(now) ? "Hide" : "Look", bubbleAction(), "Menu");
 }
 
 struct Item {
@@ -1340,14 +1343,15 @@ void drawHatch(uint32_t now) {
   gfx::sickTint(false);
   gfx::blitStage(art::riverbank, 0, 0);
   const art::Sprite* stone = hatchPhase >= 3 ? &art::dewstone_eyes : hatchPhase >= 1 ? &art::dewstone_glow : &art::dewstone_dark;
-  int wob = now < hatchWobbleUntil ? ((now / 80) % 2 ? 1 : -1) : 0;
+  bool wobbling = hatchWobbleUntil != 0 && !pet::timeReached(now, hatchWobbleUntil);
+  int wob = wobbling ? ((now / 80) % 2 ? 1 : -1) : 0;
   int rise = 0;
   if (hatchPhase == 2) rise = -int((now - hatchPhaseMs) / 400);
   if (rise < -4) rise = -4;
   if (hatchPhase >= 3) rise = -4;
   gfx::blitStage(*stone, 24 + wob, 22 + 4 + rise);  // rises to the (24,22) anchor
   // ripples when nudged
-  if (now < hatchWobbleUntil) {
+  if (wobbling) {
     int r = int(12 + (hatchWobbleUntil - now) / 40 % 10);
     gfx::fillRect(80 - r * 2, gfx::STAGE_Y + 92, r * 4, 1, E_FOAM);
   }
@@ -1895,7 +1899,7 @@ void openItem(int idx, uint32_t now) {
         else {
           static const char* kBooks[4] = {"reading: River Tales", "reading: Moss & Moon", "reading: Pebble Lore",
                                           "reading: Skipping Stones"};
-          showToast(kBooks[P->rand(4)], now, 3500);
+          showToast(kBooks[esp_random() % 4], now, 3500);
         }
       }
       break;
@@ -1976,7 +1980,10 @@ void handle(const Ev& e, uint32_t now) {
         break;
       }
       // LEFT (user 2026-12-13): click = Look toggle (a quick peep; hides by itself after 4 s), hold = nuzzle
-      if (e.b == Btn::L && e.k == Kind::Short) peekUntilMs = now < peekUntilMs ? 0 : now + 4000;
+      if (e.b == Btn::L && e.k == Kind::Short) {
+        uint32_t peekEnd = now + 4000;
+        peekUntilMs = peeking(now) ? 0 : (peekEnd ? peekEnd : 1u);
+      }
       if (e.b == Btn::L && e.k == Kind::HoldStart) {
         peekUntilMs = 0;
         if (P->asleep()) scene = Scene::WakeAsk;
@@ -2306,7 +2313,10 @@ void handle(const Ev& e, uint32_t now) {
         hatchPhase = 1;
         hatchStartMs = now;
       }
-      if (e.b != Btn::R) hatchWobbleUntil = now + 500;  // Wait just lets it be
+      if (e.b != Btn::R) {
+        uint32_t wobbleEnd = now + 500;
+        hatchWobbleUntil = wobbleEnd ? wobbleEnd : 1u;  // Wait just lets it be
+      }
       if (e.b == Btn::M) showToast("...a faint hum", now);
       if (e.b == Btn::R) showToast("you wait quietly", now);
       break;
@@ -2916,7 +2926,7 @@ void update(uint32_t now) {
   maybeSave(now);
 
   bool rolling = rollX != 0 || rollVel > 1 || rollVel < -1;
-  uint32_t frameMs = (scene == Scene::Leaves || scene == Scene::Echo || scene == Scene::Drip || rolling) ? kGameFrameMs : kIdleFrameMs;
+  uint32_t frameMs = (inGame || rolling) ? kGameFrameMs : kIdleFrameMs;
   if ((int32_t)(now - nextFrameMs) < 0) return;
   nextFrameMs = now + frameMs;
   ++frame;
