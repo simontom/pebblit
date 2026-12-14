@@ -148,7 +148,7 @@ class Pet {
   Reaction readBook();           // cozy reading: Joy +8 (+12 Curious/Calm), Energy -4, Curious +2, Calm +1, Dew +1
   Reaction canPlay() const;
   void gameResult(bool won);
-  void gameResult(bool won, Game g);  // favourite game: +5 Joy; nudges Playful
+  bool gameResult(bool won, Game g, uint16_t score = 0);  // favourite game: +5 Joy; updates personal bests
   Reaction shaken();             // dizzy: Joy -5, never below 30 and never harmful
   bool shakeOffSnow();           // Snow weather: shake/brush snow puff (+3 Joy, +1 Dew, once per 4h block)
   void hatch();                  // Dewstone -> Pebbling

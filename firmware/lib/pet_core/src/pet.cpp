@@ -688,7 +688,7 @@ bool Pet::shakeOffSnow() {
   return true;
 }
 
-void Pet::gameResult(bool won, Game g) {
+bool Pet::gameResult(bool won, Game g, uint16_t score) {
   gameResult(won);
   if (g == favouriteGame()) s.joy = clampAdd(s.joy, 5);
   nudge(Trait::Playful, 2);
@@ -701,6 +701,17 @@ void Pet::gameResult(bool won, Game g) {
     nudge(g == Game::Lift ? Trait::HungryHearted : Trait::Playful, 1);
   }
   if (g == Game::Echo || g == Game::Drip) nudge(Trait::Curious, 1);
+
+  const uint8_t clamped = score > 255 ? 255 : uint8_t(score);
+  uint8_t* best = nullptr;
+  if (g == Game::Lift) best = &s.liftBest;
+  else if (g == Game::Dance) best = &s.danceBest;
+  else if (g == Game::Drip) best = &s.dripBest;
+  if (best && clamped > *best) {
+    *best = clamped;
+    return true;
+  }
+  return false;
 }
 
 void Pet::nudge(Trait t, int d) {

@@ -1391,6 +1391,28 @@ static void test_weather_gameplay_bonuses() {
   TEST_ASSERT_TRUE(P.shakeOffSnow());
 }
 
+static void test_game_result_updates_personal_bests_and_clamps() {
+  freshPet(P);
+  // Default 2-arg call keeps best at 0 and returns false
+  TEST_ASSERT_FALSE(P.gameResult(true, Game::Lift));
+  TEST_ASSERT_EQUAL_UINT8(0, P.s.liftBest);
+
+  // Even on a loss (won = false), beating 0 records a new personal best
+  TEST_ASSERT_TRUE(P.gameResult(false, Game::Lift, 1));
+  TEST_ASSERT_EQUAL_UINT8(1, P.s.liftBest);
+  TEST_ASSERT_FALSE(P.gameResult(false, Game::Lift, 1));  // tie is not a new best
+
+  // Dance & Drip bests + >255 saturation clamp
+  TEST_ASSERT_TRUE(P.gameResult(true, Game::Dance, 9));
+  TEST_ASSERT_EQUAL_UINT8(9, P.s.danceBest);
+  TEST_ASSERT_TRUE(P.gameResult(true, Game::Drip, 300));
+  TEST_ASSERT_EQUAL_UINT8(255, P.s.dripBest);
+
+  // Unscored games always return false
+  TEST_ASSERT_FALSE(P.gameResult(true, Game::Leaves, 3));
+  TEST_ASSERT_FALSE(P.gameResult(true, Game::Echo, 7));
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_fullness_decay_by_stage);
@@ -1482,5 +1504,6 @@ int main(int, char**) {
   RUN_TEST(test_weather_deterministic_and_season_weights);
   RUN_TEST(test_weather_and_season_overrides);
   RUN_TEST(test_weather_gameplay_bonuses);
+  RUN_TEST(test_game_result_updates_personal_bests_and_clamps);
   return UNITY_END();
 }
