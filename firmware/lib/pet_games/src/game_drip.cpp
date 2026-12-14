@@ -32,7 +32,7 @@ void DripGame::onButton(pet::Button btn, PressKind kind, uint32_t /*nowMs*/) {
   if (btn == pet::Button::Mid && kind == PressKind::Long) aborted_ = true;
 }
 
-void DripGame::stepTick(uint32_t tickMs, const ContinuousInput& in, pet::IRng& rng) {
+void DripGame::stepPlayer(uint32_t tickMs, const ContinuousInput& in) {
   constexpr float kDt = 0.04f;
   const bool isStunned = stunned(tickMs);
   int dir = (in.rightHeld ? 1 : 0) - (in.leftHeld ? 1 : 0);
@@ -67,7 +67,9 @@ void DripGame::stepTick(uint32_t tickMs, const ContinuousInput& in, pet::IRng& r
     px_ = 68.0f;
     if (vx_ > 0.0f) vx_ = -vx_ * 0.25f;
   }
+}
 
+void DripGame::stepDrops(uint32_t tickMs, pet::IRng& rng) {
   uint32_t elapsed = tickMs - startMs_;
   if (pet::timeReached(tickMs, nextSpawnMs_)) {
     for (auto& d : drops_) {
@@ -103,6 +105,11 @@ void DripGame::stepTick(uint32_t tickMs, const ContinuousInput& in, pet::IRng& r
       d.active = false;
     }
   }
+}
+
+void DripGame::stepTick(uint32_t tickMs, const ContinuousInput& in, pet::IRng& rng) {
+  stepPlayer(tickMs, in);
+  stepDrops(tickMs, rng);
 }
 
 GameOutcome DripGame::step(uint32_t nowMs, const ContinuousInput& in, pet::IRng& rng) {

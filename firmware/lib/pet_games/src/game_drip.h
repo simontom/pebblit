@@ -33,6 +33,8 @@ class DripGame {
   const Drop& drop(int i) const { return drops_[i < 0 ? 0 : (i >= kMaxDrops ? kMaxDrops - 1 : i)]; }
 
  private:
+  void stepPlayer(uint32_t tickMs, const ContinuousInput& in);
+  void stepDrops(uint32_t tickMs, pet::IRng& rng);
   void stepTick(uint32_t tickMs, const ContinuousInput& in, pet::IRng& rng);
 
   Drop drops_[kMaxDrops] = {};
