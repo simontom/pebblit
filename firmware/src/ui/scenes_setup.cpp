@@ -15,11 +15,12 @@ namespace {
 using pet::Stage;
 
 enum SetId : uint8_t {
-  S_CLOCK, S_ZONE, S_SUMMER, S_QFROM, S_QUNTIL, S_PAUSE, S_WIFI, S_SYNC, S_MOTION, S_ROTATE, S_NEW, S_ABOUT
+  S_CLOCK, S_ZONE, S_SUMMER, S_QFROM, S_QUNTIL, S_PAUSE, S_WIFI, S_SYNC, S_MOTION, S_ROTATE, S_NEW, S_ABOUT, S_COUNT
 };
 const char* kSettings[] = {"Clock",      "Time zone", "Summer time", "Quiet from", "Quiet until", "Pause",
                            "WiFi setup", "Sync time", "Motion setup", "Rotate 180", "Reset pet",  "About"};
-constexpr int kSettingCount = 12;
+constexpr int kSettingCount = S_COUNT;
+static_assert(S_COUNT == sizeof(kSettings) / sizeof(kSettings[0]), "kSettings size mismatch");
 bool editable(int i) { return i == S_ZONE || i == S_QFROM || i == S_QUNTIL; }
 
 void settingValue(const AppContext& c, int i, char* v, size_t n) {
@@ -278,7 +279,7 @@ void hatchStep(AppContext& c, uint32_t now) {
 }
 
 void motionSetupStep(AppContext& c, uint32_t now) {
-  if (!c.msCaptureAt || int32_t(now - c.msCaptureAt) < 0) return;
+  if (!c.msCaptureAt || !pet::timeReached(now, c.msCaptureAt)) return;
   for (int a = 0; a < 3; ++a) c.msSum[a] += c.lastAcc[a];
   ++c.msN;
   if (now - c.msCaptureAt < 1000) return;
@@ -327,7 +328,8 @@ void handleSetupScene(AppContext& c, const Ev& e, uint32_t now) {
     case Scene::MotionSetup:
       if (e.b == Btn::M && e.k == Kind::Long) { c.scene = Scene::Settings; break; }
       if (e.b == Btn::M && e.k == Kind::Short && !c.msCaptureAt && c.msStep < 4) {
-        c.msCaptureAt = now + 1500; c.msSum[0] = c.msSum[1] = c.msSum[2] = 0; c.msN = 0;
+        uint32_t cap = now + 1500u; c.msCaptureAt = cap ? cap : 1u;
+        c.msSum[0] = c.msSum[1] = c.msSum[2] = 0; c.msN = 0;
       }
       break;
     case Scene::ResetAsk:

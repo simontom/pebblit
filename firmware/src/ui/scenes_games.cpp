@@ -14,8 +14,10 @@ namespace {
 using pet::Sleep;
 using pet::Stage;
 
+enum PlayId : int { kPlayLeaves, kPlayEcho, kPlayLift, kPlayDance, kPlayDrip, kPlayCount };
 constexpr const char* kWeights[3] = {"acorn", "pebble", "river stone"};
-constexpr Scene kPlayScenes[5] = {Scene::Leaves, Scene::Echo, Scene::Lift, Scene::Dance, Scene::Drip};
+constexpr Scene kPlayScenes[] = {Scene::Leaves, Scene::Echo, Scene::Lift, Scene::Dance, Scene::Drip};
+static_assert(sizeof(kPlayScenes) / sizeof(kPlayScenes[0]) == kPlayCount, "kPlayScenes size mismatch");
 
 void finishGameOutcome(AppContext& c, const pet::games::GameOutcome& out, uint32_t now) {
   if (out.aborted) {
@@ -24,7 +26,7 @@ void finishGameOutcome(AppContext& c, const pet::games::GameOutcome& out, uint32
   }
   if (!out.finished) return;
   bool newBest = c.pet->gameResult(out.won, out.game, out.score);
-  if (out.workout) c.sweatyUntil = now + 60000u;
+  if (out.workout) { uint32_t sw = now + 60000u; c.sweatyUntil = sw ? sw : 1u; }
   if (out.game == pet::Game::Drip) {
     swallowHeldButtons(c);
     c.lastInputMs = now;
@@ -251,24 +253,25 @@ void drawDrip(AppContext& c, uint32_t now) {
   softKeys(c, "<", "Tilt/L/R", ">");
 }
 
-int playItems(const AppContext& c, int* ids) {  // 0 Three Leaves, 1 Echo Glow, 2 Pebble Lift, 3 River Dance, 4 Drip Catch
+int playItems(const AppContext& c, int* ids) {
   int n = 0;
-  ids[n++] = 0;
-  if (c.pet->s.stage != Stage::Pebbling) ids[n++] = 1;
-  ids[n++] = 2;
-  ids[n++] = 3;
-  ids[n++] = 4;
+  ids[n++] = kPlayLeaves;
+  if (c.pet->s.stage != Stage::Pebbling) ids[n++] = kPlayEcho;
+  ids[n++] = kPlayLift;
+  ids[n++] = kPlayDance;
+  ids[n++] = kPlayDrip;
   return n;
 }
 
 void drawPlayPick(AppContext& c, uint32_t now) {
   drawStage(c, now);
-  int ids[5], n = playItems(c, ids);
+  int ids[kPlayCount], n = playItems(c, ids);
   int rowH = 12, h = 18 + n * rowH, y0 = 18;
   gfx::fillRect(24, y0, 112, h, C_STRIP);
   gfx::frameRect(24, y0, 112, h, C_BORDER);
   display::text(80, y0 + 3, "Play", C_TEXT, 1);
-  static const char* names[5] = {"Three Leaves", "Echo Glow", "Pebble Lift", "River Dance", "Drip Catch"};
+  static const char* names[] = {"Three Leaves", "Echo Glow", "Pebble Lift", "River Dance", "Drip Catch"};
+  static_assert(sizeof(names) / sizeof(names[0]) == kPlayCount, "names size mismatch");
   for (int i = 0; i < n; ++i) {
     if (i == c.playIdx) gfx::fillRect(30, y0 + 15 + i * rowH, 100, 11, C_CELL);
     display::text(80, y0 + 17 + i * rowH, names[ids[i]], i == c.playIdx ? C_TEXT : C_DIM, 1);
@@ -299,10 +302,7 @@ void openPlay(AppContext& c, uint32_t now) {
 
 void startGameScene(AppContext& c, Scene gameScene, uint32_t now) {
   switch (gameScene) {
-    case Scene::Leaves:
-      c.leaves.start(now, c.gameRng);
-      c.scene = Scene::Leaves;
-      break;
+    case Scene::Leaves: c.leaves.start(now, c.gameRng); c.scene = Scene::Leaves; break;
     case Scene::Echo: {
       std::array<uint8_t, 5> motif{};
       for (int i = 0; i < 5; ++i) motif[size_t(i)] = c.pet->motif(i).colour;
@@ -310,18 +310,9 @@ void startGameScene(AppContext& c, Scene gameScene, uint32_t now) {
       c.scene = Scene::Echo;
       break;
     }
-    case Scene::Lift:
-      c.lift.start(now);
-      c.scene = Scene::Lift;
-      break;
-    case Scene::Dance:
-      c.dance.start(now, c.pet->s.stage == Stage::Pebbling, c.gameRng);
-      c.scene = Scene::Dance;
-      break;
-    case Scene::Drip:
-      c.drip.start(now);
-      c.scene = Scene::Drip;
-      break;
+    case Scene::Lift: c.lift.start(now); c.scene = Scene::Lift; break;
+    case Scene::Dance: c.dance.start(now, c.pet->s.stage == Stage::Pebbling, c.gameRng); c.scene = Scene::Dance; break;
+    case Scene::Drip: c.drip.start(now); c.scene = Scene::Drip; break;
     default: break;
   }
 }
@@ -353,7 +344,7 @@ void handleGameScene(AppContext& c, const Ev& e, uint32_t now) {
   if (c.scene == Scene::PlayPick) {
     if (e.k != Kind::Short && e.k != Kind::Long) return;
     if (e.b == Btn::M && e.k == Kind::Long) { c.scene = Scene::Home; return; }
-    int ids[5], n = playItems(c, ids);
+    int ids[kPlayCount], n = playItems(c, ids);
     if (e.b == Btn::L) c.playIdx = (c.playIdx + n - 1) % n;
     else if (e.b == Btn::R) c.playIdx = (c.playIdx + 1) % n;
     else startGameScene(c, kPlayScenes[ids[c.playIdx]], now);

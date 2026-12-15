@@ -22,7 +22,7 @@ Tools: PlatformIO at `%USERPROFILE%\.platformio\penv\Scripts\pio.exe` (platform 
 cd D:\Work\Coding\tamagotchi\firmware
 pio run -e ttgo                                # build
 pio run -e ttgo -t upload --upload-port COM4   # flash (board = CP210x on COM4)
-pio test -e native                             # 120 unit tests on the PC (rules, contracts, gestures, motion)
+pio test -e native                             # 159 unit tests on the PC (contracts, core, games, gestures, motion, rules)
 pio device monitor                             # serial console 115200 (type: help)
 C:/Python314/python tools/gen_art.py           # regenerate all art -> src/gen/art.*, art/preview.png
 ```
@@ -48,13 +48,14 @@ Other projects in the repo: `board_test/` (hardware test sketch, Adafruit lib), 
 ## 3. Code map (firmware/)
 | Path | What |
 |---|---|
-| `lib/pet_core/src/pet.h/.cpp` | **All game rules**, pure C++17, no Arduino: stats/decay, burrs, naps, bedtime/quiet hours, need calls (seen/answered/unanswered), Sniffles, Dormant/revive, bond, stages + Brightstone/Cobble branching, Send-off, routine histogram, glow motif, time zone + EU summer time, clock rebase (`onClockStepped`) |
+| `lib/pet_core/src/pet.h, pet_{time,sim,care,life,save}.cpp` | **All game rules & save codec**, pure C++17, no Arduino: stats/decay, burrs, naps, bedtime/quiet hours, need calls (seen/answered/unanswered), Sniffles, Dormant/revive, bond, stages + Brightstone/Cobble/Skimmer/Driftle branching, Send-off, routine histogram, glow motif, time zone + EU summer time, clock rebase (`onClockStepped`), `pet_save.*` binary codec (schema 9) |
+| `lib/pet_games/src/*` | **Mini-game logic**, pure C++17, no Arduino: `game_leaves`, `game_echo`, `game_lift`, `game_dance`, `game_drip` + `pet_games.h` |
 | `lib/pet_core/src/gestures.*` | Button gestures (short/long/repeat/nuzzle) from debounced levels |
 | `lib/pet_core/src/motion.*` | Accelerometer gestures: tilt (lean), shake, face-down (4 s) |
 | `lib/pet_core/src/pcg32.*` | Deterministic RNG |
-| `test/test_*` | Unity tests: core, rules (70+), contracts (the 8 balancing contracts of PLAN 2.9), gestures, motion |
+| `test/test_*` | Unity tests: contracts, core (incl. save codec & time math), games, gestures, motion, rules |
 | `src/main.cpp` | Boot: pins, display, load save, clock, `app::begin`, serial console |
-| `src/ui/app.cpp` | **All scenes** (one big state machine): Home, Carousel, Pantry, Brush, Bed, Mend, Status, Settings, Clock set, Name, Hatch, Three Leaves, Echo Glow, Play picker, Send-off, Motion setup, WiFi setup; animations; mood dot; LED policy; save policy; console commands |
+| `src/ui/*` | Modularized UI & scenes (`app.cpp`, `ui_internal.h`, `chrome`, `weather_fx`, `stage_view`, `motion_net`, `scenes_{care,games,setup,status}`, `console`): Home, Carousel, Pantry, Brush, Bed, Mend, Status, Settings, Shop, Clock set, Name, Hatch, games, Send-off, Motion setup, WiFi setup; animations; mood dot; LED policy; save policy; console commands |
 | `src/ui/gfx.*` | 8bpp framebuffer drawing: 4bpp sprite blitter (2x), clip, ellipse, LUT night/sick tints |
 | `src/hal/display_lgfx.cpp` | LovyanGFX panel, own framebuffer → LUT → DMA strips, fb text via 1-bit sprite |
 | `src/hal/save.*` | NVS A/B pet record, CRC32, **schema 9** (schemas 1-8 migrate; 9 = rotateMode 0/1/2), `past` send-off lines |
@@ -133,8 +134,8 @@ commands over COM4 and saves 3x PNG screenshots to `firmware/tools/shots/`. Exam
 5. **RGB mood LED** (planned SK6812 on GPIO26) via the `MoodLight` interface.
 6. Originality: the friend silhouette test + reverse image search (user task, now including the Elder).
 10. Elder art uses existing palette entries (no true silver); a palette tweak could make it shinier.
-7. Code health: `src/ui/app.cpp` is ~1800 lines; split scenes into files when it grows further.
-8. Save format: any new field → bump `kSchema` in `src/hal/save.cpp` and gate it like schemas 2-5.
+7. Code health: `src/ui/` is modularized (`<= 380` lines/file), `lib/pet_core` is split into focused modules, and `lib/pet_games` holds pure mini-game engines.
+8. Save format: any new field → bump `pet::kSaveSchema` in `lib/pet_core/src/pet_save.h/.cpp` (and update `th::sameState()` + `test_save_codec.cpp`), gating migrations like schemas 2-8.
 9. M6 leftovers: original 5x7 font (currently LovyanGFX Font0).
 
 ## 8. Gotchas

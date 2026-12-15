@@ -74,11 +74,11 @@ void drawStage(AppContext& c, uint32_t now, const StageOverride* ov) {
   int dx = 0, dy = 0;
   bool flip = false;
   const art::Sprite* body = nullptr;
-  bool puff = false;
+  bool puff = false, idleDream = false;
+  const bool nuzzleGlow = activeDeadline(now, c.nuzzleGlowUntil);
 
   static const int8_t kHop[] = {0, -2, -4, -5, -4, -2, 0, 1, 0, -2, -3, -2, 0, 0};
   const int f = c.animFrame;
-  bool idleDream = false;
   if (c.anim == Anim::Tuck) {  // yawn, sink, settle into the moss bed
     body = f < 6 ? F.eat0 : f < 12 ? F.tired : F.sleep;
     dy = f < 6 ? -1 : f < 12 ? 1 : 1;
@@ -152,7 +152,7 @@ void drawStage(AppContext& c, uint32_t now, const StageOverride* ov) {
         break;
       default: break;
     }
-  } else if (c.nuzzling || int32_t(c.nuzzleGlowUntil - now) > 0) {
+  } else if (c.nuzzling || nuzzleGlow) {
     body = F.happy0;
     dy = 2;  // presses toward the glass
   } else {
@@ -243,7 +243,7 @@ void drawStage(AppContext& c, uint32_t now, const StageOverride* ov) {
       Need n = c.pet->topNeed();
       if (n == Need::Hungry && (now / 700) % 2 == 0) gfx::blitStage(art::tummy_rumble, bx + 37, by + 13);
       if (n == Need::Bored) gfx::blitStage(art::bored_dots, bx + 31, by);
-      if (int32_t(c.sweatyUntil - now) > 0) gfx::blitStage(art::sweat_beads, bx + 14, by + 6);
+      if (activeDeadline(now, c.sweatyUntil)) gfx::blitStage(art::sweat_beads, bx + 14, by + 6);
     }
   }  // tucked up to the chin, after the waterline
 
@@ -315,7 +315,7 @@ void drawStage(AppContext& c, uint32_t now, const StageOverride* ov) {
     gfx::blitStage(art::sparkle_big, PET_LX + 2, PET_LY - 3 + (f % 4));
     gfx::blitStage(art::sparkle_big, PET_LX + 32, PET_LY - 1 - (f % 4));
   }
-  if ((c.nuzzling || int32_t(c.nuzzleGlowUntil - now) > 0) && c.anim == Anim::None)  // warm glows float up after a nuzzle
+  if ((c.nuzzling || nuzzleGlow) && c.anim == Anim::None)  // warm glows float up after a nuzzle
     for (int i = 0; i < 2; ++i) {
       int t = int((c.frame + i * 6) % 12);
       gfx::blitStage(art::warmth_puff, bx + 12 + i * 12, by + 4 - t);
