@@ -3,8 +3,6 @@
 #include <Arduino.h>
 
 #include <cstdio>
-#include <cstdlib>
-#include <cstring>
 
 #include "gestures.h"
 #include "hal/buttons.h"
@@ -18,9 +16,7 @@ namespace app {
 
 namespace {
 
-using pet::Season;
 using pet::Stage;
-using pet::Weather;
 
 AppContext g_ctx;
 
@@ -122,19 +118,6 @@ void maybeSave(uint32_t now) {
   }
 }
 
-// ---------------------------------------------------------------- console
-void printStat() {
-  const auto& s = g_ctx.pet->s;
-  Serial.printf("%s '%s' full %u joy %u clean %u energy %u health %u bond %u | sleep %d sick %d dormant %d armed %d imm %u\n",
-                pet::stageName(s.stage), s.name, s.full, s.joy, s.clean, s.energy, s.health, s.bond, int(s.sleep),
-                s.sick, s.dormant, s.armed, s.immunityMin);
-  Serial.printf("  need %s (+%u) | lived %lu min, stage %lu min | ledger answered %u unanswered %u | epoch %lu clock %d | %s%s %s%s\n",
-                pet::needName(g_ctx.pet->topNeed()), g_ctx.pet->needCount(), (unsigned long)s.totalLivedMin,
-                (unsigned long)s.stageLivedMin, s.ledger.answered, s.ledger.unanswered, (unsigned long)nowEpoch(),
-                int(s.settings.clock), pet::seasonName(g_ctx.pet->season()), g_ctx.pet->seasonOverridden() ? "*" : "",
-                pet::weatherName(g_ctx.pet->weather()), g_ctx.pet->weatherOverridden() ? "*" : "");
-}
-
 }  // namespace
 
 // ---------------------------------------------------------------- internal core helpers
@@ -203,198 +186,6 @@ void begin(pet::Pet& p, bool havePet) {
     greet(g_ctx, millis());
   }
   if (unknown) showClockSet();
-}
-
-void consoleLine(const char* line) {
-  char cmd[16] = "";
-  char arg[16] = "";
-  long v = 0;
-  int n = sscanf(line, "%15s %15s %ld", cmd, arg, &v);
-  auto& s = g_ctx.pet->s;
-  if (!strcmp(cmd, "stat")) {
-    printStat();
-  } else if (!strcmp(cmd, "set") && n == 3) {
-    uint8_t val = uint8_t(v < 0 ? 0 : v > 255 ? 255 : v);
-    if (!strcmp(arg, "full")) s.full = val;
-    else if (!strcmp(arg, "joy")) s.joy = val;
-    else if (!strcmp(arg, "clean")) s.clean = val;
-    else if (!strcmp(arg, "energy")) s.energy = val;
-    else if (!strcmp(arg, "health")) s.health = val;
-    else if (!strcmp(arg, "bond")) s.bond = val;
-    else if (!strcmp(arg, "sick")) s.sick = val;
-    else if (!strcmp(arg, "dormant")) { s.health = 0; g_ctx.pet->tick(); }
-    else if (!strcmp(arg, "wander")) { s.dormant = val != 0; s.wanderedOff = val != 0; }
-    else if (!strcmp(arg, "stage")) { s.stage = Stage(val % 8); if (pet::isAdult(s.stage)) s.adultForm = s.stage; startAnim(g_ctx, Anim::Evolve); }
-    else if (!strcmp(arg, "adultdays")) { s.stageLivedMin = uint32_t(val) * 1440; g_ctx.sendOffAsked = false; }
-    else if (!strcmp(arg, "dew")) { s.dew = uint16_t(val); }
-    else { Serial.println("set full|joy|clean|energy|health|bond|sick|dormant|stage <v>"); return; }
-    markDirty(true);
-    printStat();
-  } else if ((!strcmp(cmd, "warp") || !strcmp(cmd, "ff")) && n >= 2) {
-    long mins = atol(arg);
-    for (long i = 0; i < mins; ++i) {
-      g_ctx.pet->tick();
-      if (i % 60 == 59 || i == mins - 1) {
-        Serial.printf("  +%ld min: ", i + 1);
-        printStat();
-      }
-    }
-    markDirty(true);
-  } else if (!strcmp(cmd, "btn")) {  // virtual button: btn l|m|r [long|hold|release]
-    char which[4] = "", how[8] = "";
-    sscanf(line, "%*s %3s %7s", which, how);
-    Btn b = which[0] == 'l' ? Btn::L : which[0] == 'r' ? Btn::R : Btn::M;
-    Kind k = !strcmp(how, "long") ? Kind::Long : !strcmp(how, "repeat") ? Kind::Repeat : !strcmp(how, "hold") ? Kind::HoldStart : !strcmp(how, "release") ? Kind::HoldEnd : Kind::Short;
-    if (k == Kind::Short && (g_ctx.scene == Scene::Dance || (g_ctx.scene == Scene::Lift && b == Btn::M))) pushEvent(b, Kind::Down);
-    else pushEvent(b, k);
-    Serial.println("ok");
-  } else if (!strcmp(cmd, "do")) {  // care actions for testing: do nuzzle|brush|tea|cracker|rain|bed
-    char what[10] = "";
-    sscanf(line, "%*s %9s", what);
-    uint32_t now = millis();
-    g_ctx.lastInputMs = now;
-    g_ctx.scene = Scene::Home;
-    if (!strcmp(what, "nuzzle")) react(g_ctx, g_ctx.pet->nuzzle(), Anim::Happy, now);
-    else if (!strcmp(what, "brush")) react(g_ctx, g_ctx.pet->brushSweep(), Anim::Brush, now);
-    else if (!strcmp(what, "tea")) react(g_ctx, g_ctx.pet->mend(), Anim::Tea, now);
-    else if (!strcmp(what, "cracker")) react(g_ctx, g_ctx.pet->feedCracker(), Anim::Eat, now);
-    else if (!strcmp(what, "rain")) react(g_ctx, g_ctx.pet->feedRaindrop(), Anim::Snack, now);
-    else if (!strcmp(what, "bed")) react(g_ctx, g_ctx.pet->tuckIntoBed(), Anim::Tuck, now);
-    else if (!strcmp(what, "read")) react(g_ctx, g_ctx.pet->readBook(), Anim::Read, now);
-    Serial.println(g_ctx.toast);
-  } else if (!strcmp(cmd, "go")) {  // jump to a scene for testing: go home|lift|dance|echo|leaves|status|settings
-    char where[12] = "";
-    sscanf(line, "%*s %11s", where);
-    uint32_t now = millis();
-    g_ctx.lastInputMs = now;
-    if (!strcmp(where, "lift")) startGameScene(g_ctx, Scene::Lift, now);
-    else if (!strcmp(where, "dance")) startGameScene(g_ctx, Scene::Dance, now);
-    else if (!strcmp(where, "drip")) startGameScene(g_ctx, Scene::Drip, now);
-    else if (!strcmp(where, "echo")) startGameScene(g_ctx, Scene::Echo, now);
-    else if (!strcmp(where, "leaves")) startGameScene(g_ctx, Scene::Leaves, now);
-    else if (!strcmp(where, "status")) enterStatus(g_ctx);
-    else if (!strcmp(where, "settings")) enterSettings(g_ctx);
-    else if (!strcmp(where, "shop")) { g_ctx.shopIdx = 0; g_ctx.scene = Scene::Shop; }
-    else g_ctx.scene = Scene::Home;
-    Serial.println("ok");
-  } else if (!strcmp(cmd, "shot")) {  // framebuffer as hex: "SHOT", 256 LUT rgb, then 160x128 indices
-    Serial.println("SHOT");
-    char hx[3];
-    for (int i = 0; i < 256; ++i) {
-      uint8_t r, g, b;
-      display::lutRgb(uint8_t(i), r, g, b);
-      Serial.printf("%02x%02x%02x", r, g, b);
-    }
-    Serial.println();
-    for (int y = 0; y < display::H; ++y) {
-      for (int x = 0; x < display::W; ++x) {
-        snprintf(hx, sizeof(hx), "%02x", display::fb[y * display::W + x]);
-        Serial.write(hx, 2);
-      }
-      Serial.println();
-    }
-    Serial.println("END");
-  } else if (!strcmp(cmd, "heap")) {
-    Serial.printf("free %lu, largest %lu, min %lu\n", (unsigned long)ESP.getFreeHeap(),
-                  (unsigned long)heap_caps_get_largest_free_block(MALLOC_CAP_8BIT), (unsigned long)ESP.getMinFreeHeap());
-  } else if (!strcmp(cmd, "time") && n >= 2) {
-    uint32_t e = uint32_t(strtoul(arg, nullptr, 10));
-    uint32_t old = nowEpoch();
-    setEpoch(e);
-    g_ctx.pet->onClockStepped(old, e);
-    s.settings.clock = pet::ClockState::Known;
-    if (g_ctx.scene == Scene::ClockSet) g_ctx.scene = s.stage == Stage::Dewstone ? Scene::Hatch : Scene::Home;
-    markDirty(true);
-    Serial.printf("clock set to %lu (rebased)\n", (unsigned long)e);
-  } else if (!strcmp(cmd, "led")) {
-    led::set(!strcmp(arg, "on") ? led::Pattern::Test : !strcmp(arg, "need") ? led::Pattern::NeedPulse
-             : !strcmp(arg, "sick") ? led::Pattern::SickPulse : led::Pattern::Off);
-  } else if (!strcmp(cmd, "save")) {
-    if (!strcmp(arg, "dump")) {
-      static uint8_t buf[512];
-      size_t len = save::encode(s, buf, sizeof(buf));
-      Serial.printf("save (%u bytes): ", unsigned(len));
-      for (size_t i = 0; i < len; ++i) Serial.printf("%02x", buf[i]);
-      Serial.println();
-    } else {
-      forceSave();
-      Serial.printf("saved seq %lu\n", (unsigned long)save::lastSeq());
-    }
-  } else if (!strcmp(cmd, "wifi")) {
-    char ss[33] = "", pw[65] = "";
-    if (sscanf(line, "%*s %32s %64s", ss, pw) >= 1) {
-      net::storeCreds(ss, pw);
-      Serial.printf("wifi saved for '%s'\n", ss);
-    } else {
-      Serial.printf("wifi: %s (MAC %s)\n", net::haveCreds() ? net::ssid() : "not set", net::macAddr());
-    }
-  } else if (!strcmp(cmd, "ntp")) {
-    g_ctx.syncRequested = true;
-    net::startSync();
-    Serial.println("ntp: syncing...");
-  } else if (!strcmp(cmd, "imu")) {
-    const auto& c = g_ctx.motion.cal();
-    Serial.printf("acc mg: %d %d %d, lean %d, face-down %d, cal valid %d tilt axis %d sign %d up axis %d sign %d\n",
-                  g_ctx.lastAcc[0], g_ctx.lastAcc[1], g_ctx.lastAcc[2], g_ctx.motion.lean(), g_ctx.motion.faceDown(),
-                  int(c.valid), int(c.tiltAxis), int(c.tiltSign), int(c.upAxis), int(c.upSign));
-  } else if (!strcmp(cmd, "hatch")) {
-    g_ctx.pet->hatch();
-    if (g_ctx.scene == Scene::Hatch) g_ctx.scene = Scene::Home;
-    markDirty(true);
-  } else if (!strcmp(cmd, "weather")) {
-    if (n >= 2) {
-      int8_t ov = -2;
-      if (!strcmp(arg, "auto")) ov = -1;
-      else if (!strcmp(arg, "clear")) ov = int8_t(Weather::Clear);
-      else if (!strcmp(arg, "mist")) ov = int8_t(Weather::Mist);
-      else if (!strcmp(arg, "rain")) ov = int8_t(Weather::Rain);
-      else if (!strcmp(arg, "storm")) ov = int8_t(Weather::Storm);
-      else if (!strcmp(arg, "snow")) ov = int8_t(Weather::Snow);
-      if (ov >= -1) {
-        g_ctx.pet->setWeatherOverride(ov);
-        resetWeatherFx(g_ctx, g_ctx.pet->weather());
-        uint32_t now = millis();
-        g_ctx.lastInputMs = now;
-        if (g_ctx.screenOn && g_ctx.scene == Scene::Home) showToast(g_ctx, weatherToast(g_ctx.pet->weather()), now);
-        Serial.printf("weather: %s (%s)\n", pet::weatherName(g_ctx.pet->weather()),
-                      g_ctx.pet->weatherOverridden() ? "manual" : "auto");
-      } else {
-        Serial.println("usage: weather clear|mist|rain|storm|snow|auto");
-      }
-    } else {
-      Serial.printf("weather: %s (%s) | season: %s (%s)\n", pet::weatherName(g_ctx.pet->weather()),
-                    g_ctx.pet->weatherOverridden() ? "manual" : "auto", pet::seasonName(g_ctx.pet->season()),
-                    g_ctx.pet->seasonOverridden() ? "manual" : "auto");
-    }
-  } else if (!strcmp(cmd, "season")) {
-    if (n >= 2) {
-      int8_t ov = -2;
-      if (!strcmp(arg, "auto")) ov = -1;
-      else if (!strcmp(arg, "spring")) ov = int8_t(Season::Spring);
-      else if (!strcmp(arg, "summer")) ov = int8_t(Season::Summer);
-      else if (!strcmp(arg, "autumn")) ov = int8_t(Season::Autumn);
-      else if (!strcmp(arg, "winter")) ov = int8_t(Season::Winter);
-      if (ov >= -1) {
-        g_ctx.pet->setSeasonOverride(ov);
-        g_ctx.lastInputMs = millis();
-        Serial.printf("season: %s (%s) | weather: %s (%s)\n", pet::seasonName(g_ctx.pet->season()),
-                      g_ctx.pet->seasonOverridden() ? "manual" : "auto", pet::weatherName(g_ctx.pet->weather()),
-                      g_ctx.pet->weatherOverridden() ? "manual" : "auto");
-      } else {
-        Serial.println("usage: season spring|summer|autumn|winter|auto");
-      }
-    } else {
-      Serial.printf("season: %s (%s)\n", pet::seasonName(g_ctx.pet->season()),
-                    g_ctx.pet->seasonOverridden() ? "manual" : "auto");
-    }
-  } else if (!strcmp(cmd, "reset")) {
-    save::erase();
-    ESP.restart();
-  } else {
-    Serial.println("commands: stat | set <stat> <v> | warp <min> | heap | time <epoch> | led on|need|sick|off |"
-                   " save [dump] | hatch | reset | imu | wifi <ssid> <pass> | ntp |"
-                   " weather [clear|mist|rain|storm|snow|auto] | season [spring|summer|autumn|winter|auto]");
-  }
 }
 
 void update(uint32_t now) {
