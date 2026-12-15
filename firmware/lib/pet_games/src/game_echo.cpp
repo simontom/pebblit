@@ -1,5 +1,7 @@
 #include "game_echo.h"
 
+#include <cstddef>
+
 #include "time_math.h"
 
 namespace pet::games {
@@ -7,7 +9,7 @@ namespace pet::games {
 void EchoGame::start(uint32_t nowMs, const std::array<uint8_t, 5>& motifColours, pet::IRng& rng) {
   *this = EchoGame();
   for (int i = 0; i < 9; ++i) {
-    seq_[i] = uint8_t(i < 5 ? (motifColours[size_t(i)] % 3u) : rng.below(3));
+    seq_[i] = uint8_t(i < 5 ? (motifColours[std::size_t(i)] % 3u) : rng.below(3));
   }
   stepMs_ = nowMs + 800u;
 }
