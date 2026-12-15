@@ -1,0 +1,265 @@
+#include "rules_suites.h"
+
+using namespace pet;
+using namespace th;
+using rules_th::run;
+
+static Pet P;
+
+// ------------------------------------------------------------------ refusals & blocks
+
+static void test_snack_refusal_after_3_in_4h() {
+  freshPet(P);
+  P.s.full = 10;
+  run(P, 5, true);
+  TEST_ASSERT_EQUAL(Reaction::Ok, P.feedRaindrop());
+  TEST_ASSERT_EQUAL(Reaction::Ok, P.feedRaindrop());
+  TEST_ASSERT_EQUAL(Reaction::Ok, P.feedRaindrop());
+  uint8_t full = P.s.full, joy = P.s.joy;
+  TEST_ASSERT_EQUAL(Reaction::TooManySnacks, P.feedRaindrop());
+  TEST_ASSERT_EQUAL_UINT8(full, P.s.full);  // no harm, no effect
+  TEST_ASSERT_EQUAL_UINT8(joy, P.s.joy);
+  run(P, 239, true);
+  TEST_ASSERT_EQUAL(Reaction::TooManySnacks, P.feedRaindrop());
+  run(P, 1, true);
+  TEST_ASSERT_EQUAL(Reaction::Ok, P.feedRaindrop());
+}
+
+static void test_full_refusal() {
+  freshPet(P);
+  P.s.full = 95;
+  TEST_ASSERT_EQUAL(Reaction::Full, P.feedCracker());
+  TEST_ASSERT_EQUAL(Reaction::Full, P.feedRaindrop());
+  TEST_ASSERT_EQUAL_UINT16(0, P.s.mossTimer[0]);
+  P.s.full = 94;
+  TEST_ASSERT_EQUAL(Reaction::Ok, P.feedCracker());
+}
+
+static void test_actions_blocked_while_asleep() {
+  freshPet(P);
+  P.s.energy = 10;
+  P.tuckIntoBed();
+  TEST_ASSERT_EQUAL(Reaction::Asleep, P.feedCracker());
+  TEST_ASSERT_EQUAL(Reaction::Asleep, P.brushSweep());
+  TEST_ASSERT_EQUAL(Reaction::Asleep, P.canPlay());
+}
+
+static void test_games_refused_below_15() {
+  freshPet(P);
+  P.s.energy = 14;
+  TEST_ASSERT_EQUAL(Reaction::TooSleepy, P.canPlay());
+  P.s.energy = 15;
+  TEST_ASSERT_EQUAL(Reaction::Ok, P.canPlay());
+}
+
+// ------------------------------------------------------------------ Bond, rollDay, Dew/shop, book & workouts
+
+static void test_bond_nuzzle_cap_5_per_day() {
+  freshPet(P);
+  uint8_t joy = P.s.joy = 50;
+  for (int i = 0; i < 10; ++i) TEST_ASSERT_EQUAL(Reaction::Ok, P.nuzzle());
+  TEST_ASSERT_EQUAL_UINT8(5, P.s.bond);
+  TEST_ASSERT_EQUAL_UINT8(joy + 15, P.s.joy);  // Joy +3 only for the first 5 a day (no spamming)
+  P.s.energy = 100;
+  P.advanceTo(kStart + kDay + kHour);
+  P.input();
+  P.wake();
+  P.nuzzle();
+  TEST_ASSERT_EQUAL_UINT8(6, P.s.bond);
+}
+
+static void test_bond_daily_cap_15() {
+  freshPet(P);
+  P.s.energy = 100;
+  for (int i = 0; i < 10; ++i) P.gameResult(true);  // +2 each
+  TEST_ASSERT_EQUAL_UINT8(15, P.s.bond);
+  P.advanceTo(kStart + kDay + kHour);
+  P.wake();
+  P.gameResult(true);
+  TEST_ASSERT_EQUAL_UINT8(17, P.s.bond);
+}
+
+static void test_bond_saturates_at_255() {
+  freshPet(P);
+  P.s.bond = 254;
+  P.gameResult(false);
+  TEST_ASSERT_EQUAL_UINT8(255, P.s.bond);
+}
+
+static void test_roll_day_resets_daily_caps_independently_of_bond() {
+  freshPet(P);
+  P.s.bondDay = 0;
+  P.s.bondToday = 15;
+  P.s.nuzzleToday = 5;
+  P.s.exerciseToday = 2;
+  P.s.dewToday = rules::kDewDailyCap;
+
+  // Advance across day boundary (tick >= 1440) and trigger motionDew() without calling addBond(>0)
+  P.s.tick = 1440;
+  uint16_t dewBefore = P.s.dew;
+  P.motionDew();
+  TEST_ASSERT_EQUAL_UINT32(1u, P.s.bondDay);
+  TEST_ASSERT_EQUAL_UINT8(0, P.s.bondToday);
+  TEST_ASSERT_EQUAL_UINT8(0, P.s.nuzzleToday);
+  TEST_ASSERT_EQUAL_UINT8(0, P.s.exerciseToday);
+  TEST_ASSERT_EQUAL_UINT8(1, P.s.dewToday);
+  TEST_ASSERT_EQUAL_UINT16(dewBefore + 1, P.s.dew);
+}
+
+static void test_dew_earning_daily_cap_and_shop() {
+  freshPet(P);
+  // Route 1: games earn dew (+3 win, +1 loss)
+  P.gameResult(true, Game::Drip);
+  TEST_ASSERT_EQUAL_UINT16(3, P.s.dew);
+  P.gameResult(false, Game::Drip);
+  TEST_ASSERT_EQUAL_UINT16(4, P.s.dew);
+  // Route 2: physical motion earns dew (+1)
+  P.motionDew();
+  TEST_ASSERT_EQUAL_UINT16(5, P.s.dew);
+  // Buy & feed River Berry (5 dew)
+  TEST_ASSERT_TRUE(P.buyBerry());
+  TEST_ASSERT_EQUAL_UINT16(0, P.s.dew);
+  TEST_ASSERT_EQUAL_UINT8(1, P.s.riverBerry);
+  P.s.full = 50;
+  P.s.joy = 50;
+  uint8_t b0 = P.s.bond;
+  TEST_ASSERT_EQUAL(Reaction::Ok, P.feedBerry());
+  TEST_ASSERT_EQUAL_UINT8(0, P.s.riverBerry);
+  TEST_ASSERT_EQUAL_UINT8(72, P.s.full);
+  TEST_ASSERT_EQUAL_UINT8(70, P.s.joy);
+  TEST_ASSERT_EQUAL_UINT8(b0 + 3, P.s.bond);
+  TEST_ASSERT_EQUAL(Reaction::Refused, P.feedBerry());  // none left
+
+  // Daily cap (30 dew/day)
+  for (int i = 0; i < 40; ++i) P.motionDew();
+  TEST_ASSERT_EQUAL_UINT8(rules::kDewDailyCap, P.s.dewToday);
+  TEST_ASSERT_EQUAL_UINT16(25, P.s.dew);  // 5 spent + 25 remaining = 30 earned today
+
+  // Themes: Dawn Mist costs 15 dew; switching back to Dusk is free
+  TEST_ASSERT_TRUE(P.buyOrSelectTheme(1));
+  TEST_ASSERT_EQUAL_UINT8(1, P.s.roomTheme);
+  TEST_ASSERT_EQUAL_UINT16(10, P.s.dew);
+  TEST_ASSERT_TRUE(P.buyOrSelectTheme(0));
+  TEST_ASSERT_EQUAL_UINT8(0, P.s.roomTheme);
+  TEST_ASSERT_EQUAL_UINT16(10, P.s.dew);
+  TEST_ASSERT_FALSE(P.buyOrSelectTheme(2));  // Autumn Gold costs 20 > 10
+
+  // Mystery Pebble unlocks uncollected souvenirs (15 dew each) until all 8 are owned
+  P.s.dew = 200;
+  for (int i = 0; i < rules::kSouvenirCount; ++i) {
+    int sv = P.buyMysteryPebble();
+    TEST_ASSERT_TRUE(sv >= 0 && sv < rules::kSouvenirCount);
+  }
+  TEST_ASSERT_EQUAL_UINT8(rules::kSouvenirCount, P.souvenirCount());
+  TEST_ASSERT_EQUAL(-1, P.buyMysteryPebble());  // all 8 already collected
+}
+
+static void test_read_book() {
+  freshPet(P);
+  P.s.joy = 50;
+  P.s.energy = 50;
+  uint8_t cur0 = P.s.traits[int(Trait::Curious)];
+  uint8_t calm0 = P.s.traits[int(Trait::Calm)];
+  TEST_ASSERT_EQUAL(Reaction::Ok, P.readBook());
+  TEST_ASSERT_TRUE(P.s.joy >= 58);
+  TEST_ASSERT_EQUAL_UINT8(46, P.s.energy);
+  TEST_ASSERT_EQUAL_UINT8(cur0 + 2, P.s.traits[int(Trait::Curious)]);
+  TEST_ASSERT_EQUAL_UINT8(calm0 + 1, P.s.traits[int(Trait::Calm)]);
+  TEST_ASSERT_EQUAL_UINT16(1, P.s.dew);
+  P.s.energy = 9;
+  TEST_ASSERT_EQUAL(Reaction::TooSleepy, P.readBook());
+}
+
+static void test_exercise_costs_and_health_cap() {
+  freshPet(P);
+  P.s.full = P.s.clean = P.s.energy = 90;
+  P.s.health = 70;
+  P.gameResult(true, pet::Game::Lift);
+  TEST_ASSERT_EQUAL_UINT8(86, P.s.full);
+  TEST_ASSERT_EQUAL_UINT8(84, P.s.clean);  // lifting: -6
+  TEST_ASSERT_EQUAL_UINT8(75, P.s.energy);  // -10 game, -5 workout
+  TEST_ASSERT_EQUAL_UINT8(73, P.s.health);
+  P.gameResult(false, pet::Game::Dance);
+  P.gameResult(false, pet::Game::Dance);
+  TEST_ASSERT_EQUAL_UINT8(76, P.s.health);  // only the first 2 workouts a day help
+  TEST_ASSERT_EQUAL_UINT8(64, P.s.clean);  // two dances: -10 each
+}
+
+static void test_game_result_updates_personal_bests_and_clamps() {
+  freshPet(P);
+  // Default 2-arg call keeps best at 0 and returns false
+  TEST_ASSERT_FALSE(P.gameResult(true, Game::Lift));
+  TEST_ASSERT_EQUAL_UINT8(0, P.s.liftBest);
+
+  // Even on a loss (won = false), beating 0 records a new personal best
+  TEST_ASSERT_TRUE(P.gameResult(false, Game::Lift, 1));
+  TEST_ASSERT_EQUAL_UINT8(1, P.s.liftBest);
+  TEST_ASSERT_FALSE(P.gameResult(false, Game::Lift, 1));  // tie is not a new best
+
+  // Dance & Drip bests + >255 saturation clamp
+  TEST_ASSERT_TRUE(P.gameResult(true, Game::Dance, 9));
+  TEST_ASSERT_EQUAL_UINT8(9, P.s.danceBest);
+  TEST_ASSERT_TRUE(P.gameResult(true, Game::Drip, 300));
+  TEST_ASSERT_EQUAL_UINT8(255, P.s.dripBest);
+
+  // Unscored games always return false
+  TEST_ASSERT_FALSE(P.gameResult(true, Game::Leaves, 3));
+  TEST_ASSERT_FALSE(P.gameResult(true, Game::Echo, 7));
+}
+
+static void test_weather_gameplay_bonuses() {
+  freshPet(P);
+  P.s.full = 40;
+  P.s.joy = 40;
+  P.s.energy = 60;
+  P.s.dew = 0;
+  P.s.dewToday = 0;
+  // Clear: baseline raindrop (+10 joy, 0 dew) and baseline reading (+8 joy, +1 dew)
+  for (auto& t : P.s.traits) t = 50;  // neutral dominant trait
+  P.setWeatherOverride(int8_t(pet::Weather::Clear));
+  TEST_ASSERT_EQUAL(Reaction::Ok, P.feedRaindrop());
+  TEST_ASSERT_EQUAL_UINT8(50, P.s.joy);
+  TEST_ASSERT_EQUAL_UINT16(0, P.s.dew);
+  TEST_ASSERT_EQUAL(Reaction::Ok, P.readBook());
+  TEST_ASSERT_EQUAL_UINT8(58, P.s.joy);
+  TEST_ASSERT_EQUAL_UINT16(1, P.s.dew);
+
+  // Rain: fresh raindrop (+15 joy, +1 dew) and cozy reading (+12 joy, +1 dew)
+  P.s.joy = 40;
+  P.setWeatherOverride(int8_t(pet::Weather::Rain));
+  TEST_ASSERT_EQUAL(Reaction::Ok, P.feedRaindrop());
+  TEST_ASSERT_EQUAL_UINT8(55, P.s.joy);
+  TEST_ASSERT_EQUAL_UINT16(2, P.s.dew);
+  TEST_ASSERT_EQUAL(Reaction::Ok, P.readBook());
+  TEST_ASSERT_EQUAL_UINT8(67, P.s.joy);
+  TEST_ASSERT_EQUAL_UINT16(3, P.s.dew);
+
+  // Snow: shakeOffSnow gives +3 joy, +1 dew once per 4-hour block; no-op outside Snow
+  TEST_ASSERT_FALSE(P.shakeOffSnow());
+  P.setWeatherOverride(int8_t(pet::Weather::Snow));
+  uint8_t joyBefore = P.s.joy;
+  uint16_t dewBefore = P.s.dew;
+  TEST_ASSERT_TRUE(P.shakeOffSnow());
+  TEST_ASSERT_EQUAL_UINT8(joyBefore + 3, P.s.joy);
+  TEST_ASSERT_EQUAL_UINT16(dewBefore + 1, P.s.dew);
+  TEST_ASSERT_FALSE(P.shakeOffSnow());  // capped in the same 4h block
+  P.s.lastSimEpoch += 4u * 3600u;       // next 4h block allows it again
+  TEST_ASSERT_TRUE(P.shakeOffSnow());
+}
+
+void run_rules_care_shop_tests() {
+  UnitySetTestFile(__FILE__);
+  RUN_TEST(test_snack_refusal_after_3_in_4h);
+  RUN_TEST(test_full_refusal);
+  RUN_TEST(test_actions_blocked_while_asleep);
+  RUN_TEST(test_games_refused_below_15);
+  RUN_TEST(test_bond_nuzzle_cap_5_per_day);
+  RUN_TEST(test_bond_daily_cap_15);
+  RUN_TEST(test_bond_saturates_at_255);
+  RUN_TEST(test_roll_day_resets_daily_caps_independently_of_bond);
+  RUN_TEST(test_dew_earning_daily_cap_and_shop);
+  RUN_TEST(test_read_book);
+  RUN_TEST(test_exercise_costs_and_health_cap);
+  RUN_TEST(test_game_result_updates_personal_bests_and_clamps);
+  RUN_TEST(test_weather_gameplay_bonuses);
+}

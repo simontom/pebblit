@@ -223,6 +223,7 @@ class Pet {
   void sampleLedger();
   void resolveCall(Need n);
   void gentle();
+  void rollDay();
   void addBond(uint8_t n);
   bool halfRate() const;
   uint32_t lived() const { return s.totalLivedMin; }
