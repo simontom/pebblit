@@ -1,0 +1,252 @@
+// Internal UI types, AppContext, and module boundaries shared across src/ui/*.cpp.
+#pragma once
+#include <cstddef>
+#include <cstdint>
+
+#include "app.h"
+#include "game_dance.h"
+#include "game_drip.h"
+#include "game_echo.h"
+#include "game_leaves.h"
+#include "game_lift.h"
+#include "gen/art.h"
+#include "motion.h"
+#include "pcg32.h"
+#include "time_math.h"
+#include "ui/gfx.h"
+
+namespace app {
+
+// Framebuffer palette indices
+constexpr uint8_t C_BLACK = 0, C_TEXT = 1, C_CELL = 2, C_CELL_HELD = 3, C_WARN = 4, C_WHITE = 5, C_DIM = 6,
+                  C_STRIP = 7, C_BORDER = 8, C_ACCENT = 9;
+constexpr uint8_t E_MOSS_DARK = 16 + 5, E_MOSS = 16 + 6, E_MOSS_LIGHT = 16 + 7, E_WATER_LIGHT = 16 + 10,
+                  E_FOAM = 16 + 11, E_GLOW = 16 + 12;
+constexpr uint8_t W_PETAL = 48, W_LEAF = 49;
+constexpr uint8_t C_SEAM = 32 + 10;
+constexpr uint8_t C_OUTLINE = 32 + 1;
+
+constexpr uint32_t kIdleFrameMs = 125, kGameFrameMs = 40, kScreenOffMs = 30000;
+constexpr int PET_LX = 20, PET_LY = 16;
+constexpr int stagePy(int ly) { return gfx::STAGE_Y + ly * 2; }
+
+inline bool activeDeadline(uint32_t now, uint32_t& untilMs) {
+  if (!untilMs) return false;
+  if (pet::timeReached(now, untilMs)) {
+    untilMs = 0;
+    return false;
+  }
+  return true;
+}
+
+enum class Scene : uint8_t {
+  Hatch, Name, ClockSet, Home, Carousel, Pantry, Brush, Status, Settings,
+  Leaves, WakeAsk, SendOff, MotionSetup, PlayPick, Echo, WifiSetup, Lift,
+  Dance, ResetAsk, Drip, Shop
+};
+
+enum ItemId : int {
+  kItPantry, kItBrush, kItPlay, kItRead, kItBed, kItMend, kItStatus, kItSettings, kItShop, kItCount
+};
+
+enum class Anim : uint8_t {
+  None, Eat, Snack, Happy, Refuse, Brush, Revive, Wake, Evolve, Farewell, Dizzy, Tea, Tuck, Hi, Read
+};
+
+constexpr int animLen(Anim a) {
+  switch (a) {
+    case Anim::Eat: return 28;
+    case Anim::Snack: return 22;
+    case Anim::Brush: return 8;
+    case Anim::Revive: return 20;
+    case Anim::Wake: return 16;
+    case Anim::Evolve: return 48;
+    case Anim::Farewell: return 56;
+    case Anim::Dizzy: return 28;
+    case Anim::Tea: return 30;
+    case Anim::Tuck: return 20;
+    case Anim::Read: return 36;
+    default: return 14;
+  }
+}
+
+struct SceneTraits {
+  uint8_t frameMs;
+  bool isGame;
+  bool alwaysKeepAwake;
+};
+
+constexpr SceneTraits sceneTraits(Scene sc) {
+  switch (sc) {
+    case Scene::Leaves:
+    case Scene::Echo:
+    case Scene::Lift:
+    case Scene::Dance:
+    case Scene::Drip:
+      return {uint8_t(kGameFrameMs), true, true};
+    case Scene::ClockSet:
+    case Scene::MotionSetup:
+    case Scene::WifiSetup:
+      return {uint8_t(kIdleFrameMs), false, true};
+    default:
+      return {uint8_t(kIdleFrameMs), false, false};
+  }
+}
+
+struct WeatherFxState {
+  uint32_t nextLightningMs = 0;
+  uint32_t nextSnowDustMs = 0;
+  uint8_t lightningStage = 0;
+  uint8_t snowDust = 0;
+  uint8_t snowPuffFrames = 0;
+  pet::Weather lastShown = pet::Weather::Clear;
+  bool init = false;
+};
+
+struct AppContext {
+  pet::Pet* pet = nullptr;
+  Scene scene = Scene::Home;
+  bool screenOn = true;
+  uint32_t lastInputMs = 0, frame = 0, nextFrameMs = 0;
+  bool dirty = false, urgentSave = false;
+  uint32_t dirtySinceMs = 0, lastSaveMs = 0;
+
+  // Home & reaction animations
+  Anim anim = Anim::None;
+  int animFrame = 0;
+  uint32_t peekUntilMs = 0;
+  bool nuzzling = false;
+  uint32_t nextBlinkMs = 2000, blinkUntilMs = 0;
+  uint32_t toastUntilMs = 0;
+  uint32_t greetStartMs = 0, greetEndMs = 0, lastCheckInMs = 0;
+  uint32_t sweatyUntil = 0, nuzzleGlowUntil = 0;
+  bool sendOffAsked = false;
+  char toast[40] = {};
+
+  // Held-button visual feedback
+  bool midDown = false, midLongFired = false, rightDown = false;
+  uint32_t midDownMs = 0, rightDownMs = 0;
+
+  // Motion & tilt roll
+  pet::MotionGestures motion;
+  uint32_t nextImuMs = 0, lastRollMs = 0, lastMotionDewMs = 0, autoFlipSince = 0;
+  float rollPos = 0.0f, rollVel = 0.0f;
+  int rollX = 0;
+  int16_t lastAcc[3] = {0, 0, 1000};
+  bool autoFlipped = false;
+
+  // Weather visuals & Network sync state
+  WeatherFxState weather;
+  uint32_t lastTzMs = 0;
+  bool syncRequested = false;
+
+  // Mini-games & transient RNG
+  pet::Pcg32 gameRng;
+  int playIdx = 0;
+  pet::games::LeavesGame leaves;
+  pet::games::EchoGame echo;
+  pet::games::LiftGame lift;
+  pet::games::DanceGame dance;
+  pet::games::DripGame drip;
+
+  // Scene cursors & buffers
+  int carouselIdx = 0, pantryIdx = 0, statusPage = 0, settingsIdx = 0, settingsTop = 0, shopIdx = 0;
+  bool editing = false;
+  int brushLast = -1, brushSweeps = 0;
+  int csField = 0, csHour = 12, csMin = 0, csDay = 1, csMon = 1, csYear = 2026;
+  uint32_t csBaseEpoch = 0;
+  char nameBuf[9] = {};
+  int nameLen = 0, nameChar = 0;
+  uint32_t hatchStartMs = 0, hatchWobbleUntil = 0, hatchPhaseMs = 0;
+  int hatchPhase = 0;
+  int msStep = 0, msN = 0;
+  uint32_t msCaptureAt = 0;
+  int32_t msSum[3] = {};
+  int16_t msAvg[4][3] = {};
+};
+
+struct StageOverride {
+  const art::Sprite* body = nullptr;
+  int8_t dx = 0;
+  int8_t dy = 0;
+  bool flip = false;
+  bool hideBurrs = false;
+  void (*drawProp)(const AppContext& ctx, int petDx, uint32_t now) = nullptr;
+};
+
+// app.cpp core helpers
+AppContext& ctx();
+void setScene(AppContext& c, Scene next, uint32_t nowMs, bool swallowHeld = false);
+void swallowHeldButtons(AppContext& c);
+void pushEvent(Btn b, Kind k);
+void sleepScreenNow(AppContext& c);
+
+// chrome.cpp
+uint32_t nowEpoch();
+void setEpoch(uint32_t e);
+void showToast(AppContext& c, const char* s, uint32_t now, uint32_t ms = 1800);
+void startAnim(AppContext& c, Anim a);
+void formatDate(const AppContext& c, uint32_t epoch, char* out, size_t n, bool withYear = true);
+int localMinutes(const AppContext& c, uint32_t epoch);
+void animateSeam(const AppContext& c, uint32_t now, uint16_t brightOverride = 0);
+void updateLed(const AppContext& c);
+void softKeys(const AppContext& c, const char* l, const char* m, const char* r);
+void statusStrip(const AppContext& c);
+void drawPips(int x, int y, const art::Sprite& glyph, uint8_t value, const char* label = nullptr);
+void drawToast(AppContext& c, uint32_t now);
+
+// weather_fx.cpp
+const char* weatherToast(pet::Weather w);
+void resetWeatherFx(AppContext& c, pet::Weather current);
+void triggerSnowPuff(AppContext& c, uint32_t now);
+void weatherStep(AppContext& c, uint32_t now);
+void drawWeatherBack(uint32_t now, pet::Season season, pet::Weather weather, bool night);
+void drawWeatherFront(const AppContext& c, uint32_t now, pet::Weather weather, int bx, int by, bool petPresent);
+
+// stage_view.cpp
+const art::FormFrames& formFor(pet::Stage st);
+const art::FormFrames& form(const AppContext& c);
+void drawStage(AppContext& c, uint32_t now, const StageOverride* ov = nullptr);
+void drawBubble(AppContext& c, uint32_t now);
+const char* bubbleAction(const AppContext& c);
+
+// motion_net.cpp
+bool isFlipped(const AppContext& c);
+void rollStep(AppContext& c, uint32_t now);
+void motionStep(AppContext& c, uint32_t now);
+void netStep(AppContext& c, uint32_t now);
+
+// scenes_care.cpp
+void react(AppContext& c, pet::Reaction r, Anim okAnim, uint32_t now);
+void openItem(AppContext& c, int idx, uint32_t now);
+void bubbleAct(AppContext& c, uint32_t now);
+void greet(AppContext& c, uint32_t now);
+void finishSendOff(AppContext& c, uint32_t now);
+void drawCareScene(AppContext& c, uint32_t now);
+void handleCareScene(AppContext& c, const Ev& e, uint32_t now);
+
+// scenes_games.cpp
+void openPlay(AppContext& c, uint32_t now);
+void startGameScene(AppContext& c, Scene gameScene, uint32_t now);
+void stepGameScene(AppContext& c, uint32_t now);
+void drawGameScene(AppContext& c, uint32_t now);
+void handleGameScene(AppContext& c, const Ev& e, uint32_t now);
+bool gameSuppressesSeam(const AppContext& c);
+
+// scenes_status.cpp
+void enterStatus(AppContext& c);
+void drawStatus(AppContext& c, uint32_t now);
+void handleStatus(AppContext& c, const Ev& e, uint32_t now);
+
+// scenes_setup.cpp
+void enterClockSet(AppContext& c);
+void enterSettings(AppContext& c);
+void hatchStep(AppContext& c, uint32_t now);
+void motionSetupStep(AppContext& c, uint32_t now);
+void drawSetupScene(AppContext& c, uint32_t now);
+void handleSetupScene(AppContext& c, const Ev& e, uint32_t now);
+
+// console.cpp
+void printStat(const AppContext& c);
+
+}  // namespace app

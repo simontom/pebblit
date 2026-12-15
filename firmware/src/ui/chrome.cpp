@@ -1,0 +1,199 @@
+#include "ui_internal.h"
+
+#include <Arduino.h>
+#include <sys/time.h>
+
+#include <cstdio>
+#include <ctime>
+
+#include "hal/buttons.h"
+#include "hal/display.h"
+#include "hal/led.h"
+
+namespace app {
+
+namespace {
+
+struct Mood {
+  uint8_t r, g, b;
+  uint16_t periodMs;  // 0 = flicker
+};
+
+Mood currentMood(const AppContext& c) {
+  const auto& s = c.pet->s;
+  if (s.stage == pet::Stage::Dewstone) return {255, 184, 92, 4000};
+  if (s.dormant) return {204, 164, 255, 4000};
+  if (s.sick) return {255, 140, 132, 0};
+  if (c.pet->asleep()) return {204, 164, 255, 5000};
+  switch (c.pet->topNeed()) {
+    case pet::Need::Hungry: return {255, 140, 132, 1500};
+    case pet::Need::Tired: return {204, 164, 255, 2500};
+    case pet::Need::Mossy:
+    case pet::Need::Bored: return {150, 222, 255, 1500};
+    default: return {255, 184, 92, 4000};
+  }
+}
+
+}  // namespace
+
+uint32_t nowEpoch() { return uint32_t(time(nullptr)); }
+
+void setEpoch(uint32_t e) {
+  timeval tv{time_t(e), 0};
+  settimeofday(&tv, nullptr);
+}
+
+void showToast(AppContext& c, const char* s, uint32_t now, uint32_t ms) {
+  snprintf(c.toast, sizeof(c.toast), "%s", s);
+  uint32_t until = now + ms;
+  c.toastUntilMs = until ? until : 1u;
+}
+
+void startAnim(AppContext& c, Anim a) {
+  c.anim = a;
+  c.animFrame = 0;
+}
+
+void formatDate(const AppContext& c, uint32_t epoch, char* out, size_t n, bool withYear) {  // dd.mm.yyyy or dd.mm., local time
+  time_t t = time_t(int64_t(epoch) + c.pet->s.settings.tzOffsetSec);
+  struct tm tmv;
+  gmtime_r(&t, &tmv);
+  if (withYear) {
+    snprintf(out, n, "%02d.%02d.%04d", tmv.tm_mday % 100, (tmv.tm_mon + 1) % 100, (tmv.tm_year + 1900) % 10000);
+  } else {
+    snprintf(out, n, "%02d.%02d.", tmv.tm_mday % 100, (tmv.tm_mon + 1) % 100);
+  }
+}
+
+int localMinutes(const AppContext& c, uint32_t epoch) {
+  int64_t l = int64_t(epoch) + c.pet->s.settings.tzOffsetSec;
+  return int(((l % 86400) + 86400) % 86400) / 60;
+}
+
+void animateSeam(const AppContext& c, uint32_t now, uint16_t brightOverride) {
+  Mood m = currentMood(c);
+  uint32_t k;
+  if (c.greetEndMs != c.greetStartMs && pet::inTimeWindow(now, c.greetStartMs, c.greetEndMs)) {  // glow motif plays on seam
+    static const Mood kMotifColour[4] = {{255, 184, 92, 0}, {150, 222, 255, 0}, {255, 140, 132, 0}, {204, 164, 255, 0}};
+    uint32_t t = now - c.greetStartMs;
+    for (int i = 0; i < 5; ++i) {
+      auto st = c.pet->motif(i);
+      uint32_t d = st.len * 100u;
+      if (t < d) {
+        m = kMotifColour[st.colour];
+        k = t < d - 60 ? 1000 : 300;  // a short dip between steps
+        gfx::setColour(C_SEAM, m.r * k / 1000, m.g * k / 1000, m.b * k / 1000);
+        return;
+      }
+      t -= d;
+    }
+  }
+  if (brightOverride) {
+    k = brightOverride;
+  } else if (m.periodMs == 0) {
+    k = 500 + esp_random() % 500;  // irregular flicker (sick); cosmetic randomness never touches the pet RNG
+  } else {
+    uint32_t t = now % m.periodMs, h = m.periodMs / 2;
+    uint32_t tri = t < h ? t : m.periodMs - t;
+    k = (c.pet->s.dormant ? 300 : 650) + tri * 350 / h;
+  }
+  if (k > 1000) k = 1000;
+  gfx::setColour(C_SEAM, m.r * k / 1000, m.g * k / 1000, m.b * k / 1000);
+}
+
+void updateLed(const AppContext& c) {
+  if (c.screenOn) {
+    led::Pattern cur = led::get();
+    if (cur != led::Pattern::StormPulse && cur != led::Pattern::Blink && cur != led::Pattern::Test) {
+      led::set(led::Pattern::Off);
+    }
+    return;
+  }
+  const auto& s = c.pet->s;
+  bool quiet = c.pet->inQuietHours(nowEpoch());
+  if (s.stage == pet::Stage::Dewstone) led::set(led::Pattern::Off);
+  else if (s.sick) led::set(led::Pattern::SickPulse);
+  else if (s.dormant) led::set(led::Pattern::Breathe);
+  else if (!quiet && !c.pet->asleep() && c.pet->topNeed() != pet::Need::None && c.pet->topNeed() != pet::Need::Tired) {
+    led::set(led::Pattern::NeedPulse);
+  } else {
+    led::set(led::Pattern::Off);
+  }
+}
+
+void softKeys(const AppContext& c, const char* l, const char* m, const char* r) {
+  static const int kX[3] = {0, 53, 107}, kW[3] = {53, 54, 53};
+  const char* labels[3] = {l, m, r};
+  gfx::fillRect(0, 108, display::W, 20, C_BLACK);
+  for (int i = 0; i < 3; ++i) {
+    if (!labels[i] || !*labels[i]) continue;
+    buttons::Id phys = (isFlipped(c) && i != 1) ? buttons::Id(2 - i) : buttons::Id(i);
+    bool held = buttons::held(phys);
+    gfx::fillRect(kX[i] + 2, 110, kW[i] - 4, 16, held ? C_CELL_HELD : C_CELL);
+    gfx::frameRect(kX[i] + 2, 110, kW[i] - 4, 16, C_BORDER);
+    if (labels[i][0] == '^' && !labels[i][1]) {
+      int cx = kX[i] + kW[i] / 2;
+      for (int row = 0; row < 5; ++row) gfx::fillRect(cx - row, 115 + row, row * 2 + 1, 1, C_TEXT);
+    } else if (labels[i][0] == 'v' && !labels[i][1]) {
+      int cx = kX[i] + kW[i] / 2;
+      for (int row = 0; row < 5; ++row) gfx::fillRect(cx - (4 - row), 115 + row, (4 - row) * 2 + 1, 1, C_TEXT);
+    } else {
+      display::text(kX[i] + kW[i] / 2, 114, labels[i], C_TEXT, 1);
+    }
+  }
+  // long-press fill (Home: RIGHT = screen off; elsewhere: MIDDLE = back)
+  uint32_t nowMs = millis();
+  if (c.scene == Scene::Home && !c.pet->s.dormant && c.rightDown) {
+    uint32_t t = nowMs - c.rightDownMs;
+    if (t > 120) gfx::fillRect(kX[2] + 2, 124, (int)((kW[2] - 4) * (t > 400 ? 400 : t) / 400), 2, C_ACCENT);
+  } else if (c.scene != Scene::Home && c.midDown && !c.midLongFired) {
+    uint32_t t = nowMs - c.midDownMs;
+    if (t > 150) gfx::fillRect(55, 124, (int)(50 * (t > 600 ? 600 : t) / 600), 2, C_ACCENT);
+  }
+}
+
+void statusStrip(const AppContext& c) {
+  gfx::fillRect(0, 0, display::W, 12, C_STRIP);
+  char clk[8];
+  auto cs = c.pet->s.settings.clock;
+  if (cs == pet::ClockState::None) {
+    snprintf(clk, sizeof(clk), "--:--");
+  } else {
+    int m = localMinutes(c, nowEpoch());
+    snprintf(clk, sizeof(clk), "%s%02d:%02d", cs == pet::ClockState::Approx ? "~" : "", m / 60, m % 60);
+  }
+  int endX = 3 + display::text(3, 2, clk, C_DIM);
+  if (cs != pet::ClockState::None) {  // today's date, short (dd.mm.), right after the time
+    char d[24];
+    formatDate(c, nowEpoch(), d, sizeof(d), false);
+    endX = endX + 5 + display::text(endX + 5, 2, d, C_DIM);
+  }
+  if (c.pet->s.settings.paused) display::text(endX + 4, 2, "II", C_DIM);
+  display::text(122, 2, c.pet->s.name[0] ? c.pet->s.name : "Pebblit", C_TEXT, 1);
+  // mood dot: same LUT entry as the glow-seam
+  gfx::fillEllipse(display::W - 9, 5, 3, 3, C_SEAM);
+}
+
+void drawPips(int x, int y, const art::Sprite& glyph, uint8_t value, const char* label) {
+  if (label) {  // name first, then glyph + pips
+    display::text(x, y - 1, label, C_DIM);
+    x += 40;
+  }
+  gfx::blit(glyph, x, y, 1);
+  int n = (value + 10) / 20;  // 0..5
+  for (int i = 0; i < 5; ++i) gfx::fillRect(x + 10 + i * 8, y + 1, 6, 4, i < n ? C_TEXT : C_CELL);
+}
+
+void drawToast(AppContext& c, uint32_t now) {
+  if (!c.toast[0]) return;
+  if (!activeDeadline(now, c.toastUntilMs)) {
+    c.toast[0] = '\0';
+    return;
+  }
+  int w = display::textWidth(c.toast) + 8;
+  gfx::fillRect(80 - w / 2, 16, w, 12, C_CELL);
+  gfx::frameRect(80 - w / 2, 16, w, 12, C_BORDER);
+  display::text(80, 18, c.toast, C_TEXT, 1);
+}
+
+}  // namespace app
