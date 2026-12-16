@@ -22,7 +22,7 @@ Tools: PlatformIO at `%USERPROFILE%\.platformio\penv\Scripts\pio.exe` (platform 
 cd D:\Work\Coding\tamagotchi\firmware
 pio run -e ttgo                                # build
 pio run -e ttgo -t upload --upload-port COM4   # flash (board = CP210x on COM4)
-pio test -e native                             # 159 unit tests on the PC (contracts, core, games, gestures, motion, rules)
+pio test -e native                             # 165 unit tests on the PC (contracts, core, games, gestures, motion, rules)
 pio device monitor                             # serial console 115200 (type: help)
 C:/Python314/python tools/gen_art.py           # regenerate all art -> src/gen/art.*, art/preview.png
 ```
@@ -55,7 +55,7 @@ Other projects in the repo: `board_test/` (hardware test sketch, Adafruit lib), 
 | `lib/pet_core/src/pcg32.*` | Deterministic RNG |
 | `test/test_*` | Unity tests: contracts, core (incl. save codec & time math), games, gestures, motion, rules |
 | `src/main.cpp` | Boot: pins, display, load save, clock, `app::begin`, serial console |
-| `src/ui/*` | Modularized UI & scenes (`app.cpp`, `ui_internal.h`, `chrome`, `weather_fx`, `stage_view`, `motion_net`, `scenes_{care,games,setup,status}`, `console`): Home, Carousel, Pantry, Brush, Bed, Mend, Status, Settings, Shop, Clock set, Name, Hatch, games, Send-off, Motion setup, WiFi setup; animations; mood dot; LED policy; save policy; console commands |
+| `src/ui/*` | Modularized UI & scenes (`app.cpp`, `ui_internal.h`, `chrome`, `weather_fx`, `stage_view`, `motion_net`, `scenes_{care,games,games_river,setup,status}`, `console`): Home, Carousel, Pantry, Brush, Bed, Mend, Status, Settings, Shop, Clock set, Name, Hatch, games, Send-off, Motion setup, WiFi setup; animations; mood dot; LED policy; save policy; console commands |
 | `src/ui/gfx.*` | 8bpp framebuffer drawing: 4bpp sprite blitter (2x), clip, ellipse, LUT night/sick tints |
 | `src/hal/display_lgfx.cpp` | LovyanGFX panel, own framebuffer → LUT → DMA strips, direct fb text via original 5×7 font (`src/hal/font5x7.h`) |
 | `src/hal/save.*` | NVS A/B pet record, CRC32, **schema 10** (schemas 1-9 migrate; 9 = rotateMode 0/1/2, 10 = `skipBest`), `past` send-off lines |
@@ -117,7 +117,7 @@ Other projects in the repo: `board_test/` (hardware test sketch, Adafruit lib), 
 `stat`, `set full|joy|clean|energy|health|bond|sick|dormant|wander|stage|adultdays <v>` (stage 5 = Elder), `warp <min>`,
 `heap`, `time <epoch>`, `led on|need|sick|off`, `save`, `save dump`, `hatch`, `reset` (erases the pet!),
 `imu`, `wifi <ssid> <pass>`, `ntp`, `weather [clear|mist|rain|storm|snow|auto]`, `season [spring|summer|autumn|winter|auto]`,
-**test driving:** `btn l|m|r [long|hold|release]` (virtual buttons), `go home|lift|dance|echo|leaves|status|settings`,
+**test driving:** `btn l|m|r [long|hold|release]` (virtual buttons), `go home|lift|dance|drip|skip|echo|leaves|status|settings`, `rng <seed>`,
 `do nuzzle|brush|tea|cracker|rain|bed`, `shot` (framebuffer dump).
 
 **On-board test driver:** `python firmware/tools/drive.py [--reset] "cmd" wait:500 shot:name ...` sends console

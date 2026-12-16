@@ -13,6 +13,7 @@ using pet::Sleep;
 void drawRiverbankBg(const AppContext& c) {
   bool night = c.pet->inQuietHours(nowEpoch()) || c.pet->s.sleep == Sleep::Bedtime;
   gfx::envPalette(night, c.pet->s.roomTheme, c.pet->season(), c.pet->weather(), 0);
+  gfx::creatureTint(c.pet->s.sick, c.pet->s.stage == pet::Stage::Elder);
   gfx::blitStage(art::riverbank, 0, 0);
 }
 
@@ -108,6 +109,61 @@ void drawDrip(AppContext& c, uint32_t now) {
   softKeys(c, "<", "Tilt/L/R", ">");
 }
 
+void drawSkipAim(const AppContext& c) {
+  const int x0 = 20, y0 = 92, w = 120, h = 8;
+  gfx::fillRect(x0 - 1, y0 - 1, w + 2, h + 2, C_OUTLINE);
+  gfx::fillRect(x0, y0, w, h, C_CELL);
+  int zLo = c.skip.target() - 9, zHi = c.skip.target() + 9;
+  gfx::fillRect(x0 + zLo * w / 100, y0, (zHi - zLo) * w / 100, h, uint8_t(13));
+  int cx = x0 + c.skip.target() * w / 100;
+  gfx::fillRect(cx - 4, y0, 9, h, E_MOSS_LIGHT);
+  int mx = x0 + c.skip.meter() * w / 100;
+  gfx::fillRect(mx - 1, y0 - 3, 3, h + 6, C_WHITE);
+}
+
+void drawSkipFlight(const AppContext& c, uint32_t now) {
+  const uint32_t el = c.skip.throwElapsedMs(now);
+  const int skips = c.skip.lastSkips(), waterY = 82, startX = 42;
+  if (skips == 0) {
+    if (el < 360u) {
+      int t = int(el * 1000u / 360u);
+      int px = startX + 26 * t / 1000, py = waterY - (t * (1000 - t)) * 88 / 1000000;
+      gfx::fillEllipse(px, py, 4, 2, C_OUTLINE);
+      gfx::fillEllipse(px, py, 3, 1, uint8_t(32 + 5));
+    } else {
+      int r = 3 + int((el - 360u) / 30u);
+      if (r > 12) r = 12;
+      gfx::fillEllipse(startX + 26, waterY + 1, r, r / 3 + 1, E_FOAM);
+    }
+    display::text(80, 30, "plunk!", C_ACCENT, 1);
+    return;
+  }
+  constexpr uint32_t kHopMs = 260u;
+  const int stepX = 104 / (skips + 1);
+  for (int b = 1; b <= skips; ++b) {
+    uint32_t bounceAt = uint32_t(b) * kHopMs;
+    if (el < bounceAt) continue;
+    uint32_t age = el - bounceAt;
+    if (age < 650u) {
+      int bx = startX + b * stepX, rx = 3 + int(age / 45u), ry = 1 + rx / 3;
+      gfx::fillEllipse(bx, waterY + 1, rx, ry, E_FOAM);
+      if (rx > 4) gfx::fillEllipse(bx, waterY + 1, rx - 2, ry > 1 ? ry - 1 : 1, E_WATER_LIGHT);
+    }
+  }
+  if (el < uint32_t(skips + 1) * kHopMs) {
+    int hop = int(el / kHopMs), t = int((el % kHopMs) * 1000u / kHopMs);
+    int px = startX + hop * stepX + stepX * t / 1000;
+    int peak = 22 - hop * 3;
+    if (peak < 8) peak = 8;
+    int py = waterY - (t * (1000 - t)) * peak * 4 / 1000000;
+    gfx::fillEllipse(px, py, 4, 2, C_OUTLINE);
+    gfx::fillEllipse(px, py, 3, 1, uint8_t(32 + 5));
+  }
+  char lbl[20];
+  snprintf(lbl, sizeof(lbl), "+%d %s!", skips, skips == 1 ? "skip" : "skips");
+  display::text(80, 30, lbl, C_ACCENT, 1);
+}
+
 void drawSkip(AppContext& c, uint32_t now) {
   drawRiverbankBg(c);
   const art::FormFrames& F = form(c);
@@ -115,68 +171,8 @@ void drawSkip(AppContext& c, uint32_t now) {
   const art::Sprite* body = ph == 1 ? (c.skip.lastSkips() > 0 ? F.happy0 : F.refuse)
                                     : ((c.frame / 4) % 2 ? F.puff : F.rest);
   gfx::blitStage(*body, -2, PET_LY);
-
-  if (ph == 0) {
-    const int x0 = 20, y0 = 92, w = 120, h = 8;
-    gfx::fillRect(x0 - 1, y0 - 1, w + 2, h + 2, C_OUTLINE);
-    gfx::fillRect(x0, y0, w, h, C_CELL);
-    int zLo = c.skip.target() - 9;
-    int zHi = c.skip.target() + 9;
-    int zx = x0 + zLo * w / 100;
-    int zw = (zHi - zLo) * w / 100;
-    gfx::fillRect(zx, y0, zw, h, uint8_t(13));
-    int cx = x0 + c.skip.target() * w / 100;
-    gfx::fillRect(cx - 4, y0, 9, h, E_MOSS_LIGHT);
-    int mx = x0 + c.skip.meter() * w / 100;
-    gfx::fillRect(mx - 1, y0 - 3, 3, h + 6, C_WHITE);
-  } else if (ph == 1) {
-    const uint32_t el = c.skip.throwElapsedMs(now);
-    const int skips = c.skip.lastSkips();
-    const int waterY = 82, startX = 42;
-    if (skips == 0) {
-      if (el < 360u) {
-        int t = int(el * 1000u / 360u);
-        int px = startX + 26 * t / 1000;
-        int py = waterY - (t * (1000 - t)) * 88 / 1000000;
-        gfx::fillEllipse(px, py, 4, 2, C_OUTLINE);
-        gfx::fillEllipse(px, py, 3, 1, uint8_t(32 + 5));
-      } else {
-        int r = 3 + int((el - 360u) / 30u);
-        if (r > 12) r = 12;
-        gfx::fillEllipse(startX + 26, waterY + 1, r, r / 3 + 1, E_FOAM);
-      }
-      display::text(80, 30, "plunk!", C_ACCENT, 1);
-    } else {
-      constexpr uint32_t kHopMs = 260u;
-      const int stepX = 104 / (skips + 1);
-      for (int b = 1; b <= skips; ++b) {
-        uint32_t bounceAt = uint32_t(b) * kHopMs;
-        if (el < bounceAt) continue;
-        uint32_t age = el - bounceAt;
-        if (age < 650u) {
-          int bx = startX + b * stepX;
-          int rx = 3 + int(age / 45u);
-          int ry = 1 + rx / 3;
-          gfx::fillEllipse(bx, waterY + 1, rx, ry, E_FOAM);
-          if (rx > 4) gfx::fillEllipse(bx, waterY + 1, rx - 2, ry > 1 ? ry - 1 : 1, E_WATER_LIGHT);
-        }
-      }
-      if (el < uint32_t(skips + 1) * kHopMs) {
-        int hop = int(el / kHopMs);
-        int t = int((el % kHopMs) * 1000u / kHopMs);
-        int px = startX + hop * stepX + stepX * t / 1000;
-        int peak = 22 - hop * 3;
-        if (peak < 8) peak = 8;
-        int py = waterY - (t * (1000 - t)) * peak * 4 / 1000000;
-        gfx::fillEllipse(px, py, 4, 2, C_OUTLINE);
-        gfx::fillEllipse(px, py, 3, 1, uint8_t(32 + 5));
-      }
-      char lbl[20];
-      snprintf(lbl, sizeof(lbl), "+%d %s!", skips, skips == 1 ? "skip" : "skips");
-      display::text(80, 30, lbl, C_ACCENT, 1);
-    }
-  }
-
+  if (ph == 0) drawSkipAim(c);
+  else if (ph == 1) drawSkipFlight(c, now);
   statusStrip(c);
   int r = c.skip.round() < pet::games::SkipGame::kThrows ? c.skip.round() : pet::games::SkipGame::kThrows - 1;
   const char* breeze = c.skip.wind() < -3 ? "<~" : c.skip.wind() > 3 ? "~>" : "calm";

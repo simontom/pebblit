@@ -27,7 +27,9 @@ int SkipGame::computeMeter(uint32_t nowMs) const {
 }
 
 GameOutcome SkipGame::onButton(pet::Button btn, PressKind kind, uint32_t nowMs) {
-  if (btn == pet::Button::Mid && kind == PressKind::Long) {
+  if (phase_ == 2) return GameOutcome{};
+  if ((btn == pet::Button::Mid && kind == PressKind::Long) ||
+      (phase_ == 0 && btn == pet::Button::Right && kind == PressKind::Short)) {
     phase_ = 2;
     return GameOutcome{pet::Game::Skip, false, true, false, uint16_t(totalSkips_), false};
   }

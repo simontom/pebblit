@@ -128,6 +128,20 @@ void test_skip_mid_long_aborts() {
   TEST_ASSERT_FALSE(abortOut.won);
   TEST_ASSERT_EQUAL(pet::Game::Skip, abortOut.game);
   TEST_ASSERT_EQUAL_UINT16(5u, abortOut.score);
+  // Completed/aborted game ignores subsequent button presses
+  TEST_ASSERT_FALSE(g.onButton(Button::Mid, PressKind::Long, now + 200u).aborted);
+}
+
+void test_skip_right_short_aborts_cleanly_from_aim() {
+  SkipGame g;
+  FixedRng rng;
+  rng.val = 12;
+  g.start(500u, rng);
+  GameOutcome out = g.onButton(Button::Right, PressKind::Short, 600u);
+  TEST_ASSERT_TRUE(out.aborted);
+  TEST_ASSERT_FALSE(out.finished);
+  TEST_ASSERT_EQUAL_UINT16(0u, out.score);
+  TEST_ASSERT_EQUAL_INT(2, g.phase());
 }
 
 void test_skip_uint32_wraparound_near_max() {
@@ -173,5 +187,6 @@ void run_skip_game_tests() {
   RUN_TEST(test_skip_sweet_spot_hits_yield_15_and_win);
   RUN_TEST(test_skip_win_threshold_5_loses_6_wins);
   RUN_TEST(test_skip_mid_long_aborts);
+  RUN_TEST(test_skip_right_short_aborts_cleanly_from_aim);
   RUN_TEST(test_skip_uint32_wraparound_near_max);
 }
