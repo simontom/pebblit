@@ -24,6 +24,7 @@ void fillRect(int x, int y, int w, int h, uint8_t colour);      // screen pixels
 void fillEllipse(int cx, int cy, int rx, int ry, uint8_t colour);
 void nightPalette(bool night, uint8_t theme = 0);  // LUT swap of the environment bank (16-31)
 void envPalette(bool night, uint8_t theme, pet::Season season, pet::Weather weather, uint8_t flashAmt = 0);
+void creatureTint(bool sick, bool elder = false);  // creature bank (33-47): Elder silver + sick tint, seam excluded
 void sickTint(bool sick);        // damp-dark tint of the creature bank (33-47), seam excluded
 void frameRect(int x, int y, int w, int h, uint8_t colour);
 

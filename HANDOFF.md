@@ -57,7 +57,7 @@ Other projects in the repo: `board_test/` (hardware test sketch, Adafruit lib), 
 | `src/main.cpp` | Boot: pins, display, load save, clock, `app::begin`, serial console |
 | `src/ui/*` | Modularized UI & scenes (`app.cpp`, `ui_internal.h`, `chrome`, `weather_fx`, `stage_view`, `motion_net`, `scenes_{care,games,setup,status}`, `console`): Home, Carousel, Pantry, Brush, Bed, Mend, Status, Settings, Shop, Clock set, Name, Hatch, games, Send-off, Motion setup, WiFi setup; animations; mood dot; LED policy; save policy; console commands |
 | `src/ui/gfx.*` | 8bpp framebuffer drawing: 4bpp sprite blitter (2x), clip, ellipse, LUT night/sick tints |
-| `src/hal/display_lgfx.cpp` | LovyanGFX panel, own framebuffer → LUT → DMA strips, fb text via 1-bit sprite |
+| `src/hal/display_lgfx.cpp` | LovyanGFX panel, own framebuffer → LUT → DMA strips, direct fb text via original 5×7 font (`src/hal/font5x7.h`) |
 | `src/hal/save.*` | NVS A/B pet record, CRC32, **schema 9** (schemas 1-8 migrate; 9 = rotateMode 0/1/2), `past` send-off lines |
 | `src/hal/net.*` | WiFi setup AP + captive page, NTP over UDP in a background task, radio off afterwards |
 | `src/hal/imu.*` | MPU9250 driver + `imucal` (axis mapping) in NVS |
@@ -133,10 +133,10 @@ commands over COM4 and saves 3x PNG screenshots to `firmware/tools/shots/`. Exam
    (it drains the battery); needs a hardware mod (transistor on the backlight from GPIO27) or acceptance.
 5. **RGB mood LED** (planned SK6812 on GPIO26) via the `MoodLight` interface.
 6. Originality: the friend silhouette test + reverse image search (user task, now including the Elder).
-10. Elder art uses existing palette entries (no true silver); a palette tweak could make it shinier.
+10. ~~Elder art uses existing palette entries (no true silver)~~ — **Done:** `gfx::creatureTint()` overrides creature bank indices 3..8 with a cool river-silver ramp for Elder (composing with sick tint).
 7. Code health: `src/ui/` is modularized (`<= 380` lines/file), `lib/pet_core` is split into focused modules, and `lib/pet_games` holds pure mini-game engines.
 8. Save format: any new field → bump `pet::kSaveSchema` in `lib/pet_core/src/pet_save.h/.cpp` (and update `th::sameState()` + `test_save_codec.cpp`), gating migrations like schemas 2-8.
-9. M6 leftovers: original 5x7 font (currently LovyanGFX Font0).
+9. ~~M6 leftovers: original 5x7 font~~ — **Done:** original 5×7 rounded bitmap font in `src/hal/font5x7.h` blitted directly into `display::fb` (LovyanGFX `textSpr` removed).
 
 ## 8. Gotchas
 - Never call `Wire.begin()`/`SPI.begin()` without explicit pins (core defaults collide with our pins).

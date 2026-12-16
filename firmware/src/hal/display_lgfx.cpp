@@ -1,5 +1,7 @@
 #include "display.h"
 
+#include <cstring>
+
 #define LGFX_USE_V1
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wunused-parameter"
@@ -8,6 +10,7 @@
 #pragma GCC diagnostic pop
 
 #include "board_pins.h"
+#include "font5x7.h"
 
 namespace display {
 
@@ -78,7 +81,6 @@ class Lgfx : public lgfx::LGFX_Device {
 Lgfx lcd;
 lgfx::swap565_t lut[256];   // stored in panel byte order -> DMA sends it untouched
 lgfx::swap565_t strip[2][W * STRIP_H];
-lgfx::LGFX_Sprite textSpr;  // 1-bit scratch: font rasteriser for fb text
 bool g_bgr = pins::TFT_BGR, g_inv = false, g_flip = false;
 
 void applyConfig() {
@@ -95,10 +97,6 @@ bool begin() {
   lcd.fillScreen(TFT_BLACK);  // all 132x162 pixels
   applyConfig();
   for (int i = 0; i < 256; ++i) lut[i] = lgfx::swap565_t(0, 0, 0);
-  textSpr.setColorDepth(1);
-  if (!textSpr.createSprite(W, 8)) return false;
-  textSpr.setFont(&fonts::Font0);
-  textSpr.setTextColor(1, 0);
   return true;
 }
 
@@ -141,22 +139,28 @@ uint32_t spiHz() { return lcd.bus.config().freq_write; }
 void setFlipped(bool flip) { g_flip = flip; applyConfig(); }
 bool flipped() { return g_flip; }
 
-int textWidth(const char* s) { return textSpr.textWidth(s); }
+int textWidth(const char* s) { return s ? int(std::strlen(s)) * kAdvanceX : 0; }
 
 int text(int x, int y, const char* s, uint8_t colour, int align) {
-  int w = textSpr.textWidth(s);
-  if (w > W) w = W;
+  if (!s) return 0;
+  const int n = int(std::strlen(s));
+  const int w = n * kAdvanceX;
   if (align == 1) x -= w / 2;
-  if (align == 2) x -= w;
-  textSpr.fillSprite(0);
-  textSpr.drawString(s, 0, 0);
-  for (int py = 0; py < 8; ++py) {
-    int fy = y + py;
-    if (fy < 0 || fy >= H) continue;
-    for (int px = 0; px < w; ++px) {
-      int fx = x + px;
+  else if (align == 2) x -= w;
+  for (int i = 0; i < n; ++i) {
+    const auto ch = static_cast<unsigned char>(s[i]);
+    const int idx = (ch >= 0x20 && ch <= 0x7E) ? (ch - 0x20) : ('?' - 0x20);
+    const uint8_t* cols = kFont5x7[idx];
+    const int gx = x + i * kAdvanceX;
+    for (int cx = 0; cx < kGlyphW; ++cx) {
+      const int fx = gx + cx;
       if (fx < 0 || fx >= W) continue;
-      if (textSpr.readPixelValue(px, py)) fb[fy * W + fx] = colour;
+      const uint8_t bits = cols[cx];
+      for (int cy = 0; cy < kGlyphH; ++cy) {
+        if ((bits & (1u << cy)) == 0) continue;
+        const int fy = y + cy;
+        if (fy >= 0 && fy < H) fb[fy * W + fx] = colour;
+      }
     }
   }
   return w;

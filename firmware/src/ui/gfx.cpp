@@ -219,14 +219,28 @@ void envPalette(bool night, uint8_t theme, pet::Season season, pet::Weather weat
   }
 }
 
-void sickTint(bool sick) {
+void creatureTint(bool sick, bool elder) {
+  static constexpr uint8_t kElderSilver[6][3] = {
+      {172, 182, 206},  // 3: shadow
+      {212, 222, 240},  // 4: mid
+      {238, 244, 255},  // 5: light
+      {250, 253, 255},  // 6: sheen
+      {192, 202, 222},  // 7: strata
+      {255, 255, 255},  // 8: wet glint
+  };
   for (int i = 1; i < 16; ++i) {
     if (i == 10) continue;  // the seam is animated separately
-    const uint8_t* c = art::kPalette[32 + i];
-    if (sick) display::setLut(32 + i, c[0] * 78 / 100, c[1] * 88 / 100, c[2] * 72 / 100);
-    else display::setLut(32 + i, c[0], c[1], c[2]);
+    const uint8_t* c = (elder && i >= 3 && i <= 8) ? kElderSilver[i - 3] : art::kPalette[32 + i];
+    if (sick) {
+      display::setLut(32 + i, uint8_t(int(c[0]) * 78 / 100), uint8_t(int(c[1]) * 88 / 100),
+                      uint8_t(int(c[2]) * 72 / 100));
+    } else {
+      display::setLut(32 + i, c[0], c[1], c[2]);
+    }
   }
 }
+
+void sickTint(bool sick) { creatureTint(sick, false); }
 
 void fillRect(int x, int y, int w, int h, uint8_t colour) {
   int x0 = x < cx0 ? cx0 : x, y0 = y < cy0 ? cy0 : y;

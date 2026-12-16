@@ -273,7 +273,7 @@ void drawStage(AppContext& c, uint32_t now, const StageOverride* ov) {
   Weather curWeather = c.pet->weather();
   uint8_t flashAmt = c.weather.lightningStage == 2 ? 180 : c.weather.lightningStage == 1 ? 80 : 0;
   gfx::envPalette(night, s.roomTheme, curSeason, curWeather, flashAmt);
-  gfx::sickTint(s.sick);
+  gfx::creatureTint(s.sick, s.stage == pet::Stage::Elder);
   gfx::blitStage(art::riverbank, 0, 0);
   if (night) {  // drifting glow-specks over the water
     for (int i = 0; i < 6; ++i) {
