@@ -48,8 +48,8 @@ Other projects in the repo: `board_test/` (hardware test sketch, Adafruit lib), 
 ## 3. Code map (firmware/)
 | Path | What |
 |---|---|
-| `lib/pet_core/src/pet.h, pet_{time,sim,care,life,save}.cpp` | **All game rules & save codec**, pure C++17, no Arduino: stats/decay, burrs, naps, bedtime/quiet hours, need calls (seen/answered/unanswered), Sniffles, Dormant/revive, bond, stages + Brightstone/Cobble/Skimmer/Driftle branching, Send-off, routine histogram, glow motif, time zone + EU summer time, clock rebase (`onClockStepped`), `pet_save.*` binary codec (schema 9) |
-| `lib/pet_games/src/*` | **Mini-game logic**, pure C++17, no Arduino: `game_leaves`, `game_echo`, `game_lift`, `game_dance`, `game_drip` + `pet_games.h` |
+| `lib/pet_core/src/pet.h, pet_{time,sim,care,life,save}.cpp` | **All game rules & save codec**, pure C++17, no Arduino: stats/decay, burrs, naps, bedtime/quiet hours, need calls (seen/answered/unanswered), Sniffles, Dormant/revive, bond, stages + Brightstone/Cobble/Skimmer/Driftle branching, Send-off, routine histogram, glow motif, time zone + EU summer time, clock rebase (`onClockStepped`), `pet_save.*` binary codec (schema 10) |
+| `lib/pet_games/src/*` | **Mini-game logic**, pure C++17, no Arduino: `game_leaves`, `game_echo`, `game_lift`, `game_dance`, `game_drip`, `game_skip` + `pet_games.h` |
 | `lib/pet_core/src/gestures.*` | Button gestures (short/long/repeat/nuzzle) from debounced levels |
 | `lib/pet_core/src/motion.*` | Accelerometer gestures: tilt (lean), shake, face-down (4 s) |
 | `lib/pet_core/src/pcg32.*` | Deterministic RNG |
@@ -58,7 +58,7 @@ Other projects in the repo: `board_test/` (hardware test sketch, Adafruit lib), 
 | `src/ui/*` | Modularized UI & scenes (`app.cpp`, `ui_internal.h`, `chrome`, `weather_fx`, `stage_view`, `motion_net`, `scenes_{care,games,setup,status}`, `console`): Home, Carousel, Pantry, Brush, Bed, Mend, Status, Settings, Shop, Clock set, Name, Hatch, games, Send-off, Motion setup, WiFi setup; animations; mood dot; LED policy; save policy; console commands |
 | `src/ui/gfx.*` | 8bpp framebuffer drawing: 4bpp sprite blitter (2x), clip, ellipse, LUT night/sick tints |
 | `src/hal/display_lgfx.cpp` | LovyanGFX panel, own framebuffer → LUT → DMA strips, direct fb text via original 5×7 font (`src/hal/font5x7.h`) |
-| `src/hal/save.*` | NVS A/B pet record, CRC32, **schema 9** (schemas 1-8 migrate; 9 = rotateMode 0/1/2), `past` send-off lines |
+| `src/hal/save.*` | NVS A/B pet record, CRC32, **schema 10** (schemas 1-9 migrate; 9 = rotateMode 0/1/2, 10 = `skipBest`), `past` send-off lines |
 | `src/hal/net.*` | WiFi setup AP + captive page, NTP over UDP in a background task, radio off afterwards |
 | `src/hal/imu.*` | MPU9250 driver + `imucal` (axis mapping) in NVS |
 | `src/hal/led.*`, `buttons.*`, `backlight.*` | LED patterns, debounced buttons, backlight (no-op on this board) |
@@ -86,7 +86,7 @@ Other projects in the repo: `board_test/` (hardware test sketch, Adafruit lib), 
 - Kindness: never dies; Dormant (leaf blanket) revived by 3 gentle actions; Sniffles cured by tea + rest.
 - **Elder + graduation (M8a):** after 10 adult days Brightstone/Cobble becomes an **Elder** (own art, needs food a bit less). After 5 Elder days it may ask to graduate downriver ("not yet" asks again after 3 days). The next Dewstone inherits 2 glow-motif steps **and its strongest trait**. Journal line keeps the adult form.
 - **Second branching axis (M8b):** attentive pets now branch into **Brightstone** (balanced), **Skimmer** (play-heavy, thin skipping stone), or **Driftle** (calm/routine-heavy, tranquil loaf); uneven care yields **Cobble**. Child dreams of its exact leaning adult; all 4 evolve to Elder after 10 days keeping `adultForm`.
-- **Drip Catch (M5b):** 30-second mini-game in Menu → Play (catch rain drops, dodge grit) playable with both tilt and L/R buttons; personal best saved (`dripBest`).
+- **Drip Catch (M5b) & Stone Skip:** Drip Catch is a 30-second tilt/button mini-game (`dripBest`); **Stone Skip** is a 3-throw timing game across the river with shifting breeze and parabolic water-ring skips (6+ total skips wins, nudges Calm +1, personal best saved in `skipBest`, schema 10).
 - **Dew & Shop (M8d) + extra souvenir sources (M8c):** Dew earned from answering calls, routine check-ins, games, and tilting/rolling (cap 30/day); spent in Menu → Shop on **River Berries** (special treat in Pantry), 3 unlockable **riverbank palettes** (Dawn Mist, Autumn Gold, Moonlit Cove), and **Mystery Pebbles** (souvenirs). Souvenirs also drop on Adult and Elder milestones, and Dew/themes/souvenirs/berries carry across graduation.
 - **Seasons & Weather:** calendar-driven seasons (`Spring`, `Summer`, `Autumn`, `Winter`) and deterministic 4-hour weather blocks (`Clear`, `Mist`, `Rain`, `Storm`, `Snow`) via throwaway `Pcg32` (never mutates `s.rngState`, zero save-schema bump). Layered `gfx::envPalette()` tints compose with all 4 shop themes and night mode, plus two-layer 80×48 stage particles, subtle lightning sky-lift + soft `led::Pattern::StormPulse`, and kindness-first gameplay hooks (fresh raindrops & cozy reading in Rain/Storm, storm comfort nuzzle, snow-dust puff on tilt/brush/shake). Shown on Status → Life.
 - **Wandering off (M8c):** Dormant for 48 h while powered → it goes exploring and leaves a note on the stone. The same 3 gentle actions call it home; it brings one of 8 souvenirs (river glass, snail shell, heron feather, ...). Journal shows the souvenir collection.

@@ -73,6 +73,7 @@ Elsewhere: LEFT/RIGHT move, MIDDLE chooses, **MIDDLE hold = back**.
 | **Pebble Lift** | Weightlifting! A white marker swings up and down the meter on the right. Press **MIDDLE** when it is in the **green zone** (the press counts the moment the button goes down). Three lifts: acorn, pebble, river stone. Each lift is heavier, the zone is smaller and the marker faster. | always |
 | **River Dance** | 12 notes marked L, M, R glide in slowly from the right. Press the matching button as each note reaches the ring (the timing is forgiving). Hit at least half to win. Pebblit dances to the beat. | always |
 | **Drip Catch** | 30-second round! Tilt the board or hold **LEFT/RIGHT** to slide along the shallows, catching falling rain drops and dodging spiky grit. Catch 10 or more to win. | always |
+| **Stone Skip** | Three throws across the river! A breeze shifts the green sweet-spot on the power bar each throw. Press **MIDDLE** on the sweet-spot to skip a flat pebble up to 5 times per throw (6+ total skips to win). Nudges **Calm** and saves your best total. | always |
 
 All games give **Joy** and **Bond**. Its **favourite game** gives extra Joy.
 
@@ -121,7 +122,7 @@ Every Pebblit hatches with a leaning towards one of five traits, and **how you r
 | **Playful** | games, dancing | little bounces; gets bored a bit faster |
 | **Shy** | being left alone a long time (nuzzles make it less shy) | ducks into the water and peeks out |
 | **Foodie** | meals, lifting | daydreams of crackers; hungry a bit faster |
-| **Calm** | bedtimes, steady routine, Read | slow contented breaths; gets bored more slowly |
+| **Calm** | bedtimes, steady routine, Read, Stone Skip | slow contented breaths; gets bored more slowly |
 
 The strongest trait (shown in yellow on Status → Personality) decides its **favourite food** ("its
 favourite!") and **favourite game** (both give extra Joy). The page also says whether it is an **early

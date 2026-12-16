@@ -72,6 +72,7 @@ void cmdGo(AppContext& c, const char* line) {
   if (!std::strcmp(where, "lift")) startGameScene(c, Scene::Lift, now);
   else if (!std::strcmp(where, "dance")) startGameScene(c, Scene::Dance, now);
   else if (!std::strcmp(where, "drip")) startGameScene(c, Scene::Drip, now);
+  else if (!std::strcmp(where, "skip")) startGameScene(c, Scene::Skip, now);
   else if (!std::strcmp(where, "echo")) startGameScene(c, Scene::Echo, now);
   else if (!std::strcmp(where, "leaves")) startGameScene(c, Scene::Leaves, now);
   else if (!std::strcmp(where, "status")) enterStatus(c);
@@ -191,7 +192,7 @@ void consoleLine(const char* line) {
     Btn b = which[0] == 'l' ? Btn::L : which[0] == 'r' ? Btn::R : Btn::M;
     Kind k = !std::strcmp(how, "long") ? Kind::Long : !std::strcmp(how, "repeat") ? Kind::Repeat
            : !std::strcmp(how, "hold") ? Kind::HoldStart : !std::strcmp(how, "release") ? Kind::HoldEnd : Kind::Short;
-    if (k == Kind::Short && (c.scene == Scene::Dance || (c.scene == Scene::Lift && b == Btn::M))) pushEvent(b, Kind::Down);
+    if (k == Kind::Short && (c.scene == Scene::Dance || ((c.scene == Scene::Lift || c.scene == Scene::Skip) && b == Btn::M))) pushEvent(b, Kind::Down);
     else pushEvent(b, k);
     Serial.println("ok");
   } else if (!std::strcmp(cmd, "do")) {  // care actions for testing: do nuzzle|brush|tea|cracker|rain|bed

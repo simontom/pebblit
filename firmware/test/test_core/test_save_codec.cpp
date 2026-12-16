@@ -18,7 +18,7 @@ uint32_t testCrc32(const uint8_t* p, size_t n) {
   return ~c;
 }
 
-void test_save_roundtrip_all_schema9_fields() {
+void test_save_roundtrip_all_schema10_fields() {
   pet::PetState src;
   src.stage = pet::Stage::Skimmer;
   std::snprintf(src.name, sizeof(src.name), "MOSSY");
@@ -72,6 +72,7 @@ void test_save_roundtrip_all_schema9_fields() {
   src.liftBest = 3;
   src.danceBest = 11;
   src.dripBest = 27;
+  src.skipBest = 12;
   src.hatchEpoch = 1797000000u;
   src.dew = 432;
   src.dewToday = 18;
@@ -133,8 +134,8 @@ void test_save_migrates_schema1_record_preserving_newer_defaults() {
   src.joy = 66;
   uint8_t fullBuf[pet::kSaveMaxBytes] = {};
   size_t fullLen = pet::encodeSave(src, 9u, fullBuf, sizeof(fullBuf));
-  // Schema 2..9 added: 2B (s2) + 5B (s3) + 2B (s4) + 5B (s5) + 3B (s6) + 4B (s7) + 7B (s8) + 1B (s9) = 29 bytes
-  const size_t s1Len = fullLen - 29;
+  // Schema 2..10 added: 2B (s2) + 5B (s3) + 2B (s4) + 5B (s5) + 3B (s6) + 4B (s7) + 7B (s8) + 1B (s9) + 1B (s10) = 30 bytes
+  const size_t s1Len = fullLen - 30;
   uint8_t s1Buf[pet::kSaveMaxBytes] = {};
   std::memcpy(s1Buf, fullBuf, s1Len - 4);
   s1Buf[4] = 1;  // schema = 1
@@ -157,14 +158,51 @@ void test_save_migrates_schema1_record_preserving_newer_defaults() {
   TEST_ASSERT_EQUAL_UINT16(0, migrated.dew);
   TEST_ASSERT_EQUAL_UINT8(1, migrated.ownedThemes);
   TEST_ASSERT_EQUAL_UINT8(0, migrated.settings.rotateMode);
+  TEST_ASSERT_EQUAL_UINT8(0, migrated.skipBest);
   TEST_ASSERT_EQUAL_UINT8(50, migrated.traits[0]);
+}
+
+void test_save_migrates_schema9_record_to_schema10() {
+  pet::PetState src;
+  src.full = 73;
+  src.dripBest = 19;
+  src.skipBest = 14;
+  src.dew = 88;
+  src.settings.rotateMode = 2;
+  uint8_t fullBuf[pet::kSaveMaxBytes] = {};
+  size_t fullLen = pet::encodeSave(src, 42u, fullBuf, sizeof(fullBuf));
+  // Schema 10 added 1 byte (skipBest) after Schema 9
+  const size_t s9Len = fullLen - 1;
+  uint8_t s9Buf[pet::kSaveMaxBytes] = {};
+  std::memcpy(s9Buf, fullBuf, s9Len - 4);
+  s9Buf[4] = 9;  // schema = 9
+  s9Buf[5] = 0;
+  s9Buf[10] = uint8_t(s9Len);
+  s9Buf[11] = uint8_t(s9Len >> 8);
+  uint32_t crc = testCrc32(s9Buf, s9Len - 4);
+  s9Buf[s9Len - 4] = uint8_t(crc);
+  s9Buf[s9Len - 3] = uint8_t(crc >> 8);
+  s9Buf[s9Len - 2] = uint8_t(crc >> 16);
+  s9Buf[s9Len - 1] = uint8_t(crc >> 24);
+
+  pet::PetState migrated;
+  migrated.skipBest = 99;
+  uint32_t seq = 0;
+  TEST_ASSERT_TRUE(pet::decodeSave(s9Buf, s9Len, migrated, &seq));
+  TEST_ASSERT_EQUAL_UINT32(42u, seq);
+  TEST_ASSERT_EQUAL_UINT8(73, migrated.full);
+  TEST_ASSERT_EQUAL_UINT8(19, migrated.dripBest);
+  TEST_ASSERT_EQUAL_UINT16(88, migrated.dew);
+  TEST_ASSERT_EQUAL_UINT8(2, migrated.settings.rotateMode);
+  TEST_ASSERT_EQUAL_UINT8(0, migrated.skipBest);
 }
 
 }  // namespace
 
 void run_save_codec_tests() {
   UnitySetTestFile(__FILE__);
-  RUN_TEST(test_save_roundtrip_all_schema9_fields);
+  RUN_TEST(test_save_roundtrip_all_schema10_fields);
   RUN_TEST(test_save_rejects_corrupt_crc_magic_schema_and_small_cap);
   RUN_TEST(test_save_migrates_schema1_record_preserving_newer_defaults);
+  RUN_TEST(test_save_migrates_schema9_record_to_schema10);
 }

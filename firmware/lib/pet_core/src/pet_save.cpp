@@ -138,6 +138,7 @@ void fields(IOW& io, PetState& s, uint16_t schema) {
     io.b(s.ownedThemes);
   }
   if (schema >= 9) io.b(s.settings.rotateMode);
+  if (schema >= 10) io.b(s.skipBest);
 }
 
 }  // namespace

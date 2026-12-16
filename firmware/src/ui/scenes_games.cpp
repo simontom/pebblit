@@ -11,12 +11,11 @@ namespace app {
 
 namespace {
 
-using pet::Sleep;
 using pet::Stage;
 
-enum PlayId : int { kPlayLeaves, kPlayEcho, kPlayLift, kPlayDance, kPlayDrip, kPlayCount };
+enum PlayId : int { kPlayLeaves, kPlayEcho, kPlayLift, kPlayDance, kPlayDrip, kPlaySkip, kPlayCount };
 constexpr const char* kWeights[3] = {"acorn", "pebble", "river stone"};
-constexpr Scene kPlayScenes[] = {Scene::Leaves, Scene::Echo, Scene::Lift, Scene::Dance, Scene::Drip};
+constexpr Scene kPlayScenes[] = {Scene::Leaves, Scene::Echo, Scene::Lift, Scene::Dance, Scene::Drip, Scene::Skip};
 static_assert(sizeof(kPlayScenes) / sizeof(kPlayScenes[0]) == kPlayCount, "kPlayScenes size mismatch");
 
 void finishGameOutcome(AppContext& c, const pet::games::GameOutcome& out, uint32_t now) {
@@ -59,78 +58,13 @@ void finishGameOutcome(AppContext& c, const pet::games::GameOutcome& out, uint32
       else snprintf(msg, sizeof(msg), "caught %u - nice try!", unsigned(out.score));
       showToast(c, msg, now, 3000);
       break;
+    case pet::Game::Skip:
+      if (newBest && out.score > 0u) snprintf(msg, sizeof(msg), "skipped %u! new best!", unsigned(out.score));
+      else if (out.won) snprintf(msg, sizeof(msg), "skipped %u times!", unsigned(out.score));
+      else snprintf(msg, sizeof(msg), "skipped %u - nice try!", unsigned(out.score));
+      showToast(c, msg, now, 3000);
+      break;
   }
-}
-
-void drawRiverbankBg(const AppContext& c) {
-  bool night = c.pet->inQuietHours(nowEpoch()) || c.pet->s.sleep == Sleep::Bedtime;
-  gfx::envPalette(night, c.pet->s.roomTheme, c.pet->season(), c.pet->weather(), 0);
-  gfx::blitStage(art::riverbank, 0, 0);
-}
-
-int slotX(int slot) { return 30 + slot * 50; }
-
-void drawLeaf(int cx, int cy, bool lifted) {
-  int y = cy - (lifted ? 14 : 0);
-  gfx::fillEllipse(cx, y, 20, 11, E_MOSS_DARK);
-  gfx::fillEllipse(cx, y - 1, 18, 9, E_MOSS);
-  gfx::fillEllipse(cx - 5, y - 4, 7, 3, E_MOSS_LIGHT);
-  gfx::fillRect(cx - 16, y, 32, 1, E_MOSS_DARK);
-}
-
-void drawLeaves(AppContext& c, uint32_t now) {
-  drawRiverbankBg(c);
-  int base = 78;
-  int t = c.leaves.swapProgressPermille(now);
-  int ph = c.leaves.phase();
-  int hid = c.leaves.hiddenLeaf();
-  int pk = c.leaves.pickedLeaf();
-  for (int i = 0; i < 3; ++i) {
-    int x = slotX(c.leaves.slotOfLeaf(i)), y = base;
-    if (ph == 1 && (i == c.leaves.swapA() || i == c.leaves.swapB())) {
-      int other = i == c.leaves.swapA() ? c.leaves.swapB() : c.leaves.swapA();
-      int x0 = slotX(c.leaves.slotOfLeaf(i)), x1 = slotX(c.leaves.slotOfLeaf(other));
-      x = x0 + (x1 - x0) * t / 1000;
-      int arc = (t * (1000 - t)) * 40 / 1000000;
-      y = base + (i == c.leaves.swapA() ? -arc : arc / 3);
-    }
-    bool showReveal = (ph == 0 && (now - c.leaves.phaseStartMs()) < 1400u);
-    bool lifted = (showReveal && i == hid) || (ph >= 3 && (i == hid || i == pk));
-    if ((showReveal && i == hid) || (ph >= 3 && i == hid)) {
-      gfx::fillEllipse(x, base + 2, 5, 4, C_OUTLINE);
-      gfx::fillEllipse(x, base + 1, 4, 3, 32 + 5);
-      gfx::fillRect(x - 1, base - 1, 2, 1, C_WHITE);  // the glint
-    }
-    drawLeaf(x, y, lifted);
-  }
-  char s[32];
-  snprintf(s, sizeof(s), "round %d/3   found %d", c.leaves.round() + 1, c.leaves.wins());
-  statusStrip(c);
-  display::text(80, 18, s, C_TEXT, 1);
-  if (ph == 3) display::text(80, 32, pk == hid ? "found it!" : "not there...", C_ACCENT, 1);
-  if (ph == 2) softKeys(c, "this", "this", "this");
-  else softKeys(c, "", "", "");
-}
-
-void drawEcho(AppContext& c) {
-  drawRiverbankBg(c);
-  static const uint8_t kGlow[3][3] = {{255, 184, 92}, {150, 222, 255}, {255, 140, 132}};
-  int lit = c.echo.litStone();
-  for (int i = 0; i < 3; ++i) {  // three stones in the shallows; the lit one glows its colour
-    int x = 30 + i * 50, y = 70;
-    gfx::fillEllipse(x, y + 2, 17, 10, C_OUTLINE);
-    gfx::fillEllipse(x, y, 15, 8, lit == i ? uint8_t(C_SEAM) : uint8_t(32 + 4));
-    gfx::fillEllipse(x - 4, y - 3, 5, 2, 32 + 5);
-  }
-  if (lit >= 0) gfx::setColour(C_SEAM, kGlow[lit][0], kGlow[lit][1], kGlow[lit][2]);
-  statusStrip(c);
-  char s[24];
-  snprintf(s, sizeof(s), "length %d", c.echo.length());
-  display::text(80, 18, s, C_TEXT, 1);
-  if (c.echo.phase() == 1) display::text(80, 32, "your turn", C_ACCENT, 1);
-  if (c.echo.phase() == 2) display::text(80, 32, c.echo.roundOk() ? "lovely!" : "oops...", C_ACCENT, 1);
-  if (c.echo.phase() == 1) softKeys(c, "glow", "glow", "glow");
-  else softKeys(c, "", "", "");
 }
 
 void drawLiftBarbellProp(const AppContext& c, int petDx, uint32_t now) {
@@ -228,31 +162,6 @@ void dripStep(AppContext& c, uint32_t now) {
   finishGameOutcome(c, c.drip.step(now, ci, c.gameRng), now);
 }
 
-void drawDrip(AppContext& c, uint32_t now) {
-  drawRiverbankBg(c);
-  bool stunned = c.drip.stunned(now);
-  bool happy = c.drip.celebratingCatch(now);
-  const art::FormFrames& F = form(c);
-  const art::Sprite* body = stunned ? F.sad : (happy ? F.happy0 : ((c.frame / 4) % 2 ? F.puff : F.rest));
-  int px = c.drip.playerLogicalX();
-  int bx = px - 20;
-  gfx::blitStage(*body, bx, PET_LY);
-  gfx::blitStage((c.frame / 4) % 2 ? art::waterline1 : art::waterline0, (gfx::STAGE_LW - 48) / 2, 38);
-  for (int i = 0; i < pet::games::DripGame::kMaxDrops; ++i) {
-    const auto& drop = c.drip.drop(i);
-    if (!drop.active) continue;
-    if (drop.grit) gfx::blitStage(art::burr, drop.x - 3, drop.y);
-    else gfx::blitStage(art::raindrop, drop.x - 2, drop.y);
-  }
-  if (happy) gfx::blitStage(art::sparkle0, px - 2, PET_LY - 3);
-  if (stunned) gfx::blitStage(art::sweat_drop, px + 10, PET_LY + 2);
-  statusStrip(c);
-  char t[28];
-  snprintf(t, sizeof(t), "drips %d   %lus", c.drip.caught(), (unsigned long)c.drip.remainingSec(now));
-  display::text(80, 16, t, C_TEXT, 1);
-  softKeys(c, "<", "Tilt/L/R", ">");
-}
-
 int playItems(const AppContext& c, int* ids) {
   int n = 0;
   ids[n++] = kPlayLeaves;
@@ -260,17 +169,18 @@ int playItems(const AppContext& c, int* ids) {
   ids[n++] = kPlayLift;
   ids[n++] = kPlayDance;
   ids[n++] = kPlayDrip;
+  ids[n++] = kPlaySkip;
   return n;
 }
 
 void drawPlayPick(AppContext& c, uint32_t now) {
   drawStage(c, now);
   int ids[kPlayCount], n = playItems(c, ids);
-  int rowH = 12, h = 18 + n * rowH, y0 = 18;
+  int rowH = 12, h = 18 + n * rowH, y0 = 16;
   gfx::fillRect(24, y0, 112, h, C_STRIP);
   gfx::frameRect(24, y0, 112, h, C_BORDER);
   display::text(80, y0 + 3, "Play", C_TEXT, 1);
-  static const char* names[] = {"Three Leaves", "Echo Glow", "Pebble Lift", "River Dance", "Drip Catch"};
+  static const char* names[] = {"Three Leaves", "Echo Glow", "Pebble Lift", "River Dance", "Drip Catch", "Stone Skip"};
   static_assert(sizeof(names) / sizeof(names[0]) == kPlayCount, "names size mismatch");
   for (int i = 0; i < n; ++i) {
     if (i == c.playIdx) gfx::fillRect(30, y0 + 15 + i * rowH, 100, 11, C_CELL);
@@ -313,6 +223,7 @@ void startGameScene(AppContext& c, Scene gameScene, uint32_t now) {
     case Scene::Lift: c.lift.start(now); c.scene = Scene::Lift; break;
     case Scene::Dance: c.dance.start(now, c.pet->s.stage == Stage::Pebbling, c.gameRng); c.scene = Scene::Dance; break;
     case Scene::Drip: c.drip.start(now); c.scene = Scene::Drip; break;
+    case Scene::Skip: c.skip.start(now, c.gameRng); c.scene = Scene::Skip; break;
     default: break;
   }
 }
@@ -324,6 +235,7 @@ void stepGameScene(AppContext& c, uint32_t now) {
     case Scene::Lift: finishGameOutcome(c, c.lift.step(now), now); break;
     case Scene::Dance: finishGameOutcome(c, c.dance.step(now), now); break;
     case Scene::Drip: dripStep(c, now); break;
+    case Scene::Skip: finishGameOutcome(c, c.skip.step(now, c.gameRng), now); break;
     default: break;
   }
 }
@@ -336,6 +248,7 @@ void drawGameScene(AppContext& c, uint32_t now) {
     case Scene::Lift: drawLift(c, now); break;
     case Scene::Dance: drawDance(c, now); break;
     case Scene::Drip: drawDrip(c, now); break;
+    case Scene::Skip: drawSkip(c, now); break;
     default: break;
   }
 }
@@ -359,6 +272,7 @@ void handleGameScene(AppContext& c, const Ev& e, uint32_t now) {
     case Scene::Lift: c.lift.onButton(btn, pk, now); break;
     case Scene::Dance: c.dance.onButton(btn, pk, now); break;
     case Scene::Drip: c.drip.onButton(btn, pk, now); break;
+    case Scene::Skip: finishGameOutcome(c, c.skip.onButton(btn, pk, now), now); break;
     default: break;
   }
 }

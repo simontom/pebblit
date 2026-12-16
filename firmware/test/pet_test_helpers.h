@@ -43,7 +43,7 @@ inline bool sameSettings(const Settings& a, const Settings& b) {
          a.euSummer == b.euSummer && a.rotateMode == b.rotateMode;
 }
 
-// Field-by-field comparison across all Schema 1..9 fields (struct padding makes memcmp unreliable).
+// Field-by-field comparison across all Schema 1..10 fields (struct padding makes memcmp unreliable).
 inline bool sameState(const PetState& a, const PetState& b) {
   bool ok = a.stage == b.stage && std::strncmp(a.name, b.name, sizeof(a.name)) == 0 && a.full == b.full &&
             a.joy == b.joy && a.clean == b.clean && a.energy == b.energy && a.health == b.health &&
@@ -64,7 +64,7 @@ inline bool sameState(const PetState& a, const PetState& b) {
             a.adultForm == b.adultForm && a.inheritedTrait == b.inheritedTrait &&
             a.dormantMin == b.dormantMin && a.wanderedOff == b.wanderedOff && a.souvenirs == b.souvenirs &&
             a.exerciseToday == b.exerciseToday && a.liftBest == b.liftBest && a.danceBest == b.danceBest &&
-            a.dripBest == b.dripBest && a.hatchEpoch == b.hatchEpoch && a.dew == b.dew &&
+            a.dripBest == b.dripBest && a.skipBest == b.skipBest && a.hatchEpoch == b.hatchEpoch && a.dew == b.dew &&
             a.dewToday == b.dewToday && a.riverBerry == b.riverBerry && a.roomTheme == b.roomTheme &&
             a.ownedThemes == b.ownedThemes && sameSettings(a.settings, b.settings);
   for (int i = 0; i < 24; ++i) ok = ok && a.routine[i] == b.routine[i];

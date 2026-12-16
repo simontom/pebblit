@@ -90,6 +90,7 @@ void handle(const Ev& e, uint32_t now) {
     case Scene::Lift:
     case Scene::Dance:
     case Scene::Drip:
+    case Scene::Skip:
       handleGameScene(g_ctx, e, now);
       break;
     case Scene::Status:
@@ -281,6 +282,7 @@ void update(uint32_t now) {
     case Scene::Lift:
     case Scene::Dance:
     case Scene::Drip:
+    case Scene::Skip:
       drawGameScene(g_ctx, now);
       break;
     case Scene::Status:

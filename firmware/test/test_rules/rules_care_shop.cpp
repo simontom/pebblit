@@ -196,11 +196,16 @@ static void test_game_result_updates_personal_bests_and_clamps() {
   TEST_ASSERT_EQUAL_UINT8(1, P.s.liftBest);
   TEST_ASSERT_FALSE(P.gameResult(false, Game::Lift, 1));  // tie is not a new best
 
-  // Dance & Drip bests + >255 saturation clamp
+  // Dance, Drip & Skip bests + >255 saturation clamp
   TEST_ASSERT_TRUE(P.gameResult(true, Game::Dance, 9));
   TEST_ASSERT_EQUAL_UINT8(9, P.s.danceBest);
   TEST_ASSERT_TRUE(P.gameResult(true, Game::Drip, 300));
   TEST_ASSERT_EQUAL_UINT8(255, P.s.dripBest);
+  uint8_t calmBefore = P.s.traits[int(Trait::Calm)];
+  TEST_ASSERT_TRUE(P.gameResult(true, Game::Skip, 11));
+  TEST_ASSERT_EQUAL_UINT8(11, P.s.skipBest);
+  TEST_ASSERT_EQUAL_UINT8(calmBefore + 1, P.s.traits[int(Trait::Calm)]);
+  TEST_ASSERT_FALSE(P.gameResult(true, Game::Skip, 11));  // tie is not a new best
 
   // Unscored games always return false
   TEST_ASSERT_FALSE(P.gameResult(true, Game::Leaves, 3));

@@ -9,6 +9,7 @@
 #include "game_echo.h"
 #include "game_leaves.h"
 #include "game_lift.h"
+#include "game_skip.h"
 #include "gen/art.h"
 #include "motion.h"
 #include "pcg32.h"
@@ -42,7 +43,7 @@ inline bool activeDeadline(uint32_t now, uint32_t& untilMs) {
 enum class Scene : uint8_t {
   Hatch, Name, ClockSet, Home, Carousel, Pantry, Brush, Status, Settings,
   Leaves, WakeAsk, SendOff, MotionSetup, PlayPick, Echo, WifiSetup, Lift,
-  Dance, ResetAsk, Drip, Shop
+  Dance, ResetAsk, Drip, Shop, Skip
 };
 
 enum ItemId : int {
@@ -83,6 +84,7 @@ constexpr SceneTraits sceneTraits(Scene sc) {
     case Scene::Lift:
     case Scene::Dance:
     case Scene::Drip:
+    case Scene::Skip:
       return {uint8_t(kGameFrameMs), true, true};
     case Scene::ClockSet:
     case Scene::MotionSetup:
@@ -148,6 +150,7 @@ struct AppContext {
   pet::games::LiftGame lift;
   pet::games::DanceGame dance;
   pet::games::DripGame drip;
+  pet::games::SkipGame skip;
 
   // Scene cursors & buffers
   int carouselIdx = 0, pantryIdx = 0, statusPage = 0, settingsIdx = 0, settingsTop = 0, shopIdx = 0;
@@ -225,13 +228,17 @@ void finishSendOff(AppContext& c, uint32_t now);
 void drawCareScene(AppContext& c, uint32_t now);
 void handleCareScene(AppContext& c, const Ev& e, uint32_t now);
 
-// scenes_games.cpp
+// scenes_games.cpp & scenes_games_river.cpp
 void openPlay(AppContext& c, uint32_t now);
 void startGameScene(AppContext& c, Scene gameScene, uint32_t now);
 void stepGameScene(AppContext& c, uint32_t now);
 void drawGameScene(AppContext& c, uint32_t now);
 void handleGameScene(AppContext& c, const Ev& e, uint32_t now);
 bool gameSuppressesSeam(const AppContext& c);
+void drawLeaves(AppContext& c, uint32_t now);
+void drawEcho(AppContext& c);
+void drawDrip(AppContext& c, uint32_t now);
+void drawSkip(AppContext& c, uint32_t now);
 
 // scenes_status.cpp
 void enterStatus(AppContext& c);

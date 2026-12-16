@@ -17,7 +17,7 @@ enum class ClockState : uint8_t { None, Approx, Known };
 // Personality (M6). A trait is "dominant" when it is the highest and at least 60.
 enum class Trait : uint8_t { Curious, Playful, Shy, HungryHearted, Calm, None };
 enum class Food : uint8_t { Cracker, Raindrop };
-enum class Game : uint8_t { Leaves, Echo, Lift, Dance, Drip };  // Lift/Dance = exercise; Drip = Drip Catch
+enum class Game : uint8_t { Leaves, Echo, Lift, Dance, Drip, Skip };  // Lift/Dance = exercise; Drip/Skip = riverbank games
 enum class Season : uint8_t { Spring, Summer, Autumn, Winter };
 enum class Weather : uint8_t { Clear, Mist, Rain, Storm, Snow };
 
@@ -108,7 +108,7 @@ struct PetState {
   bool wanderedOff = false;
   uint16_t souvenirs = 0;                   // bitmask of souvenirs collected
   // Exercise: Health +3 for the first 2 workouts a day; personal bests
-  uint8_t exerciseToday = 0, liftBest = 0, danceBest = 0, dripBest = 0;
+  uint8_t exerciseToday = 0, liftBest = 0, danceBest = 0, dripBest = 0, skipBest = 0;
   uint32_t hatchEpoch = 0;                  // wall clock when it hatched (0 = unknown)
   // Dew & Shop (M8d): earned via routine/care/games/motion, spent on treats, riverbank themes, souvenirs
   uint16_t dew = 0;

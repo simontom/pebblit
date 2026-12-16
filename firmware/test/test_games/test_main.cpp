@@ -12,5 +12,6 @@ int main(int, char**) {
   run_lift_tests();
   run_dance_tests();
   run_drip_tests();
+  run_skip_game_tests();
   return UNITY_END();
 }
