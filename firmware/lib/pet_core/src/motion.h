@@ -29,7 +29,10 @@ class MotionGestures {
 
   void setCal(const ImuCal& c) { cal_ = c; }
   const ImuCal& cal() const { return cal_; }
-  void buttonEdge(uint32_t nowMs) { lockUntil_ = nowMs + kLockoutMs; }
+  void buttonEdge(uint32_t nowMs) {
+    uint32_t u = nowMs + kLockoutMs;
+    lockUntil_ = u ? u : 1u;
+  }
   // Feed one sample; returns an event (at most one per sample).
   Motion update(uint32_t nowMs, int16_t x, int16_t y, int16_t z);
   int8_t lean() const { return lean_; }  // -1 left, 0 level, +1 right (debounced)

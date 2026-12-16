@@ -36,6 +36,219 @@ void drawBurrs(const AppContext& c, int bx, int by, bool flip) {
   }
 }
 
+struct PetPose {
+  const art::Sprite* body = nullptr;
+  int dx = 0, dy = 0;
+  bool flip = false, idleDream = false;
+};
+
+void chooseAnimPose(Anim anim, int f, const art::FormFrames& F, PetPose& p) {
+  static const int8_t kHop[] = {0, -2, -4, -5, -4, -2, 0, 1, 0, -2, -3, -2, 0, 0};
+  switch (anim) {
+    case Anim::Eat:
+      if (f < 6) { p.body = F.eat0; p.dy = -1; }
+      else if (f == 6) { p.body = F.chew; }
+      else if (f < 20) { p.body = (f / 2) % 2 ? F.chew : F.eat1; p.dy = (f % 4 < 2) ? 0 : 1; }
+      else { p.body = f % 2 ? F.happy1 : F.happy0; p.dy = kHop[(f - 20) % 14]; }
+      break;
+    case Anim::Snack:
+      if (f < 6) { p.body = F.eat0; p.dy = -2; }
+      else if (f < 10) { p.body = f % 2 ? F.happy1 : F.happy0; p.dy = f % 2 ? -1 : 1; }
+      else if (f < 16) { p.body = (f / 2) % 2 ? F.chew : F.eat1; }
+      else { p.body = F.happy0; p.dy = kHop[(f - 16) % 14]; }
+      break;
+    case Anim::Happy:
+    case Anim::Hi: p.body = f % 2 ? F.happy1 : F.happy0; p.dy = kHop[f % 14]; break;
+    case Anim::Revive:
+      if (f < 6) p.body = F.tired;
+      else { p.body = f % 2 ? F.happy1 : F.happy0; p.dy = kHop[(f - 6) % 14]; }
+      break;
+    case Anim::Wake:
+      if (f < 6) { p.body = F.tired; p.dy = 1; }
+      else if (f < 9) { p.body = F.eat0; p.dy = -1; }
+      else { p.body = f % 2 ? F.happy1 : F.happy0; p.dy = kHop[(f - 9) % 14]; }
+      break;
+    case Anim::Refuse: p.body = F.refuse; p.dx = f < 8 ? ((f % 2) ? 1 : -1) : 0; break;
+    case Anim::Read:
+      if (f < 28) { p.body = (f % 10 == 4) ? F.rest_blink : F.rest; p.dx = ((f / 6) % 2) ? 1 : -1; }
+      else { p.body = f % 2 ? F.happy1 : F.happy0; p.dy = kHop[(f - 28) % 14]; }
+      break;
+    case Anim::Brush: p.body = F.happy0; p.dx = (f % 2) ? 1 : -1; break;
+    case Anim::Tea:
+      if (f < 5) p.body = F.happy0;
+      else if (f < 18) { p.body = (f / 3) % 2 ? F.chew : F.eat0; p.dy = 0; }
+      else { p.body = F.happy0; p.dy = kHop[(f - 18) % 14] / 2; }
+      break;
+    case Anim::Evolve: p.body = F.happy0; p.dy = (f / 2) % 2 ? -1 : 0; break;
+    case Anim::Dizzy: p.body = F.refuse; p.dx = (f % 4 < 2) ? 1 : -1; break;
+    case Anim::Farewell: p.body = F.rest; p.dx = f * 2; p.flip = true; break;
+    default: break;
+  }
+}
+
+void chooseIdlePose(AppContext& c, uint32_t now, Weather curWeather, PetPose& p) {
+  const auto& s = c.pet->s;
+  const auto& F = form(c);
+  bool puff = false;
+  Need n = c.pet->topNeed();
+  if (n == Need::Hungry || n == Need::Tired) {
+    p.body = n == Need::Tired ? F.tired : F.sad;
+    p.dy = 2;  // sunk low into the water
+  } else if (n == Need::Bored) {
+    p.body = F.sad;
+    p.dx = ((now / 600) % 4 == 1) ? 1 : ((now / 600) % 4 == 3) ? -1 : 0;
+  } else if (s.sick) {
+    p.body = &idleFrame(c, now, puff);
+    p.dx = (c.frame % 4 == 0) ? 1 : (c.frame % 4 == 2 ? -1 : 0);
+  } else {
+    p.body = &idleFrame(c, now, puff);
+    p.dy = -1;  // perched high: content
+    uint32_t ph = now % 8000;  // every 8 s, a little personality moment
+    if (ph < 1600) {
+      switch (c.pet->dominant()) {
+        case pet::Trait::Curious: p.flip = ph < 800; p.dx = ph < 800 ? -2 : 2; break;
+        case pet::Trait::Playful: p.body = F.happy0; p.dy = (ph / 200) % 2 ? -3 : 0; break;
+        case pet::Trait::Shy: p.body = F.rest_blink; p.dy = ph < 1000 ? 3 : 1; break;
+        case pet::Trait::HungryHearted: p.body = (ph / 200) % 2 ? F.chew : F.rest; p.idleDream = true; break;
+        case pet::Trait::Calm: p.body = F.rest_blink; p.dy = ph < 800 ? 0 : 1; break;
+        default: break;
+      }
+    }
+  }
+  if (s.groggy && (now / 4000) % 2 == 0) p.body = F.tired;
+  if (curWeather == Weather::Storm) {  // hunkers down slightly in a storm, blinks at distant sky-flash
+    p.dy += (c.pet->dominant() == pet::Trait::Shy) ? 2 : 1;
+    if (c.weather.lightningStage > 0) {
+      p.body = F.rest_blink;
+      p.dx += (c.weather.lightningStage == 2 ? -1 : 1);
+    }
+  }
+}
+
+PetPose choosePetPose(AppContext& c, uint32_t now, const StageOverride* ov, Weather curWeather, bool nuzzleGlow) {
+  const auto& s = c.pet->s;
+  const auto& F = form(c);
+  PetPose p;
+  const int f = c.animFrame;
+  if (c.anim == Anim::Tuck) {
+    p.body = f < 6 ? F.eat0 : f < 12 ? F.tired : F.sleep;
+    p.dy = f < 6 ? -1 : 1;
+  } else if (s.dormant) {
+    p.body = F.sleep;
+    p.dy = ((now / 1000) % 2) ? 0 : 1;
+  } else if (s.sleep != Sleep::Awake) {
+    p.body = F.sleep;
+    p.dy = ((now / 1600) % 2);
+  } else if (ov && ov->body) {
+    p = {ov->body, ov->dx, ov->dy, ov->flip, false};
+  } else if (c.anim != Anim::None) {
+    chooseAnimPose(c.anim, f, F, p);
+  } else if (c.nuzzling || nuzzleGlow) {
+    p.body = F.happy0;
+    p.dy = 2;
+  } else {
+    chooseIdlePose(c, now, curWeather, p);
+  }
+  return p;
+}
+
+void drawConditionOverlays(AppContext& c, uint32_t now, int bx, int by, bool present, bool idleDream) {
+  const auto& s = c.pet->s;
+  if (s.dormant && !s.wanderedOff) gfx::blitStage(art::leaf_blanket, 19, 37);
+  if (present && s.sleep == Sleep::Awake && c.anim == Anim::None) {
+    const bool alt = (c.frame / 4) % 2;
+    if (s.clean < 20) {  // very dirty: dust and a little smell
+      gfx::blitStage(alt ? art::dust_puff1 : art::dust_puff0, bx - 6, by + 13);
+      gfx::blitStage(alt ? art::stink_wisp1 : art::stink_wisp0, alt ? bx + 2 : bx + 34, by - 2 - int(c.frame % 4) / 2);
+    }
+    if (s.sick && (now / 2500) % 2 == 0) gfx::blitStage(art::sniffle_drip, bx + 18, by + 13);
+    if (c.scene == Scene::Home) {
+      Need n = c.pet->topNeed();
+      if (n == Need::Hungry && (now / 700) % 2 == 0) gfx::blitStage(art::tummy_rumble, bx + 37, by + 13);
+      if (n == Need::Bored) gfx::blitStage(art::bored_dots, bx + 31, by);
+      if (activeDeadline(now, c.sweatyUntil)) gfx::blitStage(art::sweat_beads, bx + 14, by + 6);
+    }
+  }  // tucked up to the chin, after the waterline
+  if ((s.dormant && !s.wanderedOff) || (!s.dormant && s.sleep != Sleep::Awake)) {
+    for (int i = 0; i < 2; ++i) {
+      int t = int((now / 200 + i * 8) % 16);
+      gfx::blitStage(art::zz, PET_LX + 30 + t / 4, PET_LY - 2 - t / 2);
+    }
+  }
+  if (idleDream) {  // a tiny thought of a cracker
+    gfx::fillEllipse((bx + 34) * 2, gfx::STAGE_Y + (by - 4) * 2, 9, 7, C_WHITE);
+    gfx::blitStage(art::cracker, bx + 31, by - 7);
+  }
+  if (s.stage == Stage::Child && s.sleep != Sleep::Awake && !s.dormant) {  // dreams of its leaning form
+    gfx::fillEllipse(134, 30, 22, 14, C_STRIP);
+    gfx::fillEllipse(112, 46, 3, 3, C_STRIP);
+    gfx::blitSolid(*formFor(c.pet->leaningAdult()).rest, 114, 18, 1, C_DIM);
+  }
+}
+
+void drawAnimProps(const AppContext& c, int bx, int by, bool nuzzleGlow) {
+  const int f = c.animFrame, mx = PET_LX + 17 + c.rollX, my = PET_LY + 15;
+  switch (c.anim) {
+    case Anim::Eat:
+      if (f < 6) {
+        gfx::blitStage(art::cracker, mx + 26 - f * 26 / 5, my - 12 + f * 12 / 5 - f * (5 - f) / 2);
+      } else if (f < 20) {
+        for (int i = 0; i < 4; ++i) {
+          int t = f - 6, x = mx + (i - 2) * (2 + t / 3), y = my + 1 + t * (i % 2 ? 2 : 1) / 2;
+          if (y < 40) gfx::blitStage(i % 2 ? art::crumb2 : art::crumb, x, y);
+        }
+      } else if (f < 25) {
+        gfx::blitStage(art::sparkle_big, PET_LX + 30, PET_LY - 2 + (f - 20) / 2);
+      }
+      break;
+    case Anim::Snack:
+      if (f < 6) gfx::blitStage(art::raindrop, mx + 1, PET_LY - 10 + f * 3);
+      else if (f < 10) gfx::blitStage(f % 2 ? art::splash1 : art::splash0, mx - 5, PET_LY + 1);
+      else if (f >= 16) gfx::blitStage(art::sparkle_big, PET_LX + 30, PET_LY - 1);
+      break;
+    case Anim::Brush: {
+      bool fromRight = (c.brushLast == int(Btn::R));
+      const art::Sprite& br = f % 2 ? art::bristle1 : art::bristle0;
+      gfx::blitStage(br, fromRight ? (bx + 38 - br.w - f * 3) : (bx + 2 + f * 3), by + 1 + (f % 2), fromRight);
+      if (f >= 2) gfx::blitStage(art::burr, fromRight ? (bx + 12 - art::burr.w - f * 2) : (bx + 28 + f * 2), by + 2 - f * 2);
+      break;
+    }
+    case Anim::Tea:
+      if (f < 18) gfx::blitStage((c.frame / 3) % 2 ? art::teacup1 : art::teacup0, f < 5 ? mx + 26 - f * 3 : mx + 9, my - 4);
+      else
+        for (int i = 0; i < 2; ++i)
+          gfx::blitStage(art::warmth_puff, PET_LX + 10 + i * 16, PET_LY + 2 - (f - 18) - i * 3);
+      break;
+    case Anim::Tuck:
+      if (f >= 12) { gfx::blitStage(art::moss_bed, 17, 33); gfx::blitStage(art::zz_big, PET_LX + 30, PET_LY - 2 - (f - 12) / 2); }
+      break;
+    case Anim::Read:
+      gfx::blitStage((f / 6) % 2 ? art::book1 : art::book0, PET_LX + 15, PET_LY + 19);
+      if (f >= 10 && f < 28 && (f % 8) < 4) gfx::blitStage(art::warmth_puff, PET_LX + 28, PET_LY + 2 - (f % 8));
+      if (f >= 28) gfx::blitStage(art::sparkle_big, PET_LX + 30, PET_LY - 2);
+      break;
+    case Anim::Refuse:
+    case Anim::Dizzy: gfx::blitStage(art::sweat_drop, bx + 33, by + 2 + (f % 8) / 2); break;
+    case Anim::Hi:
+    case Anim::Revive:
+      gfx::blitStage(art::sparkle_big, PET_LX + 2, PET_LY - 3 + (f % 4));
+      gfx::blitStage(art::sparkle_big, PET_LX + 32, PET_LY - 1 - (f % 4));
+      break;
+    case Anim::Evolve:
+      if (f < 32 && f % 3 == 0) gfx::blitStage(art::evolve_flash, PET_LX, PET_LY);
+      break;
+    case Anim::None:
+      if (c.nuzzling || nuzzleGlow)
+        for (int i = 0; i < 2; ++i) gfx::blitStage(art::warmth_puff, bx + 12 + i * 12, by + 4 - int((c.frame + i * 6) % 12));
+      break;
+    default: break;
+  }
+  if (c.anim == Anim::Happy || c.anim == Anim::Revive || c.anim == Anim::Evolve) {
+    for (int i = 0; i < 3; ++i)
+      gfx::blitStage((f + i) % 2 ? art::sparkle0 : art::sparkle1, PET_LX + 4 + int((f * 7 + i * 13) % 32), PET_LY + int((f * 3 + i * 5) % 12));
+  }
+}
+
 }  // namespace
 
 const art::FormFrames& formFor(pet::Stage st) {
@@ -71,150 +284,17 @@ void drawStage(AppContext& c, uint32_t now, const StageOverride* ov) {
   }
   drawWeatherBack(now, curSeason, curWeather, night);
 
-  int dx = 0, dy = 0;
-  bool flip = false;
-  const art::Sprite* body = nullptr;
-  bool puff = false, idleDream = false;
   const bool nuzzleGlow = activeDeadline(now, c.nuzzleGlowUntil);
-
-  static const int8_t kHop[] = {0, -2, -4, -5, -4, -2, 0, 1, 0, -2, -3, -2, 0, 0};
-  const int f = c.animFrame;
-  if (c.anim == Anim::Tuck) {  // yawn, sink, settle into the moss bed
-    body = f < 6 ? F.eat0 : f < 12 ? F.tired : F.sleep;
-    dy = f < 6 ? -1 : f < 12 ? 1 : 1;
-  } else if (s.dormant) {
-    body = F.sleep;
-    dy = ((now / 1000) % 2) ? 0 : 1;  // tiny breathing bob
-  } else if (s.sleep != Sleep::Awake) {
-    body = F.sleep;
-    dy = ((now / 1600) % 2);
-  } else if (ov && ov->body) {
-    body = ov->body;
-    dx = ov->dx;
-    dy = ov->dy;
-    flip = ov->flip;
-  } else if (c.anim != Anim::None) {
-    switch (c.anim) {
-      case Anim::Eat:
-        if (f < 6) { body = F.eat0; dy = -1; }                         // mouth open, leaning in
-        else if (f == 6) { body = F.chew; }                           // chomp!
-        else if (f < 20) { body = (f / 2) % 2 ? F.chew : F.eat1; dy = (f % 4 < 2) ? 0 : 1; }
-        else { body = f % 2 ? F.happy1 : F.happy0; dy = kHop[(f - 20) % 14]; }
-        break;
-      case Anim::Snack:
-        if (f < 6) { body = F.eat0; dy = -2; }                         // looking up, mouth open
-        else if (f < 10) { body = f % 2 ? F.happy1 : F.happy0; dy = f % 2 ? -1 : 1; }
-        else if (f < 16) { body = (f / 2) % 2 ? F.chew : F.eat1; }
-        else { body = F.happy0; dy = kHop[(f - 16) % 14]; }
-        break;
-      case Anim::Happy:
-      case Anim::Hi:
-        body = f % 2 ? F.happy1 : F.happy0;
-        dy = kHop[f % 14];
-        break;
-      case Anim::Revive:
-        if (f < 6) body = F.tired;
-        else { body = f % 2 ? F.happy1 : F.happy0; dy = kHop[(f - 6) % 14]; }
-        break;
-      case Anim::Wake:
-        if (f < 6) { body = F.tired; dy = 1; }
-        else if (f < 9) { body = F.eat0; dy = -1; }                    // a big yawn
-        else { body = f % 2 ? F.happy1 : F.happy0; dy = kHop[(f - 9) % 14]; }
-        break;
-      case Anim::Refuse:
-        body = F.refuse;
-        dx = f < 8 ? ((f % 2) ? 1 : -1) : 0;
-        break;
-      case Anim::Read:
-        if (f < 28) {
-          body = (f % 10 == 4) ? F.rest_blink : F.rest;
-          dx = ((f / 6) % 2) ? 1 : -1;
-        } else {
-          body = f % 2 ? F.happy1 : F.happy0;
-          dy = kHop[(f - 28) % 14];
-        }
-        break;
-      case Anim::Brush:
-        body = F.happy0;
-        dx = (f % 2) ? 1 : -1;  // a ticklish giggle
-        break;
-      case Anim::Tea:
-        if (f < 5) body = F.happy0;
-        else if (f < 18) { body = (f / 3) % 2 ? F.chew : F.eat0; dy = 0; }  // sip, sip
-        else { body = F.happy0; dy = kHop[(f - 18) % 14] / 2; }
-        break;
-      case Anim::Evolve: body = F.happy0; dy = (f / 2) % 2 ? -1 : 0; break;
-      case Anim::Dizzy: body = F.refuse; dx = (f % 4 < 2) ? 1 : -1; break;
-      case Anim::Farewell:
-        body = F.rest;
-        dx = f * 2;  // rolls off the stage edge into the water
-        flip = true;
-        break;
-      default: break;
-    }
-  } else if (c.nuzzling || nuzzleGlow) {
-    body = F.happy0;
-    dy = 2;  // presses toward the glass
-  } else {
-    Need n = c.pet->topNeed();
-    if (n == Need::Hungry || n == Need::Tired) {
-      body = n == Need::Tired ? F.tired : F.sad;
-      dy = 2;  // sunk low into the water
-    } else if (n == Need::Bored) {
-      body = F.sad;
-      dx = ((now / 600) % 4 == 1) ? 1 : ((now / 600) % 4 == 3) ? -1 : 0;  // slow rocking
-    } else if (s.sick) {
-      body = &idleFrame(c, now, puff);
-      dx = (c.frame % 4 == 0) ? 1 : (c.frame % 4 == 2 ? -1 : 0);  // shiver
-    } else {
-      body = &idleFrame(c, now, puff);
-      dy = -1;  // perched high: content
-      uint32_t ph = now % 8000;  // every 8 s, a little personality moment
-      if (ph < 1600) {
-        switch (c.pet->dominant()) {
-          case pet::Trait::Curious:  // looks around
-            flip = ph < 800;
-            dx = ph < 800 ? -2 : 2;
-            break;
-          case pet::Trait::Playful:  // two little bounces
-            body = F.happy0;
-            dy = (ph / 200) % 2 ? -3 : 0;
-            break;
-          case pet::Trait::Shy:  // ducks into the water, then peeks
-            body = F.rest_blink;
-            dy = ph < 1000 ? 3 : 1;
-            break;
-          case pet::Trait::HungryHearted:  // daydreams of crackers
-            body = (ph / 200) % 2 ? F.chew : F.rest;
-            idleDream = true;
-            break;
-          case pet::Trait::Calm:  // a long, slow, contented breath
-            body = F.rest_blink;
-            dy = ph < 800 ? 0 : 1;
-            break;
-          default: break;
-        }
-      }
-    }
-    if (s.groggy && (now / 4000) % 2 == 0) body = F.tired;
-    if (curWeather == Weather::Storm) {  // hunkers down slightly in a storm, blinks at distant sky-flash
-      dy += (c.pet->dominant() == pet::Trait::Shy) ? 2 : 1;
-      if (c.weather.lightningStage > 0) {
-        body = F.rest_blink;
-        dx += (c.weather.lightningStage == 2 ? -1 : 1);
-      }
-    }
-  }
-
-  const int bx = PET_LX + dx + c.rollX, by = PET_LY + dy;
+  const PetPose p = choosePetPose(c, now, ov, curWeather, nuzzleGlow);
+  const int bx = PET_LX + p.dx + c.rollX, by = PET_LY + p.dy;
   if (s.wanderedOff && s.dormant) {  // only its leaf note is here, and a rolled trail leading downstream
     gfx::blitStage(art::leaf_note, 29, 25);
     gfx::blitStage(art::tiny_tracks, 51, 36);
   } else
-    gfx::blitStage(*body, bx, by, flip);
+    gfx::blitStage(*p.body, bx, by, p.flip);
   if (s.sleep == Sleep::Bed && !s.dormant) gfx::blitStage(art::moss_bed, 17, 33);  // over the pet's base
-  if (!s.dormant && s.sleep == Sleep::Awake && !(ov && ov->hideBurrs)) drawBurrs(c, bx, by, flip);
-  if (ov && ov->drawProp) ov->drawProp(c, dx, now);
+  if (!s.dormant && s.sleep == Sleep::Awake && !(ov && ov->hideBurrs)) drawBurrs(c, bx, by, p.flip);
+  if (ov && ov->drawProp) ov->drawProp(c, p.dx, now);
   if (c.anim == Anim::Dizzy)  // little stars circling its head
     for (int i = 0; i < 3; ++i) {
       int a = (c.animFrame * 2 + i * 4) % 12;
@@ -229,111 +309,10 @@ void drawStage(AppContext& c, uint32_t now, const StageOverride* ov) {
     if (s.clean < 20) gfx::blitStage(art::mud_spot_c, bx + 5, by + 10);
   }
   gfx::blitStage((c.frame / 4) % 2 ? art::waterline1 : art::waterline0, (gfx::STAGE_LW - 48) / 2, 38);
-  bool backSnowOk = present && s.sleep == Sleep::Awake && body != F.sad && body != F.tired;
+  bool backSnowOk = present && s.sleep == Sleep::Awake && p.body != F.sad && p.body != F.tired;
   drawWeatherFront(c, now, curWeather, bx, by, backSnowOk);
-  if (s.dormant && !s.wanderedOff) gfx::blitStage(art::leaf_blanket, 19, 37);
-  if (present && s.sleep == Sleep::Awake && c.anim == Anim::None) {
-    const bool alt = (c.frame / 4) % 2;
-    if (s.clean < 20) {  // very dirty: dust and a little smell
-      gfx::blitStage(alt ? art::dust_puff1 : art::dust_puff0, bx - 6, by + 13);
-      gfx::blitStage(alt ? art::stink_wisp1 : art::stink_wisp0, alt ? bx + 2 : bx + 34, by - 2 - int(c.frame % 4) / 2);
-    }
-    if (s.sick && (now / 2500) % 2 == 0) gfx::blitStage(art::sniffle_drip, bx + 18, by + 13);
-    if (c.scene == Scene::Home) {
-      Need n = c.pet->topNeed();
-      if (n == Need::Hungry && (now / 700) % 2 == 0) gfx::blitStage(art::tummy_rumble, bx + 37, by + 13);
-      if (n == Need::Bored) gfx::blitStage(art::bored_dots, bx + 31, by);
-      if (activeDeadline(now, c.sweatyUntil)) gfx::blitStage(art::sweat_beads, bx + 14, by + 6);
-    }
-  }  // tucked up to the chin, after the waterline
-
-  // floating z's while asleep / dormant
-  if ((s.dormant && !s.wanderedOff) || (!s.dormant && s.sleep != Sleep::Awake)) {
-    for (int i = 0; i < 2; ++i) {
-      int t = int((now / 200 + i * 8) % 16);
-      gfx::blitStage(art::zz, PET_LX + 30 + t / 4, PET_LY - 2 - t / 2);
-    }
-  }
-  if (idleDream) {  // a tiny thought of a cracker
-    gfx::fillEllipse((bx + 34) * 2, gfx::STAGE_Y + (by - 4) * 2, 9, 7, C_WHITE);
-    gfx::blitStage(art::cracker, bx + 31, by - 7);
-  }
-  // reaction overlays
-  const int mx = PET_LX + 17 + c.rollX, my = PET_LY + 15;  // the mouth
-  if (c.anim == Anim::Eat) {
-    if (f < 6) {  // the cracker arcs in from the right
-      int x = mx + 26 - f * 26 / 5, y = my - 12 + f * 12 / 5 - f * (5 - f) / 2;
-      gfx::blitStage(art::cracker, x, y);
-    } else if (f < 20) {
-      for (int i = 0; i < 4; ++i) {  // crumbs burst out, then tumble into the water
-        int t = f - 6;
-        int x = mx + (i - 2) * (2 + t / 3), y = my + 1 + t * (i % 2 ? 2 : 1) / 2;
-        if (y < 40) gfx::blitStage(i % 2 ? art::crumb2 : art::crumb, x, y);
-      }
-    } else if (f < 25) {
-      gfx::blitStage(art::sparkle_big, PET_LX + 30, PET_LY - 2 + (f - 20) / 2);
-    }
-  }
-  if (c.anim == Anim::Snack) {
-    if (f < 6) gfx::blitStage(art::raindrop, mx + 1, PET_LY - 10 + f * 3);  // the drop falls in
-    else if (f < 10) gfx::blitStage(f % 2 ? art::splash1 : art::splash0, mx - 5, PET_LY + 1);
-    else if (f >= 16) gfx::blitStage(art::sparkle_big, PET_LX + 30, PET_LY - 1);
-  }
-  if (c.anim == Anim::Brush) {  // the leaf brush sweeps across the fluff from the pressed side, a burr flies off
-    bool fromRight = (c.brushLast == int(Btn::R));
-    const art::Sprite& br = f % 2 ? art::bristle1 : art::bristle0;
-    int brX = fromRight ? (bx + 38 - br.w - f * 3) : (bx + 2 + f * 3);
-    gfx::blitStage(br, brX, by + 1 + (f % 2), fromRight);
-    if (f >= 2) {
-      int buX = fromRight ? (bx + 12 - art::burr.w - f * 2) : (bx + 28 + f * 2);
-      gfx::blitStage(art::burr, buX, by + 2 - f * 2);
-    }
-  }
-  if (c.anim == Anim::Tea) {
-    if (f < 18) {
-      int x = f < 5 ? mx + 26 - f * 3 : mx + 9;
-      gfx::blitStage((c.frame / 3) % 2 ? art::teacup1 : art::teacup0, x, my - 4);
-    } else {
-      for (int i = 0; i < 2; ++i)  // warmth spreads through it
-        gfx::blitStage(art::warmth_puff, PET_LX + 10 + i * 16, PET_LY + 2 - (f - 18) - i * 3);
-    }
-  }
-  if (c.anim == Anim::Tuck && f >= 12) {
-    gfx::blitStage(art::moss_bed, 17, 33);
-    gfx::blitStage(art::zz_big, PET_LX + 30, PET_LY - 2 - (f - 12) / 2);
-  }
-  if (c.anim == Anim::Read) {
-    // Open storybook in front of Pebblit, turning pages every ~0.75 s
-    gfx::blitStage((f / 6) % 2 ? art::book1 : art::book0, PET_LX + 15, PET_LY + 19);
-    if (f >= 10 && f < 28 && (f % 8) < 4)
-      gfx::blitStage(art::warmth_puff, PET_LX + 28, PET_LY + 2 - (f % 8));
-    if (f >= 28) gfx::blitStage(art::sparkle_big, PET_LX + 30, PET_LY - 2);
-  }
-  if (c.anim == Anim::Refuse || c.anim == Anim::Dizzy)
-    gfx::blitStage(art::sweat_drop, bx + 33, by + 2 + (f % 8) / 2);
-  if (c.anim == Anim::Hi || c.anim == Anim::Revive) {
-    gfx::blitStage(art::sparkle_big, PET_LX + 2, PET_LY - 3 + (f % 4));
-    gfx::blitStage(art::sparkle_big, PET_LX + 32, PET_LY - 1 - (f % 4));
-  }
-  if ((c.nuzzling || nuzzleGlow) && c.anim == Anim::None)  // warm glows float up after a nuzzle
-    for (int i = 0; i < 2; ++i) {
-      int t = int((c.frame + i * 6) % 12);
-      gfx::blitStage(art::warmth_puff, bx + 12 + i * 12, by + 4 - t);
-    }
-  if (c.anim == Anim::Evolve && c.animFrame < 32 && c.animFrame % 3 == 0)  // shrink-and-grow flash
-    gfx::blitStage(art::evolve_flash, PET_LX, PET_LY);
-  if (s.stage == Stage::Child && s.sleep != Sleep::Awake && !s.dormant) {  // dreams of its leaning form
-    gfx::fillEllipse(134, 30, 22, 14, C_STRIP);
-    gfx::fillEllipse(112, 46, 3, 3, C_STRIP);
-    gfx::blitSolid(*formFor(c.pet->leaningAdult()).rest, 114, 18, 1, C_DIM);
-  }
-  if (c.anim == Anim::Happy || c.anim == Anim::Revive || c.anim == Anim::Evolve) {
-    for (int i = 0; i < 3; ++i) {
-      int x = PET_LX + 4 + int((c.animFrame * 7 + i * 13) % 32);
-      int y = PET_LY + int((c.animFrame * 3 + i * 5) % 12);
-      gfx::blitStage((c.animFrame + i) % 2 ? art::sparkle0 : art::sparkle1, x, y);
-    }
-  }
+  drawConditionOverlays(c, now, bx, by, present, p.idleDream);
+  drawAnimProps(c, bx, by, nuzzleGlow);
 }
 
 void drawBubble(AppContext& c, uint32_t now) {

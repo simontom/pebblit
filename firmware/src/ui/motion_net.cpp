@@ -53,7 +53,7 @@ void rollStep(AppContext& c, uint32_t now) {
 }
 
 void motionStep(AppContext& c, uint32_t now) {
-  if (!imu::ok() || !c.screenOn || int32_t(now - c.nextImuMs) < 0) return;
+  if (!imu::ok() || !c.screenOn || !pet::timeReached(now, c.nextImuMs)) return;
   c.nextImuMs = now + 20;  // 50 Hz
   int16_t x, y, z;
   if (!imu::read(x, y, z)) return;

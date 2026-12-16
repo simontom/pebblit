@@ -1,5 +1,7 @@
 #include "motion.h"
 
+#include "time_math.h"
+
 namespace pet {
 
 namespace {
@@ -23,7 +25,8 @@ Motion MotionGestures::update(uint32_t now, int16_t x, int16_t y, int16_t z) {
   const int16_t a[3] = {x, y, z};
   const int tilt = a[cal_.tiltAxis] * cal_.tiltSign;
   const int up = a[cal_.upAxis] * cal_.upSign;
-  const bool locked = int32_t(now - lockUntil_) < 0;
+  if (lockUntil_ != 0 && pet::timeReached(now, lockUntil_)) lockUntil_ = 0;
+  const bool locked = lockUntil_ != 0;
 
   // --- active tilt movement (a steady resting tilt does not count as activity)
   tiltMoved_ = false;

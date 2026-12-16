@@ -16,6 +16,7 @@ class Pcg32 : public IRng {
   void restore(uint64_t state, uint64_t inc) { state_ = state; inc_ = inc | 1u; }
 
  private:
+  uint32_t step();
   uint64_t state_ = 0, inc_ = 1;
 };
 

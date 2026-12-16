@@ -247,7 +247,7 @@ void update(uint32_t now) {
 
   bool rolling = g_ctx.rollX != 0 || g_ctx.rollVel > 1.0f || g_ctx.rollVel < -1.0f;
   uint32_t frameMs = (tr.isGame || rolling) ? kGameFrameMs : tr.frameMs;
-  if ((int32_t)(now - g_ctx.nextFrameMs) < 0) return;
+  if (!pet::timeReached(now, g_ctx.nextFrameMs)) return;
   g_ctx.nextFrameMs = now + frameMs;
   ++g_ctx.frame;
   if (!g_ctx.screenOn) return;
