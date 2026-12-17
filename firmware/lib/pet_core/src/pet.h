@@ -38,6 +38,7 @@ constexpr uint8_t kFullRefuse = 95;
 constexpr uint16_t kWanderAfterMin = 16u * 60u;
 constexpr int kSouvenirCount = 8;
 constexpr int kThemeCount = 4;
+constexpr int kBedCount = 3;
 constexpr uint8_t kDewDailyCap = 16;
 constexpr uint8_t kBerryCost = 6, kBerryMax = 9, kMysteryCost = 25;
 constexpr uint32_t kElderAfterMin = 10u * 1440u;     // adult -> Elder (M8a)
@@ -117,6 +118,10 @@ struct PetState {
   uint8_t riverBerry = 0;                   // special shop treat count (max 9)
   uint8_t roomTheme = 0;                    // 0 Dusk, 1 Dawn Mist, 2 Autumn Gold, 3 Moonlit Cove
   uint8_t ownedThemes = 1;                  // bitmask; bit 0 (Dusk) always owned
+  uint8_t bedStyle = 0;                     // 0 Moss Bed, 1 Driftwood, 2 Flat Fern
+  uint8_t ownedBeds = 1;                    // bitmask; bit 0 (Moss Bed) always owned
+  uint8_t weatherSeenMask = 0;              // bit i = 1u << int(Weather) (bits 0..4)
+  uint8_t seasonSeenMask = 0;               // bit i = 1u << int(Season)  (bits 0..3)
   Settings settings;
 };
 
@@ -180,6 +185,7 @@ class Pet {
   void motionDew();              // +1 dew from carrying/tilting (respects daily cap)
   bool buyBerry();               // costs 6 dew (max 9 held)
   bool buyOrSelectTheme(uint8_t id);  // select if owned, else buy & select
+  bool buyOrSelectBed(uint8_t id);    // select if owned, else buy & select
   int buyMysteryPebble();        // costs 25 dew, unlocks an uncollected souvenir (or -1)
 
   // --- personality (M6)
@@ -209,6 +215,9 @@ class Pet {
   void setWeatherOverride(int8_t v);  // -1 = auto, 0..4 = Weather
   bool seasonOverridden() const { return seasonOverride_ >= 0; }
   bool weatherOverridden() const { return weatherOverride_ >= 0; }
+  bool recordObservation();          // records natural weather/season while screen is on
+  uint8_t weatherSeenCount() const;  // popcount of lower 5 bits of weatherSeenMask
+  uint8_t seasonSeenCount() const;   // popcount of lower 4 bits of seasonSeenMask
 
  private:
   bool screenOn_ = false;
@@ -239,6 +248,8 @@ const char* stageName(Stage st);
 const char* souvenirName(int i);
 const char* themeName(uint8_t id);
 uint8_t themeCost(uint8_t id);
+const char* bedName(uint8_t id);
+uint8_t bedCost(uint8_t id);
 const char* seasonName(Season s);
 const char* weatherName(Weather w);
 

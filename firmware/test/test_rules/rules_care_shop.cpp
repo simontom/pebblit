@@ -328,6 +328,93 @@ static void test_toss_catch_daily_cap_and_kindness() {
   TEST_ASSERT_EQUAL(Reaction::Refused, P.tossCatch());
 }
 
+static void test_bed_shop_buy_equip_and_bounds() {
+  freshPet(P);
+  TEST_ASSERT_EQUAL_UINT8(0, P.s.bedStyle);
+  TEST_ASSERT_EQUAL_UINT8(1, P.s.ownedBeds);
+  TEST_ASSERT_EQUAL_STRING("Moss Bed", bedName(0));
+  TEST_ASSERT_EQUAL_STRING("Driftwood", bedName(1));
+  TEST_ASSERT_EQUAL_STRING("Flat Fern", bedName(2));
+  TEST_ASSERT_EQUAL_STRING("?", bedName(3));
+  TEST_ASSERT_EQUAL_UINT8(0, bedCost(0));
+  TEST_ASSERT_EQUAL_UINT8(20, bedCost(1));
+  TEST_ASSERT_EQUAL_UINT8(30, bedCost(2));
+  TEST_ASSERT_EQUAL_UINT8(255, bedCost(3));
+
+  P.s.dew = 100;  // out-of-bounds rejected
+  TEST_ASSERT_FALSE(P.buyOrSelectBed(rules::kBedCount));
+  TEST_ASSERT_EQUAL_UINT16(100, P.s.dew);
+
+  P.s.dew = 19;  // insufficient dew rejected
+  TEST_ASSERT_FALSE(P.buyOrSelectBed(1));
+  TEST_ASSERT_EQUAL_UINT8(0, P.s.bedStyle);
+  TEST_ASSERT_EQUAL_UINT8(1, P.s.ownedBeds);
+
+  P.s.dew = 25;  // buy Driftwood (20 dew), then re-equip free
+  TEST_ASSERT_TRUE(P.buyOrSelectBed(1));
+  TEST_ASSERT_EQUAL_UINT8(1, P.s.bedStyle);
+  TEST_ASSERT_EQUAL_UINT8(0x03, P.s.ownedBeds);
+  TEST_ASSERT_EQUAL_UINT16(5, P.s.dew);
+  TEST_ASSERT_TRUE(P.buyOrSelectBed(0));
+  TEST_ASSERT_EQUAL_UINT8(0, P.s.bedStyle);
+  TEST_ASSERT_TRUE(P.buyOrSelectBed(1));
+  TEST_ASSERT_EQUAL_UINT16(5, P.s.dew);
+
+  TEST_ASSERT_FALSE(P.buyOrSelectBed(2));  // Flat Fern costs 30 dew
+  P.s.dew = 30;
+  TEST_ASSERT_TRUE(P.buyOrSelectBed(2));
+  TEST_ASSERT_EQUAL_UINT8(2, P.s.bedStyle);
+  TEST_ASSERT_EQUAL_UINT8(0x07, P.s.ownedBeds);
+  TEST_ASSERT_EQUAL_UINT16(0, P.s.dew);
+}
+
+static void test_weather_and_season_observation_recording() {
+  freshPet(P);
+  P.setScreenOn(false);  // screen off
+  TEST_ASSERT_FALSE(P.recordObservation());
+  P.s.stage = Stage::Dewstone;
+  P.setScreenOn(true);  // Dewstone
+  TEST_ASSERT_FALSE(P.recordObservation());
+  P.s.stage = Stage::Pebbling;
+  P.s.settings.clock = ClockState::None;  // no clock
+  TEST_ASSERT_FALSE(P.recordObservation());
+  TEST_ASSERT_EQUAL_UINT8(0, P.s.weatherSeenMask);
+  TEST_ASSERT_EQUAL_UINT8(0, P.s.seasonSeenMask);
+
+  // Natural screen-on records weather & season; second call returns false
+  P.s.settings.clock = ClockState::Known;
+  P.setScreenOn(false);
+  P.setScreenOn(true);
+  uint8_t expectedW = uint8_t(1u << int(P.weather()));
+  uint8_t expectedS = uint8_t(1u << int(P.season()));
+  TEST_ASSERT_EQUAL_UINT8(expectedW, P.s.weatherSeenMask);
+  TEST_ASSERT_EQUAL_UINT8(expectedS, P.s.seasonSeenMask);
+  TEST_ASSERT_EQUAL_UINT8(1, P.weatherSeenCount());
+  TEST_ASSERT_EQUAL_UINT8(1, P.seasonSeenCount());
+  TEST_ASSERT_FALSE(P.recordObservation());
+
+  // Overrides ignored independently
+  P.s.weatherSeenMask = P.s.seasonSeenMask = 0;
+  P.setWeatherOverride(int8_t(Weather::Storm));
+  TEST_ASSERT_TRUE(P.recordObservation());
+  TEST_ASSERT_EQUAL_UINT8(0, P.s.weatherSeenMask);
+  TEST_ASSERT_EQUAL_UINT8(expectedS, P.s.seasonSeenMask);
+
+  P.setWeatherOverride(-1);
+  P.setSeasonOverride(int8_t(Season::Summer));
+  P.s.weatherSeenMask = P.s.seasonSeenMask = 0;
+  TEST_ASSERT_TRUE(P.recordObservation());
+  TEST_ASSERT_EQUAL_UINT8(uint8_t(1u << int(P.weather())), P.s.weatherSeenMask);
+  TEST_ASSERT_EQUAL_UINT8(0, P.s.seasonSeenMask);
+  P.setSeasonOverride(-1);
+
+  // Tick with screen on records new season when calendar advances into Spring
+  P.s.lastSimEpoch += 70u * kDay;
+  P.tick();
+  TEST_ASSERT_TRUE((P.s.seasonSeenMask & uint8_t(1u << int(Season::Spring))) != 0);
+  TEST_ASSERT_EQUAL_UINT8(1, P.seasonSeenCount());
+}
+
 void run_rules_care_shop_tests() {
   UnitySetTestFile(__FILE__);
   RUN_TEST(test_snack_refusal_after_3_in_4h);
@@ -345,4 +432,6 @@ void run_rules_care_shop_tests() {
   RUN_TEST(test_weather_gameplay_bonuses);
   RUN_TEST(test_rock_to_sleep_bonus_once_per_day);
   RUN_TEST(test_toss_catch_daily_cap_and_kindness);
+  RUN_TEST(test_bed_shop_buy_equip_and_bounds);
+  RUN_TEST(test_weather_and_season_observation_recording);
 }

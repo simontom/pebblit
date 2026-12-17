@@ -35,7 +35,7 @@ from .props import (
     ZZ,
     art_c_props,
 )
-from .scene import dewstone, leaf_blanket, moss_bed, riverbank, waterline
+from .scene import dewstone, driftwood_bed, fern_bed, leaf_blanket, moss_bed, riverbank, waterline
 
 
 def build():
@@ -102,4 +102,7 @@ def build():
     frames = form_frames("teen")
     frames["chew"] = chew_frame("teen")
     sprites += [("teen_%s" % sfx, frames[sfx], 2) for sfx in FRAME_SUFFIXES + ["chew"]]
+    # Unlockable beds (Shop & Riverbank Depth), appended last
+    sprites.append(("driftwood_bed", driftwood_bed(), 0))
+    sprites.append(("fern_bed", fern_bed(), 1))
     return sprites

@@ -258,3 +258,121 @@ def moss_bed():
         if img[y][x] in (6, 7):
             img[y][x] = 12
     return img
+
+
+def driftwood_bed():
+    """Carved water-worn river driftwood cradle with inner moss cushion. Bank 0 (UI). 46x10.
+    Matches moss_bed's anchor (17, 33): rounded log ends, hollow center dip, subtle wood grain."""
+    w, h = 46, 10
+    img = blank(w, h)
+    cx = w / 2.0
+    tops, bots = [], []
+    for x in range(w):
+        u = (x + 0.5 - cx) / cx
+        e = (1.0 - abs(u)) * cx
+        if abs(u) < 0.72:
+            top = 4.9 - 3.3 * (abs(u) / 0.72) ** 2.2
+        else:
+            top = 1.6 + 0.3 * math.sin((abs(u) - 0.72) * 8.0)
+        if e < 4.5:
+            top = max(top, 1.5 + (4.5 - math.sqrt(max(0.0, 4.5 ** 2 - (4.5 - e) ** 2))))
+        bot = h - 0.4 - ((4.2 - math.sqrt(max(0.0, 4.2 ** 2 - (4.2 - e) ** 2))) if e < 4.2 else 0.0)
+        tops.append(top)
+        bots.append(bot)
+    # Fill driftwood body with cozy muted wood tones (10 plum-brown shadow, 11 tan mid, subtle 12 rim)
+    for y in range(h):
+        for x in range(w):
+            if tops[x] <= y + 0.5 <= bots[x]:
+                d = y + 0.5 - tops[x]
+                if y >= h - 3 or (y == h - 4 and bayer(x, y) < 0.45):
+                    img[y][x] = 10
+                elif d < 1.3 and abs(x + 0.5 - cx) > 13.0 and bayer(x, y) < 0.55:
+                    img[y][x] = 12
+                else:
+                    img[y][x] = 11
+    # Horizontal water-worn wood grain lines along the log
+    for x in range(4, w - 4):
+        gy1 = int(round(6.6 + 0.45 * math.sin(x * 0.28)))
+        gy2 = int(round(8.1 + 0.35 * math.cos(x * 0.22 + 1.0)))
+        if 0 <= gy1 < h and img[gy1][x] == 11 and (x % 7) != 0:
+            img[gy1][x] = 10
+        if 0 <= gy2 < h and img[gy2][x] in (10, 11) and (x % 5) < 3:
+            img[gy2][x] = 10
+    # Rounded end-grain hollow on the left & right log faces
+    for (ex, ey) in ((3, 5), (4, 5), (4, 6), (42, 5), (41, 5), (41, 6)):
+        if img[ey][ex]:
+            img[ey][ex] = 10
+    # Soft inner moss cushion nestled in the carved dip
+    for x in range(11, 35):
+        u = (x + 0.5 - cx) / 12.0
+        if abs(u) >= 1.0:
+            continue
+        cushion_top = tops[x] - 0.5 + 0.4 * (u * u)
+        cushion_bot = tops[x] + 1.6 - 0.6 * (u * u)
+        for y in range(h):
+            if cushion_top <= y + 0.5 <= cushion_bot:
+                img[y][x] = 14 if (y + 0.5 - cushion_top < 1.0 and bayer(x, y) < 0.72) else 13
+    out = outline_shape(img, 8)
+    # Keep top edge of the moss cushion soft rather than hard-outlined
+    for x in range(13, 33):
+        for y in range(1, h - 2):
+            if out[y][x] == 8 and img[y][x] in (13, 14):
+                out[y][x] = 13
+    return out
+
+
+def fern_bed():
+    """Overlapping curled riverbank fern fronds arranged into a flat nest. Bank 1 (ENV). 46x10.
+    Uses ENV moss/reed slots (5/6/7/14 + 12 dewdrops) so it adapts to night & all 4 shop themes."""
+    w, h = 46, 10
+    img = blank(w, h)
+    cx = w / 2.0
+    tops, bots = [], []
+    for x in range(w):
+        u = (x + 0.5 - cx) / cx
+        e = (1.0 - abs(u)) * cx
+        # Flatter, wider cradle than moss_bed with feathery frond serrations along the upper rim
+        if abs(u) < 0.80:
+            top = 5.0 - 3.2 * (abs(u) / 0.80) ** 1.8
+        else:
+            top = 1.8
+        if e < 4.5:
+            top = max(top, 1.8 + (4.5 - math.sqrt(max(0.0, 4.5 ** 2 - (4.5 - e) ** 2))))
+        # Feathery pinnae notches radiating outward from center
+        pinna = ((x if x < cx else (w - 1 - x)) % 4)
+        top += 0.9 if pinna == 0 else (-0.4 if pinna == 2 else 0.1)
+        bot = h - 0.4 - ((3.8 - math.sqrt(max(0.0, 3.8 ** 2 - (3.8 - e) ** 2))) if e < 3.8 else 0.0)
+        tops.append(top)
+        bots.append(bot)
+    # Base overlapping frond layers
+    for y in range(h):
+        for x in range(w):
+            if tops[x] <= y + 0.5 <= bots[x]:
+                d = y + 0.5 - tops[x]
+                if d < 1.9 and bayer(x, y) < 0.88 - d * 0.25:
+                    img[y][x] = 7
+                elif y >= h - 3:
+                    img[y][x] = 14 if bayer(x, y) < 0.7 else 5
+                else:
+                    img[y][x] = 6
+    # Radiating frond midribs / overlapping leaf veins (14 deeper reed, 7 lit tip)
+    for x in range(5, w - 5):
+        u = abs(x + 0.5 - cx) / cx
+        rib_y = int(round(7.4 - 2.2 * (u ** 1.4)))
+        if 0 <= rib_y < h and img[rib_y][x] in (6, 7):
+            img[rib_y][x] = 14
+        if x % 4 == 1 and 0 <= rib_y - 1 < h and img[rib_y - 1][x] in (6, 14):
+            img[rib_y - 1][x] = 7
+    # Curled frond tips at outer left & right ends
+    for (fx, fy) in ((2, 4), (3, 3), (43, 4), (42, 3)):
+        img[fy][fx] = 7
+    out = outline_shape(img, 5)
+    for y in range(h):
+        for x in range(w):
+            if out[y][x] == 5 and img[y][x] == 7 and (x % 4) == 2:
+                out[y][x] = 7
+    # 4 tiny dewdrops
+    for (dx, dy) in ((9, 5), (18, 7), (29, 7), (37, 5)):
+        if out[dy][dx] in (6, 7, 14):
+            out[dy][dx] = 12
+    return out

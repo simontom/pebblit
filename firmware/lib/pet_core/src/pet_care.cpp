@@ -15,6 +15,16 @@ uint8_t themeCost(uint8_t id) {
   return id < rules::kThemeCount ? k[id] : 255;
 }
 
+const char* bedName(uint8_t id) {
+  static const char* k[rules::kBedCount] = {"Moss Bed", "Driftwood", "Flat Fern"};
+  return id < rules::kBedCount ? k[id] : "?";
+}
+
+uint8_t bedCost(uint8_t id) {
+  static const uint8_t k[rules::kBedCount] = {0, 20, 30};
+  return id < rules::kBedCount ? k[id] : 255;
+}
+
 void Pet::rollDay() {
   uint32_t day = s.tick / 1440;
   if (day != s.bondDay) {
@@ -65,6 +75,21 @@ bool Pet::buyOrSelectTheme(uint8_t id) {
   s.dew -= cost;
   s.ownedThemes |= bit;
   s.roomTheme = id;
+  return true;
+}
+
+bool Pet::buyOrSelectBed(uint8_t id) {
+  if (id >= rules::kBedCount) return false;
+  uint8_t bit = uint8_t(1u << id);
+  if (s.ownedBeds & bit) {
+    s.bedStyle = id;
+    return true;
+  }
+  uint8_t cost = bedCost(id);
+  if (s.dew < cost) return false;
+  s.dew -= cost;
+  s.ownedBeds |= bit;
+  s.bedStyle = id;
   return true;
 }
 

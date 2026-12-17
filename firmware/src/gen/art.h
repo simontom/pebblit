@@ -210,6 +210,8 @@ extern const Sprite teen_tired;  // 40x26 bank 2
 extern const Sprite teen_sleep;  // 40x26 bank 2
 extern const Sprite teen_refuse;  // 40x26 bank 2
 extern const Sprite teen_chew;  // 40x26 bank 2
+extern const Sprite driftwood_bed;  // 46x10 bank 0
+extern const Sprite fern_bed;  // 46x10 bank 1
 
 // Every form's 13 frames, same 40x26 canvas and bottom anchor (swap in place at (20,16)).
 // chew (Art C): chewing contentedly after a meal; alternate with eat1 or rest.

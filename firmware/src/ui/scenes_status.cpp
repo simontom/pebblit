@@ -10,6 +10,8 @@ namespace app {
 
 namespace {
 
+constexpr int kStatusPages = 5;
+
 void drawNeedsPage(const AppContext& c) {
   const auto& s = c.pet->s;
   display::text(80, 16, "Needs", C_TEXT, 1);
@@ -84,6 +86,48 @@ void drawJournalPage(const AppContext& c) {
   }
 }
 
+void formatBest(char* out, size_t cap, const char* label, uint8_t best) {
+  if (best) std::snprintf(out, cap, "%s: %u", label, best);
+  else std::snprintf(out, cap, "%s: -", label);
+}
+
+void drawMemoriesPage(const AppContext& c) {
+  const auto& s = c.pet->s;
+  char buf[24];
+  display::text(80, 16, "Memories", C_TEXT, 1);
+
+  formatBest(buf, sizeof(buf), "Lift", s.liftBest);
+  display::text(12, 28, buf, C_TEXT);
+  formatBest(buf, sizeof(buf), "Dance", s.danceBest);
+  display::text(86, 28, buf, C_TEXT);
+  formatBest(buf, sizeof(buf), "Drip", s.dripBest);
+  display::text(12, 39, buf, C_TEXT);
+  formatBest(buf, sizeof(buf), "Skip", s.skipBest);
+  display::text(86, 39, buf, C_TEXT);
+
+  gfx::fillRect(8, 50, 144, 1, C_BORDER);
+
+  std::snprintf(buf, sizeof(buf), "Seasons %u/4", c.pet->seasonSeenCount());
+  display::text(80, 54, buf, C_ACCENT, 1);
+  static const char* kSeasonAbbr[4] = {"Spr", "Sum", "Aut", "Win"};
+  for (int i = 0; i < 4; ++i) {
+    int x = 10 + i * 36;
+    bool seen = (s.seasonSeenMask & (1u << i)) != 0;
+    gfx::fillRect(x, 64, 32, 11, seen ? C_CELL_HELD : C_CELL);
+    display::text(x + 16, 66, seen ? kSeasonAbbr[i] : "?", seen ? C_TEXT : C_DIM, 1);
+  }
+
+  std::snprintf(buf, sizeof(buf), "Weather %u/5", c.pet->weatherSeenCount());
+  display::text(80, 79, buf, C_ACCENT, 1);
+  static const char* kWeatherAbbr[5] = {"Clr", "Mst", "Ran", "Stm", "Snw"};
+  for (int i = 0; i < 5; ++i) {
+    int x = 7 + i * 30;
+    bool seen = (s.weatherSeenMask & (1u << i)) != 0;
+    gfx::fillRect(x, 89, 26, 11, seen ? C_CELL_HELD : C_CELL);
+    display::text(x + 13, 91, seen ? kWeatherAbbr[i] : "?", seen ? C_TEXT : C_DIM, 1);
+  }
+}
+
 }  // namespace
 
 void enterStatus(AppContext& c) {
@@ -95,20 +139,23 @@ void drawStatus(AppContext& c, uint32_t now) {
   (void)now;
   memset(display::fb, C_STRIP, sizeof(display::fb));
   statusStrip(c);
-  if (c.statusPage == 0) drawNeedsPage(c);
-  else if (c.statusPage == 2) drawPersonalityPage(c);
-  else if (c.statusPage == 3) drawJournalPage(c);
-  else drawLifePage(c);
+  switch (c.statusPage) {
+    case 0: drawNeedsPage(c); break;
+    case 1: drawLifePage(c); break;
+    case 2: drawPersonalityPage(c); break;
+    case 3: drawJournalPage(c); break;
+    default: drawMemoriesPage(c); break;
+  }
   char pg[16];
-  snprintf(pg, sizeof(pg), "%d/4", c.statusPage + 1);
+  snprintf(pg, sizeof(pg), "%d/%d", c.statusPage + 1, kStatusPages);
   display::text(156, 16, pg, C_DIM, 2);
   softKeys(c, "<", "Back", ">");
 }
 
 void handleStatus(AppContext& c, const Ev& e, uint32_t now) {
   (void)now;
-  if (e.b == Btn::L && e.k == Kind::Short) c.statusPage = (c.statusPage + 3) % 4;
-  if (e.b == Btn::R && e.k == Kind::Short) c.statusPage = (c.statusPage + 1) % 4;
+  if (e.b == Btn::L && e.k == Kind::Short) c.statusPage = (c.statusPage + kStatusPages - 1) % kStatusPages;
+  if (e.b == Btn::R && e.k == Kind::Short) c.statusPage = (c.statusPage + 1) % kStatusPages;
   if (e.b == Btn::M) c.scene = Scene::Home;
 }
 

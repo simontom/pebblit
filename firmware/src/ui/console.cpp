@@ -40,8 +40,12 @@ void cmdSet(AppContext& c, const char* arg, long v) {
     c.sendOffAsked = false;
   } else if (!std::strcmp(arg, "dew")) {
     s.dew = uint16_t(val);
+  } else if (!std::strcmp(arg, "bed")) {
+    uint8_t id = uint8_t(val % pet::rules::kBedCount);
+    s.bedStyle = id;
+    s.ownedBeds |= uint8_t(1u << id);
   } else {
-    Serial.println("set full|joy|clean|energy|health|bond|sick|dormant|stage <v>");
+    Serial.println("set full|joy|clean|energy|health|bond|sick|dormant|stage|dew|bed <v>");
     return;
   }
   markDirty(true);

@@ -18,7 +18,7 @@ uint32_t testCrc32(const uint8_t* p, size_t n) {
   return ~c;
 }
 
-void test_save_roundtrip_all_schema10_fields() {
+void test_save_roundtrip_all_schema11_fields() {
   pet::PetState src;
   src.stage = pet::Stage::Skimmer;
   std::snprintf(src.name, sizeof(src.name), "MOSSY");
@@ -79,6 +79,10 @@ void test_save_roundtrip_all_schema10_fields() {
   src.riverBerry = 6;
   src.roomTheme = 2;
   src.ownedThemes = 0x07;
+  src.bedStyle = 2;
+  src.ownedBeds = 0x07;
+  src.weatherSeenMask = 0x15;
+  src.seasonSeenMask = 0x0B;
   src.settings.clock = pet::ClockState::Known;
   src.settings.tzOffsetSec = 7200;
   src.settings.quietStartMin = 21 * 60;
@@ -134,8 +138,8 @@ void test_save_migrates_schema1_record_preserving_newer_defaults() {
   src.joy = 66;
   uint8_t fullBuf[pet::kSaveMaxBytes] = {};
   size_t fullLen = pet::encodeSave(src, 9u, fullBuf, sizeof(fullBuf));
-  // Schema 2..10 added: 2B (s2) + 5B (s3) + 2B (s4) + 5B (s5) + 3B (s6) + 4B (s7) + 7B (s8) + 1B (s9) + 1B (s10) = 30 bytes
-  const size_t s1Len = fullLen - 30;
+  // Schema 2..11 added: 2B (s2) + 5B (s3) + 2B (s4) + 5B (s5) + 3B (s6) + 4B (s7) + 7B (s8) + 1B (s9) + 1B (s10) + 4B (s11) = 34 bytes
+  const size_t s1Len = fullLen - 34;
   uint8_t s1Buf[pet::kSaveMaxBytes] = {};
   std::memcpy(s1Buf, fullBuf, s1Len - 4);
   s1Buf[4] = 1;  // schema = 1
@@ -159,6 +163,10 @@ void test_save_migrates_schema1_record_preserving_newer_defaults() {
   TEST_ASSERT_EQUAL_UINT8(1, migrated.ownedThemes);
   TEST_ASSERT_EQUAL_UINT8(0, migrated.settings.rotateMode);
   TEST_ASSERT_EQUAL_UINT8(0, migrated.skipBest);
+  TEST_ASSERT_EQUAL_UINT8(0, migrated.bedStyle);
+  TEST_ASSERT_EQUAL_UINT8(1, migrated.ownedBeds);
+  TEST_ASSERT_EQUAL_UINT8(0, migrated.weatherSeenMask);
+  TEST_ASSERT_EQUAL_UINT8(0, migrated.seasonSeenMask);
   TEST_ASSERT_EQUAL_UINT8(50, migrated.traits[0]);
 }
 
@@ -171,8 +179,8 @@ void test_save_migrates_schema9_record_to_schema10() {
   src.settings.rotateMode = 2;
   uint8_t fullBuf[pet::kSaveMaxBytes] = {};
   size_t fullLen = pet::encodeSave(src, 42u, fullBuf, sizeof(fullBuf));
-  // Schema 10 added 1 byte (skipBest) after Schema 9
-  const size_t s9Len = fullLen - 1;
+  // Schema 10..11 added 1B (skipBest) + 4B (bedStyle, ownedBeds, weatherSeenMask, seasonSeenMask) = 5 bytes after Schema 9
+  const size_t s9Len = fullLen - 5;
   uint8_t s9Buf[pet::kSaveMaxBytes] = {};
   std::memcpy(s9Buf, fullBuf, s9Len - 4);
   s9Buf[4] = 9;  // schema = 9
@@ -195,11 +203,57 @@ void test_save_migrates_schema9_record_to_schema10() {
   TEST_ASSERT_EQUAL_UINT16(88, migrated.dew);
   TEST_ASSERT_EQUAL_UINT8(2, migrated.settings.rotateMode);
   TEST_ASSERT_EQUAL_UINT8(0, migrated.skipBest);
+  TEST_ASSERT_EQUAL_UINT8(0, migrated.bedStyle);
+  TEST_ASSERT_EQUAL_UINT8(1, migrated.ownedBeds);
+  TEST_ASSERT_EQUAL_UINT8(0, migrated.weatherSeenMask);
+  TEST_ASSERT_EQUAL_UINT8(0, migrated.seasonSeenMask);
+}
+
+void test_save_migrates_schema10_record_to_schema11() {
+  pet::PetState src;
+  src.full = 73;
+  src.skipBest = 14;
+  src.dew = 88;
+  src.bedStyle = 2;
+  src.ownedBeds = 0x07;
+  src.weatherSeenMask = 0x1F;
+  src.seasonSeenMask = 0x0F;
+  uint8_t fullBuf[pet::kSaveMaxBytes] = {};
+  size_t fullLen = pet::encodeSave(src, 43u, fullBuf, sizeof(fullBuf));
+  // Schema 11 added 4 bytes (bedStyle, ownedBeds, weatherSeenMask, seasonSeenMask) after Schema 10
+  const size_t s10Len = fullLen - 4;
+  uint8_t s10Buf[pet::kSaveMaxBytes] = {};
+  std::memcpy(s10Buf, fullBuf, s10Len - 4);
+  s10Buf[4] = 10;  // schema = 10
+  s10Buf[5] = 0;
+  s10Buf[10] = uint8_t(s10Len);
+  s10Buf[11] = uint8_t(s10Len >> 8);
+  uint32_t crc = testCrc32(s10Buf, s10Len - 4);
+  s10Buf[s10Len - 4] = uint8_t(crc);
+  s10Buf[s10Len - 3] = uint8_t(crc >> 8);
+  s10Buf[s10Len - 2] = uint8_t(crc >> 16);
+  s10Buf[s10Len - 1] = uint8_t(crc >> 24);
+
+  pet::PetState migrated;
+  migrated.bedStyle = 2;
+  migrated.ownedBeds = 0x07;
+  migrated.weatherSeenMask = 0x1F;
+  migrated.seasonSeenMask = 0x0F;
+  uint32_t seq = 0;
+  TEST_ASSERT_TRUE(pet::decodeSave(s10Buf, s10Len, migrated, &seq));
+  TEST_ASSERT_EQUAL_UINT32(43u, seq);
+  TEST_ASSERT_EQUAL_UINT8(73, migrated.full);
+  TEST_ASSERT_EQUAL_UINT8(14, migrated.skipBest);
+  TEST_ASSERT_EQUAL_UINT16(88, migrated.dew);
+  TEST_ASSERT_EQUAL_UINT8(0, migrated.bedStyle);
+  TEST_ASSERT_EQUAL_UINT8(1, migrated.ownedBeds);
+  TEST_ASSERT_EQUAL_UINT8(0, migrated.weatherSeenMask);
+  TEST_ASSERT_EQUAL_UINT8(0, migrated.seasonSeenMask);
 }
 
 void test_save_roundtrip_teen_stage() {
   TEST_ASSERT_EQUAL_UINT8(8, uint8_t(pet::Stage::Teen));
-  TEST_ASSERT_EQUAL_UINT16(10, pet::kSaveSchema);
+  TEST_ASSERT_EQUAL_UINT16(11, pet::kSaveSchema);
   pet::PetState src;
   src.stage = pet::Stage::Teen;
   src.stageLivedMin = 1234u;
@@ -218,9 +272,10 @@ void test_save_roundtrip_teen_stage() {
 
 void run_save_codec_tests() {
   UnitySetTestFile(__FILE__);
-  RUN_TEST(test_save_roundtrip_all_schema10_fields);
+  RUN_TEST(test_save_roundtrip_all_schema11_fields);
   RUN_TEST(test_save_rejects_corrupt_crc_magic_schema_and_small_cap);
   RUN_TEST(test_save_migrates_schema1_record_preserving_newer_defaults);
   RUN_TEST(test_save_migrates_schema9_record_to_schema10);
+  RUN_TEST(test_save_migrates_schema10_record_to_schema11);
   RUN_TEST(test_save_roundtrip_teen_stage);
 }

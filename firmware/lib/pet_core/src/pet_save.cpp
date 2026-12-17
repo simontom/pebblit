@@ -139,6 +139,12 @@ void fields(IOW& io, PetState& s, uint16_t schema) {
   }
   if (schema >= 9) io.b(s.settings.rotateMode);
   if (schema >= 10) io.b(s.skipBest);
+  if (schema >= 11) {
+    io.b(s.bedStyle);
+    io.b(s.ownedBeds);
+    io.b(s.weatherSeenMask);
+    io.b(s.seasonSeenMask);
+  }
 }
 
 }  // namespace

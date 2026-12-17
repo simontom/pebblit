@@ -6,10 +6,18 @@ namespace app {
 namespace {
 
 void drawBedProp(const AppContext& c, int petDx, uint32_t now) {
-  gfx::blitStage(art::moss_bed, 17 + petDx / 2, 33);
+  gfx::blitStage(activeBedSprite(c), 17 + petDx / 2, 33);
   if (c.rock.drowsy() >= 70) {
     int lift = int((now / 260) % 5);
     gfx::blitStage(art::zz, 50 + petDx / 2, 13 - lift);
+  }
+}
+
+const char* tuckToast(uint8_t bedStyle) {
+  switch (bedStyle) {
+    case 1: return "tucked into driftwood";
+    case 2: return "tucked into flat fern";
+    default: return "tucked into the moss bed";
   }
 }
 
@@ -73,7 +81,7 @@ void handleBed(AppContext& c, const Ev& e, uint32_t now) {
     c.scene = Scene::Home;
     pet::Reaction r = c.pet->tuckIntoBed();
     react(c, r, Anim::Tuck, now);
-    if (r == pet::Reaction::Ok) showToast(c, "tucked into the moss bed", now);
+    if (r == pet::Reaction::Ok) showToast(c, tuckToast(c.pet->s.bedStyle), now);
   } else if (e.b == Btn::R) {
     if (c.rock.nudge(now)) finishRockSleep(c, now);
   }

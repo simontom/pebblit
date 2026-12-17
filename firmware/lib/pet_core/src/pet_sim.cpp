@@ -40,6 +40,7 @@ void Pet::tick() {
     ++s.stageLivedMin;
     return;
   }
+  if (screenOn_) recordObservation();
   if (s.dormant) {  // frozen: no decay, no aging; only the revive window expires
     if (s.reviveActions && s.tick - s.reviveStartTick > rules::kReviveWindowMin) s.reviveActions = 0;
     if (!s.wanderedOff && ++s.dormantMin >= rules::kWanderAfterMin) {
@@ -239,6 +240,28 @@ void Pet::setScreenOn(bool on) {
   if (on && !screenOn_)
     for (bool& b : shownThisOccasion_) b = false;
   screenOn_ = on;
+  if (screenOn_) recordObservation();
+}
+
+bool Pet::recordObservation() {
+  if (!screenOn_ || s.stage == Stage::Dewstone || s.settings.clock == ClockState::None) return false;
+  uint8_t wBefore = s.weatherSeenMask;
+  uint8_t sBefore = s.seasonSeenMask;
+  if (!weatherOverridden()) s.weatherSeenMask |= uint8_t(1u << int(weather()));
+  if (!seasonOverridden()) s.seasonSeenMask |= uint8_t(1u << int(season()));
+  return s.weatherSeenMask != wBefore || s.seasonSeenMask != sBefore;
+}
+
+uint8_t Pet::weatherSeenCount() const {
+  uint8_t n = 0;
+  for (int i = 0; i < 5; ++i) n += uint8_t((s.weatherSeenMask >> i) & 1u);
+  return n;
+}
+
+uint8_t Pet::seasonSeenCount() const {
+  uint8_t n = 0;
+  for (int i = 0; i < 4; ++i) n += uint8_t((s.seasonSeenMask >> i) & 1u);
+  return n;
 }
 
 void Pet::input() {

@@ -216,6 +216,7 @@ void drawWeatherFront(const AppContext& c, uint32_t now, pet::Weather weather, i
 // stage_view.cpp
 const art::FormFrames& formFor(pet::Stage st);
 const art::FormFrames& form(const AppContext& c);
+const art::Sprite& activeBedSprite(const AppContext& c);
 void drawStage(AppContext& c, uint32_t now, const StageOverride* ov = nullptr);
 void drawBubble(AppContext& c, uint32_t now);
 const char* bubbleAction(const AppContext& c);
@@ -234,6 +235,10 @@ void greet(AppContext& c, uint32_t now);
 void finishSendOff(AppContext& c, uint32_t now);
 void drawCareScene(AppContext& c, uint32_t now);
 void handleCareScene(AppContext& c, const Ev& e, uint32_t now);
+
+// scenes_shop.cpp
+void drawShop(AppContext& c, uint32_t now);
+void handleShop(AppContext& c, const Ev& e, uint32_t now);
 
 // scenes_bed.cpp
 void enterBed(AppContext& c);

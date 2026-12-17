@@ -81,8 +81,10 @@ void handle(const Ev& e, uint32_t now) {
     case Scene::Carousel:
     case Scene::Pantry:
     case Scene::Brush:
-    case Scene::Shop:
       handleCareScene(g_ctx, e, now);
+      break;
+    case Scene::Shop:
+      handleShop(g_ctx, e, now);
       break;
     case Scene::Bed:
       handleBed(g_ctx, e, now);
@@ -122,13 +124,20 @@ void maybeSave(uint32_t now) {
   }
 }
 
+void syncScreenOn(AppContext& c, bool on) {
+  if (!c.pet) return;
+  uint8_t wm = c.pet->s.weatherSeenMask, sm = c.pet->s.seasonSeenMask;
+  c.pet->setScreenOn(on);
+  if (c.pet->s.weatherSeenMask != wm || c.pet->s.seasonSeenMask != sm) markDirty();
+}
+
 void wakeScreenNow(AppContext& c, uint32_t now, bool doGreet) {
   c.screenOn = true;
   c.motion.resetTiltAnchor();
   display::sleep(false);
   imu::setSleep(false);
   c.lastInputMs = now;
-  if (c.pet) c.pet->setScreenOn(true);
+  syncScreenOn(c, true);
   if (doGreet) greet(c, now);
 }
 
@@ -148,9 +157,12 @@ void stepSimulation(uint32_t now) {
   // the sim follows the wall clock (catch-up included); paused or no change -> nothing runs
   bool wasSick = g_ctx.pet->s.sick, wasDormant = g_ctx.pet->s.dormant;
   Stage wasStage = g_ctx.pet->s.stage;
+  uint8_t wasWMask = g_ctx.pet->s.weatherSeenMask, wasSMask = g_ctx.pet->s.seasonSeenMask;
   if (g_ctx.pet->advanceTo(nowEpoch())) {
     if (g_ctx.pet->s.sick != wasSick || g_ctx.pet->s.dormant != wasDormant || g_ctx.pet->s.stage != wasStage) markDirty(true);
     else markDirty();
+  } else if (g_ctx.pet->s.weatherSeenMask != wasWMask || g_ctx.pet->s.seasonSeenMask != wasSMask) {
+    markDirty();
   }
   if (g_ctx.pet->s.stage != wasStage && wasStage != Stage::Dewstone) {  // grew up
     char t[28];
@@ -173,8 +185,10 @@ void drawCurrentScene(uint32_t now) {
     case Scene::Carousel:
     case Scene::Pantry:
     case Scene::Brush:
-    case Scene::Shop:
       drawCareScene(g_ctx, now);
+      break;
+    case Scene::Shop:
+      drawShop(g_ctx, now);
       break;
     case Scene::Bed:
       drawBed(g_ctx, now);
@@ -310,7 +324,7 @@ void update(uint32_t now) {
     g_ctx.scene = g_ctx.scene == Scene::Hatch ? Scene::Hatch : Scene::Home;
     sleepScreenNow(g_ctx);
   }
-  g_ctx.pet->setScreenOn(g_ctx.screenOn);
+  syncScreenOn(g_ctx, g_ctx.screenOn);
   updateLed(g_ctx);
   hal::moodLight().update(now);
   maybeSave(now);

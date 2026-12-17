@@ -85,43 +85,6 @@ void drawPantry(AppContext& c, uint32_t now) {
   statusStrip(c); drawToast(c, now); softKeys(c, "<", "Give", ">");
 }
 
-void drawShop(AppContext& c, uint32_t now) {
-  const auto& s = c.pet->s;
-  memset(display::fb, C_STRIP, sizeof(display::fb)); statusStrip(c);
-  char hdr[28]; snprintf(hdr, sizeof(hdr), "Dew Shop  %u dew", s.dew);
-  display::text(80, 15, hdr, C_ACCENT, 1);
-  static constexpr int kRows = 7;  // 0 berry, 1..4 themes 0..3, 5 mystery pebble, 6 back
-  int top = c.shopIdx > 3 ? c.shopIdx - 3 : 0;
-  if (top > kRows - 5) top = kRows - 5;
-  for (int row = 0; row < 5 && top + row < kRows; ++row) {
-    int i = top + row, y = 27 + row * 15;
-    if (i == c.shopIdx) gfx::fillRect(6, y - 1, 148, 13, C_CELL);
-    char left[22], right[14];
-    if (i == 0) { snprintf(left, sizeof(left), "River Berry x%u", s.riverBerry); snprintf(right, sizeof(right), "%u dew", pet::rules::kBerryCost); }
-    else if (i >= 1 && i <= 4) {
-      uint8_t th = uint8_t(i - 1);
-      snprintf(left, sizeof(left), "%s", pet::themeName(th));
-      if (s.roomTheme == th) snprintf(right, sizeof(right), "active");
-      else if (s.ownedThemes & (1u << th)) snprintf(right, sizeof(right), "use");
-      else snprintf(right, sizeof(right), "%u dew", pet::themeCost(th));
-    } else if (i == 5) {
-      snprintf(left, sizeof(left), "Mystery Pebble");
-      if (c.pet->souvenirCount() >= pet::rules::kSouvenirCount) snprintf(right, sizeof(right), "all 8!");
-      else snprintf(right, sizeof(right), "%u dew", pet::rules::kMysteryCost);
-    } else { snprintf(left, sizeof(left), "< Back"); right[0] = 0; }
-    display::text(10, y + 2, left, i == c.shopIdx ? C_TEXT : C_DIM);
-    if (right[0]) display::text(150, y + 2, right, i == c.shopIdx ? C_ACCENT : C_DIM, 2);
-  }
-  drawToast(c, now);
-  const char* mid = "Buy";
-  if (c.shopIdx == 6) mid = "Back";
-  else if (c.shopIdx >= 1 && c.shopIdx <= 4) {
-    uint8_t th = uint8_t(c.shopIdx - 1);
-    mid = s.roomTheme == th ? "OK" : (s.ownedThemes & (1u << th)) ? "Use" : "Buy";
-  } else if (c.shopIdx == 5 && c.pet->souvenirCount() >= pet::rules::kSouvenirCount) mid = "Done";
-  softKeys(c, "^", mid, "v");
-}
-
 void drawBrush(AppContext& c, uint32_t now) {
   drawStage(c, now); statusStrip(c);
   drawPips(30, 16, art::glyph_droplet, c.pet->s.clean, "clean");
@@ -182,32 +145,6 @@ void handlePantry(AppContext& c, const Ev& e, uint32_t now) {
     }
   }
   if (e.b == Btn::M && e.k == Kind::Long) c.scene = Scene::Carousel;
-}
-
-void handleShop(AppContext& c, const Ev& e, uint32_t now) {
-  if (e.b == Btn::M && e.k == Kind::Long) { c.scene = Scene::Home; return; }
-  if (e.k != Kind::Short && e.k != Kind::Repeat) return;
-  if (e.b == Btn::L) c.shopIdx = (c.shopIdx + 6) % 7;
-  else if (e.b == Btn::R) c.shopIdx = (c.shopIdx + 1) % 7;
-  else if (e.b == Btn::M) {
-    if (c.shopIdx == 6) c.scene = Scene::Home;
-    else if (c.shopIdx == 0) {
-      if (c.pet->buyBerry()) { showToast(c, "bought River Berry!", now); markDirty(true); }
-      else showToast(c, c.pet->s.riverBerry >= pet::rules::kBerryMax ? "pantry full (max 9)" : "not enough dew", now);
-    } else if (c.shopIdx >= 1 && c.shopIdx <= 4) {
-      uint8_t th = uint8_t(c.shopIdx - 1);
-      bool had = (c.pet->s.ownedThemes & (1u << th)) != 0;
-      if (c.pet->buyOrSelectTheme(th)) { showToast(c, had ? "theme applied!" : "new theme unlocked!", now); markDirty(true); }
-      else showToast(c, "not enough dew", now);
-    } else {
-      int sv = c.pet->buyMysteryPebble();
-      if (sv >= 0) {
-        c.pet->takeSouvenir();
-        char msg[36]; snprintf(msg, sizeof(msg), "found: %s!", pet::souvenirName(sv));
-        showToast(c, msg, now, 3000); markDirty(true);
-      } else showToast(c, c.pet->souvenirCount() >= pet::rules::kSouvenirCount ? "all 8 collected!" : "not enough dew", now);
-    }
-  }
 }
 
 void handleBrush(AppContext& c, const Ev& e, uint32_t now) {
@@ -320,10 +257,14 @@ void finishSendOff(AppContext& c, uint32_t now) {
   uint16_t head = c.pet->packMotifHead(), keepDew = s.dew, keepSouv = s.souvenirs;
   pet::Trait heir = c.pet->dominant();
   uint8_t keepBerry = s.riverBerry, keepTheme = s.roomTheme, keepOwned = s.ownedThemes;
+  uint8_t keepBed = s.bedStyle, keepOwnedBeds = s.ownedBeds;
+  uint8_t keepWSeen = s.weatherSeenMask, keepSSeen = s.seasonSeenMask;
   uint32_t e = nowEpoch();
   s = pet::PetState();
   s.settings = keep; s.dew = keepDew; s.souvenirs = keepSouv;
   s.riverBerry = keepBerry; s.roomTheme = keepTheme; s.ownedThemes = keepOwned;
+  s.bedStyle = keepBed; s.ownedBeds = keepOwnedBeds;
+  s.weatherSeenMask = keepWSeen; s.seasonSeenMask = keepSSeen;
   c.pet->seed((uint64_t(esp_random()) << 32) | esp_random(), (uint64_t(esp_random()) << 32) | esp_random());
   s.inheritedMotif = head; s.inheritedTrait = uint8_t(heir); s.lastSimEpoch = e;
   c.hatchPhase = 0; c.sendOffAsked = false; c.scene = Scene::Hatch;
@@ -351,7 +292,6 @@ void drawCareScene(AppContext& c, uint32_t now) {
     case Scene::Carousel: drawCarousel(c, now); break;
     case Scene::Pantry: drawPantry(c, now); break;
     case Scene::Brush: drawBrush(c, now); break;
-    case Scene::Shop: drawShop(c, now); break;
     default: break;
   }
 }
@@ -377,7 +317,6 @@ void handleCareScene(AppContext& c, const Ev& e, uint32_t now) {
       if (e.b == Btn::M && e.k == Kind::Long) c.scene = Scene::Home;
       break;
     case Scene::Pantry: handlePantry(c, e, now); break;
-    case Scene::Shop: handleShop(c, e, now); break;
     case Scene::Brush: handleBrush(c, e, now); break;
     default: break;
   }

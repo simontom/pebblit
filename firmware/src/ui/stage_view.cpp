@@ -234,7 +234,7 @@ void drawAnimProps(const AppContext& c, int bx, int by, bool nuzzleGlow) {
           gfx::blitStage(art::warmth_puff, PET_LX + 10 + i * 16, PET_LY + 2 - (f - 18) - i * 3);
       break;
     case Anim::Tuck:
-      if (f >= 12) { gfx::blitStage(art::moss_bed, 17, 33); gfx::blitStage(art::zz_big, PET_LX + 30, PET_LY - 2 - (f - 12) / 2); }
+      if (f >= 12) { gfx::blitStage(activeBedSprite(c), 17, 33); gfx::blitStage(art::zz_big, PET_LX + 30, PET_LY - 2 - (f - 12) / 2); }
       break;
     case Anim::Read:
       gfx::blitStage((f / 6) % 2 ? art::book1 : art::book0, PET_LX + 15, PET_LY + 19);
@@ -297,6 +297,14 @@ const art::FormFrames& formFor(pet::Stage st) {
 
 const art::FormFrames& form(const AppContext& c) { return formFor(c.pet->s.stage); }
 
+const art::Sprite& activeBedSprite(const AppContext& c) {
+  switch (c.pet->s.bedStyle) {
+    case 1: return art::driftwood_bed;
+    case 2: return art::fern_bed;
+    default: return art::moss_bed;
+  }
+}
+
 void drawStage(AppContext& c, uint32_t now, const StageOverride* ov) {
   const auto& s = c.pet->s;
   const auto& F = form(c);
@@ -324,7 +332,7 @@ void drawStage(AppContext& c, uint32_t now, const StageOverride* ov) {
     gfx::blitStage(art::tiny_tracks, 51, 36);
   } else
     gfx::blitStage(*p.body, bx, by, p.flip);
-  if (s.sleep == Sleep::Bed && !s.dormant) gfx::blitStage(art::moss_bed, 17, 33);  // over the pet's base
+  if ((s.sleep == Sleep::Bed || s.sleep == Sleep::Bedtime) && !s.dormant) gfx::blitStage(activeBedSprite(c), 17, 33);  // over the pet's base
   if (!s.dormant && s.sleep == Sleep::Awake && !(ov && ov->hideBurrs)) drawBurrs(c, bx, by, p.flip);
   if (ov && ov->drawProp) ov->drawProp(c, p.dx, now);
   if (c.anim == Anim::Dizzy)  // little stars circling its head
