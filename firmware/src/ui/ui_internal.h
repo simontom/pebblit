@@ -51,7 +51,7 @@ enum ItemId : int {
 };
 
 enum class Anim : uint8_t {
-  None, Eat, Snack, Happy, Refuse, Brush, Revive, Wake, Evolve, Farewell, Dizzy, Tea, Tuck, Hi, Read
+  None, Eat, Snack, Happy, Refuse, Brush, Revive, Wake, Evolve, Farewell, Dizzy, Tea, Tuck, Hi, Read, Splash
 };
 
 constexpr int animLen(Anim a) {
@@ -67,6 +67,7 @@ constexpr int animLen(Anim a) {
     case Anim::Tea: return 30;
     case Anim::Tuck: return 20;
     case Anim::Read: return 36;
+    case Anim::Splash: return 16;
     default: return 14;
   }
 }
@@ -139,6 +140,9 @@ struct AppContext {
   int rollX = 0;
   int16_t lastAcc[3] = {0, 0, 1000};
   bool autoFlipped = false;
+  uint8_t bankSplashFrames = 0;
+  int8_t bankSplashSide = 0;
+  uint32_t bankSplashCoolMs = 0;
 
   // Weather visuals & Network sync state
   WeatherFxState weather;

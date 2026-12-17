@@ -2,6 +2,8 @@
 
 #include <Arduino.h>
 
+#include <cstdio>
+
 #include "hal/display.h"
 #include "hal/imu.h"
 #include "hal/net.h"
@@ -37,9 +39,28 @@ void rollStep(AppContext& c, uint32_t now) {
   c.rollVel += acc * dt;
   c.rollVel *= tilt == 0 ? 0.86f : 0.90f;  // water friction
   c.rollPos += c.rollVel * dt;
-  const float kEdge = 14;  // stays in open water between the moss banks
-  if (c.rollPos > kEdge) { c.rollPos = kEdge; c.rollVel = -c.rollVel * 0.25f; }  // soft bump off the bank
-  if (c.rollPos < -kEdge) { c.rollPos = -kEdge; c.rollVel = -c.rollVel * 0.25f; }
+  const float kEdge = 14.0f;  // stays in open water between the moss banks
+  if (c.bankSplashFrames > 0) --c.bankSplashFrames;
+  if (c.rollPos > kEdge) {
+    if (c.rollVel > 10.0f && (c.bankSplashCoolMs == 0 || pet::timeReached(now, c.bankSplashCoolMs))) {
+      c.bankSplashFrames = 4;
+      c.bankSplashSide = 1;
+      uint32_t u = now + 250;
+      c.bankSplashCoolMs = u ? u : 1u;
+    }
+    c.rollPos = kEdge;
+    c.rollVel = -c.rollVel * 0.25f;  // soft bump off the bank
+  }
+  if (c.rollPos < -kEdge) {
+    if (c.rollVel < -10.0f && (c.bankSplashCoolMs == 0 || pet::timeReached(now, c.bankSplashCoolMs))) {
+      c.bankSplashFrames = 4;
+      c.bankSplashSide = -1;
+      uint32_t u = now + 250;
+      c.bankSplashCoolMs = u ? u : 1u;
+    }
+    c.rollPos = -kEdge;
+    c.rollVel = -c.rollVel * 0.25f;
+  }
   if (!canRoll && c.rollPos > -0.5f && c.rollPos < 0.5f) c.rollPos = c.rollVel = 0;
   c.rollX = int(c.rollPos + (c.rollPos >= 0 ? 0.5f : -0.5f));
   if (canRoll && (c.rollVel > 6.0f || c.rollVel < -6.0f)) {
@@ -51,6 +72,55 @@ void rollStep(AppContext& c, uint32_t now) {
     }
   }
 }
+
+namespace {
+void handleHomeMotion(AppContext& c, pet::Motion m, uint32_t now) {
+  const auto& s = c.pet->s;
+  const bool awake = !s.dormant && s.sleep == pet::Sleep::Awake && s.stage != pet::Stage::Dewstone;
+  if (c.motion.tiltMoved() && c.motion.cal().valid && awake) c.lastInputMs = now;  // active tilting keeps the screen on
+  if (m == pet::Motion::DoubleTap && c.motion.cal().valid && (awake || s.dormant) &&
+      s.stage != pet::Stage::Dewstone && c.anim == Anim::None) {
+    pet::Reaction r = c.pet->nuzzle();
+    uint32_t glowEnd = now + 1500;
+    c.nuzzleGlowUntil = glowEnd ? glowEnd : 1u;
+    c.lastInputMs = now;
+    if (r == pet::Reaction::Revived) {
+      react(c, r, Anim::None, now);
+    } else if (c.pet->s.dormant && c.pet->s.reviveActions) {
+      char t[24];
+      snprintf(t, sizeof(t), "stirring... %d/3", c.pet->s.reviveActions);
+      showToast(c, t, now);
+      markDirty();
+    } else if (r == pet::Reaction::Ok) {
+      showToast(c, c.pet->weather() == pet::Weather::Storm ? "safe with you" : "warm little purr...", now);
+      markDirty();
+    }
+  }
+  if (m == pet::Motion::TossCatch && awake && c.anim == Anim::None) {
+    c.pet->tossCatch();
+    startAnim(c, Anim::Splash);
+    showToast(c, "wheee! splash!", now);
+    c.lastInputMs = now;
+    if (c.weather.snowDust > 0) triggerSnowPuff(c, now);
+    markDirty();
+  }
+  if (m == pet::Motion::Shake && awake) {
+    if (c.pet->weather() == pet::Weather::Snow && c.weather.snowDust > 0) {
+      triggerSnowPuff(c, now);
+      startAnim(c, Anim::Happy);
+    } else {
+      c.pet->shaken();
+      startAnim(c, Anim::Dizzy);
+      showToast(c, "whoa... dizzy", now);
+    }
+    markDirty();
+  }
+  if (m == pet::Motion::FaceDown && c.motion.cal().valid && awake) {  // face-down = bedtime
+    c.pet->tuckIntoBed();
+    sleepScreenNow(c);
+  }
+}
+}  // namespace
 
 void motionStep(AppContext& c, uint32_t now) {
   if (!imu::ok() || !c.screenOn || !pet::timeReached(now, c.nextImuMs)) return;
@@ -91,24 +161,7 @@ void motionStep(AppContext& c, uint32_t now) {
     return;
   }
   if (c.scene != Scene::Home) return;
-  const auto& s = c.pet->s;
-  bool awake = !s.dormant && s.sleep == pet::Sleep::Awake && s.stage != pet::Stage::Dewstone;
-  if (c.motion.tiltMoved() && c.motion.cal().valid && awake) c.lastInputMs = now;  // active tilting keeps the screen on
-  if (m == pet::Motion::Shake && awake) {
-    if (c.pet->weather() == pet::Weather::Snow && c.weather.snowDust > 0) {
-      triggerSnowPuff(c, now);
-      startAnim(c, Anim::Happy);
-    } else {
-      c.pet->shaken();
-      startAnim(c, Anim::Dizzy);
-      showToast(c, "whoa... dizzy", now);
-    }
-    markDirty();
-  }
-  if (m == pet::Motion::FaceDown && c.motion.cal().valid && awake) {  // face-down = bedtime
-    c.pet->tuckIntoBed();
-    sleepScreenNow(c);
-  }
+  handleHomeMotion(c, m, now);
 }
 
 void netStep(AppContext& c, uint32_t now) {

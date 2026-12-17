@@ -23,6 +23,7 @@ void Pet::rollDay() {
     s.nuzzleToday = 0;
     s.exerciseToday = 0;
     s.dewToday = 0;
+    tossToday_ = 0;
   }
 }
 
@@ -252,6 +253,19 @@ Reaction Pet::shaken() {
   Reaction b = blocked(s);
   if (b != Reaction::Ok) return b;
   if (s.joy > 30) s.joy = clampAdd(s.joy, s.joy - 5 < 30 ? 30 - s.joy : -5);
+  return Reaction::Ok;
+}
+
+Reaction Pet::tossCatch() {
+  if (s.stage == Stage::Dewstone) return Reaction::Refused;
+  if (s.dormant) return Reaction::Dormant;
+  if (s.sleep != Sleep::Awake) return Reaction::Asleep;
+  rollDay();
+  if (tossToday_ < 5) {
+    ++tossToday_;
+    s.joy = clampAdd(s.joy, 2);
+    nudge(Trait::Playful, 1);
+  }
   return Reaction::Ok;
 }
 

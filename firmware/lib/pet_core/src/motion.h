@@ -14,7 +14,7 @@ struct ImuCal {
   bool valid = false;
 };
 
-enum class Motion : uint8_t { None, Shake, FaceDown, FaceUp };
+enum class Motion : uint8_t { None, Shake, FaceDown, FaceUp, DoubleTap, TossCatch };
 
 class MotionGestures {
  public:
@@ -26,6 +26,22 @@ class MotionGestures {
   static constexpr uint32_t kShakeWindowMs = 1200;
   static constexpr uint32_t kFaceDownMs = 4000;  // user: 4 s (2026-12-12)
   static constexpr uint32_t kLockoutMs = 150;              // after any button edge
+  // Double-tap (tap-to-nuzzle) thresholds
+  static constexpr int kTapSpikeMg = 320;
+  static constexpr int kTapMaxMg = 1400;
+  static constexpr int kTapQuietMg = 140;
+  static constexpr uint32_t kTapMaxPulseMs = 100;
+  static constexpr uint32_t kTapMinGapMs = 100;
+  static constexpr uint32_t kTapMaxGapMs = 500;
+  static constexpr uint32_t kTapCooldownMs = 2000;
+  // Gentle free-fall / toss-catch splash thresholds
+  static constexpr int kFreeFallMg = 350;
+  static constexpr uint32_t kFreeFallMinMs = 120;
+  static constexpr uint32_t kFreeFallMaxMs = 700;
+  static constexpr int kCatchMagMg = 1350;
+  static constexpr uint32_t kCatchWindowMs = 200;
+  static constexpr uint32_t kTossCooldownMs = 10000;
+  static constexpr uint32_t kTossShakeSuppressMs = 400;
 
   void setCal(const ImuCal& c) { cal_ = c; }
   const ImuCal& cal() const { return cal_; }
@@ -37,12 +53,26 @@ class MotionGestures {
   Motion update(uint32_t nowMs, int16_t x, int16_t y, int16_t z);
   int8_t lean() const { return lean_; }  // -1 left, 0 level, +1 right (debounced)
   bool tiltMoved() const { return tiltMoved_; }  // true on samples where tilt changed >= kTiltMoveMg
-  void resetTiltAnchor() { hasTiltAnchor_ = false; tiltMoved_ = false; }
+  void resetTiltAnchor() {
+    hasTiltAnchor_ = false;
+    tiltMoved_ = false;
+    tapState_ = TapState::Idle;
+    hasTapBase_ = false;
+    fallState_ = FallState::Idle;
+    fallConfirmed_ = false;
+    catchDeadlineMs_ = 0;
+  }
   bool faceDown() const { return faceDown_; }
 
  private:
+  enum class TapState : uint8_t { Idle, Pulse1, WaitSecond, Pulse2 };
+  enum class FallState : uint8_t { Idle, Falling, WaitCatch };
+
   void updateTiltAndLean(uint32_t nowMs, int tilt, int up);
-  bool detectShake(uint32_t nowMs, int16_t x, int16_t y, int16_t z, bool locked);
+  uint8_t recentShakePeaks(uint32_t nowMs, uint32_t windowMs) const;
+  bool detectTossCatch(uint32_t nowMs, int32_t mag, bool locked);
+  bool detectShake(uint32_t nowMs, int32_t mag, bool suppress);
+  bool detectDoubleTap(uint32_t nowMs, int up, int tilt, int vert, int32_t mag, bool locked);
   Motion detectFaceOrientation(uint32_t nowMs, int up);
 
   ImuCal cal_;
@@ -58,6 +88,19 @@ class MotionGestures {
   bool faceDown_ = false, downTiming_ = false;
   uint32_t downSinceMs_ = 0;
   uint32_t lockUntil_ = 0;
+  // Double-tap state
+  TapState tapState_ = TapState::Idle;
+  bool hasTapBase_ = false;
+  int16_t upBase_ = 0, tiltBase_ = 0, vertBase_ = 0;
+  uint32_t tapPhaseStartMs_ = 0;
+  uint32_t tapCooldownUntil_ = 0;
+  // Toss-catch state
+  FallState fallState_ = FallState::Idle;
+  bool fallConfirmed_ = false;
+  uint32_t fallStartMs_ = 0;
+  uint32_t catchDeadlineMs_ = 0;
+  uint32_t tossCooldownUntil_ = 0;
+  uint32_t shakeSuppressUntil_ = 0;
 };
 
 // Gentle rhythmic rocking detector (PLAN.md M5b: ~0.4-1.5 Hz swing + desk button fallback).

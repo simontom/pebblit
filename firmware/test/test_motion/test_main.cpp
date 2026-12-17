@@ -232,6 +232,166 @@ static void test_rock_button_nudge_fallback_and_wrap() {
   TEST_ASSERT_EQUAL_UINT8(100, r.drowsy());
 }
 
+static pet::ImuCal defaultValidCal() {
+  pet::ImuCal c;
+  c.valid = true;
+  return c;
+}
+
+static Motion feedDoubleTap(MotionGestures& g, uint32_t& t, int16_t bx, int16_t by, int16_t bz,
+                            int16_t dx, int16_t dy, int16_t dz, uint32_t gapMs = 200) {
+  Motion got = Motion::None;
+  auto step = [&](uint32_t ms, int16_t x, int16_t y, int16_t z) {
+    Motion m = feed(g, t, ms, x, y, z);
+    if (m != Motion::None) got = m;
+  };
+  step(40, int16_t(bx + dx), int16_t(by + dy), int16_t(bz + dz));
+  step(gapMs, bx, by, bz);
+  step(40, int16_t(bx + dx), int16_t(by + dy), int16_t(bz + dz));
+  step(60, bx, by, bz);
+  return got;
+}
+
+static void test_double_tap_flat_tilted_and_cooldown() {
+  MotionGestures g;
+  g.setCal(defaultValidCal());
+  uint32_t t = 1000;
+  feed(g, t, 300, 0, 0, 1000);  // settle flat baseline
+  TEST_ASSERT_EQUAL(Motion::DoubleTap, feedDoubleTap(g, t, 0, 0, 1000, 0, 0, 500));
+  // Within 2 s cooldown: suppressed
+  TEST_ASSERT_EQUAL(Motion::None, feedDoubleTap(g, t, 0, 0, 1000, 0, 0, 500));
+  // After 2 s cooldown, tilted ~30 deg (x=500, z=866): still detected
+  feed(g, t, 2200, 500, 0, 866);
+  TEST_ASSERT_EQUAL(Motion::DoubleTap, feedDoubleTap(g, t, 500, 0, 866, 0, 0, 450));
+}
+
+static void test_double_tap_calibrated_axes() {
+  MotionGestures g;
+  pet::ImuCal c;
+  c.tiltAxis = 1;
+  c.tiltSign = -1;
+  c.upAxis = 0;
+  c.upSign = -1;
+  c.valid = true;
+  g.setCal(c);
+  uint32_t t = 1000;
+  feed(g, t, 300, -1000, 0, 0);  // up = -x
+  TEST_ASSERT_EQUAL(Motion::DoubleTap, feedDoubleTap(g, t, -1000, 0, 0, -500, 0, 0));
+}
+
+static void test_double_tap_negatives_and_lockout() {
+  MotionGestures g;
+  g.setCal(defaultValidCal());
+  uint32_t t = 1000;
+  feed(g, t, 300, 0, 0, 1000);
+  // Single tap only
+  TEST_ASSERT_EQUAL(Motion::None, feed(g, t, 40, 0, 0, 1500));
+  TEST_ASSERT_EQUAL(Motion::None, feed(g, t, 600, 0, 0, 1000));
+  // Ringing (< 100 ms gap): rejected
+  TEST_ASSERT_EQUAL(Motion::None, feedDoubleTap(g, t, 0, 0, 1000, 0, 0, 500, 60));
+  feed(g, t, 300, 0, 0, 1000);
+  // Button lockout suppresses DoubleTap
+  g.buttonEdge(t);
+  TEST_ASSERT_EQUAL(Motion::None, feed(g, t, 40, 0, 0, 1500));
+  TEST_ASSERT_EQUAL(Motion::None, feed(g, t, 200, 0, 0, 1000));
+  g.buttonEdge(t);
+  TEST_ASSERT_EQUAL(Motion::None, feed(g, t, 40, 0, 0, 1500));
+  TEST_ASSERT_EQUAL(Motion::None, feed(g, t, 60, 0, 0, 1000));
+  // Walking (+-400 mg @ 2 Hz) with valid cal triggers neither DoubleTap nor TossCatch
+  for (int i = 0; i < 16; ++i) {
+    TEST_ASSERT_EQUAL(Motion::None, feed(g, t, 250, 100, 0, 1400));
+    TEST_ASSERT_EQUAL(Motion::None, feed(g, t, 250, -100, 0, 650));
+  }
+  // Fast tilt / lateral knock does not trigger DoubleTap
+  feed(g, t, 300, 0, 0, 1000);
+  TEST_ASSERT_EQUAL(Motion::None, feed(g, t, 200, 600, 0, 800));
+  TEST_ASSERT_EQUAL(Motion::None, feed(g, t, 200, -600, 0, 800));
+  TEST_ASSERT_EQUAL(Motion::None, feed(g, t, 200, 0, 0, 1000));
+}
+
+static void test_vigorous_shake_only_triggers_shake() {
+  MotionGestures g;
+  g.setCal(defaultValidCal());
+  uint32_t t = 1000;
+  feed(g, t, 300, 0, 0, 1000);
+  bool sawShake = false;
+  for (int i = 0; i < 6; ++i) {
+    for (int k = 0; k < 3; ++k, t += 20) {
+      Motion m = g.update(t, 2200, 0, 1000);
+      TEST_ASSERT_NOT_EQUAL(Motion::DoubleTap, m);
+      TEST_ASSERT_NOT_EQUAL(Motion::TossCatch, m);
+      if (m == Motion::Shake) sawShake = true;
+    }
+    for (int k = 0; k < 3; ++k, t += 20) {
+      Motion m = g.update(t, 0, 0, 0);
+      TEST_ASSERT_NOT_EQUAL(Motion::DoubleTap, m);
+      TEST_ASSERT_NOT_EQUAL(Motion::TossCatch, m);
+      if (m == Motion::Shake) sawShake = true;
+    }
+  }
+  TEST_ASSERT_TRUE(sawShake);
+}
+
+static void test_toss_catch_positive_no_shake_and_cooldown() {
+  MotionGestures g;  // works even before cal.valid
+  uint32_t t = 1000;
+  feed(g, t, 200, 0, 0, 1000);
+  // Upward toss impulse + 180 ms free-fall + 1500 mg catch + post-catch wobble
+  TEST_ASSERT_EQUAL(Motion::None, feed(g, t, 40, 0, 0, 2100));
+  TEST_ASSERT_EQUAL(Motion::None, feed(g, t, 180, 0, 0, 100));
+  Motion got = Motion::None;
+  for (int i = 0; i < 15; ++i, t += 20) {  // catch spike + 300 ms wobble must NEVER fire Shake
+    int16_t z = (i < 3) ? 1500 : (i % 2 == 0 ? 2200 : 100);
+    Motion m = g.update(t, 0, 0, z);
+    TEST_ASSERT_NOT_EQUAL(Motion::Shake, m);
+    if (m != Motion::None) got = m;
+  }
+  TEST_ASSERT_EQUAL(Motion::TossCatch, got);
+
+  // Within 10 s cooldown: rejected
+  feed(g, t, 1000, 0, 0, 1000);
+  TEST_ASSERT_EQUAL(Motion::None, feed(g, t, 180, 0, 0, 100));
+  TEST_ASSERT_EQUAL(Motion::None, feed(g, t, 100, 0, 0, 1600));
+
+  // After 10 s cooldown: works again (via WaitCatch window)
+  feed(g, t, 9500, 0, 0, 1000);
+  TEST_ASSERT_EQUAL(Motion::None, feed(g, t, 180, 0, 0, 100));
+  TEST_ASSERT_EQUAL(Motion::None, feed(g, t, 60, 0, 0, 950));
+  TEST_ASSERT_EQUAL(Motion::TossCatch, feed(g, t, 60, 0, 0, 1500));
+}
+
+static void test_toss_catch_negatives() {
+  MotionGestures g;
+  uint32_t t = 1000;
+  feed(g, t, 200, 0, 0, 1000);
+  // Brief low-g dip (< 120 ms): rejected
+  TEST_ASSERT_EQUAL(Motion::None, feed(g, t, 80, 0, 0, 100));
+  TEST_ASSERT_EQUAL(Motion::None, feed(g, t, 100, 0, 0, 1600));
+  // Long free-fall (> 700 ms): rejected
+  feed(g, t, 300, 0, 0, 1000);
+  TEST_ASSERT_EQUAL(Motion::None, feed(g, t, 760, 0, 0, 100));
+  TEST_ASSERT_EQUAL(Motion::None, feed(g, t, 100, 0, 0, 1600));
+  // Low catch (< 1350 mg, e.g. 1100 mg): rejected
+  feed(g, t, 300, 0, 0, 1000);
+  TEST_ASSERT_EQUAL(Motion::None, feed(g, t, 180, 0, 0, 100));
+  TEST_ASSERT_EQUAL(Motion::None, feed(g, t, 300, 0, 0, 1100));
+}
+
+static void test_double_tap_and_toss_wraparound() {
+  MotionGestures g;
+  g.setCal(defaultValidCal());
+  uint32_t t = 0xFFFFFE00u;  // 512 ms before 32-bit wraparound
+  feed(g, t, 300, 0, 0, 1000);
+  // DoubleTap straddling 0xFFFFFFFF -> 0
+  TEST_ASSERT_EQUAL(Motion::DoubleTap, feedDoubleTap(g, t, 0, 0, 1000, 0, 0, 500));
+  // TossCatch straddling wraparound
+  MotionGestures g2;
+  uint32_t t2 = 0xFFFFFF00u;  // 256 ms before wraparound
+  feed(g2, t2, 100, 0, 0, 1000);
+  TEST_ASSERT_EQUAL(Motion::None, feed(g2, t2, 200, 0, 0, 100));  // crosses 0
+  TEST_ASSERT_EQUAL(Motion::TossCatch, feed(g2, t2, 60, 0, 0, 1500));
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_flat_is_quiet);
@@ -249,5 +409,12 @@ int main(int, char**) {
   RUN_TEST(test_rock_too_fast_and_jolt_penalize);
   RUN_TEST(test_rock_idle_decays_drowsiness);
   RUN_TEST(test_rock_button_nudge_fallback_and_wrap);
+  RUN_TEST(test_double_tap_flat_tilted_and_cooldown);
+  RUN_TEST(test_double_tap_calibrated_axes);
+  RUN_TEST(test_double_tap_negatives_and_lockout);
+  RUN_TEST(test_vigorous_shake_only_triggers_shake);
+  RUN_TEST(test_toss_catch_positive_no_shake_and_cooldown);
+  RUN_TEST(test_toss_catch_negatives);
+  RUN_TEST(test_double_tap_and_toss_wraparound);
   return UNITY_END();
 }

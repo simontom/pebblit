@@ -286,6 +286,48 @@ static void test_rock_to_sleep_bonus_once_per_day() {
   TEST_ASSERT_EQUAL(Reaction::Dormant, P.rockToSleep());
 }
 
+static void test_toss_catch_daily_cap_and_kindness() {
+  freshPet(P);
+  P.s.joy = 50;
+  P.s.full = 60;
+  P.s.clean = 70;
+  P.s.energy = 80;
+  P.s.health = 80;
+  P.s.traits[int(Trait::Playful)] = 50;
+
+  // First 5 toss-catches each day: +2 Joy, +1 Playful, never lowers any stat.
+  for (int i = 0; i < 5; ++i) {
+    TEST_ASSERT_EQUAL(Reaction::Ok, P.tossCatch());
+  }
+  TEST_ASSERT_EQUAL_UINT8(60, P.s.joy);
+  TEST_ASSERT_EQUAL_UINT8(55, P.s.traits[int(Trait::Playful)]);
+  TEST_ASSERT_EQUAL_UINT8(60, P.s.full);
+  TEST_ASSERT_EQUAL_UINT8(70, P.s.clean);
+  TEST_ASSERT_EQUAL_UINT8(80, P.s.energy);
+  TEST_ASSERT_EQUAL_UINT8(80, P.s.health);
+
+  // 6th toss on same day: capped on Joy/Playful, still returns Ok so splash stays fun.
+  TEST_ASSERT_EQUAL(Reaction::Ok, P.tossCatch());
+  TEST_ASSERT_EQUAL_UINT8(60, P.s.joy);
+  TEST_ASSERT_EQUAL_UINT8(55, P.s.traits[int(Trait::Playful)]);
+
+  // Next day (rollDay) resets the 5/day cap.
+  P.s.tick += 1440;
+  TEST_ASSERT_EQUAL(Reaction::Ok, P.tossCatch());
+  TEST_ASSERT_EQUAL_UINT8(62, P.s.joy);
+  TEST_ASSERT_EQUAL_UINT8(56, P.s.traits[int(Trait::Playful)]);
+
+  // Asleep / Dormant / Dewstone guards.
+  P.tuckIntoBed();
+  TEST_ASSERT_EQUAL(Reaction::Asleep, P.tossCatch());
+  P.wake();
+  P.s.dormant = true;
+  TEST_ASSERT_EQUAL(Reaction::Dormant, P.tossCatch());
+  P.s.dormant = false;
+  P.s.stage = Stage::Dewstone;
+  TEST_ASSERT_EQUAL(Reaction::Refused, P.tossCatch());
+}
+
 void run_rules_care_shop_tests() {
   UnitySetTestFile(__FILE__);
   RUN_TEST(test_snack_refusal_after_3_in_4h);
@@ -302,4 +344,5 @@ void run_rules_care_shop_tests() {
   RUN_TEST(test_game_result_updates_personal_bests_and_clamps);
   RUN_TEST(test_weather_gameplay_bonuses);
   RUN_TEST(test_rock_to_sleep_bonus_once_per_day);
+  RUN_TEST(test_toss_catch_daily_cap_and_kindness);
 }

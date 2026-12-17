@@ -152,6 +152,7 @@ class Pet {
   void gameResult(bool won);
   bool gameResult(bool won, Game g, uint16_t score = 0);  // favourite game: +5 Joy; updates personal bests
   Reaction shaken();             // dizzy: Joy -5, never below 30 and never harmful
+  Reaction tossCatch();          // playful toss-catch splash: Joy +2, Playful +1 (up to 5/day), always kind
   bool shakeOffSnow();           // Snow weather: shake/brush snow puff (+3 Joy, +1 Dew, once per 4h block)
   void hatch();                  // Dewstone -> Pebbling
   void seed(uint64_t seed, uint64_t seq);  // new pet: RNG state + motif seed
@@ -217,6 +218,7 @@ class Pet {
   int8_t weatherOverride_ = -1;
   uint32_t lastSnowBlock_ = 0xFFFFFFFFu;
   uint32_t lastRockDay_ = 0xFFFFFFFFu;
+  uint8_t tossToday_ = 0;
   uint32_t epochAtTick() const { return s.lastSimEpoch; }
   void decay();
   void updateCalls();

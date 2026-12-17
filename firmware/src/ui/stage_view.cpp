@@ -82,6 +82,19 @@ void chooseAnimPose(Anim anim, int f, const art::FormFrames& F, PetPose& p) {
     case Anim::Evolve: p.body = F.happy0; p.dy = (f / 2) % 2 ? -1 : 0; break;
     case Anim::Dizzy: p.body = F.refuse; p.dx = (f % 4 < 2) ? 1 : -1; break;
     case Anim::Farewell: p.body = F.rest; p.dx = f * 2; p.flip = true; break;
+    case Anim::Splash:
+      if (f < 5) {
+        static const int8_t kPop[5] = {-3, -6, -8, -7, -4};
+        p.body = F.happy1;
+        p.dy = kPop[f];
+      } else if (f < 10) {
+        p.body = F.happy0;
+        p.dy = (f == 5 || f == 6) ? 2 : 1;
+      } else {
+        p.body = f % 2 ? F.happy1 : F.happy0;
+        p.dy = kHop[(f - 10) % 14] / 2;
+      }
+      break;
     default: break;
   }
 }
@@ -238,11 +251,28 @@ void drawAnimProps(const AppContext& c, int bx, int by, bool nuzzleGlow) {
     case Anim::Evolve:
       if (f < 32 && f % 3 == 0) gfx::blitStage(art::evolve_flash, PET_LX, PET_LY);
       break;
+    case Anim::Splash:
+      if (f >= 5 && f <= 9) {
+        const art::Sprite& sp = f % 2 ? art::splash1 : art::splash0;
+        gfx::blitStage(sp, bx - 2, 33);
+        gfx::blitStage(sp, bx + 28, 33, true);
+      }
+      if (f >= 8) {
+        int rise = (f - 8) * 2;
+        gfx::blitStage(f % 2 ? art::sparkle1 : art::sparkle0, bx + 4, 28 - rise);
+        gfx::blitStage(f % 2 ? art::sparkle0 : art::sparkle1, bx + 31, 26 - rise);
+      }
+      break;
     case Anim::None:
       if (c.nuzzling || nuzzleGlow)
         for (int i = 0; i < 2; ++i) gfx::blitStage(art::warmth_puff, bx + 12 + i * 12, by + 4 - int((c.frame + i * 6) % 12));
       break;
     default: break;
+  }
+  if (c.bankSplashFrames > 0 && c.bankSplashSide != 0) {
+    const art::Sprite& sp = (c.bankSplashFrames % 2) ? art::splash1 : art::splash0;
+    int sx = c.bankSplashSide < 0 ? 6 : (gfx::STAGE_LW - 6 - sp.w);
+    gfx::blitStage(sp, sx, 33, c.bankSplashSide > 0);
   }
   if (c.anim == Anim::Happy || c.anim == Anim::Revive || c.anim == Anim::Evolve) {
     for (int i = 0; i < 3; ++i)

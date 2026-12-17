@@ -19,6 +19,11 @@ int32_t isqrt(uint32_t v) {
   }
   return int32_t(r);
 }
+
+uint32_t makeDeadline(uint32_t now, uint32_t ms) {
+  uint32_t u = now + ms;
+  return u ? u : 1u;
+}
 }  // namespace
 
 void MotionGestures::updateTiltAndLean(uint32_t now, int tilt, int up) {
@@ -48,9 +53,77 @@ void MotionGestures::updateTiltAndLean(uint32_t now, int tilt, int up) {
   if (pendingLean_ != lean_ && now - leanSinceMs_ >= kTiltHoldMs) lean_ = pendingLean_;
 }
 
-bool MotionGestures::detectShake(uint32_t now, int16_t x, int16_t y, int16_t z, bool locked) {
+uint8_t MotionGestures::recentShakePeaks(uint32_t now, uint32_t windowMs) const {
+  uint8_t recent = 0;
+  for (uint8_t i = 0; i < peakCount_; ++i)
+    if (now - peaks_[i] <= windowMs) ++recent;
+  return recent;
+}
+
+bool MotionGestures::detectTossCatch(uint32_t now, int32_t mag, bool locked) {
+  switch (fallState_) {
+    case FallState::Idle:
+      if (!locked && tossCooldownUntil_ == 0 && mag < kFreeFallMg && recentShakePeaks(now, 600) < 2) {
+        fallState_ = FallState::Falling;
+        fallStartMs_ = now;
+        fallConfirmed_ = false;
+      }
+      return false;
+    case FallState::Falling: {
+      uint32_t dur = now - fallStartMs_;
+      if (mag < kFreeFallMg) {
+        if (dur > kFreeFallMaxMs) {
+          fallState_ = FallState::Idle;
+          fallConfirmed_ = false;
+          return false;
+        }
+        if (!fallConfirmed_ && dur >= kFreeFallMinMs) {
+          fallConfirmed_ = true;
+          peakCount_ = 0;
+          inPeak_ = false;
+        }
+        return false;
+      }
+      if (dur < kFreeFallMinMs || dur > kFreeFallMaxMs) {
+        fallState_ = FallState::Idle;
+        fallConfirmed_ = false;
+        return false;
+      }
+      peakCount_ = 0;
+      inPeak_ = false;
+      fallConfirmed_ = false;
+      if (mag >= kCatchMagMg) {
+        fallState_ = FallState::Idle;
+        tossCooldownUntil_ = makeDeadline(now, kTossCooldownMs);
+        shakeSuppressUntil_ = makeDeadline(now, kTossShakeSuppressMs);
+        return true;
+      }
+      fallState_ = FallState::WaitCatch;
+      catchDeadlineMs_ = makeDeadline(now, kCatchWindowMs);
+      return false;
+    }
+    case FallState::WaitCatch:
+      if (catchDeadlineMs_ == 0 || pet::timeReached(now, catchDeadlineMs_)) {
+        fallState_ = FallState::Idle;
+        catchDeadlineMs_ = 0;
+        return false;
+      }
+      if (mag >= kCatchMagMg) {
+        fallState_ = FallState::Idle;
+        catchDeadlineMs_ = 0;
+        tossCooldownUntil_ = makeDeadline(now, kTossCooldownMs);
+        shakeSuppressUntil_ = makeDeadline(now, kTossShakeSuppressMs);
+        peakCount_ = 0;
+        inPeak_ = false;
+        return true;
+      }
+      return false;
+  }
+  return false;
+}
+
+bool MotionGestures::detectShake(uint32_t now, int32_t mag, bool suppress) {
   // --- shake: several strong acceleration peaks inside a short window
-  int32_t mag = isqrt(uint32_t(int32_t(x) * x + int32_t(y) * y + int32_t(z) * z));
   int32_t sdev = mag - 1000;
   int32_t dev = sdev < 0 ? -sdev : sdev;
   int8_t sign = sdev < 0 ? -1 : 1;
@@ -58,7 +131,7 @@ bool MotionGestures::detectShake(uint32_t now, int16_t x, int16_t y, int16_t z, 
   if (dev > kShakePeakMg && (!inPeak_ || sign != peakSign_)) {
     inPeak_ = true;
     peakSign_ = sign;
-    if (!locked) {
+    if (!suppress) {
       if (peakCount_ == 8) {
         for (int i = 1; i < 8; ++i) peaks_[i - 1] = peaks_[i];
         peakCount_ = 7;
@@ -68,13 +141,74 @@ bool MotionGestures::detectShake(uint32_t now, int16_t x, int16_t y, int16_t z, 
   } else if (inPeak_ && dev < kShakePeakMg / 2) {
     inPeak_ = false;
   }
-  uint8_t recent = 0;
-  for (uint8_t i = 0; i < peakCount_; ++i)
-    if (now - peaks_[i] <= kShakeWindowMs) ++recent;
-  if (recent >= kShakePeaks && (!lastShakeMs_ || now - lastShakeMs_ > 2000)) {
+  if (!suppress && recentShakePeaks(now, kShakeWindowMs) >= kShakePeaks &&
+      (!lastShakeMs_ || now - lastShakeMs_ > 2000)) {
     lastShakeMs_ = now;
     peakCount_ = 0;
     return true;
+  }
+  return false;
+}
+
+bool MotionGestures::detectDoubleTap(uint32_t now, int up, int tilt, int vert, int32_t mag, bool locked) {
+  int32_t dev = mag - 1000;
+  if (dev < 0) dev = -dev;
+  if (locked || up < 500 || fallState_ != FallState::Idle || tapCooldownUntil_ != 0 ||
+      recentShakePeaks(now, 500) > 0 || dev > kShakePeakMg) {
+    tapState_ = TapState::Idle;
+    return false;
+  }
+  if (!hasTapBase_) {
+    upBase_ = int16_t(up);
+    tiltBase_ = int16_t(tilt);
+    vertBase_ = int16_t(vert);
+    hasTapBase_ = true;
+    return false;
+  }
+  int dUp = up - upBase_;
+  if (dUp < 0) dUp = -dUp;
+  int dTilt = tilt - tiltBase_;
+  if (dTilt < 0) dTilt = -dTilt;
+  int dVert = vert - vertBase_;
+  if (dVert < 0) dVert = -dVert;
+  int dLat = dTilt > dVert ? dTilt : dVert;
+  const bool spike = (dUp >= kTapSpikeMg && dUp <= kTapMaxMg && dLat * 2 <= dUp * 3);
+  const bool quiet = (dUp < kTapQuietMg);
+
+  switch (tapState_) {
+    case TapState::Idle:
+      if (spike) {
+        tapState_ = TapState::Pulse1;
+        tapPhaseStartMs_ = now;
+      } else if (quiet) {
+        upBase_ = int16_t(upBase_ + (up - upBase_) / 8);
+        tiltBase_ = int16_t(tiltBase_ + (tilt - tiltBase_) / 8);
+        vertBase_ = int16_t(vertBase_ + (vert - vertBase_) / 8);
+      }
+      return false;
+    case TapState::Pulse1:
+      if (dUp > kTapMaxMg || now - tapPhaseStartMs_ > kTapMaxPulseMs) tapState_ = TapState::Idle;
+      else if (quiet) { tapState_ = TapState::WaitSecond; tapPhaseStartMs_ = now; }
+      return false;
+    case TapState::WaitSecond: {
+      uint32_t gap = now - tapPhaseStartMs_;
+      if (gap > kTapMaxGapMs) tapState_ = TapState::Idle;
+      else if (spike) {
+        if (gap < kTapMinGapMs) tapState_ = TapState::Idle;
+        else { tapState_ = TapState::Pulse2; tapPhaseStartMs_ = now; }
+      } else if (dUp >= kTapSpikeMg) {
+        tapState_ = TapState::Idle;
+      }
+      return false;
+    }
+    case TapState::Pulse2:
+      if (dUp > kTapMaxMg || now - tapPhaseStartMs_ > kTapMaxPulseMs) tapState_ = TapState::Idle;
+      else if (quiet) {
+        tapState_ = TapState::Idle;
+        tapCooldownUntil_ = makeDeadline(now, kTapCooldownMs);
+        return true;
+      }
+      return false;
   }
   return false;
 }
@@ -105,12 +239,30 @@ Motion MotionGestures::update(uint32_t now, int16_t x, int16_t y, int16_t z) {
   const int16_t a[3] = {x, y, z};
   const int tilt = a[cal_.tiltAxis] * cal_.tiltSign;
   const int up = a[cal_.upAxis] * cal_.upSign;
+  const int vertAxis = (cal_.upAxis != cal_.tiltAxis && cal_.upAxis < 3 && cal_.tiltAxis < 3)
+                           ? (3 - cal_.upAxis - cal_.tiltAxis)
+                           : 1;
+  const int vert = a[vertAxis];
+  const int32_t mag = isqrt(uint32_t(int32_t(x) * x + int32_t(y) * y + int32_t(z) * z));
+
   if (lockUntil_ != 0 && pet::timeReached(now, lockUntil_)) lockUntil_ = 0;
+  if (tapCooldownUntil_ != 0 && pet::timeReached(now, tapCooldownUntil_)) tapCooldownUntil_ = 0;
+  if (tossCooldownUntil_ != 0 && pet::timeReached(now, tossCooldownUntil_)) tossCooldownUntil_ = 0;
+  if (shakeSuppressUntil_ != 0 && pet::timeReached(now, shakeSuppressUntil_)) shakeSuppressUntil_ = 0;
   const bool locked = lockUntil_ != 0;
 
   updateTiltAndLean(now, tilt, up);
-  if (detectShake(now, x, y, z, locked)) return Motion::Shake;
-  return detectFaceOrientation(now, up);
+  const bool toss = detectTossCatch(now, mag, locked);
+  const bool suppressShake = locked || fallConfirmed_ || fallState_ == FallState::WaitCatch || shakeSuppressUntil_ != 0;
+  const bool shake = detectShake(now, mag, suppressShake);
+  const bool tap = cal_.valid ? detectDoubleTap(now, up, tilt, vert, mag, locked) : false;
+  const Motion face = detectFaceOrientation(now, up);
+
+  if (face != Motion::None) return face;
+  if (toss) return Motion::TossCatch;
+  if (shake) return Motion::Shake;
+  if (tap) return Motion::DoubleTap;
+  return Motion::None;
 }
 
 void RockDetector::reset() {
