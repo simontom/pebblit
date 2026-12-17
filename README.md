@@ -16,7 +16,7 @@
 
 - **Kindness-first care:** No permadeath and no noise — quiet hours at night, a gentle LED pulse for needs, and a peaceful deep sleep you can always wake it from.
 - **Growth & personality:** Five life stages, four adult forms (*Brightstone*, *Skimmer*, *Driftle*, *Cobble*), five personality traits, and graduation downriver that passes down a glow motif and trait to the next Dewstone.
-- **Six mini-games:** *Three Leaves*, *Echo Glow*, *Pebble Lift*, *River Dance*, *Drip Catch*, and *Stone Skip* — plus reading, brushing, feeding, nuzzling, and tilt/shake/face-down IMU gestures.
+- **Six mini-games:** *Three Leaves*, *Echo Glow*, *Pebble Lift*, *River Dance*, *Drip Catch*, and *Stone Skip* — plus reading, brushing, feeding, nuzzling, and tilt/shake/face-down/rock-to-sleep IMU gestures.
 - **A living riverbank:** Calendar-driven seasons and changing weather (*Clear*, *Mist*, *Rain*, *Storm*, *Snow*), unlockable riverbank themes in the Dew shop, and collectible souvenirs.
 - **Original pixel art & clean architecture:** Custom 4bpp sprite engine and 5×7 bitmap font, with pure C++17 game core and mini-game libraries covered by host-side native unit tests.
 
@@ -26,7 +26,7 @@ Built for the **LilyGO TTGO TS v1.4**:
 - ESP32-D0WDQ6 (4 MB flash)
 - 1.8" ST7735 160×128 TFT display
 - 3 tactile buttons (Left / Middle / Right) + status LED
-- MPU9250 accelerometer (for tilt, shake, and face-down bed gestures)
+- MPU9250 accelerometer (for tilt, shake, face-down bed, and rock-to-sleep gestures)
 - Wi-Fi (optional, for NTP clock sync)
 
 ## Quick Start

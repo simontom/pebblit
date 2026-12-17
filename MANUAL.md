@@ -59,7 +59,7 @@ Elsewhere: LEFT/RIGHT move, MIDDLE chooses, **MIDDLE hold = back**.
 | Kite | **Play** | Choose a game (see section 4). Games cost Energy. |
 | Storybook | **Read** | Pebblit opens a tiny book and reads a chapter: boosts **Joy** (extra if Curious or Calm), **Bond**, **Dew**, and nudges **Curious** and **Calm** for only a little Energy. |
 | Moon | **Bed** | Opens the cozy **Rock-to-sleep** screen: gently rock the board side-to-side (or tap **RIGHT** rhythmically on a desk) until the drowsiness bar fills for a once-a-day bonus (**Calm +1, Bond +2, Dew +1**), or press **MIDDLE (Tuck)** to tuck it straight into the moss bed immediately (at least 30 minutes). |
-| Teacup | **Tea** | Medicine for the Sniffles (see section 6). |
+| Teacup | **Mend** | Medicine tea for the Sniffles (see section 6; Home quick-action shows **Tea** when sick or dormant). |
 | Book | **Status** | 4 pages (LEFT/RIGHT): Needs, Life (form, **age** in lived days and hours, **dew**, **season & weather**, warmth, answered/missed wishes, **hatch date**), Personality, Journal. Today's date (dd.mm.) shows at the top. |
 | Cog | **Settings** | See section 8. |
 | Dewdrop stall | **Shop** | Spend **Dew** earned from answering wishes, routine check-ins, games, and tilting/rolling (up to 16 dew/day) on **River Berries**, new **riverbank themes** (Dawn Mist, Autumn Gold, Moonlit Cove), and **Mystery Pebbles** (souvenirs). |
@@ -79,7 +79,7 @@ All games give **Joy** and **Bond**. Its **favourite game** gives extra Joy.
 
 **Exercise** (Lift and Dance) also makes it **hungrier**, **dirtier** (dancing splashes mud: Clean −10,
 lifting −6) and more tired. The first **2 workouts each day also make it healthier** (Health +3).
-Your best lift and best dance are remembered.
+Your personal bests for Pebble Lift, River Dance, Drip Catch, and Stone Skip are remembered.
 
 ## 5. Growing up
 
@@ -158,6 +158,7 @@ Your password is stored only on the device.
 - **Tilt** the board like a steering wheel (left side down → rolls left, right side down → rolls right): Pebblit glides in the water, bumps softly off the banks, and drifts back to its spot when level.
 - **Shake** it: Pebblit gets dizzy (stars, a sweat drop, a little less Joy). Be gentle!
 - **Lay it face down for 4 seconds**: Pebblit goes to bed and the screen turns off.
+- **Rock-to-sleep** (Menu → Bed): gently rock the board side-to-side to fill the drowsiness bar for a once-a-day cozy bonus (or tap **RIGHT** rhythmically on a desk).
 
 ## 10. Good to know
 

@@ -1,5 +1,7 @@
 # Pebblit Refactoring & Clean-Code Master Handoff (Gemini 4 Neon Medium + Workers)
 
+> **STATUS: COMPLETED & ARCHIVED** — All 4 phases are merged on master (0e7a756, 223eebf). Current test suite: 176/176 passing across 6 suites.
+
 **Prepared:** 2026-12-14  
 **Clean Baseline:** `master` (post-`acadea7`, including Seasons & Weather implementations `cb4a12c`, tracked `pin_probe/` `ada881e`, `bubbleAct` `ItemId` fix `997791d`, and Pebble Lift tuning `ef0aa7c`)  
 **Verified Baseline Health:**
@@ -67,10 +69,10 @@ Phase 1 was purposefully engineered (by placing `Pet::gameResult(..., uint16_t s
 
 3. **Two-Stage Per-Task Quality Gate:**
    - **Automated Gate:** `pio test -d firmware -e native`, `pio run -d firmware -e ttgo`, and (from Phase 1 Task 4 onward) `pio check -d firmware -e ttgo --fail-on-defect=medium --fail-on-defect=high`.
-   - **Adversarial Review Gate:** Dispatch a fresh read-only reviewer subagent on each task's `git diff BASE..HEAD` checking spec compliance + the 10-point checklist in `docs/clean_code.md` (created in Phase 1 Task 7).
+   - **Adversarial Review Gate:** Dispatch a fresh read-only reviewer subagent on each task's `git diff BASE..HEAD` checking spec compliance + the 10-point checklist in `docs/clean_code.md`.
 
 4. **Untracked User Files:**
-   - Leave any unrelated untracked files at repo root (such as `T10_V1.0.pdf`) untouched — always stage explicit paths (`git add <exact-files>`), never `git add -A` or `git clean -fdx`.
+   - Leave any unrelated untracked files at repo root untouched — always stage explicit paths (`git add <exact-files>`), never `git add -A` or `git clean -fdx`.
 
 ---
 
