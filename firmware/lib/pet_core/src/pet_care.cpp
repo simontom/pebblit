@@ -11,7 +11,7 @@ const char* themeName(uint8_t id) {
 }
 
 uint8_t themeCost(uint8_t id) {
-  static const uint8_t k[rules::kThemeCount] = {0, 15, 20, 25};
+  static const uint8_t k[rules::kThemeCount] = {0, 25, 35, 45};
   return id < rules::kThemeCount ? k[id] : 255;
 }
 
@@ -169,6 +169,23 @@ Reaction Pet::brushSweep() {
 Reaction Pet::tuckIntoBed() {
   if (s.dormant) return Reaction::Dormant;
   if (s.sleep == Sleep::Awake) nudge(Trait::Calm, 2);
+  s.sleep = Sleep::Bed;
+  return Reaction::Ok;
+}
+
+Reaction Pet::rockToSleep() {
+  if (s.dormant) return Reaction::Dormant;
+  if (s.sleep == Sleep::Awake) {
+    rollDay();
+    nudge(Trait::Calm, 2);
+    uint32_t day = s.tick / 1440;
+    if (lastRockDay_ != day) {
+      lastRockDay_ = day;
+      nudge(Trait::Calm, 1);
+      addBond(2);
+      addDew(1);
+    }
+  }
   s.sleep = Sleep::Bed;
   return Reaction::Ok;
 }

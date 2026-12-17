@@ -34,11 +34,11 @@ constexpr uint16_t kImmunityMin = 18u * 60u;
 constexpr uint16_t kSnifflesLowCleanMin = 4u * 60u;
 constexpr uint16_t kReviveWindowMin = 60;
 constexpr uint8_t kFullRefuse = 95;
-constexpr uint16_t kWanderAfterMin = 48u * 60u;
+constexpr uint16_t kWanderAfterMin = 16u * 60u;
 constexpr int kSouvenirCount = 8;
 constexpr int kThemeCount = 4;
-constexpr uint8_t kDewDailyCap = 30;
-constexpr uint8_t kBerryCost = 5, kBerryMax = 9, kMysteryCost = 15;
+constexpr uint8_t kDewDailyCap = 16;
+constexpr uint8_t kBerryCost = 6, kBerryMax = 9, kMysteryCost = 25;
 constexpr uint32_t kElderAfterMin = 10u * 1440u;     // adult -> Elder (M8a)
 constexpr uint32_t kSendOffAfterMin = 5u * 1440u, kSendOffRetryMin = 3u * 1440u;  // Elder -> graduation
 constexpr uint16_t kBedMinRestMin = 30;  // a bed rest is never shorter (cure rest, 1.5)
@@ -142,6 +142,7 @@ class Pet {
   Reaction feedBerry();          // special shop treat: Full +22, Joy +20, Bond +3
   Reaction brushSweep();
   Reaction tuckIntoBed();
+  Reaction rockToSleep();        // gentle rock-to-sleep: Bed + cozy bonus (Calm +1, Bond +2, Dew +1 once/day)
   Reaction wake();
   Reaction mend();
   Reaction nuzzle();
@@ -173,11 +174,11 @@ class Pet {
   int8_t newSouvenir = -1;
 
   // --- Dew & Shop (M8d)
-  void addDew(uint8_t n);        // respects daily cap (30/day)
+  void addDew(uint8_t n);        // respects daily cap (16/day)
   void motionDew();              // +1 dew from carrying/tilting (respects daily cap)
-  bool buyBerry();               // costs 5 dew (max 9 held)
+  bool buyBerry();               // costs 6 dew (max 9 held)
   bool buyOrSelectTheme(uint8_t id);  // select if owned, else buy & select
-  int buyMysteryPebble();        // costs 15 dew, unlocks an uncollected souvenir (or -1)
+  int buyMysteryPebble();        // costs 25 dew, unlocks an uncollected souvenir (or -1)
 
   // --- personality (M6)
   Trait dominant() const;
@@ -214,6 +215,7 @@ class Pet {
   int8_t seasonOverride_ = -1;
   int8_t weatherOverride_ = -1;
   uint32_t lastSnowBlock_ = 0xFFFFFFFFu;
+  uint32_t lastRockDay_ = 0xFFFFFFFFu;
   uint32_t epochAtTick() const { return s.lastSimEpoch; }
   void decay();
   void updateCalls();

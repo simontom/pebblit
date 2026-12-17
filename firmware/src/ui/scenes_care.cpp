@@ -126,7 +126,7 @@ void drawBrush(AppContext& c, uint32_t now) {
   drawStage(c, now); statusStrip(c);
   drawPips(30, 16, art::glyph_droplet, c.pet->s.clean, "clean");
   drawToast(c, now);
-  softKeys(c, c.brushLast == 0 ? "" : "sweep", "done", c.brushLast == 2 ? "" : "sweep");
+  softKeys(c, c.brushLast == 0 ? "" : "Sweep", "Done", c.brushLast == 2 ? "" : "Sweep");
 }
 
 }  // namespace
@@ -176,7 +176,10 @@ void openItem(AppContext& c, int idx, uint32_t now) {
       }
       break;
     }
-    case kItBed: c.scene = Scene::Home; react(c, c.pet->tuckIntoBed(), Anim::Tuck, now); showToast(c, "tucked into the moss bed", now); break;
+    case kItBed:
+      if (c.pet->s.dormant || c.pet->asleep()) { c.scene = Scene::Home; react(c, c.pet->tuckIntoBed(), Anim::Tuck, now); }
+      else enterBed(c);
+      break;
     case kItMend: c.scene = Scene::Home; react(c, c.pet->mend(), Anim::Tea, now); if (c.pet->s.teaGiven) showToast(c, "warm tea... now rest", now); break;
     case kItStatus: enterStatus(c); break;
     case kItSettings: enterSettings(c); break;
@@ -243,7 +246,7 @@ void drawCareScene(AppContext& c, uint32_t now) {
       drawHome(c, now);
       gfx::fillRect(30, 40, 100, 30, C_STRIP); gfx::frameRect(30, 40, 100, 30, C_BORDER);
       display::text(80, 50, "Wake it up?", C_TEXT, 1);
-      softKeys(c, "no", "yes", "no");
+      softKeys(c, "No", "Yes", "No");
       break;
     case Scene::SendOff:
       drawHome(c, now);
@@ -251,7 +254,7 @@ void drawCareScene(AppContext& c, uint32_t now) {
       display::text(80, 38, "a long, good life...", C_TEXT, 1);
       display::text(80, 52, "graduate downriver?", C_DIM, 1);
       display::text(80, 66, "(its Dewstone keeps its heart)", C_DIM, 1);
-      softKeys(c, "not yet", "graduate", "not yet");
+      softKeys(c, "Not yet", "Graduate", "Not yet");
       break;
     case Scene::Carousel: drawCarousel(c, now); break;
     case Scene::Pantry: drawPantry(c, now); break;

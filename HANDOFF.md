@@ -22,7 +22,7 @@ Tools: PlatformIO at `%USERPROFILE%\.platformio\penv\Scripts\pio.exe` (platform 
 cd D:\Work\Coding\tamagotchi\firmware
 pio run -e ttgo                                # build
 pio run -e ttgo -t upload --upload-port COM4   # flash (board = CP210x on COM4)
-pio test -e native                             # 165 unit tests on the PC (contracts, core, games, gestures, motion, rules)
+pio test -e native                             # 176 unit tests on the PC (contracts, core, games, gestures, motion, rules)
 pio device monitor                             # serial console 115200 (type: help)
 C:/Python314/python tools/gen_art.py           # regenerate all art -> src/gen/art.*, art/preview.png
 ```
@@ -51,11 +51,11 @@ Other projects in the repo: `board_test/` (hardware test sketch, Adafruit lib), 
 | `lib/pet_core/src/pet.h, pet_{time,sim,care,life,save}.cpp` | **All game rules & save codec**, pure C++17, no Arduino: stats/decay, burrs, naps, bedtime/quiet hours, need calls (seen/answered/unanswered), Sniffles, Dormant/revive, bond, stages + Brightstone/Cobble/Skimmer/Driftle branching, Send-off, routine histogram, glow motif, time zone + EU summer time, clock rebase (`onClockStepped`), `pet_save.*` binary codec (schema 10) |
 | `lib/pet_games/src/*` | **Mini-game logic**, pure C++17, no Arduino: `game_leaves`, `game_echo`, `game_lift`, `game_dance`, `game_drip`, `game_skip` + `pet_games.h` |
 | `lib/pet_core/src/gestures.*` | Button gestures (short/long/repeat/nuzzle) from debounced levels |
-| `lib/pet_core/src/motion.*` | Accelerometer gestures: tilt (lean), shake, face-down (4 s) |
+| `lib/pet_core/src/motion.*` | Accelerometer gestures: tilt (lean), shake, face-down (4 s), and `RockDetector` (gentle 0.4–1.5 Hz rock-to-sleep + desk button fallback) |
 | `lib/pet_core/src/pcg32.*` | Deterministic RNG |
 | `test/test_*` | Unity tests: contracts, core (incl. save codec & time math), games, gestures, motion, rules |
 | `src/main.cpp` | Boot: pins, display, load save, clock, `app::begin`, serial console |
-| `src/ui/*` | Modularized UI & scenes (`app.cpp`, `ui_internal.h`, `chrome`, `weather_fx`, `stage_view`, `motion_net`, `scenes_{care,games,games_river,setup,status}`, `console`): Home, Carousel, Pantry, Brush, Bed, Mend, Status, Settings, Shop, Clock set, Name, Hatch, games, Send-off, Motion setup, WiFi setup; animations; mood dot; LED policy; save policy; console commands |
+| `src/ui/*` | Modularized UI & scenes (`app.cpp`, `ui_internal.h`, `chrome`, `weather_fx`, `stage_view`, `motion_net`, `scenes_{care,bed,games,games_river,setup,status}`, `console`): Home, Carousel, Pantry, Brush, Bed (Rock-to-sleep), Mend, Status, Settings, Shop, Clock set, Name, Hatch, games, Send-off, Motion setup, WiFi setup; animations; mood dot; LED policy; save policy; console commands |
 | `src/ui/gfx.*` | 8bpp framebuffer drawing: 4bpp sprite blitter (2x), clip, ellipse, LUT night/sick tints |
 | `src/hal/display_lgfx.cpp` | LovyanGFX panel, own framebuffer → LUT → DMA strips, direct fb text via original 5×7 font (`src/hal/font5x7.h`) |
 | `src/hal/save.*` | NVS A/B pet record, CRC32, **schema 10** (schemas 1-9 migrate; 9 = rotateMode 0/1/2, 10 = `skipBest`), `past` send-off lines |
@@ -81,8 +81,7 @@ Other projects in the repo: `board_test/` (hardware test sketch, Adafruit lib), 
   acorn, a pebble, a river stone on a twig barbell; zone shrinks each lift) and **River Dance** (12 notes L/M/R
   glide into a ring, press the matching button; the pet dances on the beat). A workout also costs Fullness 4,
   Clean 4, Energy 5 extra, and gives Health +3 for the first 2 workouts a day; personal bests saved (schema 6).
-- Motion: tilt → it rolls; shake → dizzy (Joy -5, floor 30); face-down 4 s → bed. Needs Settings →
-  Motion setup once.
+- Motion: tilt → it rolls; shake → dizzy (Joy -5, floor 30); face-down 4 s → bed; **Rock-to-sleep (M5b):** Menu → Bed (or Tired bubble) opens the cozy Rock-to-sleep scene — gently rock the board side-to-side (or tap RIGHT "Rock" rhythmically on a desk) to fill the drowsiness meter for a once-per-day cozy bonus (Calm +1, Bond +2, Dew +1), or tap MIDDLE "Tuck" to put it straight to bed immediately. Needs Settings → Motion setup once for IMU gestures.
 - Kindness: never dies; Dormant (leaf blanket) revived by 3 gentle actions; Sniffles cured by tea + rest.
 - **Elder + graduation (M8a):** after 10 adult days Brightstone/Cobble becomes an **Elder** (own art, needs food a bit less). After 5 Elder days it may ask to graduate downriver ("not yet" asks again after 3 days). The next Dewstone inherits 2 glow-motif steps **and its strongest trait**. Journal line keeps the adult form.
 - **Second branching axis (M8b):** attentive pets now branch into **Brightstone** (balanced), **Skimmer** (play-heavy, thin skipping stone), or **Driftle** (calm/routine-heavy, tranquil loaf); uneven care yields **Cobble**. Child dreams of its exact leaning adult; all 4 evolve to Elder after 10 days keeping `adultForm`.
@@ -106,8 +105,8 @@ Other projects in the repo: `board_test/` (hardware test sketch, Adafruit lib), 
 - Joy does not fall while asleep (needed for contract 3: fed 3x + brushed 1x never gets sick).
 - Nuzzle gives Joy only for the first 5 nuzzles a day (no spamming).
 - Workouts: Clean -10 (dance) / -6 (lift).
-- Timing games (user, 2026-12-13: were too hard): presses count on button-DOWN (not release). Lift: swing
-  2.2/1.9/1.6 s, green zone ±20/17/14 % around 65 %. Dance: 12 notes, beat 780 ms (900 Pebbling), ±300 ms
+- Timing games (user, 2026-12-13/17): presses count on button-DOWN (not release). Lift: swing
+  1.7/1.45/1.2 s, green zone ±14/11/8 % around 65 %. Dance: 12 notes, beat 780 ms (900 Pebbling), ±300 ms
   window, win at half.
 - Bedtime (19:00-07:00 quiet hours) decays at 3/8 rate so a 12 h night costs what a 9.5 h night did.
 - Bed rest lasts at least 30 min; Energy 0 forces a nap in the same minute.
@@ -117,7 +116,7 @@ Other projects in the repo: `board_test/` (hardware test sketch, Adafruit lib), 
 `stat`, `set full|joy|clean|energy|health|bond|sick|dormant|wander|stage|adultdays <v>` (stage 5 = Elder), `warp <min>`,
 `heap`, `time <epoch>`, `led on|need|sick|off`, `save`, `save dump`, `hatch`, `reset` (erases the pet!),
 `imu`, `wifi <ssid> <pass>`, `ntp`, `weather [clear|mist|rain|storm|snow|auto]`, `season [spring|summer|autumn|winter|auto]`,
-**test driving:** `btn l|m|r [long|hold|release]` (virtual buttons), `go home|lift|dance|drip|skip|echo|leaves|status|settings`, `rng <seed>`,
+**test driving:** `btn l|m|r [long|hold|release]` (virtual buttons), `go home|bed|lift|dance|drip|skip|echo|leaves|status|settings`, `rng <seed>`,
 `do nuzzle|brush|tea|cracker|rain|bed`, `shot` (framebuffer dump).
 
 **On-board test driver:** `python firmware/tools/drive.py [--reset] "cmd" wait:500 shot:name ...` sends console
@@ -131,8 +130,7 @@ commands over COM4 and saves 3x PNG screenshots to `firmware/tools/shots/`. Exam
    Still user-only: WiFi setup + NTP, Motion setup + gestures, real button feel.
 3. **Battery (M4/M7):** light/deep sleep and VBAT reading. Blocked by the always-on backlight
    (it drains the battery); needs a hardware mod (transistor on the backlight from GPIO27) or acceptance.
-5. **RGB mood LED** (planned SK6812 on GPIO26) via the `MoodLight` interface.
-6. Originality: the friend silhouette test + reverse image search (user task, now including the Elder).
+4. Originality: the friend silhouette test + reverse image search (user task, now including the Elder).
 10. ~~Elder art uses existing palette entries (no true silver)~~ — **Done:** `gfx::creatureTint()` overrides creature bank indices 3..8 with a cool river-silver ramp for Elder (composing with sick tint).
 7. Code health: `src/ui/` is modularized (`<= 380` lines/file), `lib/pet_core` is split into focused modules, and `lib/pet_games` holds pure mini-game engines.
 8. Save format: any new field → bump `pet::kSaveSchema` in `lib/pet_core/src/pet_save.h/.cpp` (and update `th::sameState()` + `test_save_codec.cpp`), gating migrations like schemas 2-8.

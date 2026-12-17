@@ -56,4 +56,46 @@ class MotionGestures {
   uint32_t lockUntil_ = 0;
 };
 
+// Gentle rhythmic rocking detector (PLAN.md M5b: ~0.4-1.5 Hz swing + desk button fallback).
+class RockDetector {
+ public:
+  static constexpr int kPeakMg = 180;                // ~10 deg gentle tilt each side
+  static constexpr int kJoltMg = 650;                // |mag - 1g| above this is too rough
+  static constexpr uint32_t kMinHalfMs = 300;        // < 300 ms half-period = too fast (>1.67 Hz)
+  static constexpr uint32_t kMaxHalfMs = 1400;       // > 1400 ms half-period = pause / restart
+  static constexpr uint32_t kIdleDecayStartMs = 1800;
+  static constexpr uint32_t kIdleDecayStepMs = 150;
+  static constexpr uint32_t kTooFastShowMs = 900;
+
+  void reset();
+  // Feed one 50 Hz IMU sample while in the Bed rocking scene; returns true once drowsy reaches 100.
+  bool update(uint32_t nowMs, int16_t x, int16_t y, int16_t z, const ImuCal& cal, bool flipped = false);
+  // Desk/button fallback: one gentle rock nudge; returns true once drowsy reaches 100.
+  bool nudge(uint32_t nowMs);
+  // Advance idle drowsiness decay & sway settle (call on UI frame ticks even without IMU).
+  void tick(uint32_t nowMs);
+
+  uint8_t drowsy() const { return drowsy_; }  // 0..100
+  int8_t sway() const { return sway_; }       // -8..+8 logical px
+  bool tooFast(uint32_t nowMs) const;
+  bool done() const { return drowsy_ >= 100; }
+
+ private:
+  void recordSwing(uint32_t nowMs, int8_t side);
+  void markTooFast(uint32_t nowMs, uint8_t penalty);
+
+  uint8_t drowsy_ = 0;
+  int8_t sway_ = 0;
+  int8_t lastSide_ = 0;
+  bool hasPeak_ = false;
+  uint32_t lastPeakMs_ = 0;
+  uint32_t prevHalfMs_ = 0;
+  uint32_t lastDecayMs_ = 0;
+  uint32_t tooFastUntilMs_ = 0;
+  uint32_t nudgeSwayUntilMs_ = 0;
+  uint32_t lastJoltMs_ = 0;
+  bool hasJolt_ = false;
+  bool imuTiltActive_ = false;
+};
+
 }  // namespace pet

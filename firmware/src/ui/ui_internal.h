@@ -43,7 +43,7 @@ inline bool activeDeadline(uint32_t now, uint32_t& untilMs) {
 enum class Scene : uint8_t {
   Hatch, Name, ClockSet, Home, Carousel, Pantry, Brush, Status, Settings,
   Leaves, WakeAsk, SendOff, MotionSetup, PlayPick, Echo, WifiSetup, Lift,
-  Dance, ResetAsk, Drip, Shop, Skip
+  Dance, ResetAsk, Drip, Shop, Skip, Bed
 };
 
 enum ItemId : int {
@@ -86,6 +86,8 @@ constexpr SceneTraits sceneTraits(Scene sc) {
     case Scene::Drip:
     case Scene::Skip:
       return {uint8_t(kGameFrameMs), true, true};
+    case Scene::Bed:
+      return {uint8_t(kGameFrameMs), false, true};
     case Scene::ClockSet:
     case Scene::MotionSetup:
     case Scene::WifiSetup:
@@ -131,6 +133,7 @@ struct AppContext {
 
   // Motion & tilt roll
   pet::MotionGestures motion;
+  pet::RockDetector rock;
   uint32_t nextImuMs = 0, lastRollMs = 0, lastMotionDewMs = 0, autoFlipSince = 0;
   float rollPos = 0.0f, rollVel = 0.0f;
   int rollX = 0;
@@ -227,6 +230,13 @@ void greet(AppContext& c, uint32_t now);
 void finishSendOff(AppContext& c, uint32_t now);
 void drawCareScene(AppContext& c, uint32_t now);
 void handleCareScene(AppContext& c, const Ev& e, uint32_t now);
+
+// scenes_bed.cpp
+void enterBed(AppContext& c);
+void finishRockSleep(AppContext& c, uint32_t now);
+void stepBed(AppContext& c, uint32_t now);
+void drawBed(AppContext& c, uint32_t now);
+void handleBed(AppContext& c, const Ev& e, uint32_t now);
 
 // scenes_games.cpp & scenes_games_river.cpp
 void openPlay(AppContext& c, uint32_t now);

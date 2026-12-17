@@ -44,7 +44,7 @@ void rollStep(AppContext& c, uint32_t now) {
   c.rollX = int(c.rollPos + (c.rollPos >= 0 ? 0.5f : -0.5f));
   if (canRoll && (c.rollVel > 6.0f || c.rollVel < -6.0f)) {
     if (c.weather.snowDust > 0) triggerSnowPuff(c, now);
-    if (now - c.lastMotionDewMs > 8000) {
+    if (now - c.lastMotionDewMs > 10000) {
       c.lastMotionDewMs = now;
       c.pet->motionDew();
       markDirty();
@@ -83,6 +83,12 @@ void motionStep(AppContext& c, uint32_t now) {
     } else {
       c.autoFlipSince = 0;
     }
+  }
+  if (c.scene == Scene::Bed) {
+    if (c.motion.cal().valid && c.rock.update(now, x, y, z, c.motion.cal(), isFlipped(c))) {
+      finishRockSleep(c, now);
+    }
+    return;
   }
   if (c.scene != Scene::Home) return;
   const auto& s = c.pet->s;

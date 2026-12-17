@@ -116,7 +116,9 @@ static void test_dew_earning_daily_cap_and_shop() {
   // Route 2: physical motion earns dew (+1)
   P.motionDew();
   TEST_ASSERT_EQUAL_UINT16(5, P.s.dew);
-  // Buy & feed River Berry (5 dew)
+  // Buy & feed River Berry (6 dew)
+  P.motionDew();
+  TEST_ASSERT_EQUAL_UINT16(6, P.s.dew);
   TEST_ASSERT_TRUE(P.buyBerry());
   TEST_ASSERT_EQUAL_UINT16(0, P.s.dew);
   TEST_ASSERT_EQUAL_UINT8(1, P.s.riverBerry);
@@ -130,21 +132,22 @@ static void test_dew_earning_daily_cap_and_shop() {
   TEST_ASSERT_EQUAL_UINT8(b0 + 3, P.s.bond);
   TEST_ASSERT_EQUAL(Reaction::Refused, P.feedBerry());  // none left
 
-  // Daily cap (30 dew/day)
+  // Daily cap (16 dew/day)
   for (int i = 0; i < 40; ++i) P.motionDew();
   TEST_ASSERT_EQUAL_UINT8(rules::kDewDailyCap, P.s.dewToday);
-  TEST_ASSERT_EQUAL_UINT16(25, P.s.dew);  // 5 spent + 25 remaining = 30 earned today
+  TEST_ASSERT_EQUAL_UINT16(10, P.s.dew);  // 6 spent + 10 remaining = 16 earned today
 
-  // Themes: Dawn Mist costs 15 dew; switching back to Dusk is free
+  // Themes: Dawn Mist costs 25 dew; switching back to Dusk is free
+  P.s.dew = 30;
   TEST_ASSERT_TRUE(P.buyOrSelectTheme(1));
   TEST_ASSERT_EQUAL_UINT8(1, P.s.roomTheme);
-  TEST_ASSERT_EQUAL_UINT16(10, P.s.dew);
+  TEST_ASSERT_EQUAL_UINT16(5, P.s.dew);
   TEST_ASSERT_TRUE(P.buyOrSelectTheme(0));
   TEST_ASSERT_EQUAL_UINT8(0, P.s.roomTheme);
-  TEST_ASSERT_EQUAL_UINT16(10, P.s.dew);
-  TEST_ASSERT_FALSE(P.buyOrSelectTheme(2));  // Autumn Gold costs 20 > 10
+  TEST_ASSERT_EQUAL_UINT16(5, P.s.dew);
+  TEST_ASSERT_FALSE(P.buyOrSelectTheme(2));  // Autumn Gold costs 35 > 5
 
-  // Mystery Pebble unlocks uncollected souvenirs (15 dew each) until all 8 are owned
+  // Mystery Pebble unlocks uncollected souvenirs (25 dew each) until all 8 are owned
   P.s.dew = 200;
   for (int i = 0; i < rules::kSouvenirCount; ++i) {
     int sv = P.buyMysteryPebble();
@@ -252,6 +255,37 @@ static void test_weather_gameplay_bonuses() {
   TEST_ASSERT_TRUE(P.shakeOffSnow());
 }
 
+static void test_rock_to_sleep_bonus_once_per_day() {
+  freshPet(P);
+  P.s.traits[int(Trait::Calm)] = 50;
+  P.s.bond = 10;
+  P.s.dew = 0;
+  TEST_ASSERT_EQUAL(Reaction::Ok, P.rockToSleep());
+  TEST_ASSERT_EQUAL(Sleep::Bed, P.s.sleep);
+  TEST_ASSERT_EQUAL_UINT8(53, P.s.traits[int(Trait::Calm)]);  // +2 base +1 cozy bonus
+  TEST_ASSERT_EQUAL_UINT8(12, P.s.bond);                      // +2 bond
+  TEST_ASSERT_EQUAL_UINT16(1, P.s.dew);                       // +1 dew
+
+  // Waking and rocking again on the same day gives only the base Calm +2 (no Bond/Dew spam).
+  P.wake();
+  TEST_ASSERT_EQUAL(Reaction::Ok, P.rockToSleep());
+  TEST_ASSERT_EQUAL_UINT8(55, P.s.traits[int(Trait::Calm)]);
+  TEST_ASSERT_EQUAL_UINT8(12, P.s.bond);
+  TEST_ASSERT_EQUAL_UINT16(1, P.s.dew);
+
+  // Next day resets the once-per-day bonus.
+  P.wake();
+  P.s.tick += 1440;
+  TEST_ASSERT_EQUAL(Reaction::Ok, P.rockToSleep());
+  TEST_ASSERT_EQUAL_UINT8(58, P.s.traits[int(Trait::Calm)]);
+  TEST_ASSERT_EQUAL_UINT8(14, P.s.bond);
+  TEST_ASSERT_EQUAL_UINT16(2, P.s.dew);
+
+  // Dormant pet cannot be rocked to sleep.
+  P.s.dormant = true;
+  TEST_ASSERT_EQUAL(Reaction::Dormant, P.rockToSleep());
+}
+
 void run_rules_care_shop_tests() {
   UnitySetTestFile(__FILE__);
   RUN_TEST(test_snack_refusal_after_3_in_4h);
@@ -267,4 +301,5 @@ void run_rules_care_shop_tests() {
   RUN_TEST(test_exercise_costs_and_health_cap);
   RUN_TEST(test_game_result_updates_personal_bests_and_clamps);
   RUN_TEST(test_weather_gameplay_bonuses);
+  RUN_TEST(test_rock_to_sleep_bonus_once_per_day);
 }

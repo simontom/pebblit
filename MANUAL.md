@@ -58,11 +58,11 @@ Elsewhere: LEFT/RIGHT move, MIDDLE chooses, **MIDDLE hold = back**.
 | Brush | **Brush** | Press **LEFT, RIGHT, LEFT, RIGHT...** alternately to sweep the burrs out. |
 | Kite | **Play** | Choose a game (see section 4). Games cost Energy. |
 | Storybook | **Read** | Pebblit opens a tiny book and reads a chapter: boosts **Joy** (extra if Curious or Calm), **Bond**, **Dew**, and nudges **Curious** and **Calm** for only a little Energy. |
-| Moon | **Bed** | Tuck it into the moss bed for a rest (at least 30 minutes). |
+| Moon | **Bed** | Opens the cozy **Rock-to-sleep** screen: gently rock the board side-to-side (or tap **RIGHT** rhythmically on a desk) until the drowsiness bar fills for a once-a-day bonus (**Calm +1, Bond +2, Dew +1**), or press **MIDDLE (Tuck)** to tuck it straight into the moss bed immediately (at least 30 minutes). |
 | Teacup | **Tea** | Medicine for the Sniffles (see section 6). |
 | Book | **Status** | 4 pages (LEFT/RIGHT): Needs, Life (form, **age** in lived days and hours, **dew**, **season & weather**, warmth, answered/missed wishes, **hatch date**), Personality, Journal. Today's date (dd.mm.) shows at the top. |
 | Cog | **Settings** | See section 8. |
-| Dewdrop stall | **Shop** | Spend **Dew** earned from answering wishes, routine check-ins, games, and tilting/rolling (up to 30 dew/day) on **River Berries**, new **riverbank themes** (Dawn Mist, Autumn Gold, Moonlit Cove), and **Mystery Pebbles** (souvenirs). |
+| Dewdrop stall | **Shop** | Spend **Dew** earned from answering wishes, routine check-ins, games, and tilting/rolling (up to 16 dew/day) on **River Berries**, new **riverbank themes** (Dawn Mist, Autumn Gold, Moonlit Cove), and **Mystery Pebbles** (souvenirs). |
 
 ## 4. Games and exercise (Menu → Play)
 
@@ -106,7 +106,7 @@ written in the **Journal**.
   **Cure:** give **Tea**, then let it **rest in Bed** (at least 30 minutes). Afterwards it is immune for a while.
 - **Deep sleep (Dormant):** if Health reaches 0 it does not die; it falls into a deep sleep under a leaf
   blanket. **Three gentle actions** (Nuzzle, Brush, Tea, in any order) wake it up.
-- **Exploring:** if it stays in deep sleep for **2 days** while the board is on, it wakes up by itself and
+- **Exploring:** if it stays in deep sleep for **16 hours** while the board is on, it wakes up by itself and
   rolls off downstream to explore. All you see is the **note it left on its stone**, a leaf held down by a
   pebble, and the bubble says "exploring – call it home". The same **three gentle actions call it home**,
   and it brings you a **souvenir** (river glass, snail shell, heron feather, acorn cap, smooth twig, shiny
@@ -168,5 +168,5 @@ Your password is stored only on the device.
   remembered time (saved every 10 minutes), shown with "~" as approximate; WiFi sync or Settings → Clock makes it
   exact. Time while unplugged is not simulated: Pebblit simply waits for you.
 - A few minutes a day keeps it happy: a meal or two, a brush, a game, and bed at night.
-- **Dew** is earned from answered wishes, routine check-ins, games, reading, and tilting/rolling, up to 30 per day. Spend it in the Shop (Menu, Shop).
+- **Dew** is earned from answered wishes, routine check-ins, games, reading, and tilting/rolling, up to 16 per day. Spend it in the Shop (Menu, Shop).
 - **Version:** Settings, About shows the firmware version (currently v0.9).

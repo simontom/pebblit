@@ -84,6 +84,9 @@ void handle(const Ev& e, uint32_t now) {
     case Scene::Shop:
       handleCareScene(g_ctx, e, now);
       break;
+    case Scene::Bed:
+      handleBed(g_ctx, e, now);
+      break;
     case Scene::PlayPick:
     case Scene::Leaves:
     case Scene::Echo:
@@ -264,6 +267,7 @@ void update(uint32_t now) {
   if (g_ctx.scene == Scene::Hatch) hatchStep(g_ctx, now);
   weatherStep(g_ctx, now);
   rollStep(g_ctx, now);
+  stepBed(g_ctx, now);
   stepGameScene(g_ctx, now);
 
   switch (g_ctx.scene) {
@@ -275,6 +279,9 @@ void update(uint32_t now) {
     case Scene::Brush:
     case Scene::Shop:
       drawCareScene(g_ctx, now);
+      break;
+    case Scene::Bed:
+      drawBed(g_ctx, now);
       break;
     case Scene::PlayPick:
     case Scene::Leaves:
