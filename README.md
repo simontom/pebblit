@@ -1,0 +1,50 @@
+# Pebblit
+
+<p align="center">
+  <img src="docs/shots/cover_hero.png" alt="Pebblit smiling in its riverbank nook" width="420">
+</p>
+
+**Pebblit** is an original virtual desk pet — a small, fluffy, living river stone — built in C++17 for the **LilyGO TTGO TS v1.4** (ESP32) using PlatformIO. It hatches from a Dewstone, develops a personality shaped by your care, and eventually graduates downriver to leave a new Dewstone behind. **Pebblit never dies.**
+
+<p align="center">
+  <img src="docs/shots/09_lift.png" alt="Pebble Lift mini-game" width="220">
+  <img src="docs/shots/12_dance.png" alt="River Dance mini-game" width="220">
+  <img src="docs/shots/17_elder.png" alt="Elder Pebblit" width="220">
+</p>
+
+## Highlights
+
+- **Kindness-first care:** No permadeath and no noise — quiet hours at night, a gentle LED pulse for needs, and a peaceful deep sleep you can always wake it from.
+- **Growth & personality:** Five life stages, four adult forms (*Brightstone*, *Skimmer*, *Driftle*, *Cobble*), five personality traits, and graduation downriver that passes down a glow motif and trait to the next Dewstone.
+- **Six mini-games:** *Three Leaves*, *Echo Glow*, *Pebble Lift*, *River Dance*, *Drip Catch*, and *Stone Skip* — plus reading, brushing, feeding, nuzzling, and tilt/shake/face-down IMU gestures.
+- **A living riverbank:** Calendar-driven seasons and changing weather (*Clear*, *Mist*, *Rain*, *Storm*, *Snow*), unlockable riverbank themes in the Dew shop, and collectible souvenirs.
+- **Original pixel art & clean architecture:** Custom 4bpp sprite engine and 5×7 bitmap font, with pure C++17 game core and mini-game libraries covered by host-side native unit tests.
+
+## Hardware
+
+Built for the **LilyGO TTGO TS v1.4**:
+- ESP32-D0WDQ6 (4 MB flash)
+- 1.8" ST7735 160×128 TFT display
+- 3 tactile buttons (Left / Middle / Right) + status LED
+- MPU9250 accelerometer (for tilt, shake, and face-down bed gestures)
+- Wi-Fi (optional, for NTP clock sync)
+
+## Quick Start
+
+Requires [PlatformIO](https://platformio.org/). From the `firmware/` directory:
+
+```sh
+pio run -e ttgo                 # build firmware
+pio run -e ttgo -t upload       # flash to the board
+pio test -e native              # run pure C++ unit tests on your PC
+```
+
+## Documentation
+
+- [MANUAL.md](MANUAL.md) ([PDF](Pebblit_Manual.pdf)) — Player's manual (controls, care, games, and life stages)
+- [HANDOFF.md](HANDOFF.md) — Architecture map, hardware notes, and serial console commands
+- [PLAN.md](PLAN.md) — Design vision, rules, and milestones
+
+## License
+
+Licensed under the [PolyForm Noncommercial License 1.0.0](LICENSE).
