@@ -126,6 +126,7 @@ void wakeScreenNow(AppContext& c, uint32_t now, bool doGreet) {
   c.screenOn = true;
   c.motion.resetTiltAnchor();
   display::sleep(false);
+  imu::setSleep(false);
   c.lastInputMs = now;
   if (c.pet) c.pet->setScreenOn(true);
   if (doGreet) greet(c, now);
@@ -248,6 +249,7 @@ void sleepScreenNow(AppContext& c) {
   c.nuzzling = false;
   c.peekUntilMs = 0;
   display::sleep(true);
+  imu::setSleep(true);
   if (c.pet) c.pet->setScreenOn(false);
   forceSave();
 }

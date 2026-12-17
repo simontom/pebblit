@@ -8,7 +8,7 @@ namespace imu {
 bool begin();
 bool ok();
 bool read(int16_t& xMg, int16_t& yMg, int16_t& zMg);
-void sleep();  // MPU sleep (before deep sleep; unused on USB)
+void setSleep(bool on);  // MPU9250 hardware sleep (~8 uA) while screen is off
 bool loadCal(pet::ImuCal& c);
 void storeCal(const pet::ImuCal& c);
 }  // namespace imu

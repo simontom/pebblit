@@ -1,14 +1,19 @@
 #include "imu.h"
 
+#include <Arduino.h>
 #include <Preferences.h>
 #include <Wire.h>
 
 #include "board_pins.h"
+#include "time_math.h"
 
 namespace imu {
 namespace {
 bool g_ok = false;
+bool g_sleeping = false;
+uint32_t g_wakeReadyMs = 0;
 constexpr uint8_t AK8963 = 0x0C;
+constexpr uint32_t kWakeSettleMs = 35;  // accel + 41 Hz DLPF settle after SLEEP -> 0
 
 bool wr(uint8_t dev, uint8_t reg, uint8_t v) {
   Wire.beginTransmission(dev);
@@ -42,7 +47,11 @@ bool begin() {
 bool ok() { return g_ok; }
 
 bool read(int16_t& x, int16_t& y, int16_t& z) {
-  if (!g_ok) return false;
+  if (!g_ok || g_sleeping) return false;
+  if (g_wakeReadyMs != 0) {
+    if (!pet::timeReached(millis(), g_wakeReadyMs)) return false;
+    g_wakeReadyMs = 0;
+  }
   Wire.beginTransmission(pins::MPU_ADDR);
   Wire.write(0x3B);
   if (Wire.endTransmission(false) != 0) return false;
@@ -55,7 +64,21 @@ bool read(int16_t& x, int16_t& y, int16_t& z) {
   return true;
 }
 
-void sleep() { wr(pins::MPU_ADDR, 0x6B, 0x40); }
+void setSleep(bool on) {
+  if (!g_ok || on == g_sleeping) return;
+  if (on) {
+    if (wr(pins::MPU_ADDR, 0x6B, 0x41)) {  // SLEEP=1, keep CLKSEL=PLL
+      g_sleeping = true;
+      g_wakeReadyMs = 0;
+    }
+  } else {
+    if (wr(pins::MPU_ADDR, 0x6B, 0x01)) {  // SLEEP=0, CLKSEL=PLL
+      g_sleeping = false;
+      uint32_t ready = millis() + kWakeSettleMs;
+      g_wakeReadyMs = ready ? ready : 1u;  // 0 is sentinel for settled
+    }
+  }
+}
 
 bool loadCal(pet::ImuCal& c) {
   Preferences p;
