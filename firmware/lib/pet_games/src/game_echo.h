@@ -1,5 +1,4 @@
 #pragma once
-#include <array>
 #include <cstdint>
 
 #include "pet_games.h"
@@ -8,7 +7,7 @@ namespace pet::games {
 
 class EchoGame {
  public:
-  void start(uint32_t nowMs, const std::array<uint8_t, 5>& motifColours, pet::IRng& rng);
+  void start(uint32_t nowMs, pet::IRng& rng);
   GameOutcome step(uint32_t nowMs);
   void onButton(pet::Button btn, PressKind kind, uint32_t nowMs);
 
@@ -28,6 +27,7 @@ class EchoGame {
   uint32_t stepMs_ = 0;
   int lit_ = -1;
   bool ok_ = true;
+  bool aborted_ = false;
   int best_ = 0;
 };
 

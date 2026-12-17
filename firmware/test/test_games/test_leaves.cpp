@@ -86,11 +86,11 @@ void test_leaves_uint32_ms_wraparound() {
   TEST_ASSERT_EQUAL_INT(1, g.phase());
   TEST_ASSERT_EQUAL_INT(0, g.swapProgressPermille(now - 10u));
 
-  // Cross UINT32_MAX midway through the 560 ms first swap
-  uint32_t midSwap = now + 280u;  // wraps past UINT32_MAX -> 180u
+  // Cross UINT32_MAX midway through the 480 ms first swap
+  uint32_t midSwap = now + 240u;  // wraps past UINT32_MAX -> 140u
   TEST_ASSERT_EQUAL_INT(500, g.swapProgressPermille(midSwap));
 
-  uint32_t afterSwap = now + 600u;
+  uint32_t afterSwap = now + 520u;
   TEST_ASSERT_EQUAL_INT(1000, g.swapProgressPermille(afterSwap));
 
   // Finish round 0 swaps and remaining 2 rounds across wrapped timestamps
@@ -118,6 +118,19 @@ void test_leaves_uint32_ms_wraparound() {
   TEST_ASSERT_EQUAL_UINT16(3u, out.score);
 }
 
+void test_leaves_abort_on_mid_long_before_playing() {
+  pet::Pcg32 rng(11u, 22u);
+  LeavesGame g;
+  uint32_t now = 1000u;
+  g.start(now, rng);
+  TEST_ASSERT_EQUAL_INT(0, g.phase());
+  g.onButton(Button::Mid, PressKind::Long, now + 200u);
+  GameOutcome out = g.step(now + 200u, rng);
+  TEST_ASSERT_TRUE(out.aborted);
+  TEST_ASSERT_FALSE(out.finished);
+  TEST_ASSERT_EQUAL_INT(4, g.phase());
+}
+
 }  // namespace
 
 void run_leaves_tests() {
@@ -125,4 +138,5 @@ void run_leaves_tests() {
   RUN_TEST(test_leaves_three_correct_picks_win_with_score_3);
   RUN_TEST(test_leaves_one_win_of_three_loses);
   RUN_TEST(test_leaves_uint32_ms_wraparound);
+  RUN_TEST(test_leaves_abort_on_mid_long_before_playing);
 }

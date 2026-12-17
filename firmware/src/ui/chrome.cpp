@@ -129,8 +129,8 @@ void softKeys(const AppContext& c, const char* l, const char* m, const char* r) 
     if (!labels[i] || !*labels[i]) continue;
     buttons::Id phys = (isFlipped(c) && i != 1) ? buttons::Id(2 - i) : buttons::Id(i);
     bool held = buttons::held(phys);
-    gfx::fillRect(kX[i] + 2, 110, kW[i] - 4, 16, held ? C_CELL_HELD : C_CELL);
-    gfx::frameRect(kX[i] + 2, 110, kW[i] - 4, 16, C_BORDER);
+    gfx::fillRect(kX[i] + 1, 110, kW[i] - 2, 16, held ? C_CELL_HELD : C_CELL);
+    gfx::frameRect(kX[i] + 1, 110, kW[i] - 2, 16, C_BORDER);
     if (labels[i][0] == '^' && !labels[i][1]) {
       int cx = kX[i] + kW[i] / 2;
       for (int row = 0; row < 5; ++row) gfx::fillRect(cx - row, 115 + row, row * 2 + 1, 1, C_TEXT);
@@ -145,10 +145,10 @@ void softKeys(const AppContext& c, const char* l, const char* m, const char* r) 
   uint32_t nowMs = millis();
   if (c.scene == Scene::Home && !c.pet->s.dormant && c.rightDown) {
     uint32_t t = nowMs - c.rightDownMs;
-    if (t > 120) gfx::fillRect(kX[2] + 2, 124, (int)((kW[2] - 4) * (t > 400 ? 400 : t) / 400), 2, C_ACCENT);
+    if (t > 120) gfx::fillRect(kX[2] + 1, 124, (int)((kW[2] - 2) * (t > 400 ? 400 : t) / 400), 2, C_ACCENT);
   } else if (c.scene != Scene::Home && c.midDown && !c.midLongFired) {
     uint32_t t = nowMs - c.midDownMs;
-    if (t > 150) gfx::fillRect(55, 124, (int)(50 * (t > 600 ? 600 : t) / 600), 2, C_ACCENT);
+    if (t > 150) gfx::fillRect(54, 124, (int)(52 * (t > 600 ? 600 : t) / 600), 2, C_ACCENT);
   }
 }
 

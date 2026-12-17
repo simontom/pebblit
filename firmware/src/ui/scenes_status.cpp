@@ -102,7 +102,7 @@ void drawStatus(AppContext& c, uint32_t now) {
   char pg[16];
   snprintf(pg, sizeof(pg), "%d/4", c.statusPage + 1);
   display::text(156, 16, pg, C_DIM, 2);
-  softKeys(c, "<", "back", ">");
+  softKeys(c, "<", "Back", ">");
 }
 
 void handleStatus(AppContext& c, const Ev& e, uint32_t now) {

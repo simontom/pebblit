@@ -20,7 +20,12 @@ bool DanceGame::flashing(uint32_t nowMs) const {
 }
 
 void DanceGame::onButton(pet::Button btn, PressKind kind, uint32_t nowMs) {
-  if (done_ || kind != PressKind::Down || !pet::timeReached(nowMs, startMs_)) return;
+  if (done_) return;
+  if (btn == pet::Button::Mid && kind == PressKind::Long) {
+    aborted_ = true;
+    return;
+  }
+  if (kind != PressKind::Down || !pet::timeReached(nowMs, startMs_)) return;
   for (int i = 0; i < kNotes; ++i) {
     if (state_[i] != 0) continue;
     int32_t d = int32_t(nowMs - noteTime(i));
@@ -46,6 +51,12 @@ GameOutcome DanceGame::step(uint32_t nowMs) {
   out.game = pet::Game::Dance;
   out.workout = true;
   if (done_) return out;
+  if (aborted_) {
+    done_ = true;
+    out.aborted = true;
+    out.score = uint16_t(hits_);
+    return out;
+  }
   for (int i = 0; i < kNotes; ++i) {
     if (state_[i] == 0 && int32_t(nowMs - noteTime(i)) > 300) {
       state_[i] = 2;

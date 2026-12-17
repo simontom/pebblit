@@ -118,6 +118,17 @@ void test_dance_uint32_wraparound_near_max() {
   TEST_ASSERT_EQUAL_UINT16(6u, out.score);
 }
 
+void test_dance_abort_on_mid_long_before_playing() {
+  pet::Pcg32 rng(15u, 16u);
+  DanceGame g;
+  uint32_t now = 1000u;
+  g.start(now, /*slowTempo=*/false, rng);
+  g.onButton(Button::Mid, PressKind::Long, now + 300u);
+  GameOutcome out = g.step(now + 300u);
+  TEST_ASSERT_TRUE(out.aborted);
+  TEST_ASSERT_FALSE(out.finished);
+}
+
 }  // namespace
 
 void run_dance_tests() {
@@ -125,4 +136,5 @@ void run_dance_tests() {
   RUN_TEST(test_dance_never_generates_three_identical_lanes_and_scores_hits);
   RUN_TEST(test_dance_wrong_lane_resets_combo_and_flashes);
   RUN_TEST(test_dance_uint32_wraparound_near_max);
+  RUN_TEST(test_dance_abort_on_mid_long_before_playing);
 }

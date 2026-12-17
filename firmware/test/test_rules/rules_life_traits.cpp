@@ -153,7 +153,7 @@ static void test_graduate_inherits_trait() {
 static void test_wanders_off_after_48h_dormant_and_returns_with_souvenir() {
   freshPet(P);
   goDormant(P);
-  run(P, 48 * 60 - 1);
+  run(P, 16 * 60 - 1);
   TEST_ASSERT_FALSE(P.s.wanderedOff);
   run(P, 1);
   TEST_ASSERT_TRUE(P.s.wanderedOff);

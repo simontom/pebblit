@@ -59,7 +59,7 @@ void drawLeaves(AppContext& c, uint32_t now) {
   statusStrip(c);
   display::text(80, 18, s, C_TEXT, 1);
   if (ph == 3) display::text(80, 32, pk == hid ? "found it!" : "not there...", C_ACCENT, 1);
-  if (ph == 2) softKeys(c, "this", "this", "this");
+  if (ph == 2) softKeys(c, "This", "This", "This");
   else softKeys(c, "", "", "");
 }
 
@@ -80,7 +80,7 @@ void drawEcho(AppContext& c) {
   display::text(80, 18, s, C_TEXT, 1);
   if (c.echo.phase() == 1) display::text(80, 32, "your turn", C_ACCENT, 1);
   if (c.echo.phase() == 2) display::text(80, 32, c.echo.roundOk() ? "lovely!" : "oops...", C_ACCENT, 1);
-  if (c.echo.phase() == 1) softKeys(c, "glow", "glow", "glow");
+  if (c.echo.phase() == 1) softKeys(c, "Glow", "Glow", "Glow");
   else softKeys(c, "", "", "");
 }
 

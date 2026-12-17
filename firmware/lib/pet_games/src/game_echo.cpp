@@ -1,20 +1,25 @@
 #include "game_echo.h"
 
-#include <cstddef>
-
 #include "time_math.h"
 
 namespace pet::games {
 
-void EchoGame::start(uint32_t nowMs, const std::array<uint8_t, 5>& motifColours, pet::IRng& rng) {
+void EchoGame::start(uint32_t nowMs, pet::IRng& rng) {
   *this = EchoGame();
   for (int i = 0; i < 9; ++i) {
-    seq_[i] = uint8_t(i < 5 ? (motifColours[std::size_t(i)] % 3u) : rng.below(3));
+    do {
+      seq_[i] = uint8_t(rng.below(3));
+    } while (i >= 2 && seq_[i] == seq_[i - 1] && seq_[i] == seq_[i - 2]);
   }
   stepMs_ = nowMs + 800u;
 }
 
 void EchoGame::onButton(pet::Button btn, PressKind kind, uint32_t nowMs) {
+  if (phase_ == 3) return;
+  if (btn == pet::Button::Mid && kind == PressKind::Long) {
+    aborted_ = true;
+    return;
+  }
   if (phase_ != 1 || kind != PressKind::Short) return;
   int pick = int(btn);
   if (pick < 0 || pick > 2) return;
@@ -34,6 +39,13 @@ void EchoGame::onButton(pet::Button btn, PressKind kind, uint32_t nowMs) {
 GameOutcome EchoGame::step(uint32_t nowMs) {
   GameOutcome out;
   out.game = pet::Game::Echo;
+  if (phase_ == 3) return out;
+  if (aborted_) {
+    phase_ = 3;
+    out.aborted = true;
+    out.score = uint16_t(best_);
+    return out;
+  }
   if (phase_ == 0 && pet::timeReached(nowMs, stepMs_)) {
     if (lit_ >= 0) {
       lit_ = -1;

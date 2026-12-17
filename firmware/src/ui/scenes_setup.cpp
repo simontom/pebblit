@@ -64,8 +64,8 @@ void drawSettings(AppContext& c, uint32_t now) {
   gfx::fillRect(155, 15, 2, 90, C_CELL);
   gfx::fillRect(155, y0, 2, h, C_TEXT);
   drawToast(c, now);
-  if (c.editing) softKeys(c, "-", "save", "+");
-  else softKeys(c, "up", "OK", "down");
+  if (c.editing) softKeys(c, "-", "Save", "+");
+  else softKeys(c, "Up", "OK", "Down");
 }
 
 void drawResetAsk(const AppContext& c) {
@@ -78,7 +78,7 @@ void drawResetAsk(const AppContext& c) {
   display::text(80, 62, "erased for good.", C_TEXT, 1);
   display::text(80, 78, "a new Dewstone appears", C_DIM, 1);
   display::text(80, 90, "hold OK to erase", C_ACCENT, 1);
-  softKeys(c, "no", "hold:yes", "no");
+  softKeys(c, "No", "Hold OK", "No");
 }
 
 void drawWifiSetup(const AppContext& c) {
@@ -91,7 +91,7 @@ void drawWifiSetup(const AppContext& c) {
   display::text(80, 65, "Open 192.168.4.1", C_DIM, 1);
   snprintf(s, sizeof(s), "MAC %s", net::macAddr());
   display::text(80, 81, s, C_TEXT, 1);
-  softKeys(c, "", "cancel", "");
+  softKeys(c, "", "Cancel", "");
 }
 
 int monthDays(int m, int y) {
@@ -116,7 +116,7 @@ void drawClockSet(const AppContext& c) {
   display::text(58, 62, ".", C_TEXT, 1);
   display::text(102, 62, ".", C_TEXT, 1);
   display::text(80, 94, net::state() == net::State::Syncing ? "fetching the time..." : "M long = skip", C_DIM, 1);
-  softKeys(c, "-", c.csField < 4 ? "next" : "done", "+");
+  softKeys(c, "-", c.csField < 4 ? "Next" : "Done", "+");
 }
 
 void drawName(AppContext& c, uint32_t now) {
@@ -180,7 +180,7 @@ void drawMotionSetup(AppContext& c, uint32_t now) {
   display::text(80, 52, kMsPrompt[c.msStep < 4 ? c.msStep : 3], C_ACCENT, 1);
   display::text(80, 70, c.msCaptureAt ? "hold still..." : "then press MIDDLE", C_DIM, 1);
   if (c.msStep == 3) display::text(80, 84, "(MIDDLE is at the bottom)", C_DIM, 1);
-  drawToast(c, now); softKeys(c, "", c.msCaptureAt ? "..." : "ready", "");
+  drawToast(c, now); softKeys(c, "", c.msCaptureAt ? "..." : "Ready", "");
 }
 
 void finishName(AppContext& c) {

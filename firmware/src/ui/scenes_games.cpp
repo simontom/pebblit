@@ -1,6 +1,5 @@
 #include "ui_internal.h"
 
-#include <array>
 #include <cstdio>
 
 #include "hal/buttons.h"
@@ -109,7 +108,7 @@ void drawLift(AppContext& c, uint32_t now) {
   snprintf(t, sizeof(t), "lift %d/3: %s", r + 1, kWeights[r]);
   display::text(70, 16, t, C_TEXT, 1);
   if (c.lift.phase() == 1) display::text(70, 28, c.lift.roundOk() ? "hup! lifted!" : "oof... too heavy", C_ACCENT, 1);
-  softKeys(c, "", c.lift.phase() == 0 ? "LIFT!" : "", "");
+  softKeys(c, "", c.lift.phase() == 0 ? "Lift!" : "", c.lift.phase() == 0 ? "Back" : "");
 }
 
 void drawDance(AppContext& c, uint32_t now) {
@@ -187,7 +186,7 @@ void drawPlayPick(AppContext& c, uint32_t now) {
     display::text(80, y0 + 17 + i * rowH, names[ids[i]], i == c.playIdx ? C_TEXT : C_DIM, 1);
   }
   statusStrip(c);
-  softKeys(c, "up", "play", "down");
+  softKeys(c, "Up", "Play", "Down");
 }
 
 bool toGamePress(Kind k, pet::games::PressKind& out) {
@@ -213,13 +212,7 @@ void openPlay(AppContext& c, uint32_t now) {
 void startGameScene(AppContext& c, Scene gameScene, uint32_t now) {
   switch (gameScene) {
     case Scene::Leaves: c.leaves.start(now, c.gameRng); c.scene = Scene::Leaves; break;
-    case Scene::Echo: {
-      std::array<uint8_t, 5> motif{};
-      for (int i = 0; i < 5; ++i) motif[size_t(i)] = c.pet->motif(i).colour;
-      c.echo.start(now, motif, c.gameRng);
-      c.scene = Scene::Echo;
-      break;
-    }
+    case Scene::Echo: c.echo.start(now, c.gameRng); c.scene = Scene::Echo; break;
     case Scene::Lift: c.lift.start(now); c.scene = Scene::Lift; break;
     case Scene::Dance: c.dance.start(now, c.pet->s.stage == Stage::Pebbling, c.gameRng); c.scene = Scene::Dance; break;
     case Scene::Drip: c.drip.start(now); c.scene = Scene::Drip; break;

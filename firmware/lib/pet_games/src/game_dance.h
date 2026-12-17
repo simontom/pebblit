@@ -35,6 +35,7 @@ class DanceGame {
   uint32_t flashUntil_ = 0;
   bool flashActive_ = false;
   bool flashOk_ = false;
+  bool aborted_ = false;
   bool done_ = false;
 };
 

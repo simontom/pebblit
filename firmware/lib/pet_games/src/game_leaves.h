@@ -33,11 +33,12 @@ class LeavesGame {
   int swapsLeft_ = 0;
   int swapA_ = 0;
   int swapB_ = 1;
-  uint32_t swapDurationMs_ = 560;
+  uint32_t swapDurationMs_ = 480;
   uint32_t swapStartMs_ = 0;
   int phase_ = 0;
   uint32_t phaseMs_ = 0;
   int picked_ = -1;
+  bool aborted_ = false;
 };
 
 }  // namespace pet::games
