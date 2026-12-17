@@ -8,7 +8,7 @@
 #include "board_pins.h"
 #include "hal/buttons.h"
 #include "hal/display.h"
-#include "hal/led.h"
+#include "hal/mood_light.h"
 #include "hal/save.h"
 #include "pet.h"
 #include "ui/app.h"
@@ -98,7 +98,7 @@ void setup() {
   Serial.printf("reset reason: %s, cpu %lu MHz\n", resetReasonName(esp_reset_reason()),
                 (unsigned long)getCpuFrequencyMhz());
 
-  led::begin();
+  hal::moodLight().begin();
   bool ok = display::begin();
   gfx::loadPalette();
   Serial.printf("display: %s\n", ok ? "ok" : "FAIL");

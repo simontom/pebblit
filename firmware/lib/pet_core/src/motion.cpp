@@ -21,13 +21,7 @@ int32_t isqrt(uint32_t v) {
 }
 }  // namespace
 
-Motion MotionGestures::update(uint32_t now, int16_t x, int16_t y, int16_t z) {
-  const int16_t a[3] = {x, y, z};
-  const int tilt = a[cal_.tiltAxis] * cal_.tiltSign;
-  const int up = a[cal_.upAxis] * cal_.upSign;
-  if (lockUntil_ != 0 && pet::timeReached(now, lockUntil_)) lockUntil_ = 0;
-  const bool locked = lockUntil_ != 0;
-
+void MotionGestures::updateTiltAndLean(uint32_t now, int tilt, int up) {
   // --- active tilt movement (a steady resting tilt does not count as activity)
   tiltMoved_ = false;
   if (!hasTiltAnchor_) {
@@ -52,7 +46,9 @@ Motion MotionGestures::update(uint32_t now, int16_t x, int16_t y, int16_t z) {
     leanSinceMs_ = now;
   }
   if (pendingLean_ != lean_ && now - leanSinceMs_ >= kTiltHoldMs) lean_ = pendingLean_;
+}
 
+bool MotionGestures::detectShake(uint32_t now, int16_t x, int16_t y, int16_t z, bool locked) {
   // --- shake: several strong acceleration peaks inside a short window
   int32_t mag = isqrt(uint32_t(int32_t(x) * x + int32_t(y) * y + int32_t(z) * z));
   int32_t sdev = mag - 1000;
@@ -78,10 +74,13 @@ Motion MotionGestures::update(uint32_t now, int16_t x, int16_t y, int16_t z) {
   if (recent >= kShakePeaks && (!lastShakeMs_ || now - lastShakeMs_ > 2000)) {
     lastShakeMs_ = now;
     peakCount_ = 0;
-    return Motion::Shake;
+    return true;
   }
+  return false;
+}
 
-  // --- face-down for 2 s (and back up)
+Motion MotionGestures::detectFaceOrientation(uint32_t now, int up) {
+  // --- face-down for kFaceDownMs (and back up)
   if (!faceDown_) {
     if (up < -800) {
       if (!downTiming_) {
@@ -100,6 +99,18 @@ Motion MotionGestures::update(uint32_t now, int16_t x, int16_t y, int16_t z) {
     return Motion::FaceUp;
   }
   return Motion::None;
+}
+
+Motion MotionGestures::update(uint32_t now, int16_t x, int16_t y, int16_t z) {
+  const int16_t a[3] = {x, y, z};
+  const int tilt = a[cal_.tiltAxis] * cal_.tiltSign;
+  const int up = a[cal_.upAxis] * cal_.upSign;
+  if (lockUntil_ != 0 && pet::timeReached(now, lockUntil_)) lockUntil_ = 0;
+  const bool locked = lockUntil_ != 0;
+
+  updateTiltAndLean(now, tilt, up);
+  if (detectShake(now, x, y, z, locked)) return Motion::Shake;
+  return detectFaceOrientation(now, up);
 }
 
 void RockDetector::reset() {

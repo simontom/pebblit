@@ -3,7 +3,7 @@
 #include <Arduino.h>
 
 #include "hal/display.h"
-#include "hal/led.h"
+#include "hal/mood_light.h"
 
 namespace app {
 
@@ -20,6 +20,39 @@ void drawRainStreak(int sx, int sy, int len, int slant, uint8_t col) {
     int py = sy + k;
     if (px >= 0 && px < display::W && py >= gfx::STAGE_Y && py < gfx::STAGE_Y + gfx::STAGE_LH * 2) {
       display::fb[py * display::W + px] = col;
+    }
+  }
+}
+
+void drawClearSeasonBack(uint32_t now, pet::Season season, bool night, int stageH) {
+  if (season == pet::Season::Spring) {  // 5 drifting pink blossom petals
+    for (int i = 0; i < 5; ++i) {
+      int t = int(now / 160) + i * 19;
+      int sx = posMod(i * 31 + t * 2 + ((t / 3) % 3) - 1, display::W);
+      int sy = gfx::STAGE_Y + posMod(i * 23 + t, stageH - 12);
+      gfx::fillRect(sx, sy, 2, 2, W_PETAL);
+    }
+  } else if (season == pet::Season::Summer && !night) {  // 5 warm sun-motes (night already has glow-specks)
+    for (int i = 0; i < 5; ++i) {
+      if (((now / 350 + i * 2) % 4) == 0) continue;
+      int sx = posMod(i * 33 + int(now / 260) * (i % 2 ? 1 : -1), display::W);
+      int sy = gfx::STAGE_Y + 14 + (i * 15) % 52 + int((now / 600 + i) % 3) * 2;
+      gfx::fillRect(sx, sy, 2, 2, E_GLOW);
+    }
+  } else if (season == pet::Season::Autumn) {  // 5 tumbling leaves
+    static const uint8_t kLeafCol[3] = {W_LEAF, 11, 9};
+    for (int i = 0; i < 5; ++i) {
+      int t = int(now / 150) + i * 23;
+      int sx = posMod(i * 37 + t * 2, display::W);
+      int sy = gfx::STAGE_Y + posMod(i * 19 + t * 2, stageH - 10);
+      gfx::fillRect(sx, sy, 3, 2, kLeafCol[i % 3]);
+    }
+  } else if (season == pet::Season::Winter) {  // 5 faint frosty horizon glints
+    for (int i = 0; i < 5; ++i) {
+      if (((now / 250 + i * 3) % 4) != 0) continue;
+      int sx = 12 + posMod(i * 31 + int(now / 1000) * 5, display::W - 24);
+      int sy = gfx::STAGE_Y + 8 + (i * 11) % 36;
+      gfx::fillRect(sx, sy, 2, 2, E_FOAM);
     }
   }
 }
@@ -79,8 +112,8 @@ void weatherStep(AppContext& c, uint32_t now) {
       c.weather.lightningStage = 2;
       uint32_t next = now + 10000 + esp_random() % 8000;
       c.weather.nextLightningMs = next ? next : 1u;
-      if (c.screenOn && !c.pet->inQuietHours(nowEpoch()) && led::get() == led::Pattern::Off) {
-        led::set(led::Pattern::StormPulse);
+      if (c.screenOn && !c.pet->inQuietHours(nowEpoch()) && hal::moodLight().get() == hal::MoodPattern::Off) {
+        hal::moodLight().set(hal::MoodPattern::StormPulse);
       }
     }
   } else {
@@ -109,39 +142,9 @@ void drawWeatherBack(uint32_t now, pet::Season season, pet::Weather weather, boo
   constexpr int kStageH = gfx::STAGE_LH * 2;
   gfx::setClip(0, gfx::STAGE_Y, display::W, kStageH);
   switch (weather) {
-    case pet::Weather::Clear: {
-      if (season == pet::Season::Spring) {  // 5 drifting pink blossom petals
-        for (int i = 0; i < 5; ++i) {
-          int t = int(now / 160) + i * 19;
-          int sx = posMod(i * 31 + t * 2 + ((t / 3) % 3) - 1, display::W);
-          int sy = gfx::STAGE_Y + posMod(i * 23 + t, kStageH - 12);
-          gfx::fillRect(sx, sy, 2, 2, W_PETAL);
-        }
-      } else if (season == pet::Season::Summer && !night) {  // 5 warm sun-motes (night already has glow-specks)
-        for (int i = 0; i < 5; ++i) {
-          if (((now / 350 + i * 2) % 4) == 0) continue;
-          int sx = posMod(i * 33 + int(now / 260) * (i % 2 ? 1 : -1), display::W);
-          int sy = gfx::STAGE_Y + 14 + (i * 15) % 52 + int((now / 600 + i) % 3) * 2;
-          gfx::fillRect(sx, sy, 2, 2, E_GLOW);
-        }
-      } else if (season == pet::Season::Autumn) {  // 5 tumbling leaves
-        static const uint8_t kLeafCol[3] = {W_LEAF, 11, 9};
-        for (int i = 0; i < 5; ++i) {
-          int t = int(now / 150) + i * 23;
-          int sx = posMod(i * 37 + t * 2, display::W);
-          int sy = gfx::STAGE_Y + posMod(i * 19 + t * 2, kStageH - 10);
-          gfx::fillRect(sx, sy, 3, 2, kLeafCol[i % 3]);
-        }
-      } else if (season == pet::Season::Winter) {  // 5 faint frosty horizon glints
-        for (int i = 0; i < 5; ++i) {
-          if (((now / 250 + i * 3) % 4) != 0) continue;
-          int sx = 12 + posMod(i * 31 + int(now / 1000) * 5, display::W - 24);
-          int sy = gfx::STAGE_Y + 8 + (i * 11) % 36;
-          gfx::fillRect(sx, sy, 2, 2, E_FOAM);
-        }
-      }
+    case pet::Weather::Clear:
+      drawClearSeasonBack(now, season, night, kStageH);
       break;
-    }
     case pet::Weather::Mist: {  // 5 soft drifting horizontal river-mist ribbons
       for (int i = 0; i < 5; ++i) {
         int baseX = posMod(int(now / 180) * (i % 2 ? 1 : -1) + i * 37, display::W + 44) - 22;

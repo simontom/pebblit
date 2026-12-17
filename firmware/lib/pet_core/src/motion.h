@@ -41,6 +41,10 @@ class MotionGestures {
   bool faceDown() const { return faceDown_; }
 
  private:
+  void updateTiltAndLean(uint32_t nowMs, int tilt, int up);
+  bool detectShake(uint32_t nowMs, int16_t x, int16_t y, int16_t z, bool locked);
+  Motion detectFaceOrientation(uint32_t nowMs, int up);
+
   ImuCal cal_;
   int8_t lean_ = 0, pendingLean_ = 0;
   uint32_t leanSinceMs_ = 0;

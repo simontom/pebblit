@@ -8,7 +8,7 @@
 
 #include "hal/buttons.h"
 #include "hal/display.h"
-#include "hal/led.h"
+#include "hal/mood_light.h"
 
 namespace app {
 
@@ -102,22 +102,23 @@ void animateSeam(const AppContext& c, uint32_t now, uint16_t brightOverride) {
 }
 
 void updateLed(const AppContext& c) {
+  auto& ml = hal::moodLight();
   if (c.screenOn) {
-    led::Pattern cur = led::get();
-    if (cur != led::Pattern::StormPulse && cur != led::Pattern::Blink && cur != led::Pattern::Test) {
-      led::set(led::Pattern::Off);
+    hal::MoodPattern cur = ml.get();
+    if (cur != hal::MoodPattern::StormPulse && cur != hal::MoodPattern::Blink && cur != hal::MoodPattern::Test) {
+      ml.set(hal::MoodPattern::Off);
     }
     return;
   }
   const auto& s = c.pet->s;
   bool quiet = c.pet->inQuietHours(nowEpoch());
-  if (s.stage == pet::Stage::Dewstone) led::set(led::Pattern::Off);
-  else if (s.sick) led::set(led::Pattern::SickPulse);
-  else if (s.dormant) led::set(led::Pattern::Breathe);
+  if (s.stage == pet::Stage::Dewstone) ml.set(hal::MoodPattern::Off);
+  else if (s.sick) ml.set(hal::MoodPattern::SickPulse);
+  else if (s.dormant) ml.set(hal::MoodPattern::Breathe);
   else if (!quiet && !c.pet->asleep() && c.pet->topNeed() != pet::Need::None && c.pet->topNeed() != pet::Need::Tired) {
-    led::set(led::Pattern::NeedPulse);
+    ml.set(hal::MoodPattern::NeedPulse);
   } else {
-    led::set(led::Pattern::Off);
+    ml.set(hal::MoodPattern::Off);
   }
 }
 

@@ -8,7 +8,7 @@
 #include "hal/buttons.h"
 #include "hal/display.h"
 #include "hal/imu.h"
-#include "hal/led.h"
+#include "hal/mood_light.h"
 #include "hal/net.h"
 #include "hal/save.h"
 
@@ -122,6 +122,105 @@ void maybeSave(uint32_t now) {
   }
 }
 
+void wakeScreenNow(AppContext& c, uint32_t now, bool doGreet) {
+  c.screenOn = true;
+  c.motion.resetTiltAnchor();
+  display::sleep(false);
+  c.lastInputMs = now;
+  if (c.pet) c.pet->setScreenOn(true);
+  if (doGreet) greet(c, now);
+}
+
+void drainEvents(uint32_t now) {
+  Ev e;
+  while (popEvent(e)) {
+    g_ctx.lastInputMs = now;
+    if (!g_ctx.screenOn) {  // a press while the screen is off only wakes it
+      wakeScreenNow(g_ctx, now, true);
+      continue;
+    }
+    handle(e, now);
+  }
+}
+
+void stepSimulation(uint32_t now) {
+  // the sim follows the wall clock (catch-up included); paused or no change -> nothing runs
+  bool wasSick = g_ctx.pet->s.sick, wasDormant = g_ctx.pet->s.dormant;
+  Stage wasStage = g_ctx.pet->s.stage;
+  if (g_ctx.pet->advanceTo(nowEpoch())) {
+    if (g_ctx.pet->s.sick != wasSick || g_ctx.pet->s.dormant != wasDormant || g_ctx.pet->s.stage != wasStage) markDirty(true);
+    else markDirty();
+  }
+  if (g_ctx.pet->s.stage != wasStage && wasStage != Stage::Dewstone) {  // grew up
+    char t[28];
+    snprintf(t, sizeof(t), "grew into %s!", pet::stageName(g_ctx.pet->s.stage));
+    startAnim(g_ctx, Anim::Evolve);
+    showToast(g_ctx, t, now, 4000);
+    if (!g_ctx.screenOn) wakeScreenNow(g_ctx, now, false);  // a big moment: wake the screen for it
+  } else if (int sv = g_ctx.pet->takeSouvenir(); sv >= 0 && g_ctx.scene == Scene::Home) {
+    char t[36];
+    snprintf(t, sizeof(t), "found: %s!", pet::souvenirName(sv));
+    showToast(g_ctx, t, now, 3500);
+  }
+}
+
+void drawCurrentScene(uint32_t now) {
+  switch (g_ctx.scene) {
+    case Scene::Home:
+    case Scene::WakeAsk:
+    case Scene::SendOff:
+    case Scene::Carousel:
+    case Scene::Pantry:
+    case Scene::Brush:
+    case Scene::Shop:
+      drawCareScene(g_ctx, now);
+      break;
+    case Scene::Bed:
+      drawBed(g_ctx, now);
+      break;
+    case Scene::PlayPick:
+    case Scene::Leaves:
+    case Scene::Echo:
+    case Scene::Lift:
+    case Scene::Dance:
+    case Scene::Drip:
+    case Scene::Skip:
+      drawGameScene(g_ctx, now);
+      break;
+    case Scene::Status:
+      drawStatus(g_ctx, now);
+      break;
+    case Scene::Hatch:
+    case Scene::Name:
+    case Scene::ClockSet:
+    case Scene::Settings:
+    case Scene::ResetAsk:
+    case Scene::WifiSetup:
+    case Scene::MotionSetup:
+      drawSetupScene(g_ctx, now);
+      break;
+  }
+}
+
+void renderFrame(uint32_t now) {
+  if (g_ctx.anim != Anim::None) {
+    g_ctx.lastInputMs = now;  // a reaction playing is activity too
+    if (++g_ctx.animFrame >= animLen(g_ctx.anim)) {
+      if (g_ctx.anim == Anim::Farewell) finishSendOff(g_ctx, now);
+      g_ctx.anim = Anim::None;
+    }
+  }
+  if (g_ctx.pet->s.groggy && g_ctx.anim == Anim::None && (g_ctx.frame % 64) == 0) g_ctx.pet->s.groggy = false;
+  if (g_ctx.scene == Scene::Hatch) hatchStep(g_ctx, now);
+  weatherStep(g_ctx, now);
+  rollStep(g_ctx, now);
+  stepBed(g_ctx, now);
+  stepGameScene(g_ctx, now);
+  drawCurrentScene(now);
+  if (g_ctx.scene != Scene::Hatch && !gameSuppressesSeam(g_ctx)) animateSeam(g_ctx, now);
+  display::push();
+}
+
 }  // namespace
 
 // ---------------------------------------------------------------- internal core helpers
@@ -196,46 +295,11 @@ void update(uint32_t now) {
   pollGestures(now);
   motionStep(g_ctx, now);
   netStep(g_ctx, now);
-  Ev e;
-  while (popEvent(e)) {
-    g_ctx.lastInputMs = now;
-    if (!g_ctx.screenOn) {  // a press while the screen is off only wakes it
-      g_ctx.screenOn = true;
-      g_ctx.motion.resetTiltAnchor();
-      display::sleep(false);
-      g_ctx.pet->setScreenOn(true);
-      greet(g_ctx, now);
-      continue;
-    }
-    handle(e, now);
-  }
+  drainEvents(now);
 
   const SceneTraits tr = sceneTraits(g_ctx.scene);
   if (tr.isGame) g_ctx.pet->input();
-
-  // the sim follows the wall clock (catch-up included); paused or no change -> nothing runs
-  bool wasSick = g_ctx.pet->s.sick, wasDormant = g_ctx.pet->s.dormant;
-  Stage wasStage = g_ctx.pet->s.stage;
-  if (g_ctx.pet->advanceTo(nowEpoch())) {
-    if (g_ctx.pet->s.sick != wasSick || g_ctx.pet->s.dormant != wasDormant || g_ctx.pet->s.stage != wasStage) markDirty(true);
-    else markDirty();
-  }
-  if (g_ctx.pet->s.stage != wasStage && wasStage != Stage::Dewstone) {  // grew up
-    char t[28];
-    snprintf(t, sizeof(t), "grew into %s!", pet::stageName(g_ctx.pet->s.stage));
-    startAnim(g_ctx, Anim::Evolve);
-    showToast(g_ctx, t, now, 4000);
-    if (!g_ctx.screenOn) {  // a big moment: wake the screen for it
-      g_ctx.screenOn = true;
-      g_ctx.motion.resetTiltAnchor();
-      display::sleep(false);
-      g_ctx.lastInputMs = now;
-    }
-  } else if (int sv = g_ctx.pet->takeSouvenir(); sv >= 0 && g_ctx.scene == Scene::Home) {
-    char t[36];
-    snprintf(t, sizeof(t), "found: %s!", pet::souvenirName(sv));
-    showToast(g_ctx, t, now, 3500);
-  }
+  stepSimulation(now);
 
   // screen power: off after 30 s without input (never during the hatch or a game)
   bool busy = tr.alwaysKeepAwake || (g_ctx.scene == Scene::Hatch && g_ctx.hatchPhase >= 1);
@@ -246,7 +310,7 @@ void update(uint32_t now) {
   }
   g_ctx.pet->setScreenOn(g_ctx.screenOn);
   updateLed(g_ctx);
-  led::update(now);
+  hal::moodLight().update(now);
   maybeSave(now);
 
   bool rolling = g_ctx.rollX != 0 || g_ctx.rollVel > 1.0f || g_ctx.rollVel < -1.0f;
@@ -255,58 +319,7 @@ void update(uint32_t now) {
   g_ctx.nextFrameMs = now + frameMs;
   ++g_ctx.frame;
   if (!g_ctx.screenOn) return;
-
-  if (g_ctx.anim != Anim::None) {
-    g_ctx.lastInputMs = now;  // a reaction playing is activity too
-    if (++g_ctx.animFrame >= animLen(g_ctx.anim)) {
-      if (g_ctx.anim == Anim::Farewell) finishSendOff(g_ctx, now);
-      g_ctx.anim = Anim::None;
-    }
-  }
-  if (g_ctx.pet->s.groggy && g_ctx.anim == Anim::None && (g_ctx.frame % 64) == 0) g_ctx.pet->s.groggy = false;
-  if (g_ctx.scene == Scene::Hatch) hatchStep(g_ctx, now);
-  weatherStep(g_ctx, now);
-  rollStep(g_ctx, now);
-  stepBed(g_ctx, now);
-  stepGameScene(g_ctx, now);
-
-  switch (g_ctx.scene) {
-    case Scene::Home:
-    case Scene::WakeAsk:
-    case Scene::SendOff:
-    case Scene::Carousel:
-    case Scene::Pantry:
-    case Scene::Brush:
-    case Scene::Shop:
-      drawCareScene(g_ctx, now);
-      break;
-    case Scene::Bed:
-      drawBed(g_ctx, now);
-      break;
-    case Scene::PlayPick:
-    case Scene::Leaves:
-    case Scene::Echo:
-    case Scene::Lift:
-    case Scene::Dance:
-    case Scene::Drip:
-    case Scene::Skip:
-      drawGameScene(g_ctx, now);
-      break;
-    case Scene::Status:
-      drawStatus(g_ctx, now);
-      break;
-    case Scene::Hatch:
-    case Scene::Name:
-    case Scene::ClockSet:
-    case Scene::Settings:
-    case Scene::ResetAsk:
-    case Scene::WifiSetup:
-    case Scene::MotionSetup:
-      drawSetupScene(g_ctx, now);
-      break;
-  }
-  if (g_ctx.scene != Scene::Hatch && !gameSuppressesSeam(g_ctx)) animateSeam(g_ctx, now);
-  display::push();
+  renderFrame(now);
 }
 
 }  // namespace app

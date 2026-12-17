@@ -129,6 +129,98 @@ void drawBrush(AppContext& c, uint32_t now) {
   softKeys(c, c.brushLast == 0 ? "" : "Sweep", "Done", c.brushLast == 2 ? "" : "Sweep");
 }
 
+void handleHome(AppContext& c, const Ev& e, uint32_t now) {
+  if (c.pet->s.dormant) {  // three gentle actions revive
+    if (e.k != Kind::Short) return;
+    if (e.b == Btn::L) react(c, c.pet->nuzzle(), Anim::None, now);
+    if (e.b == Btn::M) react(c, c.pet->mend(), Anim::None, now);
+    if (e.b == Btn::R) react(c, c.pet->brushSweep(), Anim::None, now);
+    if (c.pet->s.dormant && c.pet->s.reviveActions) {
+      char t[24]; snprintf(t, sizeof(t), "stirring... %d/3", c.pet->s.reviveActions); showToast(c, t, now);
+    }
+    return;
+  }
+  if (e.b == Btn::L && e.k == Kind::Short) { uint32_t pe = now + 4000; c.peekUntilMs = peeking(c, now) ? 0 : (pe ? pe : 1u); }
+  if (e.b == Btn::L && e.k == Kind::HoldStart) {
+    c.peekUntilMs = 0;
+    if (c.pet->asleep()) c.scene = Scene::WakeAsk;
+    else {
+      c.nuzzling = true;
+      Reaction r = c.pet->nuzzle();
+      react(c, r, Anim::None, now);
+      if (r == Reaction::Ok && c.pet->weather() == Weather::Storm && !c.pet->s.dormant) showToast(c, "safe with you", now);
+    }
+  }
+  if (e.b == Btn::L && e.k == Kind::HoldEnd) c.nuzzling = false;
+  if (e.b == Btn::M && e.k == Kind::Short) bubbleAct(c, now);
+  if (e.b == Btn::R && (e.k == Kind::Repeat || e.k == Kind::Long)) sleepScreenNow(c);
+  if (e.b == Btn::R && e.k == Kind::Short) {
+    if (c.pet->asleep()) { c.carouselIdx = 0; showToast(c, "shh - quiet menu", now); }
+    c.scene = Scene::Carousel; buildMenu(c);
+  }
+}
+
+void handlePantry(AppContext& c, const Ev& e, uint32_t now) {
+  int count = c.pet->s.riverBerry > 0 ? 3 : 2;
+  if (e.b == Btn::L && e.k == Kind::Short) c.pantryIdx = (c.pantryIdx + count - 1) % count;
+  if (e.b == Btn::R && e.k == Kind::Short) c.pantryIdx = (c.pantryIdx + 1) % count;
+  if (e.b == Btn::M && e.k == Kind::Short) {
+    c.scene = Scene::Home;
+    if (c.pantryIdx == 2 && c.pet->s.riverBerry > 0) {
+      Reaction r = c.pet->feedBerry(); react(c, r, Anim::Snack, now);
+      if (r == Reaction::Ok) showToast(c, "yummy river berry!", now);
+    } else {
+      bool fav = (c.pantryIdx == 0) == (c.pet->favouriteFood() == pet::Food::Cracker);
+      Reaction r = c.pantryIdx == 0 ? c.pet->feedCracker() : c.pet->feedRaindrop();
+      react(c, r, c.pantryIdx == 0 ? Anim::Eat : Anim::Snack, now);
+      if (r == Reaction::Ok) {
+        Weather w = c.pet->weather();
+        if (c.pantryIdx == 1 && w == Weather::Storm) showToast(c, "caught a storm drop!", now);
+        else if (c.pantryIdx == 1 && w == Weather::Rain) showToast(c, "fresh from the sky!", now);
+        else if (fav) showToast(c, "its favourite!", now);
+      }
+    }
+  }
+  if (e.b == Btn::M && e.k == Kind::Long) c.scene = Scene::Carousel;
+}
+
+void handleShop(AppContext& c, const Ev& e, uint32_t now) {
+  if (e.b == Btn::M && e.k == Kind::Long) { c.scene = Scene::Home; return; }
+  if (e.k != Kind::Short && e.k != Kind::Repeat) return;
+  if (e.b == Btn::L) c.shopIdx = (c.shopIdx + 6) % 7;
+  else if (e.b == Btn::R) c.shopIdx = (c.shopIdx + 1) % 7;
+  else if (e.b == Btn::M) {
+    if (c.shopIdx == 6) c.scene = Scene::Home;
+    else if (c.shopIdx == 0) {
+      if (c.pet->buyBerry()) { showToast(c, "bought River Berry!", now); markDirty(true); }
+      else showToast(c, c.pet->s.riverBerry >= pet::rules::kBerryMax ? "pantry full (max 9)" : "not enough dew", now);
+    } else if (c.shopIdx >= 1 && c.shopIdx <= 4) {
+      uint8_t th = uint8_t(c.shopIdx - 1);
+      bool had = (c.pet->s.ownedThemes & (1u << th)) != 0;
+      if (c.pet->buyOrSelectTheme(th)) { showToast(c, had ? "theme applied!" : "new theme unlocked!", now); markDirty(true); }
+      else showToast(c, "not enough dew", now);
+    } else {
+      int sv = c.pet->buyMysteryPebble();
+      if (sv >= 0) {
+        c.pet->takeSouvenir();
+        char msg[36]; snprintf(msg, sizeof(msg), "found: %s!", pet::souvenirName(sv));
+        showToast(c, msg, now, 3000); markDirty(true);
+      } else showToast(c, c.pet->souvenirCount() >= pet::rules::kSouvenirCount ? "all 8 collected!" : "not enough dew", now);
+    }
+  }
+}
+
+void handleBrush(AppContext& c, const Ev& e, uint32_t now) {
+  if ((e.b == Btn::L || e.b == Btn::R) && e.k == Kind::Short && int(e.b) != c.brushLast) {
+    c.brushLast = int(e.b);
+    Reaction r = c.pet->brushSweep(); ++c.brushSweeps; startAnim(c, Anim::Brush);
+    if (c.weather.snowDust > 0) triggerSnowPuff(c, now);
+    if (r == Reaction::Revived) { c.scene = Scene::Home; react(c, r, Anim::Revive, now); }
+    markDirty();
+  }
+  if (e.b == Btn::M) { c.scene = Scene::Home; if (c.brushSweeps && c.pet->s.clean >= 90) startAnim(c, Anim::Happy); }
+}
+
 }  // namespace
 
 void react(AppContext& c, pet::Reaction r, Anim okAnim, uint32_t now) {
@@ -266,36 +358,7 @@ void drawCareScene(AppContext& c, uint32_t now) {
 
 void handleCareScene(AppContext& c, const Ev& e, uint32_t now) {
   switch (c.scene) {
-    case Scene::Home:
-      if (c.pet->s.dormant) {  // three gentle actions revive
-        if (e.k != Kind::Short) break;
-        if (e.b == Btn::L) react(c, c.pet->nuzzle(), Anim::None, now);
-        if (e.b == Btn::M) react(c, c.pet->mend(), Anim::None, now);
-        if (e.b == Btn::R) react(c, c.pet->brushSweep(), Anim::None, now);
-        if (c.pet->s.dormant && c.pet->s.reviveActions) {
-          char t[24]; snprintf(t, sizeof(t), "stirring... %d/3", c.pet->s.reviveActions); showToast(c, t, now);
-        }
-        break;
-      }
-      if (e.b == Btn::L && e.k == Kind::Short) { uint32_t pe = now + 4000; c.peekUntilMs = peeking(c, now) ? 0 : (pe ? pe : 1u); }
-      if (e.b == Btn::L && e.k == Kind::HoldStart) {
-        c.peekUntilMs = 0;
-        if (c.pet->asleep()) c.scene = Scene::WakeAsk;
-        else {
-          c.nuzzling = true;
-          Reaction r = c.pet->nuzzle();
-          react(c, r, Anim::None, now);
-          if (r == Reaction::Ok && c.pet->weather() == Weather::Storm && !c.pet->s.dormant) showToast(c, "safe with you", now);
-        }
-      }
-      if (e.b == Btn::L && e.k == Kind::HoldEnd) c.nuzzling = false;
-      if (e.b == Btn::M && e.k == Kind::Short) bubbleAct(c, now);
-      if (e.b == Btn::R && (e.k == Kind::Repeat || e.k == Kind::Long)) sleepScreenNow(c);
-      if (e.b == Btn::R && e.k == Kind::Short) {
-        if (c.pet->asleep()) { c.carouselIdx = 0; showToast(c, "shh - quiet menu", now); }
-        c.scene = Scene::Carousel; buildMenu(c);
-      }
-      break;
+    case Scene::Home: handleHome(c, e, now); break;
     case Scene::SendOff:
       if (e.k != Kind::Short) break;
       if (e.b == Btn::M) { c.scene = Scene::Home; startAnim(c, Anim::Farewell); }
@@ -313,65 +376,9 @@ void handleCareScene(AppContext& c, const Ev& e, uint32_t now) {
       if (e.b == Btn::M && e.k == Kind::Short) openItem(c, menuIds[c.carouselIdx], now);
       if (e.b == Btn::M && e.k == Kind::Long) c.scene = Scene::Home;
       break;
-    case Scene::Pantry: {
-      int count = c.pet->s.riverBerry > 0 ? 3 : 2;
-      if (e.b == Btn::L && e.k == Kind::Short) c.pantryIdx = (c.pantryIdx + count - 1) % count;
-      if (e.b == Btn::R && e.k == Kind::Short) c.pantryIdx = (c.pantryIdx + 1) % count;
-      if (e.b == Btn::M && e.k == Kind::Short) {
-        c.scene = Scene::Home;
-        if (c.pantryIdx == 2 && c.pet->s.riverBerry > 0) {
-          Reaction r = c.pet->feedBerry(); react(c, r, Anim::Snack, now);
-          if (r == Reaction::Ok) showToast(c, "yummy river berry!", now);
-        } else {
-          bool fav = (c.pantryIdx == 0) == (c.pet->favouriteFood() == pet::Food::Cracker);
-          Reaction r = c.pantryIdx == 0 ? c.pet->feedCracker() : c.pet->feedRaindrop();
-          react(c, r, c.pantryIdx == 0 ? Anim::Eat : Anim::Snack, now);
-          if (r == Reaction::Ok) {
-            Weather w = c.pet->weather();
-            if (c.pantryIdx == 1 && w == Weather::Storm) showToast(c, "caught a storm drop!", now);
-            else if (c.pantryIdx == 1 && w == Weather::Rain) showToast(c, "fresh from the sky!", now);
-            else if (fav) showToast(c, "its favourite!", now);
-          }
-        }
-      }
-      if (e.b == Btn::M && e.k == Kind::Long) c.scene = Scene::Carousel;
-      break;
-    }
-    case Scene::Shop:
-      if (e.b == Btn::M && e.k == Kind::Long) { c.scene = Scene::Home; break; }
-      if (e.k != Kind::Short && e.k != Kind::Repeat) break;
-      if (e.b == Btn::L) c.shopIdx = (c.shopIdx + 6) % 7;
-      else if (e.b == Btn::R) c.shopIdx = (c.shopIdx + 1) % 7;
-      else if (e.b == Btn::M) {
-        if (c.shopIdx == 6) c.scene = Scene::Home;
-        else if (c.shopIdx == 0) {
-          if (c.pet->buyBerry()) { showToast(c, "bought River Berry!", now); markDirty(true); }
-          else showToast(c, c.pet->s.riverBerry >= pet::rules::kBerryMax ? "pantry full (max 9)" : "not enough dew", now);
-        } else if (c.shopIdx >= 1 && c.shopIdx <= 4) {
-          uint8_t th = uint8_t(c.shopIdx - 1);
-          bool had = (c.pet->s.ownedThemes & (1u << th)) != 0;
-          if (c.pet->buyOrSelectTheme(th)) { showToast(c, had ? "theme applied!" : "new theme unlocked!", now); markDirty(true); }
-          else showToast(c, "not enough dew", now);
-        } else {
-          int sv = c.pet->buyMysteryPebble();
-          if (sv >= 0) {
-            c.pet->takeSouvenir();
-            char msg[36]; snprintf(msg, sizeof(msg), "found: %s!", pet::souvenirName(sv));
-            showToast(c, msg, now, 3000); markDirty(true);
-          } else showToast(c, c.pet->souvenirCount() >= pet::rules::kSouvenirCount ? "all 8 collected!" : "not enough dew", now);
-        }
-      }
-      break;
-    case Scene::Brush:
-      if ((e.b == Btn::L || e.b == Btn::R) && e.k == Kind::Short && int(e.b) != c.brushLast) {
-        c.brushLast = int(e.b);
-        Reaction r = c.pet->brushSweep(); ++c.brushSweeps; startAnim(c, Anim::Brush);
-        if (c.weather.snowDust > 0) triggerSnowPuff(c, now);
-        if (r == Reaction::Revived) { c.scene = Scene::Home; react(c, r, Anim::Revive, now); }
-        markDirty();
-      }
-      if (e.b == Btn::M) { c.scene = Scene::Home; if (c.brushSweeps && c.pet->s.clean >= 90) startAnim(c, Anim::Happy); }
-      break;
+    case Scene::Pantry: handlePantry(c, e, now); break;
+    case Scene::Shop: handleShop(c, e, now); break;
+    case Scene::Brush: handleBrush(c, e, now); break;
     default: break;
   }
 }

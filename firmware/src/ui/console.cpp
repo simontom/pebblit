@@ -7,7 +7,7 @@
 #include <cstring>
 
 #include "hal/display.h"
-#include "hal/led.h"
+#include "hal/mood_light.h"
 #include "hal/net.h"
 #include "hal/save.h"
 
@@ -152,6 +152,64 @@ void cmdSeason(AppContext& c, const char* arg, int n) {
   }
 }
 
+void cmdWarp(AppContext& c, const char* arg) {
+  long mins = std::atol(arg);
+  for (long i = 0; i < mins; ++i) {
+    c.pet->tick();
+    if (i % 60 == 59 || i == mins - 1) {
+      Serial.printf("  +%ld min: ", i + 1);
+      printStat(c);
+    }
+  }
+  markDirty(true);
+}
+
+void cmdBtn(AppContext& c, const char* line) {  // virtual button: btn l|m|r [long|hold|release]
+  char which[4] = "", how[8] = "";
+  std::sscanf(line, "%*s %3s %7s", which, how);
+  Btn b = which[0] == 'l' ? Btn::L : which[0] == 'r' ? Btn::R : Btn::M;
+  Kind k = !std::strcmp(how, "long") ? Kind::Long : !std::strcmp(how, "repeat") ? Kind::Repeat
+         : !std::strcmp(how, "hold") ? Kind::HoldStart : !std::strcmp(how, "release") ? Kind::HoldEnd : Kind::Short;
+  if (k == Kind::Short && (c.scene == Scene::Dance || ((c.scene == Scene::Lift || c.scene == Scene::Skip) && b == Btn::M))) pushEvent(b, Kind::Down);
+  else pushEvent(b, k);
+  Serial.println("ok");
+}
+
+void cmdTime(AppContext& c, const char* arg) {
+  auto& s = c.pet->s;
+  uint32_t e = uint32_t(std::strtoul(arg, nullptr, 10));
+  uint32_t old = nowEpoch();
+  setEpoch(e);
+  c.pet->onClockStepped(old, e);
+  s.settings.clock = pet::ClockState::Known;
+  if (c.scene == Scene::ClockSet) c.scene = s.stage == Stage::Dewstone ? Scene::Hatch : Scene::Home;
+  markDirty(true);
+  Serial.printf("clock set to %lu (rebased)\n", (unsigned long)e);
+}
+
+void cmdSave(const AppContext& c, const char* arg) {
+  if (!std::strcmp(arg, "dump")) {
+    static uint8_t buf[512];
+    size_t len = save::encode(c.pet->s, buf, sizeof(buf));
+    Serial.printf("save (%u bytes): ", unsigned(len));
+    for (size_t i = 0; i < len; ++i) Serial.printf("%02x", buf[i]);
+    Serial.println();
+  } else {
+    forceSave();
+    Serial.printf("saved seq %lu\n", (unsigned long)save::lastSeq());
+  }
+}
+
+void cmdWifi(const char* line) {
+  char ss[33] = "", pw[65] = "";
+  if (std::sscanf(line, "%*s %32s %64s", ss, pw) >= 1) {
+    net::storeCreds(ss, pw);
+    Serial.printf("wifi saved for '%s'\n", ss);
+  } else {
+    Serial.printf("wifi: %s (MAC %s)\n", net::haveCreds() ? net::ssid() : "not set", net::macAddr());
+  }
+}
+
 }  // namespace
 
 void printStat(const AppContext& c) {
@@ -172,30 +230,14 @@ void consoleLine(const char* line) {
   char arg[24] = "";
   long v = 0;
   int n = std::sscanf(line, "%15s %23s %ld", cmd, arg, &v);
-  auto& s = c.pet->s;
   if (!std::strcmp(cmd, "stat")) {
     printStat(c);
   } else if (!std::strcmp(cmd, "set") && n == 3) {
     cmdSet(c, arg, v);
   } else if ((!std::strcmp(cmd, "warp") || !std::strcmp(cmd, "ff")) && n >= 2) {
-    long mins = std::atol(arg);
-    for (long i = 0; i < mins; ++i) {
-      c.pet->tick();
-      if (i % 60 == 59 || i == mins - 1) {
-        Serial.printf("  +%ld min: ", i + 1);
-        printStat(c);
-      }
-    }
-    markDirty(true);
-  } else if (!std::strcmp(cmd, "btn")) {  // virtual button: btn l|m|r [long|hold|release]
-    char which[4] = "", how[8] = "";
-    std::sscanf(line, "%*s %3s %7s", which, how);
-    Btn b = which[0] == 'l' ? Btn::L : which[0] == 'r' ? Btn::R : Btn::M;
-    Kind k = !std::strcmp(how, "long") ? Kind::Long : !std::strcmp(how, "repeat") ? Kind::Repeat
-           : !std::strcmp(how, "hold") ? Kind::HoldStart : !std::strcmp(how, "release") ? Kind::HoldEnd : Kind::Short;
-    if (k == Kind::Short && (c.scene == Scene::Dance || ((c.scene == Scene::Lift || c.scene == Scene::Skip) && b == Btn::M))) pushEvent(b, Kind::Down);
-    else pushEvent(b, k);
-    Serial.println("ok");
+    cmdWarp(c, arg);
+  } else if (!std::strcmp(cmd, "btn")) {
+    cmdBtn(c, line);
   } else if (!std::strcmp(cmd, "do")) {  // care actions for testing: do nuzzle|brush|tea|cracker|rain|bed
     cmdDo(c, line);
   } else if (!std::strcmp(cmd, "go")) {  // jump to a scene for testing: go home|lift|dance|echo|leaves|status|settings
@@ -206,36 +248,14 @@ void consoleLine(const char* line) {
     Serial.printf("free %lu, largest %lu, min %lu\n", (unsigned long)ESP.getFreeHeap(),
                   (unsigned long)heap_caps_get_largest_free_block(MALLOC_CAP_8BIT), (unsigned long)ESP.getMinFreeHeap());
   } else if (!std::strcmp(cmd, "time") && n >= 2) {
-    uint32_t e = uint32_t(std::strtoul(arg, nullptr, 10));
-    uint32_t old = nowEpoch();
-    setEpoch(e);
-    c.pet->onClockStepped(old, e);
-    s.settings.clock = pet::ClockState::Known;
-    if (c.scene == Scene::ClockSet) c.scene = s.stage == Stage::Dewstone ? Scene::Hatch : Scene::Home;
-    markDirty(true);
-    Serial.printf("clock set to %lu (rebased)\n", (unsigned long)e);
+    cmdTime(c, arg);
   } else if (!std::strcmp(cmd, "led")) {
-    led::set(!std::strcmp(arg, "on") ? led::Pattern::Test : !std::strcmp(arg, "need") ? led::Pattern::NeedPulse
-             : !std::strcmp(arg, "sick") ? led::Pattern::SickPulse : led::Pattern::Off);
+    hal::moodLight().set(!std::strcmp(arg, "on") ? hal::MoodPattern::Test : !std::strcmp(arg, "need") ? hal::MoodPattern::NeedPulse
+                         : !std::strcmp(arg, "sick") ? hal::MoodPattern::SickPulse : hal::MoodPattern::Off);
   } else if (!std::strcmp(cmd, "save")) {
-    if (!std::strcmp(arg, "dump")) {
-      static uint8_t buf[512];
-      size_t len = save::encode(s, buf, sizeof(buf));
-      Serial.printf("save (%u bytes): ", unsigned(len));
-      for (size_t i = 0; i < len; ++i) Serial.printf("%02x", buf[i]);
-      Serial.println();
-    } else {
-      forceSave();
-      Serial.printf("saved seq %lu\n", (unsigned long)save::lastSeq());
-    }
+    cmdSave(c, arg);
   } else if (!std::strcmp(cmd, "wifi")) {
-    char ss[33] = "", pw[65] = "";
-    if (std::sscanf(line, "%*s %32s %64s", ss, pw) >= 1) {
-      net::storeCreds(ss, pw);
-      Serial.printf("wifi saved for '%s'\n", ss);
-    } else {
-      Serial.printf("wifi: %s (MAC %s)\n", net::haveCreds() ? net::ssid() : "not set", net::macAddr());
-    }
+    cmdWifi(line);
   } else if (!std::strcmp(cmd, "ntp")) {
     c.syncRequested = true;
     net::startSync();
