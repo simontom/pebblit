@@ -197,6 +197,19 @@ extern const Sprite river_berry;  // 7x7 bank 0
 extern const Sprite icon_read;  // 12x12 bank 0
 extern const Sprite book0;  // 10x7 bank 0
 extern const Sprite book1;  // 10x7 bank 0
+extern const Sprite teen_rest;  // 40x26 bank 2
+extern const Sprite teen_puff;  // 40x26 bank 2
+extern const Sprite teen_rest_blink;  // 40x26 bank 2
+extern const Sprite teen_puff_blink;  // 40x26 bank 2
+extern const Sprite teen_eat0;  // 40x26 bank 2
+extern const Sprite teen_eat1;  // 40x26 bank 2
+extern const Sprite teen_happy0;  // 40x26 bank 2
+extern const Sprite teen_happy1;  // 40x26 bank 2
+extern const Sprite teen_sad;  // 40x26 bank 2
+extern const Sprite teen_tired;  // 40x26 bank 2
+extern const Sprite teen_sleep;  // 40x26 bank 2
+extern const Sprite teen_refuse;  // 40x26 bank 2
+extern const Sprite teen_chew;  // 40x26 bank 2
 
 // Every form's 13 frames, same 40x26 canvas and bottom anchor (swap in place at (20,16)).
 // chew (Art C): chewing contentedly after a meal; alternate with eat1 or rest.
@@ -204,7 +217,7 @@ struct FormFrames {
   const Sprite *rest, *puff, *rest_blink, *puff_blink, *eat0, *eat1, *happy0, *happy1, *sad, *tired,
       *sleep, *refuse, *chew;
 };
-// 0 pebbling (baby), 1 child (Pebblit), 2 brightstone (adult), 3 cobble (adult), 4 elder, 5 skimmer, 6 driftle.
-extern const FormFrames kForms[7];
+// 0 pebbling (baby), 1 child (Pebblit), 2 brightstone (adult), 3 cobble (adult), 4 elder, 5 skimmer, 6 driftle, 7 teen.
+extern const FormFrames kForms[8];
 
 }  // namespace art

@@ -18,9 +18,10 @@ def forms_section(spr, scene, W):
     S = 3
     titles = {"child": "pebblit (child)", "brightstone": "brightstone (adult, attentive)",
               "cobble": "cobble (adult, uneven)", "elder": "elder (last stage)",
-              "skimmer": "skimmer (adult, play-heavy)", "driftle": "driftle (adult, calm)"}
-    for f in GROWN_FORMS + ["elder", "skimmer", "driftle"]:
-        sfxs = FRAME_SUFFIXES + (["chew"] if f in ("elder", "skimmer", "driftle") else [])
+              "skimmer": "skimmer (adult, play-heavy)", "driftle": "driftle (adult, calm)",
+              "teen": "shingle (teen)"}
+    for f in GROWN_FORMS + ["elder", "skimmer", "driftle", "teen"]:
+        sfxs = FRAME_SUFFIXES + (["chew"] if f in ("elder", "skimmer", "driftle", "teen") else [])
         nrow = (len(sfxs) + 5) // 6
         cv = make_canvas(W, 16 + nrow * (SPR_H * S + 22))
         draw_text(cv, 8, 4, titles[f], PREVIEW_LBL, 2)

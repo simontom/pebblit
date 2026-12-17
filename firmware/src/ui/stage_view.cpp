@@ -179,10 +179,11 @@ void drawConditionOverlays(AppContext& c, uint32_t now, int bx, int by, bool pre
     gfx::fillEllipse((bx + 34) * 2, gfx::STAGE_Y + (by - 4) * 2, 9, 7, C_WHITE);
     gfx::blitStage(art::cracker, bx + 31, by - 7);
   }
-  if (s.stage == Stage::Child && s.sleep != Sleep::Awake && !s.dormant) {  // dreams of its leaning form
+  if ((s.stage == Stage::Child || s.stage == Stage::Teen) && s.sleep != Sleep::Awake && !s.dormant) {  // dreams of its next form
     gfx::fillEllipse(134, 30, 22, 14, C_STRIP);
     gfx::fillEllipse(112, 46, 3, 3, C_STRIP);
-    gfx::blitSolid(*formFor(c.pet->leaningAdult()).rest, 114, 18, 1, C_DIM);
+    Stage dreamStage = (s.stage == Stage::Child) ? Stage::Teen : c.pet->leaningAdult();
+    gfx::blitSolid(*formFor(dreamStage).rest, 114, 18, 1, C_DIM);
   }
 }
 
@@ -259,6 +260,7 @@ const art::FormFrames& formFor(pet::Stage st) {
     case pet::Stage::Elder: return art::kForms[4];
     case pet::Stage::Skimmer: return art::kForms[5];
     case pet::Stage::Driftle: return art::kForms[6];
+    case pet::Stage::Teen: return art::kForms[7];
     default: return art::kForms[0];
   }
 }

@@ -91,10 +91,10 @@ def write_sources(sprites, root):
             "  const Sprite *rest, *puff, *rest_blink, *puff_blink, *eat0, *eat1, *happy0, *happy1, *sad, *tired,",
             "      *sleep, *refuse, *chew;",
             "};",
-            "// 0 pebbling (baby), 1 child (Pebblit), 2 brightstone (adult), 3 cobble (adult), 4 elder, 5 skimmer, 6 driftle.",
-            "extern const FormFrames kForms[7];",
+            "// 0 pebbling (baby), 1 child (Pebblit), 2 brightstone (adult), 3 cobble (adult), 4 elder, 5 skimmer, 6 driftle, 7 teen.",
+            "extern const FormFrames kForms[%d];" % len(KFORMS),
             "", "}  // namespace art", ""]
-    src.append("const FormFrames kForms[7] = {")
+    src.append("const FormFrames kForms[%d] = {" % len(KFORMS))
     for f in KFORMS:
         src.append("    {" + ", ".join("&%s_%s" % (f, sfx) for sfx in FRAME_SUFFIXES + ["chew"]) + "},")
     src.append("};\n")

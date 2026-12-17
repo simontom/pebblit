@@ -58,3 +58,6 @@ Pass rule: nobody names a specific character, no close match on the first 2 resu
 
 ## Elder form (2026-12-12)
 Smaller, rounder, polished stone; faded seam, half-lidded eyes, lichen dots low on one flank; no head ornaments, beard or brows. Same stone-specific signature traits as the other forms. Still to do (user): friend silhouette test + reverse image search including the Elder.
+
+## Teen / Shingle form (2026-12-17)
+Slightly wider, sleeker horizontal river stone bridging Pebblit (child) and the adult forms, with a gentle forward lean, calmer scalloped fuzz, bright crescent crack-eyes, and a slightly lopsided closed smile. Adds a single 3 px 1 px-wide surface vein twig off the top of the right-flank glow-seam (strictly flat surface line, no raised crystal, nothing on top of the head, no limbs or ears). Same stone-specific signature traits as the other forms; watch item: keep the emerging twig 1 px thin (Roggenrola). Still to do (user): friend silhouette test + reverse image search including Shingle from `firmware/art/preview.png`.

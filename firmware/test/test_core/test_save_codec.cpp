@@ -197,6 +197,23 @@ void test_save_migrates_schema9_record_to_schema10() {
   TEST_ASSERT_EQUAL_UINT8(0, migrated.skipBest);
 }
 
+void test_save_roundtrip_teen_stage() {
+  TEST_ASSERT_EQUAL_UINT8(8, uint8_t(pet::Stage::Teen));
+  TEST_ASSERT_EQUAL_UINT16(10, pet::kSaveSchema);
+  pet::PetState src;
+  src.stage = pet::Stage::Teen;
+  src.stageLivedMin = 1234u;
+  uint8_t buf[pet::kSaveMaxBytes] = {};
+  size_t len = pet::encodeSave(src, 11u, buf, sizeof(buf));
+  TEST_ASSERT_GREATER_THAN_UINT32(16u, uint32_t(len));
+  pet::PetState dst;
+  uint32_t seqOut = 0;
+  TEST_ASSERT_TRUE(pet::decodeSave(buf, len, dst, &seqOut));
+  TEST_ASSERT_EQUAL_UINT32(11u, seqOut);
+  TEST_ASSERT_EQUAL(pet::Stage::Teen, dst.stage);
+  TEST_ASSERT_TRUE(th::sameState(src, dst));
+}
+
 }  // namespace
 
 void run_save_codec_tests() {
@@ -205,4 +222,5 @@ void run_save_codec_tests() {
   RUN_TEST(test_save_rejects_corrupt_crc_magic_schema_and_small_cap);
   RUN_TEST(test_save_migrates_schema1_record_preserving_newer_defaults);
   RUN_TEST(test_save_migrates_schema9_record_to_schema10);
+  RUN_TEST(test_save_roundtrip_teen_stage);
 }

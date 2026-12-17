@@ -27,6 +27,13 @@ Its face got bolder: taller crescent crack-eyes with a glint above each and a sm
 with a coral inside. Still a flat, wide river stone, still nothing on its head, the same thin
 amber seam on its right flank.
 
+**Shingle** (teen, 48 h after Pebblit, 48 h before Adult) is the in-between river stone: slightly
+wider and sleeker than Pebblit with a gentle forward lean, calmer fuzz, and a brighter wet sheen.
+Its eyes widen into bright crescents with a confident, slightly lopsided closed smile. From the top
+of its right-flank glow-seam, a single subtle 3 px surface vein twig begins to emerge (strictly a
+1 px line on the stone surface, never a raised crystal, never on top of the head). While asleep,
+Pebblit dreams of Shingle, and Shingle dreams of the adult form it leans toward.
+
 **Brightstone** (adult, attentive care) is the long, sleek, polished version: it fills the whole
 width of the shallows, its fuzz is short and smooth, and a broad wet sheen runs along its back.
 Its signature is the seam: from the top of the flank seam, three thin crystal veins fan up and back

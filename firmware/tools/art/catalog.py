@@ -98,4 +98,8 @@ def build():
     sprites.append(("icon_read", icon(ICON_READ), 0))
     sprites.append(("book0", from_strings(BOOK0, K_UI), 0))
     sprites.append(("book1", from_strings(BOOK1, K_UI), 0))
+    # M8b: Teen (Shingle), 13 frames, appended last
+    frames = form_frames("teen")
+    frames["chew"] = chew_frame("teen")
+    sprites += [("teen_%s" % sfx, frames[sfx], 2) for sfx in FRAME_SUFFIXES + ["chew"]]
     return sprites

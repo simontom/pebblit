@@ -21,6 +21,7 @@ const char* stageName(Stage st) {
     case Stage::Elder: return "Elder";
     case Stage::Skimmer: return "Skimmer";
     case Stage::Driftle: return "Driftle";
+    case Stage::Teen: return "Shingle";
   }
   return "?";
 }
@@ -72,6 +73,9 @@ void Pet::updateStage() {
     s.stage = Stage::Child;
     s.stageLivedMin = 0;
   } else if (s.stage == Stage::Child && s.stageLivedMin >= rules::kChildMin) {
+    s.stage = Stage::Teen;
+    s.stageLivedMin = 0;
+  } else if (s.stage == Stage::Teen && s.stageLivedMin >= rules::kTeenMin) {
     s.stage = leaningAdult();
     s.adultForm = s.stage;
     s.stageLivedMin = 0;

@@ -12,7 +12,8 @@ uint16_t fullnessPeriod(Stage st) {
   switch (st) {
     case Stage::Elder: return 14;  // an old stone needs a little less
     case Stage::Pebbling: return 10;
-    case Stage::Child: return 11;
+    case Stage::Child:
+    case Stage::Teen: return 11;
     default: return 12;
   }
 }

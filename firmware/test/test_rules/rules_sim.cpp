@@ -16,6 +16,9 @@ static void test_fullness_decay_by_stage() {
   freshPet(P); P.s.stage = Stage::Child; P.s.full = 80;
   run(P, 110, true);
   TEST_ASSERT_EQUAL_UINT8(70, P.s.full);  // child -1/11 min
+  freshPet(P); P.s.stage = Stage::Teen; P.s.full = 80;
+  run(P, 110, true);
+  TEST_ASSERT_EQUAL_UINT8(70, P.s.full);  // teen -1/11 min
   freshPet(P); P.s.stage = Stage::Brightstone; P.s.full = 80;
   run(P, 120, true);
   TEST_ASSERT_EQUAL_UINT8(70, P.s.full);  // adult -1/12 min

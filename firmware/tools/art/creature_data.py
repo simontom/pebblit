@@ -57,6 +57,9 @@ EYES_B.update({
     # Driftle (calm, routine-heavy): serene, gentle curved arc with soft glint
     "zen": ([(-2, 0), (-1, 1), (0, 1), (1, 1), (2, 0)], (0, 0)),
     "zen_happy": ([(-2, 0), (-1, -1), (0, -1), (1, -1), (2, 0)], None),
+    # Teen (Shingle): wider, bright crescent bridging child and adult
+    "teen": ([(-3, 1), (-2, 0), (-1, -1), (0, -1), (1, -1), (2, 0), (3, 1)], (-1, -2)),
+    "teen_happy": ([(-3, 1), (-3, 0), (-2, -1), (-1, -1), (0, -1), (1, -1), (2, -1), (3, 0), (3, 1)], (-1, -2)),
 })
 
 MOUTHS_B = dict(MOUTHS)
@@ -73,6 +76,8 @@ MOUTHS_B.update({
     "skim_smile": [(-2, 1, 15), (-1, 1, 15), (0, 1, 15), (1, 0, 15), (2, 0, 15)],
     # Driftle: tiny serene smile
     "zen_smile": [(-1, 0, 15), (0, 1, 15), (1, 0, 15)],
+    # Teen (Shingle): confident, slightly lopsided teenage smile
+    "teen_smile": [(-3, 0, 15), (-2, 1, 15), (-1, 1, 15), (0, 1, 15), (1, 1, 15), (2, 0, 15)],
 })
 
 FORM_CFG = {
@@ -92,6 +97,9 @@ FORM_CFG = {
     # Driftle (M8b, calm/routine-heavy): plump, smooth, rounded river-drift loaf, soft fuzz, tranquil face.
     "driftle": dict(rx=16.8, ry=11.8, p=2.0, f9=0.022, f17=0.010, f5=0.0, lump=0.0, lean=0.0,
                     eyes="zen", mouth="zen_smile", gap=7, sheen=1.15, speckle=False, veins=False, driftle=True),
+    # Teen / Shingle (M8b): sleeker bridge between Child and Adult, subtle lean and emerging seam twig.
+    "teen": dict(rx=18.2, ry=10.9, p=2.45, f9=0.026, f17=0.010, f5=0.0, lump=0.0, lean=0.05,
+                 eyes="teen", mouth="teen_smile", gap=7, sheen=1.18, speckle=False, veins=False, teen=True),
 }
 
 # Elder lichen: tiny mint dots low on the LEFT flank only (never on top of the head), (u, v) on the body
@@ -114,8 +122,9 @@ FRAME_SUFFIXES = ["rest", "puff", "rest_blink", "puff_blink", "eat0", "eat1", "h
                   "sad", "tired", "sleep", "refuse"]
 
 CHEW_EYES = {"pebbling": "content", "child": "content_tall", "brightstone": "content_long",
-             "cobble": "lidded_happy", "elder": "elder_happy", "skimmer": "skim_happy", "driftle": "zen_happy"}
+             "cobble": "lidded_happy", "elder": "elder_happy", "skimmer": "skim_happy", "driftle": "zen_happy",
+             "teen": "content_long"}
 
 GROWN_FORMS = ["child", "brightstone", "cobble"]
 FORM_PREFIXES = ["pebbling"] + GROWN_FORMS   # Art A-C forms (evolve_flash union, chew row)
-KFORMS = FORM_PREFIXES + ["elder", "skimmer", "driftle"]  # kForms index order
+KFORMS = FORM_PREFIXES + ["elder", "skimmer", "driftle", "teen"]  # kForms index order

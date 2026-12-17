@@ -222,7 +222,8 @@ void drawWeatherFront(const AppContext& c, uint32_t now, pet::Weather weather, i
     for (auto& p : kMossSnow) gfx::fillRect(p[0] * 2, stagePy(p[1]), 2, 2, E_FOAM);
     // Light 1-logical-px frost specks hugging Pebblit's back contour (never floating above head)
     if (petPresent && c.weather.snowDust > 0 && c.anim == Anim::None) {
-      int yOff = (c.pet->s.stage == pet::Stage::Skimmer) ? 4 : (c.pet->s.stage == pet::Stage::Elder) ? 2 : 0;
+      int yOff = (c.pet->s.stage == pet::Stage::Skimmer) ? 4 : (c.pet->s.stage == pet::Stage::Elder) ? 2
+               : (c.pet->s.stage == pet::Stage::Teen) ? 1 : 0;
       static const int8_t kBackSnow[3][2] = {{11, 7}, {20, 6}, {28, 8}};
       for (int i = 0; i < c.weather.snowDust && i < 3; ++i)
         gfx::fillRect((bx + kBackSnow[i][0]) * 2, stagePy(by + kBackSnow[i][1] + yOff), 2, 2, C_WHITE);

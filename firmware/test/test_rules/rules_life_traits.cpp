@@ -16,11 +16,21 @@ static void test_stage_clock() {
   run(P, 1, true);
   TEST_ASSERT_EQUAL(Stage::Child, P.s.stage);
   TEST_ASSERT_EQUAL_UINT32(0, P.s.stageLivedMin);
+
   P.s.stageLivedMin = rules::kChildMin - 2;
   run(P, 1, true);
   TEST_ASSERT_EQUAL(Stage::Child, P.s.stage);
   run(P, 1, true);
-  TEST_ASSERT_NOT_EQUAL(Stage::Child, P.s.stage);
+  TEST_ASSERT_EQUAL(Stage::Teen, P.s.stage);
+  TEST_ASSERT_EQUAL_UINT32(0, P.s.stageLivedMin);
+  TEST_ASSERT_EQUAL_STRING("Shingle", stageName(P.s.stage));
+
+  P.s.stageLivedMin = rules::kTeenMin - 2;
+  run(P, 1, true);
+  TEST_ASSERT_EQUAL(Stage::Teen, P.s.stage);
+  run(P, 1, true);
+  TEST_ASSERT_TRUE(isAdult(P.s.stage));
+  TEST_ASSERT_EQUAL_UINT32(0, P.s.stageLivedMin);
 }
 
 static void test_stage_clock_frozen_while_dormant() {
@@ -33,8 +43,8 @@ static void test_stage_clock_frozen_while_dormant() {
 
 static Stage adultWith(uint16_t answered, uint16_t unanswered, uint32_t mean) {
   freshPet(P);
-  P.s.stage = Stage::Child;
-  P.s.stageLivedMin = rules::kChildMin - 1;
+  P.s.stage = Stage::Teen;
+  P.s.stageLivedMin = rules::kTeenMin - 1;
   P.s.totalLivedMin = 1;  // keep the hourly sample out of this tick
   P.s.ledger.answered = answered;
   P.s.ledger.unanswered = unanswered;
@@ -54,8 +64,8 @@ static void test_branching() {
 static void test_second_axis_skimmer_and_driftle() {
   // Play-heavy attentive -> Skimmer
   freshPet(P);
-  P.s.stage = Stage::Child;
-  P.s.stageLivedMin = rules::kChildMin - 1;
+  P.s.stage = Stage::Teen;
+  P.s.stageLivedMin = rules::kTeenMin - 1;
   P.s.totalLivedMin = 1;
   P.s.traits[int(Trait::Playful)] = 78;
   P.s.traits[int(Trait::Calm)] = 50;
@@ -73,8 +83,8 @@ static void test_second_axis_skimmer_and_driftle() {
 
   // Calm/routine-heavy attentive -> Driftle
   freshPet(P);
-  P.s.stage = Stage::Child;
-  P.s.stageLivedMin = rules::kChildMin - 1;
+  P.s.stage = Stage::Teen;
+  P.s.stageLivedMin = rules::kTeenMin - 1;
   P.s.totalLivedMin = 1;
   P.s.traits[int(Trait::Calm)] = 80;
   P.s.traits[int(Trait::Playful)] = 50;
@@ -84,7 +94,7 @@ static void test_second_axis_skimmer_and_driftle() {
   TEST_ASSERT_EQUAL(Stage::Driftle, P.s.adultForm);
   // Uneven care still yields Cobble even if Playful or Calm is high
   freshPet(P);
-  P.s.stage = Stage::Child;
+  P.s.stage = Stage::Teen;
   P.s.traits[int(Trait::Playful)] = 95;
   P.s.ledger.answered = 1;
   P.s.ledger.unanswered = 3;
@@ -95,6 +105,13 @@ static void test_milestone_souvenirs_on_adult_and_elder() {
   freshPet(P);
   P.s.stage = Stage::Child;
   P.s.stageLivedMin = rules::kChildMin - 1;
+  P.s.energy = 100;
+  P.tick();
+  TEST_ASSERT_EQUAL(Stage::Teen, P.s.stage);
+  TEST_ASSERT_EQUAL_UINT8(0, P.souvenirCount());
+  TEST_ASSERT_EQUAL(-1, P.takeSouvenir());
+
+  P.s.stageLivedMin = rules::kTeenMin - 1;
   P.s.energy = 100;
   P.tick();
   TEST_ASSERT_TRUE(isAdult(P.s.stage));

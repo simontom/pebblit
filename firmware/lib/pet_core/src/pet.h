@@ -7,7 +7,8 @@
 
 namespace pet {
 
-enum class Stage : uint8_t { Dewstone, Pebbling, Child, Brightstone, Cobble, Elder, Skimmer, Driftle };  // values are saved: append only
+enum class Stage : uint8_t { Dewstone, Pebbling, Child, Brightstone, Cobble, Elder, Skimmer, Driftle, Teen };  // values are saved: append only
+constexpr uint8_t kStageCount = 9;
 inline bool isAdult(Stage st) {
   return st == Stage::Brightstone || st == Stage::Cobble || st == Stage::Skimmer || st == Stage::Driftle;
 }
@@ -28,7 +29,7 @@ namespace rules {
 constexpr uint32_t kCatchUpCapSec = 72u * 3600u;
 constexpr uint8_t kCallBelow = 25, kTiredBelow = 20;
 constexpr uint16_t kUnansweredAfterMin = 90;
-constexpr uint32_t kPebblingMin = 24u * 60u, kChildMin = 96u * 60u;
+constexpr uint32_t kPebblingMin = 24u * 60u, kChildMin = 48u * 60u, kTeenMin = 48u * 60u;
 constexpr uint32_t kDewstoneMin = 4;  // 3-5 min for the first pet (hatch scene can end it earlier)
 constexpr uint16_t kImmunityMin = 18u * 60u;
 constexpr uint16_t kSnifflesLowCleanMin = 4u * 60u;

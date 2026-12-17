@@ -274,6 +274,13 @@ def grown(form, breath=0.0, eyes=None, mouth=None, sx=1.0, sy=1.0, sink=0.0, fac
             x, y = int(cx + gx * rx), int(cy + gy * ry)
             if 0 <= y < h and 0 <= x < w and mask[y][x]:
                 img[y][x] = 14
+    if cfg.get("teen"):
+        # Teen (Shingle): a subtle 3px 1px-wide secondary vein twig off the top of the glow-seam
+        # (strictly a 1px surface line on the right flank, never a raised crystal or head feature).
+        rx0, ry0 = seam[0]
+        for j, (dx, dy) in enumerate([(-1, -1), (-2, -1), (-3, -2)]):
+            if interior(rx0 + dx, ry0 + dy):
+                img[ry0 + dy][rx0 + dx] = 14 if j == 2 else 10
 
     pts, glint = EYES_B[eyes]
     for side, ex in ((-1, fx - eye_gap), (1, fx + eye_gap)):
@@ -293,7 +300,8 @@ def form_frames(form):
     """The 12 frames of a grown form, same meanings (and similar squash/stretch) as pebbling_*."""
     g = lambda **k: grown(form, **k)  # noqa: E731
     happy_eyes = {"child": "kid_big", "brightstone": "big", "cobble": "lidded_happy",
-                  "elder": "elder_happy", "skimmer": "skim_happy", "driftle": "zen_happy"}[form]
+                  "elder": "elder_happy", "skimmer": "skim_happy", "driftle": "zen_happy",
+                  "teen": "teen_happy"}[form]
     blink = "lidded_blink" if form == "cobble" else "blink"
     hs = {"child": 1.10, "elder": 1.06}.get(form, 1.08)
     return {

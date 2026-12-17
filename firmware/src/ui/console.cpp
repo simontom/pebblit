@@ -32,7 +32,7 @@ void cmdSet(AppContext& c, const char* arg, long v) {
   else if (!std::strcmp(arg, "dormant")) { s.health = 0; c.pet->tick(); }
   else if (!std::strcmp(arg, "wander")) { s.dormant = val != 0; s.wanderedOff = val != 0; }
   else if (!std::strcmp(arg, "stage")) {
-    s.stage = Stage(val % 8);
+    s.stage = Stage(val % pet::kStageCount);
     if (pet::isAdult(s.stage)) s.adultForm = s.stage;
     startAnim(c, Anim::Evolve);
   } else if (!std::strcmp(arg, "adultdays")) {
