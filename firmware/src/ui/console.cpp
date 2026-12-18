@@ -84,7 +84,7 @@ void cmdGo(AppContext& c, const char* line) {
   else if (!std::strcmp(where, "leaves")) startGameScene(c, Scene::Leaves, now);
   else if (!std::strcmp(where, "status")) enterStatus(c);
   else if (!std::strcmp(where, "settings")) enterSettings(c);
-  else if (!std::strcmp(where, "shop")) { c.shopIdx = 0; c.scene = Scene::Shop; }
+  else if (!std::strcmp(where, "shop")) enterShop(c);
   else if (!std::strcmp(where, "bed")) enterBed(c);
   else c.scene = Scene::Home;
   Serial.println("ok");

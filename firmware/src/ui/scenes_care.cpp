@@ -216,7 +216,7 @@ void openItem(AppContext& c, int idx, uint32_t now) {
     case kItMend: c.scene = Scene::Home; react(c, c.pet->mend(), Anim::Tea, now); if (c.pet->s.teaGiven) showToast(c, "warm tea... now rest", now); break;
     case kItStatus: enterStatus(c); break;
     case kItSettings: enterSettings(c); break;
-    case kItShop: c.scene = Scene::Shop; c.shopIdx = 0; break;
+    case kItShop: enterShop(c); break;
     default: break;
   }
 }

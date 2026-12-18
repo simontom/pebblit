@@ -62,7 +62,7 @@ Elsewhere: LEFT/RIGHT move, MIDDLE chooses, **MIDDLE hold = back**.
 | Teacup | **Mend** | Medicine tea for the Sniffles (see section 6; Home quick-action shows **Tea** when sick or dormant). |
 | Book | **Status** | 6 pages (LEFT/RIGHT): Needs, Life (form, **age** in lived days and hours, **dew**, **season & weather**, warmth, answered/unanswered calls, the date it hatched), Personality, Journal (past stones and a row of small souvenir pictures), **Souvenirs** (the shelf: every souvenir as a picture, missing ones as dim outlines; the highlight walks through the ones you have and names each), **Memories** (game bests, seasons seen x/4, weather seen x/5). Today's date (dd.mm.) shows at the top. |
 | Cog | **Settings** | See section 8. |
-| Dewdrop stall | **Shop** | Spend **Dew** earned from answering wishes, routine check-ins, games, and tilting/rolling (up to 16 dew/day) on **River Berries**, new **riverbank themes** (Dawn Mist, Autumn Gold, Moonlit Cove), new **beds** (Driftwood 20 Dew, Flat Fern 30 Dew; the Moss Bed is always yours), and **Mystery Pebbles** (souvenirs). Pick an owned theme or bed to use it again. |
+| Dewdrop stall | **Shop** | Spend **Dew** earned from answering wishes, routine check-ins, games, and tilting/rolling (up to 16 dew/day) on **River Berries**, new **riverbank themes** (Dawn Mist, Autumn Gold, Moonlit Cove), new **beds** (Driftwood 20 Dew, Flat Fern 30 Dew; the Moss Bed is always yours), and **Mystery Pebbles** (souvenirs). The top list buys River Berries and Mystery Pebbles right away; **Riverbank themes >** and **Beds >** open their own short lists (with how many you own). Pick an owned theme or bed to use it again. **< Back** returns; hold MIDDLE for Home. |
 
 ## 4. Games and exercise (Menu → Play)
 

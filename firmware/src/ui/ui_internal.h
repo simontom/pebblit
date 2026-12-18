@@ -161,7 +161,8 @@ struct AppContext {
   pet::games::SkipGame skip;
 
   // Scene cursors & buffers
-  int carouselIdx = 0, pantryIdx = 0, statusPage = 0, settingsIdx = 0, settingsTop = 0, shopIdx = 0;
+  int carouselIdx = 0, pantryIdx = 0, statusPage = 0, settingsIdx = 0, settingsTop = 0, shopIdx = 0,
+      shopList = 0;  // Dew Shop: 0 top, 1 themes, 2 beds
   bool editing = false;
   int brushLast = -1, brushSweeps = 0;
   int csField = 0, csHour = 12, csMin = 0, csDay = 1, csMon = 1, csYear = 2026;
@@ -241,6 +242,7 @@ void drawCareScene(AppContext& c, uint32_t now);
 void handleCareScene(AppContext& c, const Ev& e, uint32_t now);
 
 // scenes_shop.cpp
+void enterShop(AppContext& c);
 void drawShop(AppContext& c, uint32_t now);
 void handleShop(AppContext& c, const Ev& e, uint32_t now);
 
