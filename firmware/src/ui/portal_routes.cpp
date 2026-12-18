@@ -10,66 +10,17 @@
 #include "hal/save.h"
 #include "portal_internal.h"
 #include "ui_internal.h"
+#include "web_text.h"
 #include "wifi_list.h"
 
 namespace app {
 namespace portal {
 namespace {
 
-constexpr uint8_t kMaxFields = 4;
-
-struct Form {
-  const char* key[kMaxFields] = {};
-  char* val[kMaxFields] = {};
-  uint8_t n = 0;
-  const char* get(const char* k) const {
-    for (uint8_t i = 0; i < n; ++i) {
-      if (!std::strcmp(key[i], k)) return val[i];
-    }
-    return nullptr;
-  }
-};
-
-int hexVal(char ch) {
-  if (ch >= '0' && ch <= '9') return ch - '0';
-  if (ch >= 'a' && ch <= 'f') return ch - 'a' + 10;
-  if (ch >= 'A' && ch <= 'F') return ch - 'A' + 10;
-  return -1;
-}
-
-// In-place application/x-www-form-urlencoded decode ('+' -> ' ', %XX). False on a bad escape.
-bool urlDecodeInPlace(char* s) {
-  char* w = s;
-  for (char* r = s; *r; ++r) {
-    if (*r == '+') {
-      *w++ = ' ';
-    } else if (*r == '%') {
-      int hi = hexVal(r[1]), lo = hi < 0 ? -1 : hexVal(r[2]);
-      if (lo < 0) return false;
-      *w++ = char((hi << 4) | lo);
-      r += 2;
-    } else {
-      *w++ = *r;
-    }
-  }
-  *w = '\0';
-  return true;
-}
+using Form = pet::FormFields;
 
 // Splits g->body (NUL-terminated by the gate) into decoded fields, in place.
-Form parseBody() {
-  Form f;
-  char* save = nullptr;
-  for (char* p = strtok_r(g->body, "&", &save); p && f.n < kMaxFields; p = strtok_r(nullptr, "&", &save)) {
-    char* eq = std::strchr(p, '=');
-    if (!eq) continue;
-    *eq = '\0';
-    if (!urlDecodeInPlace(p) || !urlDecodeInPlace(eq + 1)) continue;
-    f.key[f.n] = p;
-    f.val[f.n++] = eq + 1;
-  }
-  return f;
-}
+Form parseBody() { return pet::parseForm(g->body); }
 
 void redirectHome(const char* extraHeaderName = nullptr, const char* extraHeaderValue = nullptr) {
   WebServer& s = srv();

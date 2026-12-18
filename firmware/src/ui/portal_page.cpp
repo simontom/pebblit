@@ -12,6 +12,7 @@
 
 #include "hal/net.h"
 #include "ui_internal.h"
+#include "web_text.h"
 
 namespace app {
 namespace {
@@ -62,26 +63,7 @@ if(b[0]==80&&b[1]==66&&b[2]==76&&b[3]==84){for(var i=0;i<b.length;i++)t+=(b[i]<1
 else{t=new TextDecoder().decode(b);}h.value=t.trim();};r.readAsArrayBuffer(x);};</script></body></html>)HTML";
 
 // Escape for HTML text/attribute context. Never splits an entity; truncates safely.
-void escapeHtml(const char* in, char* out, size_t cap) {
-  size_t n = 0;
-  for (; in && *in; ++in) {
-    const char* rep = nullptr;
-    switch (*in) {
-      case '&': rep = "&amp;"; break;
-      case '<': rep = "&lt;"; break;
-      case '>': rep = "&gt;"; break;
-      case '"': rep = "&quot;"; break;
-      case '\'': rep = "&#39;"; break;
-      default: break;
-    }
-    size_t len = rep ? std::strlen(rep) : 1;
-    if (n + len >= cap) break;
-    if (rep) std::memcpy(out + n, rep, len);
-    else out[n] = (uint8_t(*in) >= 32 && *in != 127) ? *in : ' ';  // UTF-8 bytes pass (page is UTF-8)
-    n += len;
-  }
-  out[n] = '\0';
-}
+using pet::escapeHtml;
 
 class Out {
  public:

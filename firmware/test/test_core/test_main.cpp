@@ -36,5 +36,6 @@ int main(int, char**) {
   run_time_math_tests();
   run_restore_tests();
   run_wifi_auth_tests();
+  run_web_text_tests();
   return UNITY_END();
 }
