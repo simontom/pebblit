@@ -106,7 +106,7 @@ void test_sanitize_clamps_ranges_and_masks() {
   TEST_ASSERT_EQUAL_HEX16(0x03FF, s.souvenirs);  // 10 souvenirs
   TEST_ASSERT_EQUAL_HEX8(0x01, s.ownedThemes);
   TEST_ASSERT_EQUAL_UINT8(0, s.roomTheme);
-  TEST_ASSERT_EQUAL_HEX8(0x07, s.ownedBeds);
+  TEST_ASSERT_EQUAL_HEX8(0x0F, s.ownedBeds);  // 4 beds
   TEST_ASSERT_EQUAL_UINT8(0, s.bedStyle);
   TEST_ASSERT_EQUAL_HEX8(0x0F, s.seasonSeenMask);
   TEST_ASSERT_EQUAL_HEX8(0x1F, s.weatherSeenMask);

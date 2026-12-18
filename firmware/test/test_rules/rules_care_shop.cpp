@@ -336,11 +336,13 @@ static void test_bed_shop_buy_equip_and_bounds() {
   TEST_ASSERT_EQUAL_STRING("Moss Bed", bedName(0));
   TEST_ASSERT_EQUAL_STRING("Driftwood", bedName(1));
   TEST_ASSERT_EQUAL_STRING("Flat Fern", bedName(2));
-  TEST_ASSERT_EQUAL_STRING("?", bedName(3));
+  TEST_ASSERT_EQUAL_STRING("Wool", bedName(3));
+  TEST_ASSERT_EQUAL_STRING("?", bedName(4));
   TEST_ASSERT_EQUAL_UINT8(0, bedCost(0));
   TEST_ASSERT_EQUAL_UINT8(20, bedCost(1));
   TEST_ASSERT_EQUAL_UINT8(30, bedCost(2));
-  TEST_ASSERT_EQUAL_UINT8(255, bedCost(3));
+  TEST_ASSERT_EQUAL_UINT8(40, bedCost(3));
+  TEST_ASSERT_EQUAL_UINT8(255, bedCost(4));
 
   P.s.dew = 100;  // out-of-bounds rejected
   TEST_ASSERT_FALSE(P.buyOrSelectBed(rules::kBedCount));
