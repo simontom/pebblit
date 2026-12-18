@@ -56,16 +56,18 @@ class SimBoard {
 
 // A fake page holding the shell's elements; m.innerHTML = template (key card) recreates kt / kb / msg.
 function makePage({ hash = '', storage = {}, fetchImpl }) {
-  const els = {}, docListeners = {}, winListeners = {}, clicks = [], replaced = [];
+  const els = {}, docListeners = {}, winListeners = {}, clicks = [], replaced = [], focused = [];
   const mk = (id) => ({ id, value: '', disabled: true, textContent: '', className: '', attrs: {}, children: [],
     appendChild(ch) { this.children.push(ch); }, getAttribute(n) { return n in this.attrs ? this.attrs[n] : null; },
-    closest(sel) { return sel === '[data-get]' && this.attrs['data-get'] ? this : null; }, click() { clicks.push(this); }, remove() {} });
+    closest(sel) { return sel.slice(1, -1) in this.attrs ? this : null; }, hasAttribute(n) { return n in this.attrs; },
+    focus() { focused.push(this.id); }, click() { clicks.push(this); }, remove() {} });
   const keyCard = () => { els.msg = mk('msg'); els.kt = mk('kt'); els.kb = mk('kb'); };
   let html = 'KEYCARD', throwOnce = false;
   els.m = { id: 'm', children: [],
     get innerHTML() { return html; },
     set innerHTML(v) { if (throwOnce) { throwOnce = false; throw new Error('render'); } html = v;
       delete els.note; this.children = [];
+      for (const id of ['scan', 'ws', 'wp']) { if (v.includes(`id=${id}`)) els[id] = mk(id); else delete els[id]; }
       if (v === 'KEYCARD') keyCard(); else { delete els.msg; delete els.kt; delete els.kb; } },
     insertBefore(ch) { this.children.unshift(ch); if (ch.id) els[ch.id] = ch; } };
   els.kt0 = { id: 'kt0', innerHTML: 'KEYCARD' };
@@ -74,7 +76,7 @@ function makePage({ hash = '', storage = {}, fetchImpl }) {
   const ss = { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: (k) => { delete store[k]; } };
   const location = { hash };
   class FormData { constructor(f) { this.f = f; } [Symbol.iterator]() { return this.f.fields[Symbol.iterator](); } }
-  const ctx = vm.createContext({ ...BASE, setTimeout, URLSearchParams, FormData, Blob,
+  const ctx = vm.createContext({ ...BASE, setTimeout, clearTimeout, URLSearchParams, FormData, Blob,
     crypto: webcrypto, location, fetch: fetchImpl,
     URL: { createObjectURL: () => 'blob:x', revokeObjectURL: () => {} },
     history: { replaceState: (a, b, url) => { replaced.push(url); location.hash = ''; } },
@@ -92,6 +94,9 @@ function makePage({ hash = '', storage = {}, fetchImpl }) {
     clickGet(p) { const b = mk('b'); b.attrs['data-get'] = p; docListeners.click({ preventDefault() {}, target: b }); },
     scan(h) { location.hash = '#' + h; winListeners.hashchange(); },
     failNextRender() { throwOnce = true; },
+    pick(ssid, open) { const b = mk('b'); b.attrs['data-pick'] = ssid; if (open) b.attrs['data-open'] = '';
+      docListeners.click({ preventDefault() {}, target: b }); },
+    focused,
   };
   return page;
 }
@@ -232,7 +237,52 @@ const KEY = '6RX7BQHRR4FHB0ZN', KEY2 = 'AMJP4KKM6023RQ8N';
   check('page not stuck after a render error', f.calls.length === n + 1, [n, f.calls.length]);
 }
 
-// 11. Optional: the real board, with the key typed by hand (lower case, grouped).
+// 11. Network list: tapping a row fills the name, clears + focuses the password; an open network says so.
+{
+  const board = new SimBoard(KEY), f = simFetch(board);
+  board.override = (inner, nonce, tag) => (inner.startsWith('/page')
+    ? board.reply(0, enc.encode('<input id=ws><input id=wp>'), nonce, tag) : null);
+  const p = makePage({ storage: { pbk: KEY }, fetchImpl: f });
+  await settle();
+  p.els.wp.value = 'old';
+  p.pick('Caf\u00e9 "5G"', false);
+  check('pick fills the name', p.els.ws.value === 'Caf\u00e9 "5G"' && p.els.wp.value === '' && p.focused.at(-1) === 'wp');
+  p.pick('Free', true);
+  check('pick of an open network hints no password', /open network/.test(p.els.wp.placeholder), p.els.wp.placeholder);
+  check('pick sends nothing', f.calls.length === 1, f.calls.length);
+}
+// 12. While the board searches (#scan) the page asks again, stops once the list is there, and never
+// reloads over a half-typed form.
+{
+  const board = new SimBoard(KEY), f = simFetch(board);
+  let scans = 2;
+  board.override = (inner, nonce, tag) => (inner.startsWith('/page')
+    ? board.reply(0, enc.encode(scans-- > 0 ? '<p id=scan>Looking</p><input id=ws><input id=wp>' : '<h2>WiFi networks</h2>'), nonce, tag)
+    : null);
+  const p = makePage({ storage: { pbk: KEY }, fetchImpl: f });
+  await settle(6000);
+  check('scan polled until the list is there', f.calls.length === 3 && p.html().includes('WiFi networks'), f.calls.length);
+  scans = 5;
+  const q = makePage({ storage: { pbk: KEY }, fetchImpl: f });
+  await settle();
+  const n = f.calls.length;
+  q.els.ws.value = 'typing';
+  await settle(3000);
+  check('no reload over a half-typed form', f.calls.length === n, [n, f.calls.length]);
+}
+// 12b. A tap made while a slow poll is out is never replaced by the next poll.
+{
+  const board = new SimBoard(KEY), f = simFetch(board, { delayMs: 1500 });
+  board.override = (inner, nonce, tag) => (inner.startsWith('/page')
+    ? board.reply(0, enc.encode('<p id=scan>Looking</p><input id=ws><input id=wp>'), nonce, tag) : null);
+  const p = makePage({ storage: { pbk: KEY }, fetchImpl: f });
+  await settle(4200);  // first answer at 1.5 s, a poll goes out at ~4 s and takes 1.5 s
+  p.submit('/wifi/forget', [['ssid', 'Old']]);
+  await settle(6000);
+  check('tap during a poll still reaches the board', board.log.includes('/wifi/forget\nssid=Old'), board.log);
+}
+
+// 13. Optional: the real board, with the key typed by hand (lower case, grouped).
 const live = process.argv[2];
 if (live) {
   const m = live.match(/^(http:\/\/[^/]+)\/#(.+)$/);

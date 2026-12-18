@@ -118,6 +118,38 @@ bool decodeWifiList(const uint8_t* buf, size_t len, WifiList& out) {
   return true;
 }
 
+void ScanList::add(const char* ssid, int32_t rssi, bool open) {
+  if (!wifiSsidOk(ssid)) return;
+  int8_t r = int8_t(rssi < -127 ? -127 : rssi > 0 ? 0 : rssi);
+  uint8_t at = count;
+  for (uint8_t i = 0; i < count; ++i) {
+    if (std::strcmp(items[i].ssid, ssid) == 0) {
+      if (items[i].rssi >= r) return;  // already listed at least as strong
+      at = i;
+      break;
+    }
+  }
+  if (at == count) {  // a new name
+    if (count == kCap) {
+      if (items[kCap - 1].rssi >= r) return;
+      at = kCap - 1;  // replaces the weakest
+    } else {
+      ++count;
+    }
+  }
+  while (at > 0 && items[at - 1].rssi < r) {  // keep strongest first (stable for equal signals)
+    items[at] = items[at - 1];
+    --at;
+  }
+  ScanNet& n = items[at];
+  n = ScanNet();
+  std::memcpy(n.ssid, ssid, std::strlen(ssid));
+  n.rssi = r;
+  n.open = open;
+}
+
+const char* signalWord(int8_t rssi) { return rssi >= -60 ? "strong" : rssi >= -72 ? "good" : "weak"; }
+
 bool resyncDue(uint32_t nowMs, uint32_t lastOkMs, uint32_t lastTryMs) {
   if (lastTryMs == 0) return true;  // never tried since boot
   if (nowMs - lastTryMs < kResyncRetryMs) return false;

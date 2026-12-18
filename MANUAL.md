@@ -60,7 +60,7 @@ Elsewhere: LEFT/RIGHT move, MIDDLE chooses, **MIDDLE hold = back**.
 | Storybook | **Read** | Pebblit opens a tiny book and reads a chapter: boosts **Joy** (extra if Curious or Calm), **Bond**, **Dew**, and nudges **Curious** and **Calm** for only a little Energy. |
 | Moon | **Bed** | Opens the cozy **Rock-to-sleep** screen: gently rock the board side-to-side (or tap **RIGHT** rhythmically on a desk) until the drowsiness bar fills for a once-a-day bonus (**Calm +1, Bond +2, Dew +1**), or press **MIDDLE (Tuck)** to tuck it straight into its bed immediately (at least 30 minutes). It sleeps in the bed you chose in the Shop. |
 | Teacup | **Mend** | Medicine tea for the Sniffles (see section 6; Home quick-action shows **Tea** when sick or dormant). |
-| Book | **Status** | 5 pages (LEFT/RIGHT): Needs, Life (form, **age** in lived days and hours, **dew**, **season & weather**, warmth, answered/unanswered calls, the date it woke), Personality, Journal, **Memories** (game bests, seasons seen x/4, weather seen x/5). Today's date (dd.mm.) shows at the top. |
+| Book | **Status** | 5 pages (LEFT/RIGHT): Needs, Life (form, **age** in lived days and hours, **dew**, **season & weather**, warmth, answered/unanswered calls, the date it hatched), Personality, Journal, **Memories** (game bests, seasons seen x/4, weather seen x/5). Today's date (dd.mm.) shows at the top. |
 | Cog | **Settings** | See section 8. |
 | Dewdrop stall | **Shop** | Spend **Dew** earned from answering wishes, routine check-ins, games, and tilting/rolling (up to 16 dew/day) on **River Berries**, new **riverbank themes** (Dawn Mist, Autumn Gold, Moonlit Cove), new **beds** (Driftwood 20 Dew, Flat Fern 30 Dew; the Moss Bed is always yours), and **Mystery Pebbles** (souvenirs). Pick an owned theme or bed to use it again. |
 
@@ -163,8 +163,10 @@ LEFT/RIGHT change it, MIDDLE saves.
   have no old tabs open, close the portal (MIDDLE) or use **Direct**.
 - The page shows its needs, Warmth, calls, personality, riverbank, Memories and the Journal of past stones.
 - **WiFi networks:** the page lists the networks Pebblit knows (up to **5**, for home, work, a cottage...).
-  **Save network** adds one (pick it from the nearby list or type the name; leave the password empty for
-  an open network), **Forget** removes one. Passwords stay on the device and are never shown again. WiFi
+  To add one, **tap it in the list of nearby networks** (strongest first, with a lock for networks that need
+  a password, "saved" for ones it knows), type the password and press **Save network**. For a hidden
+  network type its name instead. **Search again** (at a place it knows) looks for networks once more.
+  **Forget** removes one. Passwords stay on the device and are never shown again. WiFi
   needs WPA2 or newer (very old WPA/TKIP-only routers do not work). Pebblit uses the networks to fetch the
   exact time at power-on and once a day (after a failure it tries again at most once an hour), and switches
   WiFi off in between. If your router uses MAC filtering, Settings → About shows Pebblit's **MAC address**.

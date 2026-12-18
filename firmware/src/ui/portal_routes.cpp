@@ -80,6 +80,12 @@ void postWifiAdd(const Form& f) {
   sendPage();
 }
 
+// Home mode only (see net::rescan); the page shows "Looking for networks" and asks again shortly.
+void postWifiScan() {
+  net::rescan();
+  sendPage();
+}
+
 void postWifiForget(const Form& f) {
   const char* ssid = f.get("ssid");
   g->wifiNotice = ssid && net::forgetCred(ssid) ? WifiNotice::Forgotten : WifiNotice::None;
@@ -97,6 +103,7 @@ void handleSealed(char* inner) {
   else if (!std::strcmp(inner, "/restore")) postRestore(f);
   else if (!std::strcmp(inner, "/wifi/add")) postWifiAdd(f);
   else if (!std::strcmp(inner, "/wifi/forget")) postWifiForget(f);
+  else if (!std::strcmp(inner, "/wifi/scan")) postWifiScan();
   else {
     SealWriter w(Reply::NotFound);
     w.end();

@@ -108,6 +108,40 @@ void test_host_origin_helpers() {
   TEST_ASSERT_FALSE(pet::originAllowed("null", "10.0.0.5"));
 }
 
+void test_scan_list_dedup_sort_cap() {
+  pet::ScanList l;
+  l.add("Cafe", -70, true);
+  l.add("Home", -50, false);
+  l.add("Cafe", -80, true);   // weaker duplicate: ignored
+  l.add("", -40, false);      // hidden: skipped
+  l.add("123456789012345678901234567890123", -40, false);  // 33 bytes: skipped
+  TEST_ASSERT_EQUAL_UINT8(2, l.count);
+  TEST_ASSERT_EQUAL_STRING("Home", l.items[0].ssid);
+  TEST_ASSERT_EQUAL_INT8(-70, l.items[1].rssi);
+  TEST_ASSERT_TRUE(l.items[1].open);
+  l.add("Cafe", -45, false);  // stronger duplicate: moves up, takes the new values
+  TEST_ASSERT_EQUAL_UINT8(2, l.count);
+  TEST_ASSERT_EQUAL_STRING("Cafe", l.items[0].ssid);
+  TEST_ASSERT_FALSE(l.items[0].open);
+  l.clear();
+  char name[8];
+  for (int i = 0; i < 12; ++i) {
+    snprintf(name, sizeof(name), "n%d", i);
+    l.add(name, -50 - i, false);
+  }
+  l.add("weakest", -90, false);  // full and weaker than all: dropped
+  TEST_ASSERT_EQUAL_STRING("n11", l.items[11].ssid);
+  l.add("best", -30, false);     // full but stronger: replaces the weakest (n11)
+  TEST_ASSERT_EQUAL_UINT8(12, l.count);
+  TEST_ASSERT_EQUAL_STRING("best", l.items[0].ssid);
+  TEST_ASSERT_EQUAL_STRING("n10", l.items[11].ssid);
+  l.add("x", 20, false);         // out-of-range RSSI clamps to 0
+  TEST_ASSERT_EQUAL_INT8(0, l.items[0].rssi);
+  TEST_ASSERT_EQUAL_STRING("strong", pet::signalWord(-60));
+  TEST_ASSERT_EQUAL_STRING("good", pet::signalWord(-72));
+  TEST_ASSERT_EQUAL_STRING("weak", pet::signalWord(-73));
+}
+
 }  // namespace
 
 void run_wifi_auth_tests() {
@@ -118,4 +152,5 @@ void run_wifi_auth_tests() {
   RUN_TEST(test_wifi_blob_roundtrip_and_rejects);
   RUN_TEST(test_resync_backoff);
   RUN_TEST(test_host_origin_helpers);
+  RUN_TEST(test_scan_list_dedup_sort_cap);
 }

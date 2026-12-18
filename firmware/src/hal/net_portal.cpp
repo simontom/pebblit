@@ -20,34 +20,32 @@ enum class Phase : uint8_t { Off, Scanning, Joining, Up };
 
 constexpr const char* kApSsid = "Pebblit-portal";
 constexpr uint32_t kScanMs = 5000, kJoinMs = 12000;
-constexpr uint8_t kMaxScanNames = 12;
 
 Phase g_phase = Phase::Off;
 uint32_t g_deadline = 0;
 PortalHooks g_hooks;
 NetworkServer* g_server = nullptr;
 DNSServer* g_dns = nullptr;
-bool g_mdns = false, g_fellBack = false, g_scanPending = false;
+bool g_mdns = false, g_fellBack = false, g_scanPending = false, g_rescanWanted = false;
 char g_apPass[9] = "", g_homeSsid[33] = "", g_ip[16] = "";
-char g_scan[kMaxScanNames][33] = {};
-uint8_t g_scanN = 0;
+pet::ScanList g_nearby;
 
 uint32_t deadlineIn(uint32_t now, uint32_t ms) {
   uint32_t d = now + ms;
   return d ? d : 1u;
 }
 
-// Keeps the first visible names (for the add-network list), picks the strongest saved network among
-// *all* results, and frees the driver's scan memory. Returns the saved index or -1.
+// Lists the nearby networks (for the add-network list; never our own access point), picks the strongest
+// saved network among *all* results, and frees the driver's scan memory. Returns the saved index or -1.
 int cacheScan(int n) {
-  g_scanN = 0;
+  g_nearby.clear();
   int best = -1;
   int32_t bestRssi = -128;
   for (int i = 0; i < n; ++i) {
     String s = WiFi.SSID(i);
     if (!s.length()) continue;
     detail::creds().consider(pet::ScanEntry{s.c_str(), WiFi.RSSI(i)}, best, bestRssi);
-    if (g_scanN < kMaxScanNames) std::snprintf(g_scan[g_scanN++], sizeof(g_scan[0]), "%s", s.c_str());
+    if (s != kApSsid) g_nearby.add(s.c_str(), WiFi.RSSI(i), WiFi.encryptionType(i) == WIFI_AUTH_OPEN);
   }
   WiFi.scanDelete();
   return best;
@@ -111,10 +109,8 @@ void stepJoin(uint32_t now) {
 void stepUp() {
   if (g_scanPending) {
     int n = WiFi.scanComplete();
-    if (n >= 0 || n == WIFI_SCAN_FAILED) {
-      cacheScan(n > 0 ? n : 0);
-      g_scanPending = false;
-    }
+    if (n >= 0) cacheScan(n);
+    if (n >= 0 || n == WIFI_SCAN_FAILED) g_scanPending = false;  // a failed scan keeps the old list
   }
   if (g_dns) g_dns->processNextRequest();
   if (!g_server) return;
@@ -122,6 +118,10 @@ void stepUp() {
   if (!client) return;
   if (g_hooks.serve) g_hooks.serve(client);
   client.stop();
+  if (g_rescanWanted) {  // only after the reply is out: the scan takes the radio off-channel for ~2 s
+    g_rescanWanted = false;
+    g_scanPending = WiFi.scanNetworks(true) == WIFI_SCAN_RUNNING;
+  }
 }
 
 }  // namespace
@@ -135,7 +135,7 @@ bool startPortal(bool preferHome, const PortalHooks& hooks, uint32_t now) {
   }
   g_hooks = hooks;
   g_fellBack = false;
-  g_scanN = 0;
+  g_nearby.clear();
   g_ip[0] = g_homeSsid[0] = '\0';
   if (!home) {
     if (startDirect()) return true;
@@ -172,7 +172,7 @@ void stopPortal() {
   }
   if (g_mdns) MDNS.end();
   g_mdns = false;
-  g_scanPending = false;
+  g_scanPending = g_rescanWanted = false;
   WiFi.scanDelete();  // also clears a still-running scan's flag (a cancel during Scanning)
   WiFi.softAPdisconnect(true);
   detail::radioOff();
@@ -202,7 +202,16 @@ const char* apPass() { return g_apPass; }
 uint8_t directClients() { return link() == Link::Direct ? uint8_t(WiFi.softAPgetStationNum()) : 0; }
 const char* homeSsid() { return g_homeSsid; }
 const char* localIp() { return g_ip; }
-uint8_t scanCount() { return g_scanN; }
-const char* scanSsid(uint8_t i) { return i < g_scanN ? g_scan[i] : ""; }
+const pet::ScanList& nearby() { return g_nearby; }
+bool scanning() { return g_phase == Phase::Up && (g_scanPending || g_rescanWanted); }
+
+bool rescan() {
+  // Home mode only: a scan takes the radio off-channel for ~2 s, which a phone joined to our own access
+  // point (direct mode) would notice; there the list from the opening scan stays. Starts once the
+  // current client has its reply (stepUp).
+  if (link() != Link::Home || g_scanPending || g_rescanWanted) return false;
+  g_rescanWanted = true;
+  return true;
+}
 
 }  // namespace net

@@ -34,6 +34,10 @@ textarea,input,button{width:100%;margin:6px 0;border-radius:8px;border:0;padding
 textarea{height:72px;font-family:monospace;font-size:11px}
 button{background:#ffd678;color:#2c2650;font-weight:bold;display:block;text-align:center;padding:10px;border-radius:8px}
 .k{display:flex;align-items:center;gap:8px;font-size:14px}.k input,.k button{width:auto;margin:0}.k span{flex:1}
+h3{font-size:13px;margin:12px 0 4px;color:#b9b0d6;text-transform:uppercase;letter-spacing:1px}
+label{display:block;font-size:13px;color:#b9b0d6;margin-top:6px}
+.w{display:flex;justify-content:space-between;gap:8px;background:#2c2650;color:#f4f0fa;font-weight:normal;text-align:left;margin:4px 0}
+.w b{overflow-wrap:anywhere}.w span{color:#b9b0d6;white-space:nowrap}.s{background:#9fe0c0}
 )CSS";
 
 const char kShellTop[] PROGMEM = R"HTML(<!doctype html><html><head><meta charset=utf-8>
@@ -43,25 +47,28 @@ const char kShellTop[] PROGMEM = R"HTML(<!doctype html><html><head><meta charset
 const char kKeyCard[] PROGMEM = R"HTML(<div class=c><h2>Pair with your Pebblit</h2>
 <p class=d id=msg>Scan the QR code on the Pebblit's screen, or type the key shown next to it.</p>
 <form id=kf><input id=kt autocomplete=off autocapitalize=characters spellcheck=false maxlength=24
-placeholder="XXXX-XXXX-XXXX-XXXX" disabled><button id=kb disabled>Open the journal</button></form></div>)HTML";
+placeholder="XXXX-XXXX-XXXX-XXXX" disabled><button id=kb disabled>Open the Journal</button></form></div>)HTML";
 
+// ws/wp: the page script fills them when a network in the list is tapped.
 const char kWifiAdd[] PROGMEM = R"HTML(<form data-x=/wifi/add>
-<input name=ssid list=nets maxlength=32 placeholder="network name" required>
-<input name=pass type=password maxlength=64 placeholder="password (empty if open)" autocomplete=off>
-<button>Save network</button></form><p class=d>Up to 5 networks. Pebblit joins the strongest one it
-knows. Passwords stay on the Pebblit and are never shown again.</p><datalist id=nets>)HTML";
+<label>Network name<input name=ssid id=ws maxlength=32 required autocomplete=off autocapitalize=off
+spellcheck=false placeholder="Tap one above, or type it"></label>
+<label>Password<input name=pass id=wp type=password maxlength=64 autocomplete=off
+placeholder="Leave empty for an open network"></label>
+<button>Save network</button></form><p class=d>For a hidden network, type its name. Up to 5 networks;
+Pebblit joins the strongest one it can see. Passwords stay on the Pebblit and are never shown again.</p>)HTML";
 
 const char kDirectHint[] PROGMEM = R"HTML(<p class=d>Open 192.168.4.1 in your normal browser (not the WiFi
 sign-in sheet) to download.</p>)HTML";
 
 const char kBackupTop[] PROGMEM = R"HTML(<button data-get=/backup>Download backup (.pblt)</button>
-<p class=d>or copy this text and keep it somewhere safe:</p><textarea readonly>)HTML";
+<p class=d>Or copy this text and keep it somewhere safe:</p><textarea readonly>)HTML";
 
 const char kRestore[] PROGMEM = R"HTML(</textarea></div><div class=c><h2>Restore</h2>
 <p class=d>Replaces the pet on this Pebblit with the backup. This Pebblit keeps its own settings and
 Journal. You confirm on the device before anything changes.</p>
 <input type=file id=f accept=".pblt,.txt"><form data-x=/restore>
-<textarea name=hex id=h placeholder="backup text"></textarea>
+<textarea name=hex id=h placeholder="Backup text"></textarea>
 <label class=k><input type=checkbox name=confirm value=yes> Replace the pet on this Pebblit</label>
 <button>Send to Pebblit</button></form></div>)HTML";
 
@@ -111,26 +118,26 @@ void sendNotice(Out& o, const PortalPage& pg) {
 void sendIdentity(Out& o, const AppContext& c) {
   const pet::PetState& s = c.pet->s;
   char name[56], when[24];
-  escapeHtml(s.name[0] ? s.name : "your Pebblit", name, sizeof(name));
+  escapeHtml(s.name[0] ? s.name : "Your Pebblit", name, sizeof(name));
   o.put("<h1>%s</h1>", name);
   if (s.stage == pet::Stage::Elder) o.put("<p>Elder (was %s)</p>", pet::stageName(s.adultForm));
   else o.put("<p>%s</p>", pet::stageName(s.stage));
-  o.put("<p class=d>age %lud %luh", (unsigned long)(s.totalLivedMin / 1440), (unsigned long)(s.totalLivedMin / 60 % 24));
-  if (s.hatchEpoch) {
+  o.put("<p class=d>Age %lud %luh", (unsigned long)(s.totalLivedMin / 1440), (unsigned long)(s.totalLivedMin / 60 % 24));
+  if (s.hatchEpoch) {  // same word as the device's Life page
     formatDate(c, s.hatchEpoch, when, sizeof(when));
-    o.put(" &middot; woke on %s", when);
+    o.put(" &middot; Hatched %s", when);
   }
   o.raw("</p>");
 }
 
 void sendNeeds(Out& o, const pet::PetState& s) {
   o.raw("<div class=c><h2>Needs</h2>");
-  o.bar("food", s.full);
-  o.bar("joy", s.joy);
-  o.bar("clean", s.clean);
-  o.bar("energy", s.energy);
-  o.bar("health", s.health);
-  if (s.sick) o.raw("<p class=d>has the sniffles</p>");
+  o.bar("Food", s.full);
+  o.bar("Joy", s.joy);
+  o.bar("Clean", s.clean);
+  o.bar("Energy", s.energy);
+  o.bar("Health", s.health);
+  if (s.sick) o.raw("<p class=d>Has the sniffles.</p>");
   o.raw("</div>");
 }
 
@@ -138,17 +145,19 @@ void sendBond(Out& o, const pet::PetState& s) {
   o.raw("<div class=c><h2>Warmth</h2><p>");
   int w = s.bond / 52 + 1;  // 1..5 embers, never a meter (same as the device)
   for (int i = 0; i < w; ++i) o.raw("<i class=e></i>");
-  o.put("</p><p class=d>%u answered calls &middot; %u unanswered calls</p></div>", s.ledger.answered,
-        s.ledger.unanswered);
+  unsigned a = s.ledger.answered, u = s.ledger.unanswered;
+  o.put("</p><p class=d>%u answered call%s &middot; %u unanswered call%s</p></div>", a, a == 1 ? "" : "s", u,
+        u == 1 ? "" : "s");
 }
 
 void sendPersonality(Out& o, const pet::Pet& p) {
-  static const char* kNames[5] = {"curious", "playful", "shy", "foodie", "calm"};
+  static const char* kLabels[5] = {"Curious", "Playful", "Shy", "Foodie", "Calm"};
+  static const char* kNames[5] = {"curious", "playful", "shy", "a foodie", "calm"};
   o.raw("<div class=c><h2>Personality</h2>");
-  for (int i = 0; i < 5; ++i) o.bar(kNames[i], p.s.traits[i]);
+  for (int i = 0; i < 5; ++i) o.bar(kLabels[i], p.s.traits[i]);
   int dom = int(p.dominant());
-  o.put("<p class=d>%s%s &middot; %s &middot; loves %s</p></div>", dom < 5 ? "mostly " : "a bit of everything",
-        dom < 5 ? kNames[dom] : "", p.earlyBird() ? "early bird" : "night owl",
+  o.put("<p class=d>%s%s &middot; %s &middot; Loves %s</p></div>", dom < 5 ? "Mostly " : "A bit of everything",
+        dom < 5 ? kNames[dom] : "", p.earlyBird() ? "Early bird" : "Night owl",
         p.favouriteFood() == pet::Food::Cracker ? "crackers" : "rain");
 }
 
@@ -181,7 +190,7 @@ void sendMemories(Out& o, const pet::Pet& p) {
 
 void sendJournal(Out& o, const char* past) {
   o.raw("<div class=c><h2>Journal</h2>");
-  if (!past || !past[0]) o.raw("<p class=d>no stones have gone downriver yet</p>");
+  if (!past || !past[0]) o.raw("<p class=d>No stones have gone downriver yet.</p>");
   char line[120], esc[200];
   while (past && *past) {
     const char* nl = std::strchr(past, '\n');
@@ -200,7 +209,7 @@ void sendWifiNotice(Out& o, WifiNotice n) {
   switch (n) {
     case WifiNotice::Added: o.raw("<p class=n>Saved. Pebblit will use it when it is nearby.</p>"); break;
     case WifiNotice::Forgotten: o.raw("<p class=n>Forgotten. The portal stays open until you close it.</p>"); break;
-    case WifiNotice::Full: o.raw("<p class=n>5 networks are saved: forget one first.</p>"); break;
+    case WifiNotice::Full: o.raw("<p class=n>5 networks are already saved. Forget one first.</p>"); break;
     case WifiNotice::Invalid:
       o.raw("<p class=n>Check the name (1-32 characters) and the password (8-63 characters, or empty for an open"
             " network).</p>");
@@ -209,10 +218,42 @@ void sendWifiNotice(Out& o, WifiNotice n) {
   }
 }
 
+bool isSaved(const char* ssid) {
+  for (uint8_t i = 0; i < net::credCount(); ++i) {
+    if (!std::strcmp(net::credSsid(i), ssid)) return true;
+  }
+  return false;
+}
+
+// Tapping a row fills the name field (portal_script.cpp, data-pick); names are escaped like all pet text.
+void sendNearby(Out& o, bool home) {
+  char esc[200];
+  const pet::ScanList& l = net::nearby();
+  o.raw("<h3>Add a network</h3>");
+  if (net::scanning()) {  // the page asks again by itself; the button is the way out if it stops
+    o.raw("<p class=d id=scan>Looking for networks&hellip;</p><button type=button class=s data-get=/page>"
+          "Show the list</button>");
+  }
+  else if (!l.count) o.raw("<p class=d>No networks found nearby.</p>");
+  else o.raw("<p class=d>Tap your network, then type its password.</p>");
+  for (uint8_t i = 0; i < l.count; ++i) {
+    const pet::ScanNet& n = l.items[i];
+    escapeHtml(n.ssid, esc, sizeof(esc));
+    o.raw("<button type=button class=w data-pick=\"");  // an escaped name is up to 192 bytes: raw, not put
+    o.raw(esc);
+    o.raw(n.open ? "\" data-open><b>" : "\"><b>");
+    o.raw(esc);
+    o.put("</b><span>%s%s%s</span></button>", isSaved(n.ssid) ? "saved &middot; " : "",
+          n.open ? "open &middot; " : "&#128274; ", pet::signalWord(n.rssi));
+  }
+  if (home && !net::scanning()) o.raw("<button type=button class=s data-get=/wifi/scan>Search again</button>");
+}
+
 void sendWifiCard(Out& o, const PortalPage& pg) {
   char esc[200];
   o.raw("<div class=c id=wifi><h2>WiFi networks</h2>");
   sendWifiNotice(o, pg.wifiNotice);
+  o.raw("<h3>Saved</h3>");
   if (!net::credCount()) o.raw("<p class=d>No networks saved yet.</p>");
   for (uint8_t i = 0; i < net::credCount(); ++i) {
     escapeHtml(net::credSsid(i), esc, sizeof(esc));
@@ -222,14 +263,9 @@ void sendWifiCard(Out& o, const PortalPage& pg) {
     o.raw(esc);
     o.raw("\"><button>Forget</button></form>");
   }
+  sendNearby(o, pg.home);
   o.raw_P(kWifiAdd);
-  for (uint8_t i = 0; i < net::scanCount(); ++i) {
-    escapeHtml(net::scanSsid(i), esc, sizeof(esc));
-    o.raw("<option value=\"");
-    o.raw(esc);
-    o.raw("\">");
-  }
-  o.raw("</datalist></div>");
+  o.raw("</div>");
 }
 
 }  // namespace

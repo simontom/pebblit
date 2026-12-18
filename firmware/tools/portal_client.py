@@ -115,6 +115,18 @@ st, status, content, dt = opened("/wifi/add\nssid=pebblit-e2e&pass=e2e+test+pass
 check("network added", status == 0 and b"pebblit-e2e" in content and b"Saved." in content)
 st, status, content, dt = opened("/wifi/forget\nssid=pebblit-e2e")
 check("network forgotten", status == 0 and b"Forgotten." in content and b"value=\"pebblit-e2e\"" not in content)
+# Nearby list: a fresh search (home mode) shows "Looking", then the list, with the joined network marked saved.
+st, status, content, dt = opened("/wifi/scan\n")
+check("search again starts a scan", status == 0 and b"id=scan" in content, content[-300:])
+for _ in range(10):
+    time.sleep(1)
+    st, status, content, dt = opened("/page\n")
+    if b"id=scan" not in content:
+        break
+rows = re.findall(rb'data-pick="([^"]*)"[^>]*><b>[^<]*</b><span>([^<]*)</span>', content)
+check("scan finishes with a list", b"id=scan" not in content and len(rows) > 0, len(rows))
+check("joined network listed as saved", any(r[1].startswith(b"saved") for r in rows), rows[:3])
+check("own access point never listed", all(r[0] != b"Pebblit-portal" for r in rows))
 st, status, content, dt = opened("/restore\nhex=00&confirm=yes")
 check("bad backup refused", status == 0 and b"not a Pebblit backup" in content)
 

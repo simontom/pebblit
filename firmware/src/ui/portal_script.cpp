@@ -65,7 +65,7 @@ function open(keys,req,buf){if(buf.length<528||(buf.length-16)%512)return null;
   if(n+5>p.length)return null;return{status:p[0],content:p.subarray(1,1+n)};}
 return{sha256:sha256,hmac:hmac,ks:ks,utf8:utf8,keyFromText:keyFromText,derive:derive,seal:seal,open:open};})();
 if(typeof document!=='undefined')(function(){'use strict';
-var keys=null,ctr=0,busy=false,pending=null,ss=window.sessionStorage,m=document.getElementById('m');
+var keys=null,ctr=0,busy=false,pending=null,polls=0,poll=0,ss=window.sessionStorage,m=document.getElementById('m');
 // A note: in the key card, or above the page (which stays usable). textContent only: never HTML.
 function say(t){var e=document.getElementById('msg')||document.getElementById('note');
   if(!e){e=document.createElement('p');e.id='note';e.className='n';m.insertBefore(e,m.firstChild);}e.textContent=t;}
@@ -88,7 +88,13 @@ function show(o){if(o.status===2){say('Pebblit could not do that. Try again.');r
   if(o.status===1){var u=URL.createObjectURL(new Blob([o.content],{type:'application/octet-stream'})),
   a=document.createElement('a');a.href=u;a.download='pebblit.pblt';document.body.appendChild(a);a.click();a.remove();
   setTimeout(function(){URL.revokeObjectURL(u);},5000);return;}
-  m.innerHTML=new TextDecoder().decode(o.content);}
+  m.innerHTML=new TextDecoder().decode(o.content);scanPoll();}
+// While the board searches for networks (#scan), ask again shortly (one timer, at most 6 asks). It waits
+// while a form is half filled or another request is out, so it never replaces what the user did.
+function scanPoll(){clearTimeout(poll);if(!document.getElementById('scan')){polls=0;return;}if(polls>=6)return;
+  poll=setTimeout(function(){var n=document.getElementById('ws'),p=document.getElementById('wp');
+    if(!document.getElementById('scan'))return;
+    if(busy||pending||(n&&n.value)||(p&&p.value))return scanPoll();polls++;go('/page\n');},2500);}
 // One request at a time; a newer one waits (e.g. a new key from a QR scan while a request is out).
 // Answers for a key that has been replaced meanwhile are ignored.
 function go(inner){if(!keys)return;
@@ -106,7 +112,10 @@ document.addEventListener('submit',function(e){e.preventDefault();var f=e.target
   if(f.id==='kf'){var t=document.getElementById('kt').value;if(useKey(t))go('/page\n');
     else say('A key has 16 letters and digits, like ABCD-EFGH-JKMN-PQRS.');return;}
   var x=f.getAttribute('data-x');if(x)go(x+'\n'+new URLSearchParams(new FormData(f)).toString());});
-document.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('[data-get]');
+document.addEventListener('click',function(e){var t=e.target.closest&&e.target.closest('[data-pick]');
+  if(t){var n=document.getElementById('ws'),p=document.getElementById('wp');n.value=t.getAttribute('data-pick');
+    p.value='';p.placeholder=t.hasAttribute('data-open')?'No password: it is an open network':'Password';p.focus();return;}
+  var b=e.target.closest&&e.target.closest('[data-get]');
   if(b){e.preventDefault();go(b.getAttribute('data-get')+'\n');}});
 document.addEventListener('change',function(e){var f=e.target;if(f.id!=='f'||!f.files[0])return;var r=new FileReader();
   r.onload=function(){var b=new Uint8Array(r.result),t='';

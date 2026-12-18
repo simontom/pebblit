@@ -9,6 +9,8 @@
 #pragma once
 #include <cstdint>
 
+#include "wifi_list.h"
+
 class NetworkClient;
 
 namespace net {
@@ -52,8 +54,9 @@ const char* apPass();                // direct mode PIN
 uint8_t directClients();             // phones joined to the direct-mode access point
 const char* homeSsid();              // home mode: the joined network
 const char* localIp();               // address the page is served on ("" while joining)
-uint8_t scanCount();                 // nearby networks seen (for the add-network list)
-const char* scanSsid(uint8_t i);
+const pet::ScanList& nearby();       // networks seen by the last scan, strongest first (add-network list)
+bool scanning();                     // a fresh scan is running (the list updates when it ends)
+bool rescan();                       // home mode: scan again once this reply is sent; false if not possible now
 const char* macAddr();               // WiFi STA MAC address ("XX:XX:XX:XX:XX:XX")
 
 }  // namespace net
