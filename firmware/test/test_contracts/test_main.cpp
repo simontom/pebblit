@@ -2,12 +2,14 @@
 // "The contract is the spec": rule numbers are tuned until these pass.
 #include <unity.h>
 
+#include "../test_entry.h"
+
 #include "contracts_harness.h"
 
 void setUp() {}
 void tearDown() {}
 
-int main(int, char**) {
+PET_TEST_MAIN {
   UNITY_BEGIN();
   run_contracts_care_tests();
   run_contracts_life_tests();

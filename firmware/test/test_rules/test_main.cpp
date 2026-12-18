@@ -1,12 +1,14 @@
 // Native unit test runner for pet_core game rules (PLAN.md 7.1).
 #include <unity.h>
 
+#include "../test_entry.h"
+
 #include "rules_suites.h"
 
 void setUp() {}
 void tearDown() {}
 
-int main(int, char**) {
+PET_TEST_MAIN {
   UNITY_BEGIN();
   run_rules_sim_tests();
   run_rules_time_calls_tests();

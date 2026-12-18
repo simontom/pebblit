@@ -1,5 +1,7 @@
 #include <unity.h>
 
+#include "../test_entry.h"
+
 #include "motion.h"
 #include "pet.h"
 
@@ -392,7 +394,7 @@ static void test_double_tap_and_toss_wraparound() {
   TEST_ASSERT_EQUAL(Motion::TossCatch, feed(g2, t2, 60, 0, 0, 1500));
 }
 
-int main(int, char**) {
+PET_TEST_MAIN {
   UNITY_BEGIN();
   RUN_TEST(test_flat_is_quiet);
   RUN_TEST(test_tilt_right_then_left_with_hold);

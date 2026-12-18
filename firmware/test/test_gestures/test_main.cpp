@@ -1,6 +1,8 @@
 // Native tests for the button gesture layer (PLAN.md 3.2, 7.1 "Input"): scripted press patterns.
 #include <unity.h>
 
+#include "../test_entry.h"
+
 #include <vector>
 
 #include "gestures.h"
@@ -263,7 +265,7 @@ static void test_reset() {
   TEST_ASSERT_EQUAL_UINT8(0, r.g.pending());
 }
 
-int main(int, char**) {
+PET_TEST_MAIN {
   UNITY_BEGIN();
   RUN_TEST(test_mid_tap_is_short);
   RUN_TEST(test_mid_long_at_600_once_and_no_short);

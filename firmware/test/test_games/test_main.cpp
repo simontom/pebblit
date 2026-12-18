@@ -1,11 +1,13 @@
 #include <unity.h>
 
+#include "../test_entry.h"
+
 #include "games_suites.h"
 
 void setUp() {}
 void tearDown() {}
 
-int main(int, char**) {
+PET_TEST_MAIN {
   UNITY_BEGIN();
   run_leaves_tests();
   run_echo_tests();
