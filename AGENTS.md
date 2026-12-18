@@ -13,7 +13,8 @@ Mandatory verification gate before every commit:
 ```powershell
 & "$env:USERPROFILE\.platformio\penv\Scripts\pio.exe" test -d firmware -e native; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 & "$env:USERPROFILE\.platformio\penv\Scripts\pio.exe" run -d firmware -e ttgo; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-& "$env:USERPROFILE\.platformio\penv\Scripts\pio.exe" check -d firmware -e ttgo --fail-on-defect=medium --fail-on-defect=high
+& "$env:USERPROFILE\.platformio\penv\Scripts\pio.exe" check -d firmware -e ttgo --fail-on-defect=medium --fail-on-defect=high; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+node firmware/tools/portal_js_test.mjs   # phone-portal page script vs the C++/Python seal vectors (needs python)
 ```
 
 ## Non-Negotiable Invariants

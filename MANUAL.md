@@ -148,16 +148,19 @@ LEFT/RIGHT change it, MIDDLE saves.
 | About | Version. |
 
 **WiFi & phone (the phone portal):** choose it and Pebblit looks for a WiFi network it knows.
-- **At a place it knows** it joins that network (the strongest one if it knows several) and the screen
-  says where to go, e.g. **http://192.168.1.23** (or **pebblit.local** on phones and computers that support
-  it). Your phone stays on your own WiFi: just open that address.
-- **Somewhere new** (or with nothing saved yet) it opens its own network instead: join **Pebblit-portal** with
-  the 8-digit password on the screen and open **192.168.4.1**. No internet is needed. On a network you
-  don't trust (café, hotel, guest WiFi) press **LEFT (Direct)** to switch to this own network on purpose.
-- **Pairing code:** the page first asks for the **6-digit code** shown on Pebblit's screen. Each code works
-  once (a new one appears after you pair), so only someone who can see the screen gets in. After 5 wrong
-  tries the code changes and Pebblit shows "wrong code tried"; wait 30 seconds before trying again. If
-  that keeps happening, someone else on the network is guessing: close the portal (MIDDLE) or use **Direct**.
+- **At a place it knows** it joins that network (the strongest one if it knows several) and shows a **QR
+  code**. Your phone stays on your own WiFi: scan the code with the camera and the page opens, already
+  paired. Without a camera, open the address under the key (e.g. **http://192.168.1.23**) and type the key.
+- **Somewhere new** (or with nothing saved yet) it opens its own network instead. Step **1/2**: scan the first
+  QR code to join **Pebblit-portal** (or join it by hand with the 8-digit password on the screen). Step **2/2**
+  (it switches by itself once your phone has joined, or press **RIGHT**): scan the second code, or open
+  **192.168.4.1** and type the key. No internet is needed. On a network you don't trust (café, hotel, guest
+  WiFi) press **LEFT (Direct)** to switch to this own network on purpose.
+- **Pairing key:** the 16-character key (4 groups, e.g. `6RX7 BQHR R4FH B0ZN`) is new each time you open the
+  portal. Typing is forgiving: any case, with or without dashes or spaces. A reloaded page stays paired; a new
+  tab or another phone needs the key again. If Pebblit shows **"wrong key (old tab?)"**, a page from an
+  earlier opening (or someone else) used a wrong key: nothing happened, but if it keeps appearing and you
+  have no old tabs open, close the portal (MIDDLE) or use **Direct**.
 - The page shows its needs, Warmth, calls, personality, riverbank, Memories and the Journal of past stones.
 - **WiFi networks:** the page lists the networks Pebblit knows (up to **5**, for home, work, a cottage...).
   **Save network** adds one (pick it from the nearby list or type the name; leave the password empty for
@@ -174,10 +177,14 @@ LEFT/RIGHT change it, MIDDLE saves.
 - The portal closes with MIDDLE, after **5 minutes** without page visits, or after 15 minutes at most, and
   switches WiFi off (then it fetches the time if a network was added or the clock is old). While it is
   open, time sync waits.
-- **Security:** nothing listens unless you open the portal on the device, the pairing code is needed for
-  every page, and a restore must still be confirmed on the device. The connection is plain HTTP: on a shared
-  network someone who can watch the traffic could take over the open session until the portal closes, so on
-  networks you don't trust use **Direct**.
+- **Security:** nothing listens unless you open the portal on the device, and a restore must still be
+  confirmed on the device. The pairing key never travels over the network: in the QR code it sits after the
+  `#` of the address, which browsers keep to themselves. Everything else (pages, backup, WiFi passwords you
+  add) travels **encrypted and signed** with that key, so someone watching the WiFi sees only scrambled
+  data of rounded sizes and cannot reuse or replay what they captured. What stays possible: someone who
+  can see your screen (or a photo of it) gets the key; someone who can *change* traffic on the network (a
+  hostile router) could swap the page itself, and someone on the same network can make the portal slow
+  while it is open (they cannot get in or change anything). On networks you don't trust use **Direct**.
 
 ## 9. Motion tricks (after Motion setup)
 

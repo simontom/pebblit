@@ -50,7 +50,7 @@ Useful: `stat`, `set full 10`, `set clean 15`, `set joy 10`, `set dormant 1`, `w
 32. **Teen:** console `set stage 8` → Shingle art and name on Status → Life; a sleeping child dreams of the Shingle, a sleeping Shingle of its leaning adult.
 33. **IMU toys (after Motion setup):** double-tap the case on Home → warm glow + "warm little purr..."; toss & catch → splash + "wheee! splash!" (6th toss in a day still animates but gives no more Joy); roll hard into a bank → small ripple.
 34. **Beds & Memories:** Shop → buy Driftwood (20 Dew) / Flat Fern (30 Dew) with `set dew 60`; Menu → Bed and Rock-to-sleep show the chosen bed; Status page 5 Memories shows bests and seen seasons/weather.
-35. **Phone portal (direct):** with no saved network nearby, Settings → WiFi & phone → screen shows `Pebblit-portal`, an 8-digit pass, 192.168.4.1, a 6-digit code and "closes in N min"; serial logs `portal: open, free heap ...`. Join on the phone (password required), open 192.168.4.1, enter the code → Field Journal with name, needs, Warmth embers, calls, traits, riverbank, Memories, Journal.
+35. **Phone portal (direct):** with no saved network nearby, Settings → WiFi & phone → "1/2 join" screen: a QR code, `Pebblit-portal`, an 8-digit pass and "N min"; serial logs `portal: open (direct), free heap ...`. Join on the phone (scan or password), then the "2/2 open" QR (or 192.168.4.1 + the key) → Field Journal with name, needs, Warmth embers, calls, traits, riverbank, Memories, Journal.
 36. **Backup:** in a normal browser tap "Download backup (.pblt)" → file `pebblit.pblt`; the text box holds the same backup as hex.
 37. **Restore (two-step):** change the pet (e.g. `set dew 5`), then upload the .pblt (or paste the text), tick the box, send → page says it is waiting; device asks "Restore this backup?". Short press → "nothing was restored", pet unchanged. Send again, **hold MIDDLE** → "backup restored!", Home, dew back; Settings (zone, quiet hours, rotate) unchanged; `stat` shows no catch-up jump.
 38. **Bad input:** send without ticking the box → "Tick the confirm box"; send random text → "not a Pebblit backup"; the device does not change.
@@ -58,8 +58,24 @@ Useful: `stat`, `set full 10`, `set clean 15`, `set joy 10`, `set dormant 1`, `w
 
 ## Added 2026-12-18 (Feature 5: home network, saved networks, pairing)
 40. **Migration:** a board that had a network from the old WiFi setup → after flashing, `wifi` on the console lists it as `0: <ssid>`; time still syncs at boot.
-41. **Home mode:** at home, Settings → WiFi & phone → "looking for a saved WiFi network..." → screen shows `http://<IP>`, `or pebblit.local`, `on <ssid>`, `code NNNNNN`. On the phone (still on your own WiFi) open the IP → pairing page → enter the code → Field Journal; the code on the screen changes after pairing.
-42. **Pairing security:** a second browser without the cookie gets the pairing page; `curl -X POST http://<IP>/restore` → connection dropped / 400 (no session); `curl -H "Host: evil.example" http://<IP>/` → 403; 5 wrong codes → device toast "wrong code tried: new code", page says wait 30 s.
+41. **Home mode:** at home, Settings → WiFi & phone → "looking for a saved WiFi network..." → a QR code, the key in four groups and the IP. On the phone (still on your own WiFi) scan it → Field Journal (see 46).
+42. **Request security:** `python firmware/tools/portal_client.py <URL>` (Feature 5b) covers Host/Origin, replay, wrong key, tampering, multipart, oversized and slow clients; a wrong key → device toast "wrong key (old tab?)" (at most every 30 s), no lockout.
 43. **Networks:** on the page add a second network (nearby list or typed), forget one → notes "Saved..." / "Forgotten..."; a 6th → "5 networks are saved: forget one first". After closing (M) the board syncs the time ("time synced").
 44. **Away / Direct:** where no saved network is in range → toast "no saved WiFi here: direct" and the direct screen. At home press LEFT (Direct) → switches to `Pebblit-portal`.
 45. **Back-off:** with only an out-of-range network saved, the serial log shows at most one sync attempt per hour (not continuous scanning).
+
+## Added 2026-12-18 (Feature 5b: sealed portal)
+Automated, run on the board 2026-12-18: `python firmware/tools/portal_client.py <URL from console "portal">`
+(35 checks: shell/CSP, Host/Origin, sealed page/backup, replay 409, wrong key / tamper 401, add/forget network,
+oversized and dripping clients), `python firmware/tools/qr_check.py firmware/tools/shots/<shot>.png` (all three
+on-screen QR codes decode with valid format bits and Reed-Solomon), and the page in a desktop browser.
+46. **Phone scan (home):** Settings → WiFi & phone → QR + key on screen. The phone camera opens the page already
+    paired; the address bar shows only `http://<IP>/`. Reload → still paired.
+47. **Typed key:** another phone/browser opens `http://<IP>` → key card → type the key in lower case with spaces →
+    journal. A wrong key → "That key does not match"; the device shows "wrong key (old tab?)".
+48. **Direct:** LEFT → "1/2 join" QR: the camera offers to join Pebblit-portal; after joining the screen turns to
+    "2/2 open" (or press RIGHT) → scan → journal (also in the captive sign-in sheet; downloads may need a browser).
+49. **Re-open:** close and reopen the portal; scan the new QR with the old tab still open → the page switches to
+    the new key by itself.
+50. **QR at an angle:** the QR scans from about 30° and 45° off-axis on the TN panel.
+

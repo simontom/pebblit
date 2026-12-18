@@ -18,7 +18,7 @@
 - **Growth & personality:** Six life stages (including the *Shingle* teen), four adult forms (*Brightstone*, *Skimmer*, *Driftle*, *Cobble*), five personality traits, and graduation downriver that passes down a glow motif and trait to the next Dewstone.
 - **Six mini-games:** *Three Leaves*, *Echo Glow*, *Pebble Lift*, *River Dance*, *Drip Catch*, and *Stone Skip* — plus reading, brushing, feeding, nuzzling, and tilt/shake/face-down/rock-to-sleep/double-tap/toss-and-catch IMU gestures.
 - **A living riverbank:** Calendar-driven seasons and changing weather (*Clear*, *Mist*, *Rain*, *Storm*, *Snow*), unlockable riverbank themes and beds in the Dew shop, collectible souvenirs, and a Memories page.
-- **Phone portal:** on demand, Pebblit joins a saved Wi-Fi (up to 5 places) or opens its own, and shows the address to open on your phone. Pair with a one-time code from the screen to see the Field Journal, manage saved networks, and back up / restore the pet (restore is confirmed on the device).
+- **Phone portal:** on demand, Pebblit joins a saved Wi-Fi (up to 5 places) or opens its own, and shows a QR code: scan it and the page opens, paired with a fresh key that never crosses the network (everything after it is encrypted). See the Field Journal, manage saved networks, and back up / restore the pet (restore is confirmed on the device).
 - **Original pixel art & clean architecture:** Custom 4bpp sprite engine and 5×7 bitmap font, with pure C++17 game core and mini-game libraries covered by host-side native unit tests.
 
 ## Hardware
