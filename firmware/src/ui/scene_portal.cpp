@@ -1,4 +1,5 @@
-// Phone portal screen (Feature 4): shows how to join, then the on-device restore confirm.
+// Settings -> WiFi & phone (Features 4-5): joins a saved network (or opens its own), shows where to
+// point the phone and the pairing code, then the on-device restore confirm.
 #include <Arduino.h>
 
 #include <cstdio>
@@ -11,10 +12,19 @@
 namespace app {
 namespace {
 
+constexpr uint32_t kResyncAfterPortalMs = 12ul * 3600ul * 1000ul;
+
 void closePortal(AppContext& c, uint32_t now, const char* toast) {
+  bool added = portalTakeWifiChanged();
   portalStop();
   c.scene = Scene::Settings;
   if (toast) showToast(c, toast, now, 2500);
+  bool stale = c.pet->s.settings.clock != pet::ClockState::Known || !net::lastSyncMs() ||
+               now - net::lastSyncMs() > kResyncAfterPortalMs;
+  if (net::haveCreds() && (added || stale)) {  // the radio is free again: fetch the time now
+    c.syncRequested = true;
+    net::startSync();
+  }
 }
 
 // The pet was replaced: drop everything derived from the old one, then land like a fresh boot.
@@ -55,10 +65,41 @@ void drawConfirm(const AppContext& c, const pet::PetState& st) {
   softKeys(c, "No", "Hold OK", "No");
 }
 
+void drawCodeAndTime(uint32_t now, int y) {
+  char s[32];
+  snprintf(s, sizeof(s), "code %s", portalCode());
+  display::text(80, y, s, C_ACCENT, 1);
+  snprintf(s, sizeof(s), "closes in %lu min", (unsigned long)portalMinutesLeft(now));
+  display::text(80, y + 12, s, C_DIM, 1);
+}
+
+void drawHome(const AppContext& c, uint32_t now) {
+  char s[40];
+  display::text(80, 15, "Open on your phone:", C_DIM, 1);
+  snprintf(s, sizeof(s), "http://%s", net::localIp());
+  display::text(80, 27, s, C_ACCENT, 1);
+  display::text(80, 39, "or pebblit.local", C_DIM, 1);
+  snprintf(s, sizeof(s), "on %.18s", net::homeSsid());
+  display::text(80, 51, s, C_TEXT, 1);
+  drawCodeAndTime(now, 67);
+  softKeys(c, "Direct", "Close", "");
+}
+
+void drawDirect(const AppContext& c, uint32_t now) {
+  char s[32];
+  display::text(80, 15, "Join WiFi on phone:", C_DIM, 1);
+  display::text(80, 27, net::apName(), C_ACCENT, 1);
+  snprintf(s, sizeof(s), "pass %s", net::apPass());
+  display::text(80, 39, s, C_ACCENT, 1);
+  display::text(80, 51, "open 192.168.4.1", C_DIM, 1);
+  drawCodeAndTime(now, 67);
+  softKeys(c, "", "Close", "");
+}
+
 }  // namespace
 
 void openPhonePortal(AppContext& c, uint32_t now) {
-  if (!portalStart(now)) {
+  if (!portalStart(true, now)) {
     showToast(c, "WiFi busy, try again", now, 2500);
     return;
   }
@@ -67,6 +108,9 @@ void openPhonePortal(AppContext& c, uint32_t now) {
 
 void phonePortalStep(AppContext& c, uint32_t now) {
   portalLoop(now);
+  if (!net::busy()) return closePortal(c, now, "WiFi failed");  // the link died (e.g. fallback refused)
+  if (net::takeFellBack()) showToast(c, "no saved WiFi here: direct", now, 3000);
+  if (portalTakeAlert()) showToast(c, "wrong code tried: new code", now, 3000);
   if (portalTimedOut(now)) closePortal(c, now, "phone portal closed");
 }
 
@@ -77,17 +121,16 @@ void drawPhonePortal(AppContext& c, uint32_t now) {
     drawConfirm(c, *st);
     return;
   }
-  display::text(80, 15, "Phone portal", C_TEXT, 1);
-  display::text(80, 27, "Join WiFi on phone:", C_DIM, 1);
-  display::text(80, 39, net::apName(), C_ACCENT, 1);
-  char s[32];
-  snprintf(s, sizeof(s), "pass: %s", net::apPass());
-  display::text(80, 51, s, C_ACCENT, 1);
-  display::text(80, 65, "Open 192.168.4.1", C_DIM, 1);
-  snprintf(s, sizeof(s), "closes in %lu min", (unsigned long)portalMinutesLeft(now));
-  display::text(80, 81, s, C_TEXT, 1);
+  switch (net::link()) {
+    case net::Link::Home: drawHome(c, now); break;
+    case net::Link::Direct: drawDirect(c, now); break;
+    default:
+      display::text(80, 40, "looking for a saved", C_TEXT, 1);
+      display::text(80, 52, "WiFi network...", C_TEXT, 1);
+      softKeys(c, "", "Cancel", "");
+      break;
+  }
   drawToast(c, now);
-  softKeys(c, "", "Close", "");
 }
 
 void handlePhonePortal(AppContext& c, const Ev& e, uint32_t now) {
@@ -101,7 +144,13 @@ void handlePhonePortal(AppContext& c, const Ev& e, uint32_t now) {
     }
     return;
   }
-  if (e.b == Btn::M && e.k == Kind::Short) closePortal(c, now, nullptr);
+  if (e.k != Kind::Short) return;
+  if (e.b == Btn::M) {
+    closePortal(c, now, nullptr);
+  } else if (e.b == Btn::L && net::link() == net::Link::Home) {  // untrusted network: own access point
+    portalStop();
+    if (!portalStart(false, now)) closePortal(c, now, "WiFi busy, try again");
+  }
 }
 
 }  // namespace app

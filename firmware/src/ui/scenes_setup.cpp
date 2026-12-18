@@ -15,12 +15,11 @@ namespace {
 using pet::Stage;
 
 enum SetId : uint8_t {
-  S_CLOCK, S_ZONE, S_SUMMER, S_QFROM, S_QUNTIL, S_PAUSE, S_WIFI, S_SYNC, S_PORTAL, S_MOTION, S_ROTATE, S_NEW, S_ABOUT,
+  S_CLOCK, S_ZONE, S_SUMMER, S_QFROM, S_QUNTIL, S_PAUSE, S_PORTAL, S_SYNC, S_MOTION, S_ROTATE, S_NEW, S_ABOUT,
   S_COUNT
 };
-const char* kSettings[] = {"Clock",      "Time zone", "Summer time",  "Quiet from",   "Quiet until",
-                           "Pause",      "WiFi setup", "Sync time",   "Phone portal", "Motion setup",
-                           "Rotate 180", "Reset pet", "About"};
+const char* kSettings[] = {"Clock",        "Time zone",  "Summer time", "Quiet from", "Quiet until", "Pause",
+                           "WiFi & phone", "Sync time",  "Motion setup", "Rotate 180", "Reset pet", "About"};
 constexpr int kSettingCount = S_COUNT;
 static_assert(S_COUNT == sizeof(kSettings) / sizeof(kSettings[0]), "kSettings size mismatch");
 bool editable(int i) { return i == S_ZONE || i == S_QFROM || i == S_QUNTIL; }
@@ -34,13 +33,12 @@ void settingValue(const AppContext& c, int i, char* v, size_t n) {
     case S_QFROM: snprintf(v, n, "%02d:00", st.quietStartMin / 60); break;
     case S_QUNTIL: snprintf(v, n, "%02d:00", st.quietEndMin / 60); break;
     case S_PAUSE: snprintf(v, n, "%s", st.paused ? "on" : "off"); break;
-    case S_WIFI: snprintf(v, n, "%.12s", net::haveCreds() ? net::ssid() : "not set"); break;
     case S_SYNC:
       if (net::state() == net::State::Syncing) snprintf(v, n, "syncing...");
       else if (net::lastSyncMs()) snprintf(v, n, "%lum ago", (unsigned long)((millis() - net::lastSyncMs()) / 60000));
       else snprintf(v, n, "%s", net::haveCreds() ? "not yet" : "-");
       break;
-    case S_PORTAL: snprintf(v, n, "backup"); break;
+    case S_PORTAL: snprintf(v, n, "%u saved", net::credCount()); break;
     case S_MOTION: snprintf(v, n, "%s", !imu::ok() ? "no sensor" : c.motion.cal().valid ? "done" : "not set"); break;
     case S_ROTATE: snprintf(v, n, "%s", st.rotateMode == 1 ? "on" : st.rotateMode == 2 ? "auto" : "off"); break;
     case S_NEW: snprintf(v, n, "..."); break;
@@ -82,19 +80,6 @@ void drawResetAsk(const AppContext& c) {
   display::text(80, 78, "a new Dewstone appears", C_DIM, 1);
   display::text(80, 90, "hold OK to erase", C_ACCENT, 1);
   softKeys(c, "No", "Hold OK", "No");
-}
-
-void drawWifiSetup(const AppContext& c) {
-  memset(display::fb, C_STRIP, sizeof(display::fb)); statusStrip(c);
-  display::text(80, 15, "WiFi setup", C_TEXT, 1);
-  display::text(80, 27, "Join WiFi on phone:", C_DIM, 1);
-  display::text(80, 39, net::apName(), C_ACCENT, 1);
-  char s[32]; snprintf(s, sizeof(s), "pass: %s", net::apPass());
-  display::text(80, 51, s, C_ACCENT, 1);
-  display::text(80, 65, "Open 192.168.4.1", C_DIM, 1);
-  snprintf(s, sizeof(s), "MAC %s", net::macAddr());
-  display::text(80, 81, s, C_TEXT, 1);
-  softKeys(c, "", "Cancel", "");
 }
 
 int monthDays(int m, int y) {
@@ -241,13 +226,9 @@ void handleSettings(AppContext& c, const Ev& e, uint32_t now) {
       st.paused = !st.paused; markDirty(true);
       showToast(c, st.paused ? "napping in the moss bed" : "welcome back", now);
       break;
-    case S_WIFI:
-      if (net::startSetupAp()) c.scene = Scene::WifiSetup;
-      else showToast(c, "WiFi busy, try again", now, 2500);
-      break;
     case S_PORTAL: openPhonePortal(c, now); break;
     case S_SYNC:
-      if (!net::haveCreds()) showToast(c, "do WiFi setup first", now);
+      if (!net::haveCreds()) showToast(c, "add WiFi: WiFi & phone", now);
       else { c.syncRequested = true; net::startSync(); }
       break;
     case S_MOTION: if (imu::ok()) { c.scene = Scene::MotionSetup; c.msStep = 0; c.msCaptureAt = 0; } break;
@@ -323,7 +304,6 @@ void drawSetupScene(AppContext& c, uint32_t now) {
     case Scene::ClockSet: drawClockSet(c); break;
     case Scene::Settings: drawSettings(c, now); break;
     case Scene::ResetAsk: drawResetAsk(c); break;
-    case Scene::WifiSetup: drawWifiSetup(c); break;
     case Scene::MotionSetup: drawMotionSetup(c, now); break;
     default: break;
   }
@@ -342,9 +322,6 @@ void handleSetupScene(AppContext& c, const Ev& e, uint32_t now) {
     case Scene::ResetAsk:
       if (e.b == Btn::M && e.k == Kind::Long) { Serial.println("reset from settings"); save::erase(); delay(100); ESP.restart(); }
       else if (e.k == Kind::Short) { c.scene = Scene::Settings; showToast(c, "nothing was erased", now); }
-      break;
-    case Scene::WifiSetup:
-      if (e.b == Btn::M) { net::stopSetupAp(); c.scene = Scene::Settings; }
       break;
     case Scene::ClockSet: {
       if (e.b == Btn::M && e.k == Kind::Long) { applyClock(c, true); break; }

@@ -106,7 +106,6 @@ void handle(const Ev& e, uint32_t now) {
     case Scene::ClockSet:
     case Scene::Settings:
     case Scene::ResetAsk:
-    case Scene::WifiSetup:
     case Scene::MotionSetup:
       handleSetupScene(g_ctx, e, now);
       break;
@@ -213,7 +212,6 @@ void drawCurrentScene(uint32_t now) {
     case Scene::ClockSet:
     case Scene::Settings:
     case Scene::ResetAsk:
-    case Scene::WifiSetup:
     case Scene::MotionSetup:
       drawSetupScene(g_ctx, now);
       break;

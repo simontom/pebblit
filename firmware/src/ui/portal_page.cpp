@@ -10,6 +10,7 @@
 #include <cstdio>
 #include <cstring>
 
+#include "hal/net.h"
 #include "ui_internal.h"
 
 namespace app {
@@ -31,9 +32,21 @@ button,.a{background:#ffd678;color:#2c2650;font-weight:bold;display:block;text-a
 .k{display:flex;align-items:center;gap:8px;font-size:14px}.k input{width:auto;margin:0}
 </style></head><body>)HTML";
 
-const char kBackupTop[] PROGMEM = R"HTML(<div class=c><h2>Backup</h2>
-<p class=d>Open 192.168.4.1 in your normal browser (not the WiFi sign-in sheet) to download.</p>
-<a class=a href=/backup download=pebblit.pblt>Download backup (.pblt)</a>
+const char kLogin[] PROGMEM = R"HTML(<div class=c><h2>Pair with your Pebblit</h2>
+<p class=d>Enter the 6-digit code shown on the Pebblit's screen. Each code works once.</p>
+<form method=post action=/login><input name=code inputmode=numeric pattern="[0-9]{6}" maxlength=6
+autocomplete=one-time-code required autofocus><button>Open the journal</button></form></div></body></html>)HTML";
+
+const char kWifiAdd[] PROGMEM = R"HTML(<form method=post action=/wifi/add>
+<input name=ssid list=nets maxlength=32 placeholder="network name" required>
+<input name=pass type=password maxlength=64 placeholder="password (empty if open)" autocomplete=off>
+<button>Save network</button></form><p class=d>Up to 5 networks. Pebblit joins the strongest one it
+knows. Passwords stay on the Pebblit and are never shown again.</p><datalist id=nets>)HTML";
+
+const char kDirectHint[] PROGMEM = R"HTML(<p class=d>Open 192.168.4.1 in your normal browser (not the WiFi
+sign-in sheet) to download.</p>)HTML";
+
+const char kBackupTop[] PROGMEM = R"HTML(<a class=a href=/backup download=pebblit.pblt>Download backup (.pblt)</a>
 <p class=d>or copy this text and keep it somewhere safe:</p><textarea readonly>)HTML";
 
 const char kRestore[] PROGMEM = R"HTML(</textarea></div><div class=c><h2>Restore</h2>
@@ -64,7 +77,7 @@ void escapeHtml(const char* in, char* out, size_t cap) {
     size_t len = rep ? std::strlen(rep) : 1;
     if (n + len >= cap) break;
     if (rep) std::memcpy(out + n, rep, len);
-    else out[n] = (*in >= 32 && *in < 127) ? *in : ' ';
+    else out[n] = (uint8_t(*in) >= 32 && *in != 127) ? *in : ' ';  // UTF-8 bytes pass (page is UTF-8)
     n += len;
   }
   out[n] = '\0';
@@ -73,14 +86,15 @@ void escapeHtml(const char* in, char* out, size_t cap) {
 class Out {
  public:
   Out(WebServer& srv, const PortalPage& pg) : srv_(srv), pg_(pg) {}
-  void raw_P(PGM_P s) { srv_.chunkWrite(s, strlen_P(s)); }  // ESP32 flash is memory-mapped
-  void raw(const char* s) { srv_.chunkWrite(s, std::strlen(s)); }
+  // A zero-length chunk would end the response: never send one.
+  void raw_P(PGM_P s) { write(s, strlen_P(s)); }  // ESP32 flash is memory-mapped
+  void raw(const char* s) { write(s, std::strlen(s)); }
   void put(const char* fmt, ...) __attribute__((format(printf, 2, 3))) {
     va_list ap;
     va_start(ap, fmt);
     int n = std::vsnprintf(pg_.chunk, pg_.chunkCap, fmt, ap);
     va_end(ap);
-    if (n > 0) srv_.chunkWrite(pg_.chunk, std::strlen(pg_.chunk));
+    if (n > 0) write(pg_.chunk, std::strlen(pg_.chunk));
   }
   void bar(const char* label, uint8_t v) {
     put("<div class=r><span>%s</span><div class=b><i style=\"width:%u%%\"></i></div></div>", label,
@@ -88,6 +102,9 @@ class Out {
   }
 
  private:
+  void write(const char* s, size_t n) {
+    if (n) srv_.chunkWrite(s, n);
+  }
   WebServer& srv_;
   const PortalPage& pg_;
 };
@@ -193,10 +210,60 @@ void sendJournal(Out& o, const char* past) {
   o.raw("<p class=d>The Journal stays on this Pebblit; it is not part of a backup.</p></div>");
 }
 
+void sendWifiNotice(Out& o, WifiNotice n) {
+  switch (n) {
+    case WifiNotice::Added: o.raw("<p class=n>Saved. Pebblit will use it when it is nearby.</p>"); break;
+    case WifiNotice::Forgotten: o.raw("<p class=n>Forgotten. The portal stays open until you close it.</p>"); break;
+    case WifiNotice::Full: o.raw("<p class=n>5 networks are saved: forget one first.</p>"); break;
+    case WifiNotice::Invalid:
+      o.raw("<p class=n>Check the name (1-32 characters) and the password (8-63 characters, or empty for an open"
+            " network).</p>");
+      break;
+    default: break;
+  }
+}
+
+void sendWifiCard(Out& o, const PortalPage& pg) {
+  char esc[200];
+  o.raw("<div class=c id=wifi><h2>WiFi networks</h2>");
+  sendWifiNotice(o, pg.wifiNotice);
+  if (!net::credCount()) o.raw("<p class=d>No networks saved yet.</p>");
+  for (uint8_t i = 0; i < net::credCount(); ++i) {
+    escapeHtml(net::credSsid(i), esc, sizeof(esc));
+    o.raw("<form method=post action=/wifi/forget class=k><span style=\"flex:1\">");
+    o.raw(esc);
+    o.raw("</span><input type=hidden name=ssid value=\"");
+    o.raw(esc);
+    o.raw("\"><button style=\"width:auto\">Forget</button></form>");
+  }
+  o.raw_P(kWifiAdd);
+  for (uint8_t i = 0; i < net::scanCount(); ++i) {
+    escapeHtml(net::scanSsid(i), esc, sizeof(esc));
+    o.raw("<option value=\"");
+    o.raw(esc);
+    o.raw("\">");
+  }
+  o.raw("</datalist></div>");
+}
+
 }  // namespace
 
+void sendLoginPage(WebServer& srv, char* chunk, size_t cap, LoginNotice notice) {
+  PortalPage pg;
+  pg.chunk = chunk;
+  pg.chunkCap = cap;
+  srv.chunkResponseBegin("text/html; charset=utf-8");
+  Out o(srv, pg);
+  o.raw_P(kHead);
+  if (notice == LoginNotice::Wrong) o.raw("<div class=n>That code did not match. Check the Pebblit's screen.</div>");
+  if (notice == LoginNotice::Locked) {
+    o.raw("<div class=n>Too many tries: a new code is on the Pebblit's screen. Try again in 30 seconds.</div>");
+  }
+  o.raw_P(kLogin);
+  srv.chunkResponseEnd();
+}
+
 void sendPortalPage(WebServer& srv, const AppContext& c, const PortalPage& pg) {
-  srv.sendHeader("Cache-Control", "no-store");
   srv.chunkResponseBegin("text/html; charset=utf-8");
   Out o(srv, pg);
   o.raw_P(kHead);
@@ -208,6 +275,9 @@ void sendPortalPage(WebServer& srv, const AppContext& c, const PortalPage& pg) {
   sendRiverbank(o, *c.pet);
   sendMemories(o, *c.pet);
   sendJournal(o, pg.past);
+  sendWifiCard(o, pg);
+  o.raw("<div class=c><h2>Backup</h2>");
+  if (!pg.home) o.raw_P(kDirectHint);
   o.raw_P(kBackupTop);
   if (pg.hex && pg.hex[0]) o.raw(pg.hex);
   o.raw_P(kRestore);

@@ -204,14 +204,21 @@ void cmdSave(const AppContext& c, const char* arg) {
   }
 }
 
+// wifi                  list saved networks (never passwords)
+// wifi <ssid> [pass]    add / update one       wifi forget <ssid|all>
 void cmdWifi(const char* line) {
-  char ss[33] = "", pw[65] = "";
-  if (std::sscanf(line, "%*s %32s %64s", ss, pw) >= 1) {
-    net::storeCreds(ss, pw);
-    Serial.printf("wifi saved for '%s'\n", ss);
+  char a[33] = "", b[65] = "";
+  int n = std::sscanf(line, "%*s %32s %64s", a, b);
+  if (n >= 1 && !std::strcmp(a, "forget")) {
+    if (!std::strcmp(b, "all")) net::forgetAllCreds();
+    Serial.printf("wifi: %s\n", !std::strcmp(b, "all") || net::forgetCred(b) ? "forgotten" : "not saved");
+  } else if (n >= 1) {
+    Serial.printf("wifi: %s '%s'\n", net::addCred(a, b) ? "saved" : "NOT saved (invalid or 5 saved)", a);
   } else {
-    Serial.printf("wifi: %s (MAC %s)\n", net::haveCreds() ? net::ssid() : "not set", net::macAddr());
+    Serial.printf("wifi: %u saved (MAC %s)\n", net::credCount(), net::macAddr());
+    for (uint8_t i = 0; i < net::credCount(); ++i) Serial.printf("  %u: %s\n", i, net::credSsid(i));
   }
+  std::memset(b, 0, sizeof(b));
 }
 
 }  // namespace
@@ -261,9 +268,8 @@ void consoleLine(const char* line) {
   } else if (!std::strcmp(cmd, "wifi")) {
     cmdWifi(line);
   } else if (!std::strcmp(cmd, "ntp")) {
-    net::State ns = net::state();
-    if (ns == net::State::SetupAp || ns == net::State::PortalAp) {
-      Serial.println("ntp: busy (access point open)");
+    if (net::busy()) {
+      Serial.println("ntp: busy (portal open)");
     } else {
       c.syncRequested = true;
       net::startSync();
@@ -291,7 +297,7 @@ void consoleLine(const char* line) {
     ESP.restart();
   } else {
     Serial.println("commands: stat | set <stat> <v> | warp <min> | heap | time <epoch> | led on|need|sick|off |"
-                   " save [dump] | hatch | reset | imu | wifi <ssid> <pass> | ntp |"
+                   " save [dump] | hatch | reset | imu | wifi [<ssid> <pass>|forget <ssid|all>] | ntp |"
                    " weather [clear|mist|rain|storm|snow|auto] | season [spring|summer|autumn|winter|auto] | rng <seed>");
   }
 }

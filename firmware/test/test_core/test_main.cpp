@@ -35,5 +35,6 @@ int main(int, char**) {
   run_save_codec_tests();
   run_time_math_tests();
   run_restore_tests();
+  run_wifi_auth_tests();
   return UNITY_END();
 }

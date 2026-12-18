@@ -7,6 +7,7 @@
 #include "hal/display.h"
 #include "hal/imu.h"
 #include "hal/net.h"
+#include "wifi_list.h"
 
 namespace app {
 
@@ -171,22 +172,13 @@ void netStep(AppContext& c, uint32_t now) {
   }
   // An access point belongs to its scene: leaving it any other way (console go/do, a big moment)
   // must not keep the AP up and wedge the net state machine.
-  if (c.scene != Scene::PhonePortal && portalActive()) portalStop();
-  if (c.scene != Scene::WifiSetup && net::state() == net::State::SetupAp) net::stopSetupAp();
+  if (c.scene != Scene::PhonePortal && portalActive()) {
+    bool added = portalTakeWifiChanged();
+    portalStop();
+    if (added) net::startSync();
+  }
   if (c.scene == Scene::PhonePortal) {
     phonePortalStep(c, now);
-    return;
-  }
-  if (c.scene == Scene::WifiSetup) {
-    net::loopSetupAp();
-    if (net::setupGotCreds()) {
-      delay(300);  // let the phone receive the "Saved" page
-      net::stopSetupAp();
-      c.syncRequested = true;
-      net::startSync();
-      c.scene = Scene::Settings;
-      showToast(c, "connecting...", now, 3000);
-    }
     return;
   }
   net::State st = net::state();
@@ -207,9 +199,8 @@ void netStep(AppContext& c, uint32_t now) {
     Serial.println("ntp: failed");
     if (c.syncRequested) showToast(c, "WiFi sync failed", now, 2500);
     c.syncRequested = false;
-  } else if (st == net::State::Idle && net::haveCreds() && net::lastSyncMs() &&
-             now - net::lastSyncMs() > 24ul * 3600ul * 1000ul) {
-    net::startSync();  // daily resync keeps the RTC drift small
+  } else if (st == net::State::Idle && net::haveCreds() && pet::resyncDue(now, net::lastSyncMs(), net::lastTryMs())) {
+    net::startSync();  // daily resync keeps the RTC drift small; failures back off to hourly
   }
 }
 

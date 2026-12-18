@@ -1,7 +1,11 @@
-// WiFi (PLAN.md 4.7/M7): time sync, plus a temporary access point for the setup page and the phone
-// portal (Feature 4; its routes live in src/ui/portal.cpp). Time: credentials via the setup page,
-// then an NTP query over UDP in a background task. The radio is switched fully off afterwards.
-// The result is handed to the UI, which rebases the pet's clock (the jump is never simulated).
+// WiFi (PLAN.md 4.7/M7, Features 4-5): saved networks, background time sync, and the on-demand phone
+// portal link. The radio is on only during a sync or while the portal is open, otherwise fully off.
+// - Sync: a background task scans, joins the strongest saved network, queries NTP, radio off. The UI
+//   rebases the pet's clock with the result (the jump is never simulated).
+// - Portal: "home" mode joins the strongest saved network (async scan + join driven by pollPortal),
+//   serves on its IP + mDNS pebblit.local; otherwise (or on failure) "direct" mode: WPA2 access point
+//   Pebblit-portal with a random 8-digit PIN and captive DNS. Routes come from the UI (installer).
+// Every transition out of Idle is a CAS from Idle, so a sync and the portal never overlap.
 #pragma once
 #include <cstdint>
 
@@ -9,37 +13,41 @@ class WebServer;
 
 namespace net {
 
-enum class State : uint8_t { Idle, Syncing, Done, Failed, SetupAp, PortalAp };
+enum class State : uint8_t { Idle, Syncing, Done, Failed, PortalJoin, PortalSta, PortalAp };
+enum class Link : uint8_t { None, Joining, Home, Direct };
 
-void begin();                        // load stored credentials
+void begin();                        // persistent(false), load + migrate saved networks
+
+// --- saved networks (up to 5, most recent first; passwords never leave the device)
 bool haveCreds();
-const char* ssid();
-void storeCreds(const char* ssid, const char* pass);
-void forget();
+uint8_t credCount();
+const char* credSsid(uint8_t i);
+bool addCred(const char* ssid, const char* pass);  // false: invalid or list full
+bool forgetCred(const char* ssid);
+void forgetAllCreds();
 
-void startSync();                    // background task: connect, NTP, radio off
+// --- time sync
+void startSync();                    // background task: scan, connect, NTP, radio off
 State state();
-// After Done: wall-clock epoch "now" according to NTP (corrected for the time since the reply).
-uint32_t syncedEpochNow();
+uint32_t syncedEpochNow();           // after Done: NTP "now" (corrected for the time since the reply)
 void ack();                          // UI consumed Done/Failed -> Idle
 uint32_t lastSyncMs();               // millis() of the last success (0 = never)
+uint32_t lastTryMs();                // millis() of the last attempt (0 = never)
+bool busy();                         // a portal is up (sync refused)
 
-// Shared access point (setup page, phone portal): WPA2 with a fresh random 8-digit PIN, captive DNS
-// and an HTTP server on 192.168.4.1. Starts only from Idle (never over a sync or its pending result);
-// the caller registers its routes on apServer() and calls begin(). releaseAp() is a no-op unless an
-// AP is up; it frees the server/DNS and switches the radio fully off.
-bool acquireAp(State mode, const char* ssid, bool withStaScan);
-void releaseAp();
-void pollAp();                       // call often while an AP is up
-WebServer* apServer();
-const char* apName();                // SSID of the AP that is up
-const char* apPass();                // its PIN, shown on the screen
-
-// Setup access point with a captive page (WiFi credentials for time sync).
-bool startSetupAp();
-void stopSetupAp();
-void loopSetupAp();                  // call often while the setup screen is open
+// --- portal link
+using RouteInstaller = void (*)(WebServer& server, bool home);
+bool startPortal(bool preferHome, RouteInstaller install, uint32_t now);
+void pollPortal(uint32_t now);       // drives the join, then DNS + HTTP; call every loop
+void stopPortal();                   // no-op unless a portal state; radio fully off
+Link link();
+bool takeFellBack();                 // true once after a home join fell back to direct mode
+const char* apName();                // direct mode SSID
+const char* apPass();                // direct mode PIN
+const char* homeSsid();              // home mode: the joined network
+const char* localIp();               // address the page is served on ("" while joining)
+uint8_t scanCount();                 // nearby networks seen (for the add-network list)
+const char* scanSsid(uint8_t i);
 const char* macAddr();               // WiFi STA MAC address ("XX:XX:XX:XX:XX:XX")
-bool setupGotCreds();                // the phone sent credentials (setup screen can close)
 
 }  // namespace net

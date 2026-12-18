@@ -1,12 +1,11 @@
-// Phone portal (Feature 4): on-demand WPA2 access point "Pebblit-portal" serving the Field Journal
-// and a backup / restore card on http://192.168.4.1/.
-// - All buffers live in one heap PortalSession, allocated on open and freed on close: zero idle RAM
-//   and a tiny stack frame inside WebServer handlers (they run on the 8 KB loopTask).
-// - Restore is two-step: POST /restore only validates and stages; the pet changes only when the
-//   player holds OK on the device (scene_portal.cpp).
-// - The idle deadline resets only on real pages (not captive probes); a hard cap closes it anyway.
-// - POST /restore is streamed by a raw RequestHandler into a fixed buffer: the WebServer never
-//   allocates a body sized by the client's Content-Length (its default urlencoded path would).
+// Phone portal (Features 4-5): Field Journal, WiFi networks and backup/restore on the phone.
+// - Link (home network or direct access point) is net's job; this file owns the heap session,
+//   the security gate and the lifecycle. Route handlers live in portal_routes.cpp.
+// - Security: a 6-digit pairing code shown only on the device -> HttpOnly SameSite=Strict session
+//   cookie; Host checked on every route; Origin on every POST. All non-GET requests go through one
+//   raw handler that checks Host / size / session as soon as the headers are parsed and drops bad
+//   clients before their body is read (the WebServer would otherwise malloc Content-Length bytes).
+// - Restore stays two-step: the pet changes only when the player holds OK on the device.
 #include <Arduino.h>
 #include <WebServer.h>
 
@@ -15,241 +14,214 @@
 
 #include "hal/net.h"
 #include "hal/save.h"
-#include "pet_save.h"
-#include "portal_page.h"
+#include "portal_internal.h"
 #include "ui_internal.h"
 
 namespace app {
+namespace portal {
+
+Session* g = nullptr;
+bool g_wifiChanged = false;  // outlives a session (Direct switch): sync the time after closing
+
 namespace {
 
-constexpr const char* kPortalSsid = "Pebblit-portal";
 constexpr uint32_t kIdleMs = 5ul * 60ul * 1000ul;
 constexpr uint32_t kHardCapMs = 15ul * 60ul * 1000ul;
-constexpr size_t kMaxBodyChars = 1400;  // "hex=" + 2 * kSaveMaxBytes + "&confirm=yes" + slack
-static_assert(kMaxBodyChars > pet::kSaveMaxBytes * 2 + 64, "restore body cap must fit a full backup");
+constexpr uint32_t kBodyMaxMs = 1500;  // a slow-dripping client must not freeze the pet
 
-struct PortalSession {
-  uint8_t bin[pet::kSaveMaxBytes] = {};
-  char hex[pet::kSaveMaxBytes * 2 + 1] = {};
-  char body[kMaxBodyChars + 1] = {};
-  size_t bodyLen = 0;
-  bool bodyOverflow = false;
-  char past[400] = {};
-  char chunk[256] = {};
-  pet::PetState candidate;
-  pet::Pet oldPet;  // whole Pet (incl. ephemeral daily state) for an exact rollback
-  uint32_t idleDeadlineMs = 0, hardDeadlineMs = 0;
-  bool staged = false;
-  PortalNotice notice = PortalNotice::None;
+class EspRng final : public pet::IRng {
+ public:
+  uint32_t next() override { return esp_random(); }  // the radio is on while the portal is open
 };
-
-PortalSession* g_s = nullptr;
 
 uint32_t deadline(uint32_t now, uint32_t ms) {
   uint32_t d = now + ms;
   return d ? d : 1u;
 }
 
-void touch() { g_s->idleDeadlineMs = deadline(millis(), kIdleMs); }
-
-WebServer& srv() { return *net::apServer(); }
-
-void handleRoot() {
-  touch();
-  AppContext& c = ctx();
-  size_t n = save::encode(c.pet->s, g_s->bin, sizeof(g_s->bin));
-  if (!n || !pet::toHex(g_s->bin, n, g_s->hex, sizeof(g_s->hex))) g_s->hex[0] = '\0';
-  save::readPast(g_s->past, sizeof(g_s->past));
-  PortalPage pg;
-  pg.chunk = g_s->chunk;
-  pg.chunkCap = sizeof(g_s->chunk);
-  pg.past = g_s->past;
-  pg.hex = g_s->hex;
-  pg.staged = g_s->staged ? &g_s->candidate : nullptr;
-  pg.notice = g_s->notice;
-  sendPortalPage(srv(), c, pg);
-  if (!g_s->staged) g_s->notice = PortalNotice::None;  // a result note is shown once
+void dropClient(WebServer& s) {
+  g->bodyBad = true;
+  s.client().stop();  // the raw read loop sees 0 bytes and aborts the request
 }
 
-void handleBackup() {
-  touch();
-  size_t n = save::encode(ctx().pet->s, g_s->bin, sizeof(g_s->bin));
-  if (!n) {
-    srv().send(500, "text/plain", "backup failed");
-    return;
+// The framework's read restarts its 5 s timeout on every byte, so a dripping client could hold the
+// loop for hours. Our bodies are tiny (one TCP window): wait for all of it up front, with a deadline.
+bool bodyArrives(WebServer& s, size_t len) {
+  uint32_t until = deadline(millis(), kBodyMaxMs);
+  while (size_t(s.client().available()) < len) {
+    if (!s.client().connected() || pet::timeReached(millis(), until)) return false;
+    delay(1);
   }
-  srv().sendHeader("Content-Disposition", "attachment; filename=pebblit.pblt");  // fixed: no pet data in headers
-  srv().sendHeader("Cache-Control", "no-store");
-  srv().setContentLength(n);
-  srv().send(200, "application/octet-stream", "");
-  srv().sendContent(reinterpret_cast<const char*>(g_s->bin), n);
-}
-
-void reject(const char* why) {
-  srv().sendHeader("Connection", "close");
-  srv().send(400, "text/plain; charset=utf-8", why);
-}
-
-int hexVal(char ch) {
-  if (ch >= '0' && ch <= '9') return ch - '0';
-  if (ch >= 'a' && ch <= 'f') return ch - 'a' + 10;
-  if (ch >= 'A' && ch <= 'F') return ch - 'A' + 10;
-  return -1;
-}
-
-// In-place application/x-www-form-urlencoded decode ('+' -> ' ', %XX). False on a bad escape.
-bool urlDecodeInPlace(char* s) {
-  char* w = s;
-  for (char* r = s; *r; ++r) {
-    if (*r == '+') {
-      *w++ = ' ';
-    } else if (*r == '%') {
-      int hi = hexVal(r[1]), lo = hi < 0 ? -1 : hexVal(r[2]);
-      if (lo < 0) return false;
-      *w++ = char((hi << 4) | lo);
-      r += 2;
-    } else {
-      *w++ = *r;
-    }
-  }
-  *w = '\0';
   return true;
 }
 
-// Splits the streamed body into fields; `hex` points into g_s->body (decoded) or stays null.
-void parseRestoreBody(bool& confirm, char*& hex) {
-  confirm = false;
-  hex = nullptr;
-  g_s->body[g_s->bodyLen] = '\0';
-  char* save = nullptr;
-  for (char* f = strtok_r(g_s->body, "&", &save); f; f = strtok_r(nullptr, "&", &save)) {
-    char* eq = std::strchr(f, '=');
-    if (!eq) continue;
-    *eq = '\0';
-    char* v = eq + 1;
-    if (!std::strcmp(f, "confirm")) confirm = !std::strcmp(v, "yes");
-    else if (!std::strcmp(f, "hex") && urlDecodeInPlace(v)) hex = v;
-  }
-}
-
-void handleRestore() {
-  touch();
-  if (g_s->bodyOverflow) return reject("That backup is too large.");
-  bool confirm = false;
-  char* hex = nullptr;
-  parseRestoreBody(confirm, hex);
-  if (!confirm) return reject("Tick the confirm box to restore.");
-  size_t n = hex ? pet::fromHex(hex, g_s->bin, sizeof(g_s->bin)) : 0;
-  if (!n || !save::decode(g_s->bin, n, g_s->candidate) || uint8_t(g_s->candidate.stage) >= pet::kStageCount) {
-    return reject("That is not a Pebblit backup, or it is damaged.");
-  }
-  pet::sanitize(g_s->candidate);  // the confirm screen and the page show its name
-  g_s->staged = true;
-  g_s->notice = PortalNotice::Staged;
-  srv().sendHeader("Location", "/", true);
-  srv().send(303, "text/plain", "");
-}
-
-class RestoreHandler : public RequestHandler {
+// Every non-GET request: checked at RAW_START (headers known), body streamed into a fixed buffer.
+class PostGate : public RequestHandler {
  public:
-  bool canHandle(WebServer&, HTTPMethod method, const String& uri) override {
-    return method == HTTP_POST && uri == "/restore";
+  bool canHandle(WebServer&, HTTPMethod method, const String&) override {
+    if (method == HTTP_GET) return false;
+    if (g) g->rawSeen = false;
+    return true;
   }
-  bool canRaw(WebServer&, const String& uri) override { return uri == "/restore"; }
-  void raw(WebServer&, const String&, HTTPRaw& r) override {
-    if (!g_s) return;
+  bool canRaw(WebServer&, const String&) override { return true; }
+  void raw(WebServer& s, const String& uri, HTTPRaw& r) override {
+    if (!g) return;
     if (r.status == RAW_START) {
-      g_s->bodyLen = 0;
-      g_s->bodyOverflow = false;
-    } else if (r.status == RAW_WRITE) {
-      if (g_s->bodyLen + r.currentSize > kMaxBodyChars) {
-        g_s->bodyOverflow = true;  // keep draining, store nothing more
-        return;
+      g->rawSeen = true;
+      g->bodyBad = false;
+      g->bodyLen = 0;
+      bool needSession = uri != "/login";
+      int len = s.clientContentLength();
+      if (len < 0 || size_t(len) > kMaxBodyChars || !hostOk() || (needSession && !sessionOk()) ||
+          !bodyArrives(s, size_t(len))) {
+        dropClient(s);
       }
-      std::memcpy(g_s->body + g_s->bodyLen, r.buf, r.currentSize);
-      g_s->bodyLen += r.currentSize;
+    } else if (r.status == RAW_WRITE && !g->bodyBad) {
+      if (g->bodyLen + r.currentSize > kMaxBodyChars) return dropClient(s);
+      std::memcpy(g->body + g->bodyLen, r.buf, r.currentSize);
+      g->bodyLen += r.currentSize;
     }
   }
-  bool handle(WebServer&, HTTPMethod, const String&) override {
-    if (g_s) handleRestore();
+  bool handle(WebServer& s, HTTPMethod method, const String& uri) override {
+    if (!g) return true;
+    if (method != HTTP_POST || !g->rawSeen || g->bodyBad) {  // multipart bypasses raw: refused here
+      s.sendHeader("Connection", "close");
+      s.send(400, "text/plain", "bad request");
+    } else if (!pet::originAllowed(s.header("Origin").c_str(), net::localIp())) {
+      s.send(403, "text/plain", "forbidden");
+    } else {
+      g->body[g->bodyLen] = '\0';
+      handlePost(uri.c_str());
+    }
+    wipeBody();
     return true;
   }
 };
 
-void handleRedirect() {  // captive probes and stray paths: no idle reset
-  srv().sendHeader("Location", "http://192.168.4.1/", true);
-  srv().sendHeader("Connection", "close");
-  srv().send(302, "text/plain", "");
+void installRoutes(WebServer& s, bool home) {
+  if (!g) return;
+  g->server = &s;
+  g->home = home;
+  EspRng rng;
+  g->auth.reset(rng);  // the code is drawn here: the radio is on
+  static const char* kHeaders[] = {"Cookie", "Origin"};
+  s.collectHeaders(kHeaders, 2);
+  s.on("/", HTTP_GET, handleRoot);
+  s.on("/backup", HTTP_GET, handleBackup);
+  s.addHandler(new PostGate());  // owned (and deleted) by the WebServer
+  s.onNotFound(handleNotFound);
 }
 
 }  // namespace
 
-bool portalStart(uint32_t now) {
-  if (g_s) return false;
-  g_s = new (std::nothrow) PortalSession();
-  if (!g_s) return false;
-  if (!net::acquireAp(net::State::PortalAp, kPortalSsid, false)) {
-    delete g_s;
-    g_s = nullptr;
+WebServer& srv() { return *g->server; }
+
+void touch() { g->idleDeadlineMs = deadline(millis(), kIdleMs); }
+
+void securityHeaders() {
+  WebServer& s = srv();
+  s.sendHeader("Cache-Control", "no-store");
+  s.sendHeader("X-Frame-Options", "DENY");
+  s.sendHeader("Content-Security-Policy", "frame-ancestors 'none'");
+  s.sendHeader("Referrer-Policy", "no-referrer");
+}
+
+bool hostOk() { return pet::hostAllowed(srv().hostHeader().c_str(), net::localIp()); }
+
+bool sessionOk() { return g && g->auth.sessionValid(srv().header("Cookie").c_str()); }
+
+void wipeBody() {
+  std::memset(g->body, 0, sizeof(g->body));
+  g->bodyLen = 0;
+}
+
+pet::LoginVerdict tryLogin(const char* code, char* tokenOut) {
+  EspRng rng;
+  pet::LoginVerdict v = g->auth.login(code, millis(), rng, tokenOut);
+  if (v == pet::LoginVerdict::Rotated) g->wrongCodeAlert = true;
+  return v;
+}
+
+}  // namespace portal
+
+using portal::g;
+
+bool portalStart(bool preferHome, uint32_t now) {
+  if (g) return false;
+  g = new (std::nothrow) portal::Session();
+  if (!g) return false;
+  if (!net::startPortal(preferHome, portal::installRoutes, now)) {
+    delete g;
+    g = nullptr;
     return false;
   }
-  WebServer& s = srv();
-  s.on("/", HTTP_GET, handleRoot);
-  s.on("/backup", HTTP_GET, handleBackup);
-  g_s->bodyLen = 0;
-  s.addHandler(new RestoreHandler());  // owned (and deleted) by the WebServer
-  s.onNotFound(handleRedirect);
-  s.begin();
-  g_s->idleDeadlineMs = deadline(now, kIdleMs);
-  g_s->hardDeadlineMs = deadline(now, kHardCapMs);
-  Serial.printf("portal: open, free heap %lu\n", (unsigned long)ESP.getFreeHeap());
+  g->idleDeadlineMs = portal::deadline(now, portal::kIdleMs);
+  g->hardDeadlineMs = portal::deadline(now, portal::kHardCapMs);
+  Serial.printf("portal: open (%s), free heap %lu\n", preferHome ? "home" : "direct", (unsigned long)ESP.getFreeHeap());
   return true;
 }
 
-bool portalActive() { return g_s != nullptr; }
+bool portalActive() { return g != nullptr; }
 
 void portalStop() {
-  net::releaseAp();
-  delete g_s;
-  g_s = nullptr;
+  net::stopPortal();
+  if (g) {
+    g->auth = pet::PortalAuth();  // code and tokens: nothing lingers in freed heap
+    portal::wipeBody();
+    delete g;
+  }
+  g = nullptr;
   Serial.println("portal: closed");
 }
 
 void portalLoop(uint32_t now) {
-  (void)now;
-  if (g_s) net::pollAp();
+  if (g) net::pollPortal(now);
 }
 
 bool portalTimedOut(uint32_t now) {
-  return !g_s || pet::timeReached(now, g_s->idleDeadlineMs) || pet::timeReached(now, g_s->hardDeadlineMs);
+  return !g || pet::timeReached(now, g->idleDeadlineMs) || pet::timeReached(now, g->hardDeadlineMs);
 }
 
 uint32_t portalMinutesLeft(uint32_t now) {
-  if (!g_s) return 0;
-  uint32_t idle = g_s->idleDeadlineMs - now, hard = g_s->hardDeadlineMs - now;
+  if (!g) return 0;
+  uint32_t idle = g->idleDeadlineMs - now, hard = g->hardDeadlineMs - now;
   uint32_t left = idle < hard ? idle : hard;
-  return left > kHardCapMs ? 0 : (left + 59999u) / 60000u;
+  return left > portal::kHardCapMs ? 0 : (left + 59999u) / 60000u;
 }
 
-const pet::PetState* portalStaged() { return g_s && g_s->staged ? &g_s->candidate : nullptr; }
+const char* portalCode() { return g ? g->auth.code() : ""; }
+
+bool portalTakeAlert() {
+  if (!g || !g->wrongCodeAlert) return false;
+  g->wrongCodeAlert = false;
+  return true;
+}
+
+bool portalTakeWifiChanged() {
+  bool changed = portal::g_wifiChanged;
+  portal::g_wifiChanged = false;
+  return changed;
+}
+
+const pet::PetState* portalStaged() { return g && g->staged ? &g->candidate : nullptr; }
 
 void portalDropStaged() {
-  if (!g_s) return;
-  g_s->staged = false;
-  g_s->notice = PortalNotice::Cancelled;
+  if (!g) return;
+  g->staged = false;
+  g->notice = PortalNotice::Cancelled;
 }
 
 bool portalApplyStaged(pet::Pet& p, uint32_t wallNow) {
-  if (!g_s || !g_s->staged) return false;
-  g_s->staged = false;
-  g_s->oldPet = p;
-  if (!p.restoreState(g_s->candidate, wallNow)) {
-    g_s->notice = PortalNotice::Failed;
+  if (!g || !g->staged) return false;
+  g->staged = false;
+  g->oldPet = p;
+  if (!p.restoreState(g->candidate, wallNow)) {
+    g->notice = PortalNotice::Failed;
     return false;
   }
   if (!save::store(p.s)) {  // never leave a live pet that differs from NVS after a failed write
-    p = g_s->oldPet;
-    g_s->notice = PortalNotice::Failed;
+    p = g->oldPet;
+    g->notice = PortalNotice::Failed;
     return false;
   }
   return true;

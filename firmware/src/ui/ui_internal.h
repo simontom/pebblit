@@ -42,7 +42,7 @@ inline bool activeDeadline(uint32_t now, uint32_t& untilMs) {
 
 enum class Scene : uint8_t {
   Hatch, Name, ClockSet, Home, Carousel, Pantry, Brush, Status, Settings,
-  Leaves, WakeAsk, SendOff, MotionSetup, PlayPick, Echo, WifiSetup, Lift,
+  Leaves, WakeAsk, SendOff, MotionSetup, PlayPick, Echo, Lift,
   Dance, ResetAsk, Drip, Shop, Skip, Bed, PhonePortal
 };
 
@@ -91,7 +91,6 @@ constexpr SceneTraits sceneTraits(Scene sc) {
       return {uint8_t(kGameFrameMs), false, true};
     case Scene::ClockSet:
     case Scene::MotionSetup:
-    case Scene::WifiSetup:
     case Scene::PhonePortal:
       return {uint8_t(kIdleFrameMs), false, true};
     default:
@@ -274,12 +273,15 @@ void drawSetupScene(AppContext& c, uint32_t now);
 void handleSetupScene(AppContext& c, const Ev& e, uint32_t now);
 
 // portal.cpp (phone portal session: heap-allocated only while open)
-bool portalStart(uint32_t now);
+bool portalStart(bool preferHome, uint32_t now);  // home network if one is known, else direct
 bool portalActive();
 void portalStop();
 void portalLoop(uint32_t now);
 bool portalTimedOut(uint32_t now);
 uint32_t portalMinutesLeft(uint32_t now);
+const char* portalCode();             // pairing code for the screen ("" when closed)
+bool portalTakeAlert();               // true once after the code rotated on wrong tries
+bool portalTakeWifiChanged();         // a network was added through the page (read + clear)
 const pet::PetState* portalStaged();  // backup waiting for the hold-OK confirm, or nullptr
 void portalDropStaged();
 bool portalApplyStaged(pet::Pet& p, uint32_t wallNow);  // restore + store; rolls back on NVS failure
