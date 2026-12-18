@@ -49,6 +49,11 @@ Elsewhere: LEFT/RIGHT move, MIDDLE chooses, **MIDDLE hold = back**.
   Joy and +1 Dew, and **Read** feels extra cozy (+4 Joy). In a **Storm**, Pebblit hunkers down and blinks at
   distant sky-flashes — hold **Nuzzle** to comfort it. In **Snow**, tiny frost specks settle on its back;
   tilt, brush, or gently shake to puff them off for bonus Joy and +1 Dew.
+- **Visitors**: now and then during the day (08:00–20:00, outside quiet hours, once the clock is set) a
+  **little sheep** grazes on the right bank or a small round **river dino** wades on the left, for about
+  12 minutes. With nothing else needed, **Hi!** says hello: both hop and Pebblit gets +2 Joy and a little
+  more curious (once per visit). The first time, the sheep leaves a **wool tuft** and the dino shows a
+  **fossil track**: two souvenirs you can only get from them (or the Mystery Pebble).
 
 ## 3. The menu (RIGHT)
 

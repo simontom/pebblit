@@ -266,6 +266,12 @@ void consoleLine(const char* line) {
     cmdBtn(c, line);
   } else if (!std::strcmp(cmd, "do")) {  // care actions for testing: do nuzzle|pat|brush|tea|cracker|rain|bed
     cmdDo(c, line);
+  } else if (!std::strcmp(cmd, "visit")) {  // visit sheep|dino|none|auto (auto = by the clock)
+    char who[8] = "";
+    std::sscanf(line, "%*s %7s", who);
+    c.visitOverride = !std::strcmp(who, "sheep") ? 1 : !std::strcmp(who, "dino") ? 2 : !std::strcmp(who, "none") ? 0 : -1;
+    c.greetedVisitSlot = 0;
+    Serial.println(pet::visitorName(currentVisit(c).who));
   } else if (!std::strcmp(cmd, "go")) {  // jump to a scene for testing: go home|lift|dance|echo|leaves|status|settings
     cmdGo(c, line);
   } else if (!std::strcmp(cmd, "shot")) {
@@ -314,7 +320,7 @@ void consoleLine(const char* line) {
     ESP.restart();
   } else {
     Serial.println("commands: stat | set <stat> <v> | warp <min> | heap | time <epoch> | led on|need|sick|off |"
-                   " save [dump] | hatch | reset | imu | wifi [<ssid> <pass>|forget <ssid|all>] | ntp | portal [open] |"
+                   " save [dump] | hatch | reset | visit sheep|dino|none|auto | imu | wifi [<ssid> <pass>|forget <ssid|all>] | ntp | portal [open] |"
                    " weather [clear|mist|rain|storm|snow|auto] | season [spring|summer|autumn|winter|auto] | rng <seed>");
   }
 }

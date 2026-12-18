@@ -230,7 +230,8 @@ void bubbleAct(AppContext& c, uint32_t now) {
     case Need::Bored: openPlay(c, now); break;
     case Need::Tired: openItem(c, kItBed, now); break;
     case Need::Sick: openItem(c, kItMend, now); break;
-    default:  // nothing needed: say hi - a hop and its glow motif
+    default:  // nothing needed: say hi to a visitor, or a hop and its glow motif
+      if (greetVisitor(c, now)) break;
       startAnim(c, Anim::Hi);
       c.greetStartMs = c.greetEndMs = now;
       for (int i = 0; i < 5; ++i) c.greetEndMs += c.pet->motif(i).len * 100u;

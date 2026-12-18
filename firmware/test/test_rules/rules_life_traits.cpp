@@ -270,7 +270,41 @@ static void test_chronotype_from_routine() {
   TEST_ASSERT_FALSE(P.earlyBird());
 }
 
+// Visitors: daytime only, one visitor per 30-minute slot for its first 12 minutes, the same every time;
+// over a few weeks both come; a greeting gives Joy/Curious and the first one a gift.
+static void test_visitors_schedule_and_greeting() {
+  const int32_t tz = 3600;  // CET
+  const uint32_t day = 20000u * 86400u;  // a midnight UTC
+  TEST_ASSERT_EQUAL(Visitor::None, visitAt(day + 3 * 3600 - tz, tz).who);    // 03:00 local: night
+  TEST_ASSERT_EQUAL(Visitor::None, visitAt(day + 21 * 3600 - tz, tz).who);   // 21:00 local
+  int sheep = 0, dino = 0;
+  for (uint32_t t = day; t < day + 28u * 86400u; t += 60) {
+    Visit v = visitAt(t, tz);
+    if (v.who == Visitor::None) continue;
+    int32_t local = int32_t((int64_t(t) + tz) % 86400);
+    TEST_ASSERT_TRUE(local >= 8 * 3600 && local < 20 * 3600);
+    TEST_ASSERT_TRUE((int64_t(t) + tz) % kVisitSlotSec < kVisitMin * 60);
+    TEST_ASSERT_EQUAL(v.who, visitAt(t, tz).who);  // deterministic
+    TEST_ASSERT_EQUAL(v.slot, visitAt(t + 59, tz).slot);
+    (v.who == Visitor::Sheep ? sheep : dino)++;
+  }
+  TEST_ASSERT_TRUE(sheep > dino && dino > 0);
+  TEST_ASSERT_EQUAL_STRING("sheep", visitorName(Visitor::Sheep));
+
+  freshPet(P);
+  P.s.joy = 50;
+  uint8_t cur = P.s.traits[int(Trait::Curious)];
+  TEST_ASSERT_EQUAL(rules::kSouvenirWool, P.greetVisitor(Visitor::Sheep));
+  TEST_ASSERT_EQUAL_UINT8(52, P.s.joy);
+  TEST_ASSERT_TRUE(P.s.traits[int(Trait::Curious)] >= cur);
+  TEST_ASSERT_EQUAL(-1, P.greetVisitor(Visitor::Sheep));  // the wool only once
+  TEST_ASSERT_EQUAL(rules::kSouvenirFossil, P.greetVisitor(Visitor::Dino));
+  TEST_ASSERT_EQUAL_STRING("fossil track", souvenirName(rules::kSouvenirFossil));
+  TEST_ASSERT_EQUAL(-1, P.greetVisitor(Visitor::None));
+}
+
 void run_rules_life_traits_tests() {
+  RUN_TEST(test_visitors_schedule_and_greeting);
   UnitySetTestFile(__FILE__);
   RUN_TEST(test_stage_clock);
   RUN_TEST(test_stage_clock_frozen_while_dormant);

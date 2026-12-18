@@ -4,6 +4,7 @@
 #include <cstdint>
 
 #include "pcg32.h"
+#include "visitors.h"
 
 namespace pet {
 
@@ -37,6 +38,7 @@ constexpr uint16_t kReviveWindowMin = 60;
 constexpr uint8_t kFullRefuse = 95;
 constexpr uint16_t kWanderAfterMin = 16u * 60u;
 constexpr int kSouvenirCount = 10;
+constexpr int kSouvenirFossil = 8, kSouvenirWool = 9;  // gifts of the visiting dino and sheep
 constexpr int kThemeCount = 4;
 constexpr int kBedCount = 4;
 constexpr uint8_t kDewDailyCap = 16;
@@ -180,6 +182,9 @@ class Pet {
   // --- wandering off & souvenirs (M8c)
   int takeSouvenir();
   int awardSouvenir();           // unlocks a random uncollected souvenir (or -1 if all are owned)
+  // Saying hi to a visitor (the UI allows once per visit): Joy +2, Curious +1. The first time, the sheep
+  // leaves a wool tuft and the dino shows a fossil track: returns that souvenir (or -1).
+  int greetVisitor(Visitor v);
   uint8_t souvenirCount() const;
   int8_t newSouvenir = -1;
 

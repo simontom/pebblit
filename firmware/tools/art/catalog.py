@@ -36,6 +36,7 @@ from .props import (
     art_c_props,
 )
 from .souvenirs import souvenir_sprites
+from .visitors import visitor_sprites
 from .scene import dewstone, driftwood_bed, fern_bed, wool_bed, leaf_blanket, moss_bed, riverbank, waterline
 
 
@@ -110,4 +111,6 @@ def build():
     sprites += souvenir_sprites()
     # Wool bed (from the visiting sheep), 46x10 bank 0, same anchor as moss_bed, appended last
     sprites.append(("wool_bed", wool_bed(), 0))
+    # Riverbank visitors (sheep on the right bank, river dino on the left), 2 frames each, appended last
+    sprites += visitor_sprites()
     return sprites

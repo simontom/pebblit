@@ -324,6 +324,7 @@ void drawStage(AppContext& c, uint32_t now, const StageOverride* ov) {
     }
   }
   drawWeatherBack(now, curSeason, curWeather, night);
+  drawVisitor(c, now);
 
   const bool nuzzleGlow = activeDeadline(now, c.nuzzleGlowUntil);
   const PetPose p = choosePetPose(c, now, ov, curWeather, nuzzleGlow);

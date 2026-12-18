@@ -128,6 +128,8 @@ struct AppContext {
   bool sendOffAsked = false;
   char toast[40] = {};
   int8_t toastIcon = -1;  // souvenir picture shown left of the toast (-1 none)
+  uint32_t greetedVisitSlot = 0;  // the visit already greeted with Hi!
+  int8_t visitOverride = -1;      // console `visit`: -1 by the clock, else a pet::Visitor
 
   // Held-button visual feedback
   bool midDown = false, midLongFired = false, rightDown = false;
@@ -234,6 +236,9 @@ void netStep(AppContext& c, uint32_t now);
 // scenes_care.cpp
 void react(AppContext& c, pet::Reaction r, Anim okAnim, uint32_t now);
 void patPat(AppContext& c, uint32_t now);  // double-tap on the case (motion_net.cpp)
+pet::Visit currentVisit(const AppContext& c);  // visitors_view.cpp
+void drawVisitor(const AppContext& c, uint32_t now);
+bool greetVisitor(AppContext& c, uint32_t now);  // Hi! with a visitor here: true if greeted
 void openItem(AppContext& c, int idx, uint32_t now);
 void bubbleAct(AppContext& c, uint32_t now);
 void greet(AppContext& c, uint32_t now);

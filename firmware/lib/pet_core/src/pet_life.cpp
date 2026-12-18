@@ -40,6 +40,16 @@ uint8_t Pet::souvenirCount() const {
   return n;
 }
 
+int Pet::greetVisitor(Visitor v) {
+  if (v == Visitor::None) return -1;
+  s.joy = clampAdd(s.joy, 2);
+  nudge(Trait::Curious, 1);
+  int gift = v == Visitor::Sheep ? rules::kSouvenirWool : rules::kSouvenirFossil;
+  if ((s.souvenirs >> gift) & 1) return -1;
+  s.souvenirs |= uint16_t(1u << gift);
+  return gift;
+}
+
 int Pet::awardSouvenir() {
   uint8_t avail[rules::kSouvenirCount];
   int n = 0;
