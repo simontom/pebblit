@@ -150,44 +150,50 @@ bool MotionGestures::detectShake(uint32_t now, int32_t mag, bool suppress) {
   return false;
 }
 
-bool MotionGestures::detectDoubleTap(uint32_t now, int up, int tilt, int vert, int32_t mag, bool locked) {
+// The resting vector follows slow changes (a new angle) in ~10 samples; a tap's edge barely moves it.
+void MotionGestures::trackTapBase(const int16_t a[3]) {
+  for (int i = 0; i < 3; ++i) tapBase_[i] = int16_t(tapBase_[i] + (a[i] - tapBase_[i]) / 8);
+}
+
+bool MotionGestures::detectDoubleTap(uint32_t now, const int16_t a[3], int32_t mag, bool locked) {
   int32_t dev = mag - 1000;
   if (dev < 0) dev = -dev;
-  if (locked || up < 500 || fallState_ != FallState::Idle || tapCooldownUntil_ != 0 ||
-      recentShakePeaks(now, 500) > 0 || dev > kShakePeakMg) {
+  if (locked || fallState_ != FallState::Idle || tapCooldownUntil_ != 0 || recentShakePeaks(now, 500) > 0 ||
+      dev > kShakePeakMg || !hasTapBase_) {
     tapState_ = TapState::Idle;
-    return false;
-  }
-  if (!hasTapBase_) {
-    upBase_ = int16_t(up);
-    tiltBase_ = int16_t(tilt);
-    vertBase_ = int16_t(vert);
+    // Paused. A button (or the first sample) restarts the rest here; otherwise keep following it, so a
+    // firm jolt that caused the pause never becomes the rest (and the next sample a phantom first tap).
+    if (locked || !hasTapBase_) {
+      for (int i = 0; i < 3; ++i) tapBase_[i] = a[i];
+    } else {
+      trackTapBase(a);
+    }
     hasTapBase_ = true;
     return false;
   }
-  int dUp = up - upBase_;
-  if (dUp < 0) dUp = -dUp;
-  int dTilt = tilt - tiltBase_;
-  if (dTilt < 0) dTilt = -dTilt;
-  int dVert = vert - vertBase_;
-  if (dVert < 0) dVert = -dVert;
-  int dLat = dTilt > dVert ? dTilt : dVert;
-  const bool spike = (dUp >= kTapSpikeMg && dUp <= kTapMaxMg && dLat * 2 <= dUp * 3);
-  const bool quiet = (dUp < kTapQuietMg);
+  uint32_t sq = 0;
+  for (int i = 0; i < 3; ++i) {
+    int32_t d = int32_t(a[i]) - tapBase_[i];
+    sq += uint32_t(d * d);
+  }
+  const int32_t jolt = isqrt(sq);  // any direction: screen, top or side of the case
+  const bool spike = jolt >= kTapSpikeMg && jolt <= kTapMaxMg;
+  const bool quiet = jolt < kTapQuietMg;
 
   switch (tapState_) {
     case TapState::Idle:
       if (spike) {
         tapState_ = TapState::Pulse1;
         tapPhaseStartMs_ = now;
-      } else if (quiet) {
-        upBase_ = int16_t(upBase_ + (up - upBase_) / 8);
-        tiltBase_ = int16_t(tiltBase_ + (tilt - tiltBase_) / 8);
-        vertBase_ = int16_t(vertBase_ + (vert - vertBase_) / 8);
+      } else {
+        trackTapBase(a);
       }
       return false;
     case TapState::Pulse1:
-      if (dUp > kTapMaxMg || now - tapPhaseStartMs_ > kTapMaxPulseMs) tapState_ = TapState::Idle;
+      if (jolt > kTapMaxMg || now - tapPhaseStartMs_ > kTapMaxPulseMs) {  // a push or a move, not a pat
+        tapState_ = TapState::Idle;
+        for (int i = 0; i < 3; ++i) tapBase_[i] = a[i];
+      }
       else if (quiet) { tapState_ = TapState::WaitSecond; tapPhaseStartMs_ = now; }
       return false;
     case TapState::WaitSecond: {
@@ -196,14 +202,20 @@ bool MotionGestures::detectDoubleTap(uint32_t now, int up, int tilt, int vert, i
       else if (spike) {
         if (gap < kTapMinGapMs) tapState_ = TapState::Idle;
         else { tapState_ = TapState::Pulse2; tapPhaseStartMs_ = now; }
-      } else if (dUp >= kTapSpikeMg) {
+      } else if (jolt >= kTapSpikeMg) {
         tapState_ = TapState::Idle;
       }
       return false;
     }
     case TapState::Pulse2:
-      if (dUp > kTapMaxMg || now - tapPhaseStartMs_ > kTapMaxPulseMs) tapState_ = TapState::Idle;
-      else if (quiet) {
+      if (jolt > kTapMaxMg || now - tapPhaseStartMs_ > kTapMaxPulseMs) tapState_ = TapState::Idle;
+      else if (quiet) { tapState_ = TapState::Confirm; tapPhaseStartMs_ = now; }
+      return false;
+    case TapState::Confirm:  // a pat is two jolts; a third one soon after is a footstep rhythm
+      if (spike) {
+        tapState_ = TapState::Idle;
+        tapCooldownUntil_ = makeDeadline(now, kTapConfirmMs);  // let the rhythm pass before re-arming
+      } else if (now - tapPhaseStartMs_ >= kTapConfirmMs) {
         tapState_ = TapState::Idle;
         tapCooldownUntil_ = makeDeadline(now, kTapCooldownMs);
         return true;
@@ -239,10 +251,6 @@ Motion MotionGestures::update(uint32_t now, int16_t x, int16_t y, int16_t z) {
   const int16_t a[3] = {x, y, z};
   const int tilt = a[cal_.tiltAxis] * cal_.tiltSign;
   const int up = a[cal_.upAxis] * cal_.upSign;
-  const int vertAxis = (cal_.upAxis != cal_.tiltAxis && cal_.upAxis < 3 && cal_.tiltAxis < 3)
-                           ? (3 - cal_.upAxis - cal_.tiltAxis)
-                           : 1;
-  const int vert = a[vertAxis];
   const int32_t mag = isqrt(uint32_t(int32_t(x) * x + int32_t(y) * y + int32_t(z) * z));
 
   if (lockUntil_ != 0 && pet::timeReached(now, lockUntil_)) lockUntil_ = 0;
@@ -255,9 +263,13 @@ Motion MotionGestures::update(uint32_t now, int16_t x, int16_t y, int16_t z) {
   const bool toss = detectTossCatch(now, mag, locked);
   const bool suppressShake = locked || fallConfirmed_ || fallState_ == FallState::WaitCatch || shakeSuppressUntil_ != 0;
   const bool shake = detectShake(now, mag, suppressShake);
-  const bool tap = cal_.valid ? detectDoubleTap(now, up, tilt, vert, mag, locked) : false;
+  const bool tap = detectDoubleTap(now, a, mag, locked);
   const Motion face = detectFaceOrientation(now, up);
 
+  if (toss || shake) {  // the board bobs as it settles: those are not pats
+    tapState_ = TapState::Idle;
+    tapCooldownUntil_ = makeDeadline(now, kTapHoldOffMs);
+  }
   if (face != Motion::None) return face;
   if (toss) return Motion::TossCatch;
   if (shake) return Motion::Shake;

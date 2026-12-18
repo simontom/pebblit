@@ -229,6 +229,7 @@ void netStep(AppContext& c, uint32_t now);
 
 // scenes_care.cpp
 void react(AppContext& c, pet::Reaction r, Anim okAnim, uint32_t now);
+void patPat(AppContext& c, uint32_t now);  // double-tap on the case (motion_net.cpp)
 void openItem(AppContext& c, int idx, uint32_t now);
 void bubbleAct(AppContext& c, uint32_t now);
 void greet(AppContext& c, uint32_t now);

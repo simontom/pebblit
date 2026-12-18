@@ -48,7 +48,7 @@ Useful: `stat`, `set full 10`, `set clean 15`, `set joy 10`, `set dormant 1`, `w
 
 ## Added 2026-12-18 (Batch 2)
 32. **Teen:** console `set stage 8` → Shingle art and name on Status → Life; a sleeping child dreams of the Shingle, a sleeping Shingle of its leaning adult.
-33. **IMU toys (after Motion setup):** double-tap the case on Home → warm glow + "warm little purr..."; toss & catch → splash + "wheee! splash!" (6th toss in a day still animates but gives no more Joy); roll hard into a bank → small ripple.
+33. **IMU toys (after Motion setup):** pat pat: double-tap the case on Home (screen, top edge and side; board flat and standing) → hop, warm glow + "pat pat!"; one tap, a slow tilt or a button press → nothing; toss & catch → splash + "wheee! splash!" (6th toss in a day still animates but gives no more Joy); roll hard into a bank → small ripple.
 34. **Beds & Memories:** Shop → buy Driftwood (20 Dew) / Flat Fern (30 Dew) with `set dew 60`; Menu → Bed and Rock-to-sleep show the chosen bed; Status page 5 Memories shows bests and seen seasons/weather.
 35. **Phone portal (direct):** with no saved network nearby, Settings → WiFi & phone → "1/2 join" screen: a QR code, `Pebblit-portal`, an 8-digit pass and "N min"; serial logs `portal: open (direct), free heap ...`. Join on the phone (scan or password), then the "2/2 open" QR (or 192.168.4.1 + the key) → Field Journal with name, needs, Warmth embers, calls, traits, riverbank, Memories, Journal.
 36. **Backup:** in a normal browser tap "Download backup (.pblt)" → file `pebblit.pblt`; the text box holds the same backup as hex.

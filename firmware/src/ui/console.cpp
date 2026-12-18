@@ -59,6 +59,7 @@ void cmdDo(AppContext& c, const char* line) {
   c.lastInputMs = now;
   c.scene = Scene::Home;
   if (!std::strcmp(what, "nuzzle")) react(c, c.pet->nuzzle(), Anim::Happy, now);
+  else if (!std::strcmp(what, "pat")) patPat(c, now);  // as if the case were double-tapped
   else if (!std::strcmp(what, "brush")) react(c, c.pet->brushSweep(), Anim::Brush, now);
   else if (!std::strcmp(what, "tea")) react(c, c.pet->mend(), Anim::Tea, now);
   else if (!std::strcmp(what, "cracker")) react(c, c.pet->feedCracker(), Anim::Eat, now);
@@ -258,7 +259,7 @@ void consoleLine(const char* line) {
     cmdWarp(c, arg);
   } else if (!std::strcmp(cmd, "btn")) {
     cmdBtn(c, line);
-  } else if (!std::strcmp(cmd, "do")) {  // care actions for testing: do nuzzle|brush|tea|cracker|rain|bed
+  } else if (!std::strcmp(cmd, "do")) {  // care actions for testing: do nuzzle|pat|brush|tea|cracker|rain|bed
     cmdDo(c, line);
   } else if (!std::strcmp(cmd, "go")) {  // jump to a scene for testing: go home|lift|dance|echo|leaves|status|settings
     cmdGo(c, line);

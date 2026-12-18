@@ -74,29 +74,36 @@ void rollStep(AppContext& c, uint32_t now) {
   }
 }
 
+// "pat pat" (double-tap anywhere on the case, no Motion setup needed): a nuzzle with its own hop. Also
+// counts as a gentle action for deep sleep. Nothing while it naps, during another animation, or as a Dewstone.
+void patPat(AppContext& c, uint32_t now) {
+  const auto& s = c.pet->s;
+  const bool awake = !s.dormant && s.sleep == pet::Sleep::Awake;
+  if (!(awake || s.dormant) || s.stage == pet::Stage::Dewstone || c.anim != Anim::None) return;
+  pet::Reaction r = c.pet->nuzzle();
+  uint32_t glowEnd = now + 1500;
+  c.nuzzleGlowUntil = glowEnd ? glowEnd : 1u;
+  c.lastInputMs = now;
+  if (r == pet::Reaction::Revived) {
+    react(c, r, Anim::None, now);
+  } else if (c.pet->s.dormant && c.pet->s.reviveActions) {
+    char t[24];
+    snprintf(t, sizeof(t), "stirring... %d/3", c.pet->s.reviveActions);
+    showToast(c, t, now);
+    markDirty();
+  } else if (r == pet::Reaction::Ok) {
+    startAnim(c, Anim::Happy);
+    showToast(c, c.pet->weather() == pet::Weather::Storm ? "pat pat - safe with you" : "pat pat!", now);
+    markDirty();
+  }
+}
+
 namespace {
 void handleHomeMotion(AppContext& c, pet::Motion m, uint32_t now) {
   const auto& s = c.pet->s;
   const bool awake = !s.dormant && s.sleep == pet::Sleep::Awake && s.stage != pet::Stage::Dewstone;
   if (c.motion.tiltMoved() && c.motion.cal().valid && awake) c.lastInputMs = now;  // active tilting keeps the screen on
-  if (m == pet::Motion::DoubleTap && c.motion.cal().valid && (awake || s.dormant) &&
-      s.stage != pet::Stage::Dewstone && c.anim == Anim::None) {
-    pet::Reaction r = c.pet->nuzzle();
-    uint32_t glowEnd = now + 1500;
-    c.nuzzleGlowUntil = glowEnd ? glowEnd : 1u;
-    c.lastInputMs = now;
-    if (r == pet::Reaction::Revived) {
-      react(c, r, Anim::None, now);
-    } else if (c.pet->s.dormant && c.pet->s.reviveActions) {
-      char t[24];
-      snprintf(t, sizeof(t), "stirring... %d/3", c.pet->s.reviveActions);
-      showToast(c, t, now);
-      markDirty();
-    } else if (r == pet::Reaction::Ok) {
-      showToast(c, c.pet->weather() == pet::Weather::Storm ? "safe with you" : "warm little purr...", now);
-      markDirty();
-    }
-  }
+  if (m == pet::Motion::DoubleTap) patPat(c, now);
   if (m == pet::Motion::TossCatch && awake && c.anim == Anim::None) {
     c.pet->tossCatch();
     startAnim(c, Anim::Splash);

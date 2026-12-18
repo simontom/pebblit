@@ -33,9 +33,15 @@ void pollGestures(uint32_t now) {
   bool mHeld = buttons::held(buttons::MID);
   bool rHeld = buttons::held(flip ? buttons::LEFT : buttons::RIGHT);
   gestures.update(now, lHeld, mHeld, rHeld);
+  // Pressing or releasing a button jolts the board: no motion gestures for a moment. Raw levels, so even a
+  // release the gesture layer swallows (no event) counts.
+  static bool lastL = false, lastM = false, lastR = false;
+  if (lHeld != lastL || mHeld != lastM || rHeld != lastR) g_ctx.motion.buttonEdge(now);
+  lastL = lHeld;
+  lastM = mHeld;
+  lastR = rHeld;
   pet::InputEvent ie;
   while (gestures.next(ie)) {
-    g_ctx.motion.buttonEdge(now);
     Btn b = Btn(uint8_t(ie.button));
     switch (ie.press) {
       case pet::Press::Down:

@@ -26,7 +26,8 @@ class MotionGestures {
   static constexpr uint32_t kShakeWindowMs = 1200;
   static constexpr uint32_t kFaceDownMs = 4000;  // user: 4 s (2026-12-12)
   static constexpr uint32_t kLockoutMs = 150;              // after any button edge
-  // Double-tap (tap-to-nuzzle) thresholds
+  // Double-tap ("pat pat"): two short jolts in any direction, at any angle, no Motion setup needed.
+  // Sizes are the jump of the whole acceleration vector from its slowly tracked resting value.
   static constexpr int kTapSpikeMg = 320;
   static constexpr int kTapMaxMg = 1400;
   static constexpr int kTapQuietMg = 140;
@@ -34,6 +35,8 @@ class MotionGestures {
   static constexpr uint32_t kTapMinGapMs = 100;
   static constexpr uint32_t kTapMaxGapMs = 500;
   static constexpr uint32_t kTapCooldownMs = 2000;
+  static constexpr uint32_t kTapConfirmMs = 500;   // no third jolt this soon after the second (walking)
+  static constexpr uint32_t kTapHoldOffMs = 1000;  // no pats right after a shake or a toss (settling bobs)
   // Gentle free-fall / toss-catch splash thresholds
   static constexpr int kFreeFallMg = 350;
   static constexpr uint32_t kFreeFallMinMs = 120;
@@ -65,14 +68,15 @@ class MotionGestures {
   bool faceDown() const { return faceDown_; }
 
  private:
-  enum class TapState : uint8_t { Idle, Pulse1, WaitSecond, Pulse2 };
+  enum class TapState : uint8_t { Idle, Pulse1, WaitSecond, Pulse2, Confirm };
   enum class FallState : uint8_t { Idle, Falling, WaitCatch };
 
   void updateTiltAndLean(uint32_t nowMs, int tilt, int up);
+  void trackTapBase(const int16_t a[3]);
   uint8_t recentShakePeaks(uint32_t nowMs, uint32_t windowMs) const;
   bool detectTossCatch(uint32_t nowMs, int32_t mag, bool locked);
   bool detectShake(uint32_t nowMs, int32_t mag, bool suppress);
-  bool detectDoubleTap(uint32_t nowMs, int up, int tilt, int vert, int32_t mag, bool locked);
+  bool detectDoubleTap(uint32_t nowMs, const int16_t a[3], int32_t mag, bool locked);
   Motion detectFaceOrientation(uint32_t nowMs, int up);
 
   ImuCal cal_;
@@ -91,7 +95,7 @@ class MotionGestures {
   // Double-tap state
   TapState tapState_ = TapState::Idle;
   bool hasTapBase_ = false;
-  int16_t upBase_ = 0, tiltBase_ = 0, vertBase_ = 0;
+  int16_t tapBase_[3] = {};
   uint32_t tapPhaseStartMs_ = 0;
   uint32_t tapCooldownUntil_ = 0;
   // Toss-catch state

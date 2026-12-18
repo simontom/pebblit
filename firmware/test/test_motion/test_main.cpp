@@ -250,7 +250,7 @@ static Motion feedDoubleTap(MotionGestures& g, uint32_t& t, int16_t bx, int16_t 
   step(40, int16_t(bx + dx), int16_t(by + dy), int16_t(bz + dz));
   step(gapMs, bx, by, bz);
   step(40, int16_t(bx + dx), int16_t(by + dy), int16_t(bz + dz));
-  step(60, bx, by, bz);
+  step(560, bx, by, bz);  // the pat is confirmed once no third jolt follows (500 ms)
   return got;
 }
 
@@ -309,6 +309,55 @@ static void test_double_tap_negatives_and_lockout() {
   TEST_ASSERT_EQUAL(Motion::None, feed(g, t, 200, 600, 0, 800));
   TEST_ASSERT_EQUAL(Motion::None, feed(g, t, 200, -600, 0, 800));
   TEST_ASSERT_EQUAL(Motion::None, feed(g, t, 200, 0, 0, 1000));
+}
+
+// "Pat pat": any direction, any angle, no Motion setup; a slow tilt or one long push is not a pat.
+static void test_pat_pat_any_side_without_setup() {
+  MotionGestures g;  // no cal
+  uint32_t t = 1000;
+  feed(g, t, 300, 0, -1000, 0);  // standing upright: gravity along y
+  TEST_ASSERT_EQUAL(Motion::DoubleTap, feedDoubleTap(g, t, 0, -1000, 0, 0, 0, 450));   // through the screen
+  feed(g, t, 2200, 0, -1000, 0);
+  TEST_ASSERT_EQUAL(Motion::DoubleTap, feedDoubleTap(g, t, 0, -1000, 0, 0, 400, 0));   // on the top edge
+  feed(g, t, 2200, 0, -1000, 0);
+  TEST_ASSERT_EQUAL(Motion::DoubleTap, feedDoubleTap(g, t, 0, -1000, 0, -400, 0, 0));  // on the side
+  feed(g, t, 2200, 0, -1000, 0);
+  for (int i = 0; i <= 20; ++i) {  // slow tilt to 45 deg over 2 s
+    TEST_ASSERT_EQUAL(Motion::None, feed(g, t, 100, int16_t(i * 35), int16_t(-1000 + i * 15), int16_t(i * 35)));
+  }
+  TEST_ASSERT_EQUAL(Motion::None, feed(g, t, 600, 700, -700, 0));    // settles at the new angle
+  TEST_ASSERT_EQUAL(Motion::DoubleTap, feedDoubleTap(g, t, 700, -700, 0, 0, 0, 400));  // pats still work there
+  feed(g, t, 2200, 700, -700, 0);
+  TEST_ASSERT_EQUAL(Motion::None, feed(g, t, 300, 700, -700, 450));  // one long push
+  TEST_ASSERT_EQUAL(Motion::None, feed(g, t, 300, 700, -700, 0));
+}
+
+// Carrying the board: short heel-strike jolts at 2 Hz are a rhythm, not a pat, in any orientation.
+static void test_pat_pat_not_from_walking_or_settling() {
+  MotionGestures g;
+  uint32_t t = 1000;
+  feed(g, t, 300, 0, -1000, 0);
+  for (int i = 0; i < 20; ++i) {
+    TEST_ASSERT_NOT_EQUAL(Motion::DoubleTap, feed(g, t, 40, 0, -1450, 0));
+    TEST_ASSERT_NOT_EQUAL(Motion::DoubleTap, feed(g, t, 460, 0, -1000, 0));
+  }
+  // A continuous fast tilt (90 deg in ~0.4 s) is not a pat either.
+  feed(g, t, 2200, 0, -1000, 0);
+  for (int i = 1; i <= 20; ++i) {
+    TEST_ASSERT_NOT_EQUAL(Motion::DoubleTap, feed(g, t, 20, int16_t(i * 50), int16_t(-1000 + i * 50), 0));
+  }
+  TEST_ASSERT_NOT_EQUAL(Motion::DoubleTap, feed(g, t, 1000, 1000, 0, 0));
+  // Right after a shake the board bobs as it settles: no pat.
+  for (int i = 0; i < 6; ++i) {
+    feed(g, t, 60, 2200, 0, 0);
+    feed(g, t, 60, 0, 0, 0);
+  }
+  TEST_ASSERT_EQUAL(Motion::None, feedDoubleTap(g, t, 1000, 0, 0, 0, 0, 400, 150));
+  // A too-firm knock pauses pats briefly (it counts as a shake peak) and leaves no phantom tap behind.
+  feed(g, t, 2500, 1000, 0, 0);
+  feed(g, t, 20, 1000, 0, 1900);  // |a| ~2150: gated
+  TEST_ASSERT_EQUAL(Motion::None, feed(g, t, 600, 1000, 0, 0));
+  TEST_ASSERT_EQUAL(Motion::DoubleTap, feedDoubleTap(g, t, 1000, 0, 0, 0, 0, 400));
 }
 
 static void test_vigorous_shake_only_triggers_shake() {
@@ -414,6 +463,8 @@ PET_TEST_MAIN {
   RUN_TEST(test_double_tap_flat_tilted_and_cooldown);
   RUN_TEST(test_double_tap_calibrated_axes);
   RUN_TEST(test_double_tap_negatives_and_lockout);
+  RUN_TEST(test_pat_pat_any_side_without_setup);
+  RUN_TEST(test_pat_pat_not_from_walking_or_settling);
   RUN_TEST(test_vigorous_shake_only_triggers_shake);
   RUN_TEST(test_toss_catch_positive_no_shake_and_cooldown);
   RUN_TEST(test_toss_catch_negatives);
