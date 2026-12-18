@@ -1,5 +1,6 @@
-// Settings -> WiFi & phone (Features 4-5): joins a saved network (or opens its own), shows where to
-// point the phone and the pairing code, then the on-device restore confirm.
+// Settings -> WiFi & phone (Features 4-5b): joins a saved network (or opens its own) and shows a QR code
+// whose URL carries the pairing key in the fragment (never sent on the network), the same key as text,
+// then the on-device restore confirm. Direct mode first shows a WiFi-join QR.
 #include <Arduino.h>
 
 #include <cstdio>
@@ -7,16 +8,71 @@
 
 #include "hal/display.h"
 #include "hal/net.h"
+#include "pair_key.h"
+#include "lgfx/utility/lgfx_qrcode.h"  // ships with LovyanGFX (ricmoo QRCode, MIT)
 #include "ui_internal.h"
 
 namespace app {
 namespace {
 
 constexpr uint32_t kResyncAfterPortalMs = 12ul * 3600ul * 1000ul;
+constexpr int kQrScale = 3, kQrQuiet = 2, kQrX = 2, kQrY = 8;  // fits between the strip and the soft keys
+constexpr int kColX = 131;                                   // centre of the text column right of the QR
+
+bool g_directUrl = false;  // direct mode: showing the page QR (else the WiFi-join QR)
+
+char g_qrText[80] = "";     // the encoded text (holds the key while the portal is open)
+uint8_t g_qrModules[140];   // >= lgfx_qrcode_getBufferSize(4) = 137
+QRCode g_qr;
+bool g_qrOk = false;
+
+void forgetQr() {  // nothing of the key lingers once the portal is closed
+  std::memset(g_qrText, 0, sizeof(g_qrText));
+  std::memset(g_qrModules, 0, sizeof(g_qrModules));
+  g_qrOk = false;
+}
+
+// Black-on-white QR, the smallest version (3 or 4) that holds `text`; cached while the text is unchanged.
+void drawQr(const char* text) {
+  char* cached = g_qrText;
+  uint8_t* modules = g_qrModules;
+  QRCode& qr = g_qr;
+  bool& ok = g_qrOk;
+  if (std::strcmp(cached, text) != 0) {
+    snprintf(cached, sizeof(g_qrText), "%s", text);
+    ok = lgfx_qrcode_initText(&qr, modules, 3, ECC_MEDIUM, cached) == 0 ||
+         lgfx_qrcode_initText(&qr, modules, 4, ECC_MEDIUM, cached) == 0;
+  }
+  if (!ok) return;
+  int side = (qr.size + 2 * kQrQuiet) * kQrScale;
+  gfx::fillRect(kQrX, kQrY, side, side, C_WHITE);
+  for (uint8_t y = 0; y < qr.size; ++y) {
+    for (uint8_t x = 0; x < qr.size; ++x) {
+      if (!lgfx_qrcode_getModule(&qr, x, y)) continue;
+      gfx::fillRect(kQrX + (kQrQuiet + x) * kQrScale, kQrY + (kQrQuiet + y) * kQrScale, kQrScale, kQrScale, C_BLACK);
+    }
+  }
+}
+
+// The key as four groups of four, under a caption, then the minutes left.
+void drawKeyColumn(const char* caption, uint32_t now) {
+  const char* k = portalKeyText();
+  display::text(kColX, 12, caption, C_DIM, 1);
+  for (int i = 0; i < 4 && std::strlen(k) >= size_t(4 * i + 4); ++i) {
+    char g4[5];
+    std::memcpy(g4, k + 4 * i, 4);
+    g4[4] = '\0';
+    display::text(kColX, 26 + 11 * i, g4, C_ACCENT, 1);
+  }
+  char s[16];
+  snprintf(s, sizeof(s), "%lu min", (unsigned long)portalMinutesLeft(now));
+  display::text(kColX, 96, s, C_DIM, 1);
+}
 
 void closePortal(AppContext& c, uint32_t now, const char* toast) {
   bool added = portalTakeWifiChanged();
   portalStop();
+  forgetQr();
   c.scene = Scene::Settings;
   if (toast) showToast(c, toast, now, 2500);
   bool stale = c.pet->s.settings.clock != pet::ClockState::Known || !net::lastSyncMs() ||
@@ -30,6 +86,7 @@ void closePortal(AppContext& c, uint32_t now, const char* toast) {
 // The pet was replaced: drop everything derived from the old one, then land like a fresh boot.
 void finishRestore(AppContext& c, uint32_t now) {
   portalStop();
+  forgetQr();
   c.anim = Anim::None;
   c.animFrame = 0;
   c.nuzzling = false;
@@ -65,35 +122,40 @@ void drawConfirm(const AppContext& c, const pet::PetState& st) {
   softKeys(c, "No", "Hold OK", "No");
 }
 
-void drawCodeAndTime(uint32_t now, int y) {
-  char s[32];
-  snprintf(s, sizeof(s), "code %s", portalCode());
-  display::text(80, y, s, C_ACCENT, 1);
-  snprintf(s, sizeof(s), "closes in %lu min", (unsigned long)portalMinutesLeft(now));
-  display::text(80, y + 12, s, C_DIM, 1);
-}
-
 void drawHome(const AppContext& c, uint32_t now) {
-  char s[40];
-  display::text(80, 15, "Open on your phone:", C_DIM, 1);
-  snprintf(s, sizeof(s), "http://%s", net::localIp());
-  display::text(80, 27, s, C_ACCENT, 1);
-  display::text(80, 39, "or pebblit.local", C_DIM, 1);
-  snprintf(s, sizeof(s), "on %.18s", net::homeSsid());
-  display::text(80, 51, s, C_TEXT, 1);
-  drawCodeAndTime(now, 67);
+  char url[64];
+  if (pet::portalUrl(net::localIp(), portalKeyText(), url, sizeof(url))) drawQr(url);
+  drawKeyColumn("scan me", now);
+  const char* ip = net::localIp();  // typed fallback: "http://" + IP, split after the second dot
+  const char* dot = std::strchr(ip, '.');
+  dot = dot ? std::strchr(dot + 1, '.') : nullptr;
+  char top[12];
+  snprintf(top, sizeof(top), "%.*s", dot ? int(dot - ip + 1) : 11, ip);
+  display::text(kColX, 72, top, C_TEXT, 1);
+  display::text(kColX, 82, dot ? dot + 1 : "", C_TEXT, 1);
   softKeys(c, "Direct", "Close", "");
 }
 
 void drawDirect(const AppContext& c, uint32_t now) {
-  char s[32];
-  display::text(80, 15, "Join WiFi on phone:", C_DIM, 1);
-  display::text(80, 27, net::apName(), C_ACCENT, 1);
-  snprintf(s, sizeof(s), "pass %s", net::apPass());
-  display::text(80, 39, s, C_ACCENT, 1);
-  display::text(80, 51, "open 192.168.4.1", C_DIM, 1);
-  drawCodeAndTime(now, 67);
-  softKeys(c, "", "Close", "");
+  if (!g_directUrl && net::directClients() > 0) g_directUrl = true;  // a phone joined: show the page QR
+  if (g_directUrl) {
+    char url[64];
+    if (pet::portalUrl("192.168.4.1", portalKeyText(), url, sizeof(url))) drawQr(url);
+    drawKeyColumn("2/2 open", now);
+    softKeys(c, "", "Close", "WiFi");
+    return;
+  }
+  char join[96];
+  if (pet::wifiJoinText(net::apName(), net::apPass(), join, sizeof(join))) drawQr(join);
+  display::text(kColX, 12, "1/2 join", C_DIM, 1);
+  display::text(kColX, 30, "Pebblit-", C_ACCENT, 1);
+  display::text(kColX, 40, "portal", C_ACCENT, 1);
+  display::text(kColX, 58, "pass", C_DIM, 1);
+  display::text(kColX, 68, net::apPass(), C_ACCENT, 1);
+  char s[16];
+  snprintf(s, sizeof(s), "%lu min", (unsigned long)portalMinutesLeft(now));
+  display::text(kColX, 96, s, C_DIM, 1);
+  softKeys(c, "", "Close", "Next");
 }
 
 }  // namespace
@@ -104,13 +166,14 @@ void openPhonePortal(AppContext& c, uint32_t now) {
     return;
   }
   c.scene = Scene::PhonePortal;
+  g_directUrl = false;
 }
 
 void phonePortalStep(AppContext& c, uint32_t now) {
   portalLoop(now);
   if (!net::busy()) return closePortal(c, now, "WiFi failed");  // the link died (e.g. fallback refused)
   if (net::takeFellBack()) showToast(c, "no saved WiFi here: direct", now, 3000);
-  if (portalTakeAlert()) showToast(c, "wrong code tried: new code", now, 3000);
+  if (portalTakeAlert()) showToast(c, "wrong key (old tab?)", now, 3000);
   if (portalTimedOut(now)) closePortal(c, now, "phone portal closed");
 }
 
@@ -149,7 +212,10 @@ void handlePhonePortal(AppContext& c, const Ev& e, uint32_t now) {
     closePortal(c, now, nullptr);
   } else if (e.b == Btn::L && net::link() == net::Link::Home) {  // untrusted network: own access point
     portalStop();
+    g_directUrl = false;
     if (!portalStart(false, now)) closePortal(c, now, "WiFi busy, try again");
+  } else if (e.b == Btn::R && net::link() == net::Link::Direct) {
+    g_directUrl = !g_directUrl;
   }
 }
 

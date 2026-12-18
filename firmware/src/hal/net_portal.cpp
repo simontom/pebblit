@@ -1,9 +1,8 @@
 // Phone-portal link (Feature 5): home mode (join a saved network, mDNS pebblit.local) with a fallback to
 // direct mode (WPA2 access point + captive DNS). Driven from the loop thread by pollPortal(); nothing
-// here blocks. Routes are installed by the UI right before the server starts listening.
+// here blocks. HTTP itself is the UI's (PortalHooks): this file only accepts TCP clients on port 80.
 #include <DNSServer.h>
 #include <ESPmDNS.h>
-#include <WebServer.h>
 #include <WiFi.h>
 
 #include <cstdio>
@@ -25,8 +24,8 @@ constexpr uint8_t kMaxScanNames = 12;
 
 Phase g_phase = Phase::Off;
 uint32_t g_deadline = 0;
-RouteInstaller g_install = nullptr;
-WebServer* g_server = nullptr;
+PortalHooks g_hooks;
+NetworkServer* g_server = nullptr;
 DNSServer* g_dns = nullptr;
 bool g_mdns = false, g_fellBack = false, g_scanPending = false;
 char g_apPass[9] = "", g_homeSsid[33] = "", g_ip[16] = "";
@@ -55,9 +54,10 @@ int cacheScan(int n) {
 }
 
 void startServer(bool home) {
-  g_server = new WebServer(80);
-  if (g_install) g_install(*g_server, home);
+  if (g_hooks.begin) g_hooks.begin(home);
+  g_server = new NetworkServer(80);
   g_server->begin();
+  g_server->setNoDelay(true);
 }
 
 bool startDirect() {
@@ -117,19 +117,23 @@ void stepUp() {
     }
   }
   if (g_dns) g_dns->processNextRequest();
-  if (g_server) g_server->handleClient();
+  if (!g_server) return;
+  NetworkClient client = g_server->accept();
+  if (!client) return;
+  if (g_hooks.serve) g_hooks.serve(client);
+  client.stop();
 }
 
 }  // namespace
 
-bool startPortal(bool preferHome, RouteInstaller install, uint32_t now) {
+bool startPortal(bool preferHome, const PortalHooks& hooks, uint32_t now) {
   bool home = preferHome && haveCreds();
   State expected = State::Idle;
   if (!g_state.compare_exchange_strong(expected, home ? State::PortalJoin : State::PortalAp,
                                        std::memory_order_acq_rel)) {
     return false;
   }
-  g_install = install;
+  g_hooks = hooks;
   g_fellBack = false;
   g_scanN = 0;
   g_ip[0] = g_homeSsid[0] = '\0';
@@ -173,7 +177,7 @@ void stopPortal() {
   WiFi.softAPdisconnect(true);
   detail::radioOff();
   g_phase = Phase::Off;
-  g_install = nullptr;
+  g_hooks = PortalHooks();
   g_ip[0] = '\0';
   g_state.store(State::Idle, std::memory_order_release);
 }
@@ -195,6 +199,7 @@ bool takeFellBack() {
 
 const char* apName() { return kApSsid; }
 const char* apPass() { return g_apPass; }
+uint8_t directClients() { return link() == Link::Direct ? uint8_t(WiFi.softAPgetStationNum()) : 0; }
 const char* homeSsid() { return g_homeSsid; }
 const char* localIp() { return g_ip; }
 uint8_t scanCount() { return g_scanN; }

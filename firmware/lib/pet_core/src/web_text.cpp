@@ -80,4 +80,24 @@ void escapeHtml(const char* in, char* out, size_t cap) {
   out[n] = '\0';
 }
 
+bool base64Encode(const uint8_t* in, size_t n, char* out, size_t cap) {
+  static const char kB64[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+  if (!out || !cap) return false;
+  size_t need = (n + 2) / 3 * 4;
+  if (need >= cap) {
+    out[0] = '\0';
+    return false;
+  }
+  size_t o = 0;
+  for (size_t i = 0; i < n; i += 3) {
+    uint32_t v = uint32_t(in[i]) << 16 | (i + 1 < n ? uint32_t(in[i + 1]) << 8 : 0) | (i + 2 < n ? in[i + 2] : 0);
+    out[o++] = kB64[v >> 18 & 63];
+    out[o++] = kB64[v >> 12 & 63];
+    out[o++] = i + 1 < n ? kB64[v >> 6 & 63] : '=';
+    out[o++] = i + 2 < n ? kB64[v & 63] : '=';
+  }
+  out[o] = '\0';
+  return true;
+}
+
 }  // namespace pet

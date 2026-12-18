@@ -1,20 +1,26 @@
-// Phone portal pages (Features 4-5): login (pairing code), Field Journal, WiFi networks and
-// backup/restore, streamed in chunks.
+// Phone portal pages (Features 4-5b): the public shell (pairing-key card + page script) and the
+// Field Journal / WiFi networks / backup fragment, which only ever travels sealed.
 #pragma once
 #include <cstddef>
 #include <cstdint>
 
 #include "pet.h"
 
-class WebServer;
-
 namespace app {
 
 struct AppContext;
 
-enum class PortalNotice : uint8_t { None, Staged, Cancelled, Failed };
-enum class LoginNotice : uint8_t { None, Wrong, Locked };
+enum class PortalNotice : uint8_t { None, Staged, Cancelled, Failed, NoConfirm, BadBackup };
 enum class WifiNotice : uint8_t { None, Added, Forgotten, Full, Invalid };
+
+// Where page bytes go (the sealed response writer).
+class PageSink {
+ public:
+  virtual void write(const char* s, size_t n) = 0;
+
+ protected:
+  ~PageSink() = default;
+};
 
 struct PortalPage {
   char* chunk = nullptr;                 // scratch line buffer (heap session)
@@ -27,7 +33,11 @@ struct PortalPage {
   bool home = false;                     // served over a home network (else direct mode)
 };
 
-void sendPortalPage(WebServer& srv, const AppContext& c, const PortalPage& pg);
-void sendLoginPage(WebServer& srv, char* chunk, size_t cap, LoginNotice notice);
+// The page body (no <head>): sent sealed through `sink`.
+void sendPortalPage(PageSink& sink, const AppContext& c, const PortalPage& pg);
+// Public shell for GET /: style, pairing-key card, page script. No pet data.
+void sendShell(PageSink& out);
+// Content-Security-Policy for the shell (script and style pinned by SHA-256).
+bool portalCsp(char* out, size_t cap);
 
 }  // namespace app

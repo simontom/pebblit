@@ -279,8 +279,9 @@ void portalStop();
 void portalLoop(uint32_t now);
 bool portalTimedOut(uint32_t now);
 uint32_t portalMinutesLeft(uint32_t now);
-const char* portalCode();             // pairing code for the screen ("" when closed)
-bool portalTakeAlert();               // true once after the code rotated on wrong tries
+const char* portalKeyText();          // pairing key for the screen / QR ("" when closed)
+uint16_t portalRejected();            // requests with a wrong key since opening
+bool portalTakeAlert();               // true once after a request with a wrong key
 bool portalTakeWifiChanged();         // a network was added through the page (read + clear)
 const pet::PetState* portalStaged();  // backup waiting for the hold-OK confirm, or nullptr
 void portalDropStaged();

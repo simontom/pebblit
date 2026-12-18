@@ -4,41 +4,48 @@
 #include "portal_page.h"
 
 #include <Arduino.h>
-#include <WebServer.h>
 
 #include <cstdarg>
 #include <cstdio>
 #include <cstring>
 
 #include "hal/net.h"
+#include "portal_script.h"
+#include "sha256.h"
 #include "ui_internal.h"
 #include "web_text.h"
 
 namespace app {
 namespace {
 
-const char kHead[] PROGMEM = R"HTML(<!doctype html><html><head><meta charset=utf-8>
-<meta name=viewport content="width=device-width,initial-scale=1"><title>Pebblit Field Journal</title><style>
+// Exactly the text between <style> and </style>: its SHA-256 is the CSP style hash.
+const char kStyle[] PROGMEM = R"CSS(
 *{box-sizing:border-box}body{font-family:sans-serif;background:#2c2650;color:#f4f0fa;max-width:460px;margin:auto;padding:12px}
 h1{font-size:22px;margin:4px 0}h2{font-size:15px;margin:0 0 8px;color:#ffd678}p{margin:4px 0}
 .c{background:#3b3466;border-radius:12px;padding:12px;margin:10px 0}.d{color:#b9b0d6;font-size:13px}
 .r{display:flex;align-items:center;gap:8px;margin:5px 0;font-size:13px}.r span{width:64px}
-.b{flex:1;height:8px;background:#2c2650;border-radius:4px;overflow:hidden}.b i{display:block;height:100%;background:#9fe0c0}
+progress{flex:1;height:8px;border:0;border-radius:4px;overflow:hidden;background:#2c2650;accent-color:#9fe0c0}
+progress::-webkit-progress-bar{background:#2c2650}progress::-webkit-progress-value{background:#9fe0c0}
+progress::-moz-progress-bar{background:#9fe0c0}
 .e{display:inline-block;width:14px;height:14px;border-radius:50%;margin-right:5px;background:radial-gradient(#ffe2a0,#ff9a3c);box-shadow:0 0 6px #ff8c1a}
 .g{display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;font-size:14px}
 .n{background:#ffd678;color:#2c2650;border-radius:12px;padding:12px;font-weight:bold}
 textarea,input,button{width:100%;margin:6px 0;border-radius:8px;border:0;padding:8px;font-size:14px}
 textarea{height:72px;font-family:monospace;font-size:11px}
-button,.a{background:#ffd678;color:#2c2650;font-weight:bold;display:block;text-align:center;padding:10px;border-radius:8px;text-decoration:none}
-.k{display:flex;align-items:center;gap:8px;font-size:14px}.k input{width:auto;margin:0}
-</style></head><body>)HTML";
+button{background:#ffd678;color:#2c2650;font-weight:bold;display:block;text-align:center;padding:10px;border-radius:8px}
+.k{display:flex;align-items:center;gap:8px;font-size:14px}.k input,.k button{width:auto;margin:0}.k span{flex:1}
+)CSS";
 
-const char kLogin[] PROGMEM = R"HTML(<div class=c><h2>Pair with your Pebblit</h2>
-<p class=d>Enter the 6-digit code shown on the Pebblit's screen. Each code works once.</p>
-<form method=post action=/login><input name=code inputmode=numeric pattern="[0-9]{6}" maxlength=6
-autocomplete=one-time-code required autofocus><button>Open the journal</button></form></div></body></html>)HTML";
+const char kShellTop[] PROGMEM = R"HTML(<!doctype html><html><head><meta charset=utf-8>
+<meta name=viewport content="width=device-width,initial-scale=1"><title>Pebblit Field Journal</title><style>)HTML";
 
-const char kWifiAdd[] PROGMEM = R"HTML(<form method=post action=/wifi/add>
+// Fields have no name and are disabled until the script runs: nothing can be sent in clear.
+const char kKeyCard[] PROGMEM = R"HTML(<div class=c><h2>Pair with your Pebblit</h2>
+<p class=d id=msg>Scan the QR code on the Pebblit's screen, or type the key shown next to it.</p>
+<form id=kf><input id=kt autocomplete=off autocapitalize=characters spellcheck=false maxlength=24
+placeholder="XXXX-XXXX-XXXX-XXXX" disabled><button id=kb disabled>Open the journal</button></form></div>)HTML";
+
+const char kWifiAdd[] PROGMEM = R"HTML(<form data-x=/wifi/add>
 <input name=ssid list=nets maxlength=32 placeholder="network name" required>
 <input name=pass type=password maxlength=64 placeholder="password (empty if open)" autocomplete=off>
 <button>Save network</button></form><p class=d>Up to 5 networks. Pebblit joins the strongest one it
@@ -47,28 +54,22 @@ knows. Passwords stay on the Pebblit and are never shown again.</p><datalist id=
 const char kDirectHint[] PROGMEM = R"HTML(<p class=d>Open 192.168.4.1 in your normal browser (not the WiFi
 sign-in sheet) to download.</p>)HTML";
 
-const char kBackupTop[] PROGMEM = R"HTML(<a class=a href=/backup download=pebblit.pblt>Download backup (.pblt)</a>
+const char kBackupTop[] PROGMEM = R"HTML(<button data-get=/backup>Download backup (.pblt)</button>
 <p class=d>or copy this text and keep it somewhere safe:</p><textarea readonly>)HTML";
 
 const char kRestore[] PROGMEM = R"HTML(</textarea></div><div class=c><h2>Restore</h2>
 <p class=d>Replaces the pet on this Pebblit with the backup. This Pebblit keeps its own settings and
 Journal. You confirm on the device before anything changes.</p>
-<input type=file id=f accept=".pblt,.txt"><form method=post action=/restore>
+<input type=file id=f accept=".pblt,.txt"><form data-x=/restore>
 <textarea name=hex id=h placeholder="backup text"></textarea>
 <label class=k><input type=checkbox name=confirm value=yes> Replace the pet on this Pebblit</label>
-<button>Send to Pebblit</button></form></div>
-<script>var f=document.getElementById('f'),h=document.getElementById('h');f.onchange=function(){
-var x=f.files[0];if(!x)return;var r=new FileReader();r.onload=function(){var b=new Uint8Array(r.result),t='';
-if(b[0]==80&&b[1]==66&&b[2]==76&&b[3]==84){for(var i=0;i<b.length;i++)t+=(b[i]<16?'0':'')+b[i].toString(16);}
-else{t=new TextDecoder().decode(b);}h.value=t.trim();};r.readAsArrayBuffer(x);};</script></body></html>)HTML";
+<button>Send to Pebblit</button></form></div>)HTML";
 
-// Escape for HTML text/attribute context. Never splits an entity; truncates safely.
 using pet::escapeHtml;
 
 class Out {
  public:
-  Out(WebServer& srv, const PortalPage& pg) : srv_(srv), pg_(pg) {}
-  // A zero-length chunk would end the response: never send one.
+  Out(PageSink& sink, const PortalPage& pg) : sink_(sink), pg_(pg) {}
   void raw_P(PGM_P s) { write(s, strlen_P(s)); }  // ESP32 flash is memory-mapped
   void raw(const char* s) { write(s, std::strlen(s)); }
   void put(const char* fmt, ...) __attribute__((format(printf, 2, 3))) {
@@ -79,15 +80,13 @@ class Out {
     if (n > 0) write(pg_.chunk, std::strlen(pg_.chunk));
   }
   void bar(const char* label, uint8_t v) {
-    put("<div class=r><span>%s</span><div class=b><i style=\"width:%u%%\"></i></div></div>", label,
+    put("<div class=r><span>%s</span><progress max=100 value=%u></progress></div>", label,
         unsigned(v > 100 ? 100 : v));
   }
 
  private:
-  void write(const char* s, size_t n) {
-    if (n) srv_.chunkWrite(s, n);
-  }
-  WebServer& srv_;
+  void write(const char* s, size_t n) { sink_.write(s, n); }
+  PageSink& sink_;
   const PortalPage& pg_;
 };
 
@@ -96,7 +95,12 @@ void sendNotice(Out& o, const PortalPage& pg) {
   if (pg.staged) {
     escapeHtml(pg.staged->name[0] ? pg.staged->name : "a Pebblit", name, sizeof(name));
     o.put("<div class=n>Backup of %s (%s) is waiting. Hold OK (the middle button) on your Pebblit to restore it,"
-          " or press any other button to cancel.</div>", name, pet::stageName(pg.staged->stage));
+          " or press any other button to cancel.<button data-get=/page>Check again</button></div>",
+          name, pet::stageName(pg.staged->stage));
+  } else if (pg.notice == PortalNotice::NoConfirm) {
+    o.raw("<div class=n>Tick the confirm box to restore.</div>");
+  } else if (pg.notice == PortalNotice::BadBackup) {
+    o.raw("<div class=n>That is not a Pebblit backup, or it is damaged.</div>");
   } else if (pg.notice == PortalNotice::Cancelled) {
     o.raw("<div class=n>Nothing was restored.</div>");
   } else if (pg.notice == PortalNotice::Failed) {
@@ -212,11 +216,11 @@ void sendWifiCard(Out& o, const PortalPage& pg) {
   if (!net::credCount()) o.raw("<p class=d>No networks saved yet.</p>");
   for (uint8_t i = 0; i < net::credCount(); ++i) {
     escapeHtml(net::credSsid(i), esc, sizeof(esc));
-    o.raw("<form method=post action=/wifi/forget class=k><span style=\"flex:1\">");
+    o.raw("<form data-x=/wifi/forget class=k><span>");
     o.raw(esc);
     o.raw("</span><input type=hidden name=ssid value=\"");
     o.raw(esc);
-    o.raw("\"><button style=\"width:auto\">Forget</button></form>");
+    o.raw("\"><button>Forget</button></form>");
   }
   o.raw_P(kWifiAdd);
   for (uint8_t i = 0; i < net::scanCount(); ++i) {
@@ -230,25 +234,39 @@ void sendWifiCard(Out& o, const PortalPage& pg) {
 
 }  // namespace
 
-void sendLoginPage(WebServer& srv, char* chunk, size_t cap, LoginNotice notice) {
-  PortalPage pg;
-  pg.chunk = chunk;
-  pg.chunkCap = cap;
-  srv.chunkResponseBegin("text/html; charset=utf-8");
-  Out o(srv, pg);
-  o.raw_P(kHead);
-  if (notice == LoginNotice::Wrong) o.raw("<div class=n>That code did not match. Check the Pebblit's screen.</div>");
-  if (notice == LoginNotice::Locked) {
-    o.raw("<div class=n>Too many tries: a new code is on the Pebblit's screen. Try again in 30 seconds.</div>");
-  }
-  o.raw_P(kLogin);
-  srv.chunkResponseEnd();
+bool portalCsp(char* out, size_t cap) {
+  uint8_t d[pet::Sha256::kDigest];
+  char script[48], style[48];
+  pet::Sha256 h;
+  h.update(kPortalScript, strlen_P(kPortalScript));
+  h.finish(d);
+  bool ok = pet::base64Encode(d, sizeof(d), script, sizeof(script));
+  h.reset();
+  h.update(kStyle, strlen_P(kStyle));
+  h.finish(d);
+  ok = ok && pet::base64Encode(d, sizeof(d), style, sizeof(style));
+  int n = std::snprintf(out, cap,
+                        "default-src 'none'; script-src 'sha256-%s'; style-src 'sha256-%s'; connect-src 'self';"
+                        " base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+                        script, style);
+  return ok && n > 0 && size_t(n) < cap;
 }
 
-void sendPortalPage(WebServer& srv, const AppContext& c, const PortalPage& pg) {
-  srv.chunkResponseBegin("text/html; charset=utf-8");
-  Out o(srv, pg);
-  o.raw_P(kHead);
+void sendShell(PageSink& out) {
+  auto put = [&out](PGM_P s) { out.write(s, strlen_P(s)); };
+  put(kShellTop);
+  put(kStyle);
+  put("</style></head><body><main id=m>");
+  put(kKeyCard);
+  put("</main><template id=kt0>");
+  put(kKeyCard);
+  put("</template><script>");
+  put(kPortalScript);
+  put("</script></body></html>");
+}
+
+void sendPortalPage(PageSink& sink, const AppContext& c, const PortalPage& pg) {
+  Out o(sink, pg);
   sendNotice(o, pg);
   sendIdentity(o, c);
   sendNeeds(o, c.pet->s);
@@ -263,7 +281,6 @@ void sendPortalPage(WebServer& srv, const AppContext& c, const PortalPage& pg) {
   o.raw_P(kBackupTop);
   if (pg.hex && pg.hex[0]) o.raw(pg.hex);
   o.raw_P(kRestore);
-  srv.chunkResponseEnd();
 }
 
 }  // namespace app

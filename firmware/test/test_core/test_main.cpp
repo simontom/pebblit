@@ -1,5 +1,7 @@
 #include <unity.h>
 
+#include "../test_entry.h"
+
 #include "core_suites.h"
 #include "pcg32.h"
 
@@ -27,7 +29,7 @@ static void test_below_stays_in_range() {
   TEST_ASSERT_EQUAL_UINT32(0u, rng.below(0u));
 }
 
-int main(int, char**) {
+PET_TEST_MAIN {
   UNITY_BEGIN();
   RUN_TEST(test_pcg32_reference_sequence);
   RUN_TEST(test_pcg32_restore_continues_sequence);
@@ -37,5 +39,7 @@ int main(int, char**) {
   run_restore_tests();
   run_wifi_auth_tests();
   run_web_text_tests();
+  run_seal_tests();
+  run_http_head_tests();
   return UNITY_END();
 }

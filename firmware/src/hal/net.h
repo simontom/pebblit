@@ -9,7 +9,7 @@
 #pragma once
 #include <cstdint>
 
-class WebServer;
+class NetworkClient;
 
 namespace net {
 
@@ -36,14 +36,20 @@ uint32_t lastTryMs();                // millis() of the last attempt (0 = never)
 bool busy();                         // a portal is up (sync refused)
 
 // --- portal link
-using RouteInstaller = void (*)(WebServer& server, bool home);
-bool startPortal(bool preferHome, RouteInstaller install, uint32_t now);
-void pollPortal(uint32_t now);       // drives the join, then DNS + HTTP; call every loop
+// The UI speaks HTTP: `begin` runs once the link is up (radio on), `serve` gets each accepted TCP client
+// on port 80 (one at a time, on the loop thread) and must close it.
+struct PortalHooks {
+  void (*begin)(bool home) = nullptr;
+  void (*serve)(NetworkClient& client) = nullptr;
+};
+bool startPortal(bool preferHome, const PortalHooks& hooks, uint32_t now);
+void pollPortal(uint32_t now);       // drives the join, then DNS + accepted clients; call every loop
 void stopPortal();                   // no-op unless a portal state; radio fully off
 Link link();
 bool takeFellBack();                 // true once after a home join fell back to direct mode
 const char* apName();                // direct mode SSID
 const char* apPass();                // direct mode PIN
+uint8_t directClients();             // phones joined to the direct-mode access point
 const char* homeSsid();              // home mode: the joined network
 const char* localIp();               // address the page is served on ("" while joining)
 uint8_t scanCount();                 // nearby networks seen (for the add-network list)

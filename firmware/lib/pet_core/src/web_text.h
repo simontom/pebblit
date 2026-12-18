@@ -27,4 +27,7 @@ FormFields parseForm(char* body);
 // pass through; control characters and DEL become spaces.
 void escapeHtml(const char* in, char* out, size_t cap);
 
+// Standard base64 with padding (for CSP hashes). False (out = "") if it does not fit.
+bool base64Encode(const uint8_t* in, size_t n, char* out, size_t cap);
+
 }  // namespace pet

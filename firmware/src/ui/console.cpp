@@ -235,6 +235,15 @@ void printStat(const AppContext& c) {
                 pet::weatherName(c.pet->weather()), c.pet->weatherOverridden() ? "*" : "");
 }
 
+// portal [open]: opens WiFi & phone, or prints the page URL with the pairing key. USB serial means
+// physical access, like the screen that shows the same key.
+void cmdPortal(AppContext& c, const char* arg) {
+  if (!std::strcmp(arg, "open") && !portalActive()) openPhonePortal(c, millis());
+  if (!portalActive()) return (void)Serial.println("portal: closed");
+  const char* ip = net::link() == net::Link::Direct ? "192.168.4.1" : net::localIp();
+  Serial.printf("portal: http://%s/#%s rejected %u\n", ip, portalKeyText(), unsigned(portalRejected()));
+}
+
 void consoleLine(const char* line) {
   AppContext& c = ctx();
   char cmd[16] = "";
@@ -267,6 +276,8 @@ void consoleLine(const char* line) {
     cmdSave(c, arg);
   } else if (!std::strcmp(cmd, "wifi")) {
     cmdWifi(line);
+  } else if (!std::strcmp(cmd, "portal")) {
+    cmdPortal(c, arg);
   } else if (!std::strcmp(cmd, "ntp")) {
     if (net::busy()) {
       Serial.println("ntp: busy (portal open)");
@@ -297,7 +308,7 @@ void consoleLine(const char* line) {
     ESP.restart();
   } else {
     Serial.println("commands: stat | set <stat> <v> | warp <min> | heap | time <epoch> | led on|need|sick|off |"
-                   " save [dump] | hatch | reset | imu | wifi [<ssid> <pass>|forget <ssid|all>] | ntp |"
+                   " save [dump] | hatch | reset | imu | wifi [<ssid> <pass>|forget <ssid|all>] | ntp | portal [open] |"
                    " weather [clear|mist|rain|storm|snow|auto] | season [spring|summer|autumn|winter|auto] | rng <seed>");
   }
 }

@@ -66,6 +66,26 @@ void test_escape_html_truncates_whole_entities() {
   TEST_ASSERT_EQUAL_STRING("", one);
 }
 
+void test_base64() {
+  char out[64];
+  const uint8_t* m = reinterpret_cast<const uint8_t*>("foobar");
+  const char* want[] = {"", "Zg==", "Zm8=", "Zm9v", "Zm9vYg==", "Zm9vYmE=", "Zm9vYmFy"};  // RFC 4648
+  for (size_t n = 0; n <= 6; ++n) {
+    TEST_ASSERT_TRUE(pet::base64Encode(m, n, out, sizeof(out)));
+    TEST_ASSERT_EQUAL_STRING(want[n], out);
+  }
+  TEST_ASSERT_FALSE(pet::base64Encode(m, 6, out, 8));  // needs 9
+  TEST_ASSERT_EQUAL_STRING("", out);
+}
+
+void test_escape_html_hostile_ssid() {
+  char out[96];  // a neighbour's network name is attacker-controlled and lands in the page
+  pet::escapeHtml("<img src=x onerror=alert(1)>", out, sizeof(out));
+  TEST_ASSERT_EQUAL_STRING("&lt;img src=x onerror=alert(1)&gt;", out);
+  pet::escapeHtml("\"><script>", out, sizeof(out));
+  TEST_ASSERT_EQUAL_STRING("&quot;&gt;&lt;script&gt;", out);
+}
+
 }  // namespace
 
 void run_web_text_tests() {
@@ -75,4 +95,6 @@ void run_web_text_tests() {
   RUN_TEST(test_parse_form_caps_fields);
   RUN_TEST(test_escape_html);
   RUN_TEST(test_escape_html_truncates_whole_entities);
+  RUN_TEST(test_base64);
+  RUN_TEST(test_escape_html_hostile_ssid);
 }

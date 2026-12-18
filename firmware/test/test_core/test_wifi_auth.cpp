@@ -1,11 +1,10 @@
-// Feature 5: saved WiFi list, resync back-off and phone-portal pairing / request checks.
+// Feature 5: saved WiFi list, resync back-off and phone-portal Host / Origin checks.
 #include <unity.h>
 
 #include <cstdio>
 #include <cstring>
 
 #include "core_suites.h"
-#include "pcg32.h"
 #include "portal_auth.h"
 #include "wifi_list.h"
 
@@ -93,14 +92,7 @@ void test_resync_backoff() {
   TEST_ASSERT_TRUE(pet::resyncDue(h, 0, 0xFFFFFFFFu - h));  // millis wrap
 }
 
-void test_cookie_host_origin_helpers() {
-  char v[40];
-  TEST_ASSERT_TRUE(pet::cookieValue("a=1; pbs=abc ;c=3", "pbs", v, sizeof(v)));
-  TEST_ASSERT_EQUAL_STRING("abc", v);
-  TEST_ASSERT_FALSE(pet::cookieValue("xpbs=abc", "pbs", v, sizeof(v)));
-  TEST_ASSERT_FALSE(pet::cookieValue("pbsx=abc", "pbs", v, sizeof(v)));
-  TEST_ASSERT_FALSE(pet::cookieValue("pbs=0123456789", "pbs", v, 4));  // too long: rejected
-  TEST_ASSERT_FALSE(pet::cookieValue(nullptr, "pbs", v, sizeof(v)));
+void test_host_origin_helpers() {
   TEST_ASSERT_TRUE(pet::hostAllowed("192.168.1.23", "192.168.1.23"));
   TEST_ASSERT_TRUE(pet::hostAllowed("192.168.1.23:80", "192.168.1.23"));
   TEST_ASSERT_TRUE(pet::hostAllowed("Pebblit.Local", "192.168.1.23"));
@@ -116,53 +108,6 @@ void test_cookie_host_origin_helpers() {
   TEST_ASSERT_FALSE(pet::originAllowed("null", "10.0.0.5"));
 }
 
-void test_pairing_login_rotates_and_issues_sessions() {
-  pet::Pcg32 rng(9u, 4u);
-  pet::PortalAuth a;
-  a.reset(rng);
-  TEST_ASSERT_EQUAL_UINT32(6u, uint32_t(std::strlen(a.code())));
-  char code[7];
-  std::memcpy(code, a.code(), sizeof(code));
-  char tok[pet::PortalAuth::kTokenHex + 1] = {};
-  TEST_ASSERT_EQUAL(pet::LoginVerdict::Ok, a.login(code, 100, rng, tok));
-  TEST_ASSERT_EQUAL_UINT32(32u, uint32_t(std::strlen(tok)));
-  TEST_ASSERT_NOT_EQUAL(0, std::strcmp(code, a.code()));  // used code rotated
-  TEST_ASSERT_EQUAL(pet::LoginVerdict::Wrong, a.login(code, 200, rng, tok));  // replay fails
-  char cookie[64];
-  char first[33];
-  std::memcpy(first, tok, sizeof(first));
-  std::snprintf(cookie, sizeof(cookie), "x=1; pbs=%s", first);
-  TEST_ASSERT_TRUE(a.sessionValid(cookie));
-  TEST_ASSERT_FALSE(a.sessionValid("pbs=00000000000000000000000000000000"));
-  TEST_ASSERT_FALSE(a.sessionValid(nullptr));
-  // two more logins: the oldest of 2 slots is dropped
-  std::memcpy(code, a.code(), sizeof(code));
-  TEST_ASSERT_EQUAL(pet::LoginVerdict::Ok, a.login(code, 300, rng, tok));
-  std::memcpy(code, a.code(), sizeof(code));
-  TEST_ASSERT_EQUAL(pet::LoginVerdict::Ok, a.login(code, 400, rng, tok));
-  TEST_ASSERT_FALSE(a.sessionValid(cookie));
-  a.reset(rng);
-  std::snprintf(cookie, sizeof(cookie), "pbs=%s", tok);
-  TEST_ASSERT_FALSE(a.sessionValid(cookie));  // closing the portal ends every session
-}
-
-void test_pairing_lockout_after_five_wrong() {
-  pet::Pcg32 rng(1u, 2u);
-  pet::PortalAuth a;
-  a.reset(rng);
-  char good[7];
-  std::memcpy(good, a.code(), sizeof(good));
-  char bad[7] = "000000";
-  if (!std::strcmp(bad, good)) bad[0] = '1';
-  char tok[33];
-  for (int i = 0; i < 4; ++i) TEST_ASSERT_EQUAL(pet::LoginVerdict::Wrong, a.login(bad, 1000, rng, tok));
-  TEST_ASSERT_EQUAL(pet::LoginVerdict::Rotated, a.login("12345", 1000, rng, tok));  // 5th wrong
-  TEST_ASSERT_NOT_EQUAL(0, std::strcmp(good, a.code()));  // rotated
-  std::memcpy(good, a.code(), sizeof(good));
-  TEST_ASSERT_EQUAL(pet::LoginVerdict::Locked, a.login(good, 1000 + 29999, rng, tok));
-  TEST_ASSERT_EQUAL(pet::LoginVerdict::Ok, a.login(good, 1000 + 30000, rng, tok));
-}
-
 }  // namespace
 
 void run_wifi_auth_tests() {
@@ -172,7 +117,5 @@ void run_wifi_auth_tests() {
   RUN_TEST(test_wifi_pick_best_strongest_then_recent);
   RUN_TEST(test_wifi_blob_roundtrip_and_rejects);
   RUN_TEST(test_resync_backoff);
-  RUN_TEST(test_cookie_host_origin_helpers);
-  RUN_TEST(test_pairing_login_rotates_and_issues_sessions);
-  RUN_TEST(test_pairing_lockout_after_five_wrong);
+  RUN_TEST(test_host_origin_helpers);
 }
