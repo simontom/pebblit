@@ -86,6 +86,7 @@ check("foreign Origin refused", st == 403, st)
 # 3. Sealed page, backup.
 st, status, content, dt = opened("/page\n")
 check("sealed /page ok", st == 200 and status == 0 and b"<h1>" in content, (st, status))
+check("souvenir shelf: 10 inline pictures", content.count(b"<svg viewBox=\"0 0 12 12\">") == 10, content.count(b"<svg"))
 print("     page %d bytes in %.2f s" % (len(content or b""), dt))
 st, status, content, dt = opened("/backup\n")
 check("sealed /backup is a file", st == 200 and status == 1 and content[:4] == b"PBLT", (st, status, content[:4]))

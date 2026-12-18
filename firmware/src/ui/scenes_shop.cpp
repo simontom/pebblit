@@ -48,7 +48,7 @@ void formatShopRow(const AppContext& c, int rowIdx, char* left, size_t lcap, cha
     else std::snprintf(right, rcap, "%u dew", pet::bedCost(id));
   } else if (rowIdx == kShopMystery) {
     std::snprintf(left, lcap, "Mystery Pebble");
-    if (c.pet->souvenirCount() >= pet::rules::kSouvenirCount) std::snprintf(right, rcap, "all 8!");
+    if (c.pet->souvenirCount() >= pet::rules::kSouvenirCount) std::snprintf(right, rcap, "all found");
     else std::snprintf(right, rcap, "%u dew", pet::rules::kMysteryCost);
   } else {
     std::snprintf(left, lcap, "< Back");
@@ -114,10 +114,10 @@ void activateShopRow(AppContext& c, uint32_t now) {
       c.pet->takeSouvenir();
       char msg[36];
       std::snprintf(msg, sizeof(msg), "found: %s!", pet::souvenirName(sv));
-      showToast(c, msg, now, 3000);
+      showFindToast(c, sv, msg, now, 3000);
       markDirty(true);
     } else {
-      showToast(c, c.pet->souvenirCount() >= pet::rules::kSouvenirCount ? "all 8 collected!" : "not enough dew", now);
+      showToast(c, c.pet->souvenirCount() >= pet::rules::kSouvenirCount ? "all found!" : "not enough dew", now);
     }
   }
 }

@@ -40,12 +40,14 @@ void cmdSet(AppContext& c, const char* arg, long v) {
     c.sendOffAsked = false;
   } else if (!std::strcmp(arg, "dew")) {
     s.dew = uint16_t(val);
+  } else if (!std::strcmp(arg, "souvenirs")) {  // bitmask, e.g. 1023 = all ten (for testing the shelf)
+    s.souvenirs = uint16_t(uint32_t(v) & ((1u << pet::rules::kSouvenirCount) - 1u));
   } else if (!std::strcmp(arg, "bed")) {
     uint8_t id = uint8_t(val % pet::rules::kBedCount);
     s.bedStyle = id;
     s.ownedBeds |= uint8_t(1u << id);
   } else {
-    Serial.println("set full|joy|clean|energy|health|bond|sick|dormant|stage|dew|bed <v>");
+    Serial.println("set full|joy|clean|energy|health|bond|sick|dormant|stage|dew|bed|souvenirs <v>");
     return;
   }
   markDirty(true);
@@ -233,7 +235,7 @@ void printStat(const AppContext& c) {
                 pet::needName(c.pet->topNeed()), c.pet->needCount(), (unsigned long)s.totalLivedMin,
                 (unsigned long)s.stageLivedMin, s.ledger.answered, s.ledger.unanswered, (unsigned long)nowEpoch(),
                 int(s.settings.clock), pet::seasonName(c.pet->season()), c.pet->seasonOverridden() ? "*" : "",
-                pet::weatherName(c.pet->weather()), c.pet->weatherOverridden() ? "*" : "");
+                pet::weatherName(c.pet->weather()), c.pet->weatherOverridden() ? "*" : "");  Serial.printf("  dew %u | souvenirs %u (mask) | beds %u (mask)\n", s.dew, s.souvenirs, s.ownedBeds);
 }
 
 // portal [open]: opens WiFi & phone, or prints the page URL with the pairing key. USB serial means

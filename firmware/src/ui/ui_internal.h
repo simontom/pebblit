@@ -127,6 +127,7 @@ struct AppContext {
   uint32_t sweatyUntil = 0, nuzzleGlowUntil = 0;
   bool sendOffAsked = false;
   char toast[40] = {};
+  int8_t toastIcon = -1;  // souvenir picture shown left of the toast (-1 none)
 
   // Held-button visual feedback
   bool midDown = false, midLongFired = false, rightDown = false;
@@ -195,6 +196,8 @@ void sleepScreenNow(AppContext& c);
 uint32_t nowEpoch();
 void setEpoch(uint32_t e);
 void showToast(AppContext& c, const char* s, uint32_t now, uint32_t ms = 1800);
+void showFindToast(AppContext& c, int souvenir, const char* s, uint32_t now, uint32_t ms = 3500);  // + its picture
+const art::Sprite& souvenirArt(int i);  // sv_* sprite for souvenir index i
 void startAnim(AppContext& c, Anim a);
 void formatDate(const AppContext& c, uint32_t epoch, char* out, size_t n, bool withYear = true);
 int localMinutes(const AppContext& c, uint32_t epoch);

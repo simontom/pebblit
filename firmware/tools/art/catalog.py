@@ -35,6 +35,7 @@ from .props import (
     ZZ,
     art_c_props,
 )
+from .souvenirs import souvenir_sprites
 from .scene import dewstone, driftwood_bed, fern_bed, leaf_blanket, moss_bed, riverbank, waterline
 
 
@@ -105,4 +106,6 @@ def build():
     # Unlockable beds (Shop & Riverbank Depth), appended last
     sprites.append(("driftwood_bed", driftwood_bed(), 0))
     sprites.append(("fern_bed", fern_bed(), 1))
+    # Souvenir shelf: 10 keepsakes sv_* (12x12), in pet::souvenirName() order, appended last
+    sprites += souvenir_sprites()
     return sprites

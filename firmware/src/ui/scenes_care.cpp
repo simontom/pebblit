@@ -167,8 +167,12 @@ void react(AppContext& c, pet::Reaction r, Anim okAnim, uint32_t now) {
       startAnim(c, Anim::Revive);
       int sv = c.pet->takeSouvenir();
       static char msg[40];
-      if (sv >= 0) snprintf(msg, sizeof(msg), "brought a %s", pet::souvenirName(sv));
-      showToast(c, sv >= 0 ? msg : "it wakes up!", now, sv >= 0 ? 3500 : 1500);
+      if (sv >= 0) {
+        snprintf(msg, sizeof(msg), "brought a %s", pet::souvenirName(sv));
+        showFindToast(c, sv, msg, now, 3500);
+      } else {
+        showToast(c, "it wakes up!", now, 1500);
+      }
       break;
     }
     case Reaction::Full: startAnim(c, Anim::Refuse); showToast(c, "too full", now); break;

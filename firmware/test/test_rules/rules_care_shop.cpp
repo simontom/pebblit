@@ -147,14 +147,15 @@ static void test_dew_earning_daily_cap_and_shop() {
   TEST_ASSERT_EQUAL_UINT16(5, P.s.dew);
   TEST_ASSERT_FALSE(P.buyOrSelectTheme(2));  // Autumn Gold costs 35 > 5
 
-  // Mystery Pebble unlocks uncollected souvenirs (25 dew each) until all 8 are owned
-  P.s.dew = 200;
+  // Mystery Pebble unlocks uncollected souvenirs (25 dew each) until all of them are owned
+  P.s.dew = uint16_t(rules::kSouvenirCount * rules::kMysteryCost);
   for (int i = 0; i < rules::kSouvenirCount; ++i) {
     int sv = P.buyMysteryPebble();
     TEST_ASSERT_TRUE(sv >= 0 && sv < rules::kSouvenirCount);
   }
   TEST_ASSERT_EQUAL_UINT8(rules::kSouvenirCount, P.souvenirCount());
-  TEST_ASSERT_EQUAL(-1, P.buyMysteryPebble());  // all 8 already collected
+  TEST_ASSERT_EQUAL(-1, P.buyMysteryPebble());  // all already collected
+  TEST_ASSERT_EQUAL_STRING("wool tuft", pet::souvenirName(rules::kSouvenirCount - 1));
 }
 
 static void test_read_book() {

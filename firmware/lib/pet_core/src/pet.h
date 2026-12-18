@@ -36,7 +36,7 @@ constexpr uint16_t kSnifflesLowCleanMin = 4u * 60u;
 constexpr uint16_t kReviveWindowMin = 60;
 constexpr uint8_t kFullRefuse = 95;
 constexpr uint16_t kWanderAfterMin = 16u * 60u;
-constexpr int kSouvenirCount = 8;
+constexpr int kSouvenirCount = 10;
 constexpr int kThemeCount = 4;
 constexpr int kBedCount = 3;
 constexpr uint8_t kDewDailyCap = 16;
@@ -179,7 +179,7 @@ class Pet {
 
   // --- wandering off & souvenirs (M8c)
   int takeSouvenir();
-  int awardSouvenir();           // unlocks a random uncollected souvenir (or -1 if all 8 owned)
+  int awardSouvenir();           // unlocks a random uncollected souvenir (or -1 if all are owned)
   uint8_t souvenirCount() const;
   int8_t newSouvenir = -1;
 

@@ -43,8 +43,21 @@ void setEpoch(uint32_t e) {
   settimeofday(&tv, nullptr);
 }
 
+const art::Sprite& souvenirArt(int i) {
+  static const art::Sprite* const kArt[pet::rules::kSouvenirCount] = {
+      &art::sv_glass, &art::sv_shell, &art::sv_feather, &art::sv_acorn, &art::sv_twig,
+      &art::sv_pebble, &art::sv_pod,  &art::sv_wing,    &art::sv_fossil, &art::sv_wool};
+  return *kArt[i >= 0 && i < pet::rules::kSouvenirCount ? i : 0];
+}
+
+void showFindToast(AppContext& c, int souvenir, const char* s, uint32_t now, uint32_t ms) {
+  showToast(c, s, now, ms);
+  c.toastIcon = int8_t(souvenir);
+}
+
 void showToast(AppContext& c, const char* s, uint32_t now, uint32_t ms) {
   snprintf(c.toast, sizeof(c.toast), "%s", s);
+  c.toastIcon = -1;
   uint32_t until = now + ms;
   c.toastUntilMs = until ? until : 1u;
 }
@@ -191,10 +204,12 @@ void drawToast(AppContext& c, uint32_t now) {
     c.toast[0] = '\0';
     return;
   }
-  int w = display::textWidth(c.toast) + 8;
+  const int icon = c.toastIcon >= 0 ? 14 : 0;  // a found souvenir shows its picture before the text
+  int w = display::textWidth(c.toast) + 8 + icon;
   gfx::fillRect(80 - w / 2, 16, w, 12, C_CELL);
   gfx::frameRect(80 - w / 2, 16, w, 12, C_BORDER);
-  display::text(80, 18, c.toast, C_TEXT, 1);
+  if (icon) gfx::blit(souvenirArt(c.toastIcon), 80 - w / 2 + 2, 16, 1);
+  display::text(80 + icon / 2, 18, c.toast, C_TEXT, 1);
 }
 
 }  // namespace app

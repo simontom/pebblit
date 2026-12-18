@@ -46,6 +46,8 @@ extern const uint8_t kThemeEnv[4][16][3];
 //   sweat_beads 10x5 bank 2 at (14,6) / (14,4), on the forehead (right after exercise)
 //   leaf_note 22x14 bank 0 at (9,9) = stage (29,25), where the pet sat, with the pet gone (away);
 //   tiny_tracks 16x3 bank 0 at (31,20) = stage (51,36), rolled trail leading off to the right.
+// Souvenirs sv_* 12x12 (Journal shelf), index i = souvenir bit i: glass, shell, feather, acorn, twig,
+//   pebble, pod, wing, fossil, wool (banks 0/2 mixed: blit each with its own bank).
 
 extern const Sprite pebbling_rest;  // 40x26 bank 2
 extern const Sprite pebbling_puff;  // 40x26 bank 2
@@ -212,6 +214,16 @@ extern const Sprite teen_refuse;  // 40x26 bank 2
 extern const Sprite teen_chew;  // 40x26 bank 2
 extern const Sprite driftwood_bed;  // 46x10 bank 0
 extern const Sprite fern_bed;  // 46x10 bank 1
+extern const Sprite sv_glass;  // 12x12 bank 2
+extern const Sprite sv_shell;  // 12x12 bank 0
+extern const Sprite sv_feather;  // 12x12 bank 0
+extern const Sprite sv_acorn;  // 12x12 bank 0
+extern const Sprite sv_twig;  // 12x12 bank 0
+extern const Sprite sv_pebble;  // 12x12 bank 2
+extern const Sprite sv_pod;  // 12x12 bank 0
+extern const Sprite sv_wing;  // 12x12 bank 2
+extern const Sprite sv_fossil;  // 12x12 bank 2
+extern const Sprite sv_wool;  // 12x12 bank 0
 
 // Every form's 13 frames, same 40x26 canvas and bottom anchor (swap in place at (20,16)).
 // chew (Art C): chewing contentedly after a meal; alternate with eat1 or rest.

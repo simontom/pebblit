@@ -10,7 +10,7 @@ namespace app {
 
 namespace {
 
-constexpr int kStatusPages = 5;
+constexpr int kStatusPages = 6;
 
 void drawNeedsPage(const AppContext& c) {
   const auto& s = c.pet->s;
@@ -75,14 +75,42 @@ void drawJournalPage(const AppContext& c) {
   }
   int y = 28;
   for (char* l = strtok(past, "\n"); l && y < 70; l = strtok(nullptr, "\n"), y += 11) display::text(80, y, l, C_TEXT, 1);
-  int n = 0;
-  for (int i = 0; i < pet::rules::kSouvenirCount; ++i) n += (s.souvenirs >> i) & 1;
-  snprintf(line, sizeof(line), "souvenirs %d/%d", n, pet::rules::kSouvenirCount);
+  snprintf(line, sizeof(line), "souvenirs %d/%d", c.pet->souvenirCount(), pet::rules::kSouvenirCount);
   display::text(80, 78, line, C_ACCENT, 1);
-  int x = 8;
+  for (int i = 0; i < pet::rules::kSouvenirCount; ++i) {  // small pictures; missing ones as dim outlines
+    int x = 10 + i * 14;
+    if ((s.souvenirs >> i) & 1) gfx::blit(souvenirArt(i), x, 90, 1);
+    else gfx::blitSolid(souvenirArt(i), x, 90, 1, C_CELL);
+  }
+}
+
+// The shelf: every souvenir at 2x, collected ones in colour, the rest as dim outlines with "?". The
+// highlight walks through the collected ones by itself (LEFT/RIGHT stay page turns) and names each.
+void drawSouvenirPage(const AppContext& c, uint32_t now) {
+  const auto& s = c.pet->s;
+  char line[40];
+  display::text(80, 16, "Souvenirs", C_TEXT, 1);
+  int owned[pet::rules::kSouvenirCount], n = 0;
   for (int i = 0; i < pet::rules::kSouvenirCount; ++i) {
-    gfx::fillRect(x, 92, 16, 10, (s.souvenirs >> i) & 1 ? C_TEXT : C_CELL);
-    x += 19;
+    if ((s.souvenirs >> i) & 1) owned[n++] = i;
+  }
+  int pick = n ? owned[(now / 1800) % uint32_t(n)] : -1;
+  for (int i = 0; i < pet::rules::kSouvenirCount; ++i) {
+    int x = 6 + (i % 5) * 30, y = 27 + (i / 5) * 30;
+    bool have = (s.souvenirs >> i) & 1;
+    gfx::fillRect(x, y, 28, 28, i == pick ? C_CELL_HELD : C_CELL);
+    if (have) {
+      gfx::blit(souvenirArt(i), x + 2, y + 2, 2);
+    } else {
+      gfx::blitSolid(souvenirArt(i), x + 2, y + 2, 2, C_BORDER);
+      display::text(x + 14, y + 10, "?", C_DIM, 1);
+    }
+  }
+  if (pick >= 0) {
+    snprintf(line, sizeof(line), "%s  (%d/%d)", pet::souvenirName(pick), n, pet::rules::kSouvenirCount);
+    display::text(80, 90, line, C_ACCENT, 1);
+  } else {
+    display::text(80, 90, "none found yet", C_DIM, 1);
   }
 }
 
@@ -136,7 +164,6 @@ void enterStatus(AppContext& c) {
 }
 
 void drawStatus(AppContext& c, uint32_t now) {
-  (void)now;
   memset(display::fb, C_STRIP, sizeof(display::fb));
   statusStrip(c);
   switch (c.statusPage) {
@@ -144,6 +171,7 @@ void drawStatus(AppContext& c, uint32_t now) {
     case 1: drawLifePage(c); break;
     case 2: drawPersonalityPage(c); break;
     case 3: drawJournalPage(c); break;
+    case 4: drawSouvenirPage(c, now); break;
     default: drawMemoriesPage(c); break;
   }
   char pg[16];

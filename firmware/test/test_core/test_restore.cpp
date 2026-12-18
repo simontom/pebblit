@@ -103,7 +103,7 @@ void test_sanitize_clamps_ranges_and_masks() {
   TEST_ASSERT_EQUAL(pet::Sleep::Awake, s.sleep);
   TEST_ASSERT_EQUAL_UINT16(9999, s.dew);
   TEST_ASSERT_EQUAL_UINT8(pet::rules::kBerryMax, s.riverBerry);
-  TEST_ASSERT_EQUAL_HEX16(0x00FF, s.souvenirs);
+  TEST_ASSERT_EQUAL_HEX16(0x03FF, s.souvenirs);  // 10 souvenirs
   TEST_ASSERT_EQUAL_HEX8(0x01, s.ownedThemes);
   TEST_ASSERT_EQUAL_UINT8(0, s.roomTheme);
   TEST_ASSERT_EQUAL_HEX8(0x07, s.ownedBeds);

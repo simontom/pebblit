@@ -181,7 +181,7 @@ void stepSimulation(uint32_t now) {
   } else if (int sv = g_ctx.pet->takeSouvenir(); sv >= 0 && g_ctx.scene == Scene::Home) {
     char t[36];
     snprintf(t, sizeof(t), "found: %s!", pet::souvenirName(sv));
-    showToast(g_ctx, t, now, 3500);
+    showFindToast(g_ctx, sv, t, now, 3500);
   }
 }
 

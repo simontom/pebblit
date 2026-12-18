@@ -38,6 +38,8 @@ h3{font-size:13px;margin:12px 0 4px;color:#b9b0d6;text-transform:uppercase;lette
 label{display:block;font-size:13px;color:#b9b0d6;margin-top:6px}
 .w{display:flex;justify-content:space-between;gap:8px;background:#2c2650;color:#f4f0fa;font-weight:normal;text-align:left;margin:4px 0}
 .w b{overflow-wrap:anywhere}.w span{color:#b9b0d6;white-space:nowrap}.s{background:#9fe0c0}
+.v{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;text-align:center;font-size:11px;color:#b9b0d6}
+.v div{background:#2c2650;border-radius:8px;padding:4px 2px}.v svg{width:100%;max-width:56px;shape-rendering:crispEdges}.v path{fill:none}
 )CSS";
 
 const char kShellTop[] PROGMEM = R"HTML(<!doctype html><html><head><meta charset=utf-8>
@@ -185,7 +187,52 @@ void sendMemories(Out& o, const pet::Pet& p) {
   o.put("<span>Pebble Lift %u</span><span>River Dance %u</span>", s.liftBest, s.danceBest);
   o.put("<span>Drip Catch %u</span><span>Stone Skip %u</span>", s.dripBest, s.skipBest);
   o.put("<span>Seasons %u/4</span><span>Weather %u/5</span>", p.seasonSeenCount(), p.weatherSeenCount());
-  o.put("<span>Souvenirs %d/%d</span></div></div>", popcount(s.souvenirs), pet::rules::kSouvenirCount);
+  o.raw("</div></div>");
+}
+
+// One souvenir as inline SVG (no request, nothing for the CSP to load): a path per colour, each run of
+// pixels a 1-unit-thick stroke along the row's middle ("M x y.5 h n"). Missing ones: one dim silhouette.
+void sendSouvenirSvg(Out& o, const art::Sprite& sp, bool have) {
+  const int rowBytes = (sp.w + 1) / 2;
+  auto px = [&](int x, int y) {
+    uint8_t b = sp.px[y * rowBytes + x / 2];
+    return (x & 1) ? (b & 0x0f) : (b >> 4);
+  };
+  o.put("<svg viewBox=\"0 0 %u %u\">", sp.w, sp.h);
+  for (int col = 1; col < 16; ++col) {
+    bool open = false;
+    for (int y = 0; y < sp.h; ++y) {
+      for (int x = 0; x < sp.w;) {
+        int v = px(x, y);
+        if (!v || (have && v != col)) { ++x; continue; }
+        int run = 0;
+        while (x + run < sp.w && (have ? px(x + run, y) == col : px(x + run, y) != 0)) ++run;
+        if (!open) {
+          const uint8_t* rgb = art::kPalette[sp.bank * 16 + col];
+          if (have) o.put("<path stroke=\"#%02x%02x%02x\" d=\"", rgb[0], rgb[1], rgb[2]);
+          else o.raw("<path stroke=\"#4a4278\" d=\"");
+          open = true;
+        }
+        o.put("M%d %d.5h%d", x, y, run);
+        x += run;
+      }
+    }
+    if (open) o.raw("\"/>");
+    if (!have) break;  // the silhouette is one path
+  }
+  o.raw("</svg>");
+}
+
+void sendSouvenirs(Out& o, const pet::Pet& p) {
+  o.put("<div class=c><h2>Souvenirs %d/%d</h2><div class=v>", p.souvenirCount(), pet::rules::kSouvenirCount);
+  for (int i = 0; i < pet::rules::kSouvenirCount; ++i) {
+    bool have = (p.s.souvenirs >> i) & 1;
+    o.raw("<div>");
+    sendSouvenirSvg(o, souvenirArt(i), have);
+    o.put("<br>%s</div>", have ? pet::souvenirName(i) : "?");
+  }
+  o.raw("</div><p class=d>Pebblit brings them back from exploring; the Mystery Pebble in the Dew Shop finds one too."
+        "</p></div>");
 }
 
 void sendJournal(Out& o, const char* past) {
@@ -310,6 +357,7 @@ void sendPortalPage(PageSink& sink, const AppContext& c, const PortalPage& pg) {
   sendPersonality(o, *c.pet);
   sendRiverbank(o, *c.pet);
   sendMemories(o, *c.pet);
+  sendSouvenirs(o, *c.pet);
   sendJournal(o, pg.past);
   sendWifiCard(o, pg);
   o.raw("<div class=c><h2>Backup</h2>");

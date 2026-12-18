@@ -6,8 +6,10 @@ namespace pet {
 using detail::clampAdd;
 
 const char* souvenirName(int i) {
+  // Index = bit in PetState::souvenirs and art sv_* order; append only (saves keep their bits).
   static const char* k[rules::kSouvenirCount] = {"river glass", "snail shell", "heron feather", "acorn cap",
-                                                 "smooth twig", "shiny pebble", "seed pod", "dragonfly wing"};
+                                                 "smooth twig", "shiny pebble", "seed pod", "dragonfly wing",
+                                                 "fossil track", "wool tuft"};
   return i >= 0 && i < rules::kSouvenirCount ? k[i] : "?";
 }
 

@@ -60,7 +60,7 @@ Elsewhere: LEFT/RIGHT move, MIDDLE chooses, **MIDDLE hold = back**.
 | Storybook | **Read** | Pebblit opens a tiny book and reads a chapter: boosts **Joy** (extra if Curious or Calm), **Bond**, **Dew**, and nudges **Curious** and **Calm** for only a little Energy. |
 | Moon | **Bed** | Opens the cozy **Rock-to-sleep** screen: gently rock the board side-to-side (or tap **RIGHT** rhythmically on a desk) until the drowsiness bar fills for a once-a-day bonus (**Calm +1, Bond +2, Dew +1**), or press **MIDDLE (Tuck)** to tuck it straight into its bed immediately (at least 30 minutes). It sleeps in the bed you chose in the Shop. |
 | Teacup | **Mend** | Medicine tea for the Sniffles (see section 6; Home quick-action shows **Tea** when sick or dormant). |
-| Book | **Status** | 5 pages (LEFT/RIGHT): Needs, Life (form, **age** in lived days and hours, **dew**, **season & weather**, warmth, answered/unanswered calls, the date it hatched), Personality, Journal, **Memories** (game bests, seasons seen x/4, weather seen x/5). Today's date (dd.mm.) shows at the top. |
+| Book | **Status** | 6 pages (LEFT/RIGHT): Needs, Life (form, **age** in lived days and hours, **dew**, **season & weather**, warmth, answered/unanswered calls, the date it hatched), Personality, Journal (past stones and a row of small souvenir pictures), **Souvenirs** (the shelf: every souvenir as a picture, missing ones as dim outlines; the highlight walks through the ones you have and names each), **Memories** (game bests, seasons seen x/4, weather seen x/5). Today's date (dd.mm.) shows at the top. |
 | Cog | **Settings** | See section 8. |
 | Dewdrop stall | **Shop** | Spend **Dew** earned from answering wishes, routine check-ins, games, and tilting/rolling (up to 16 dew/day) on **River Berries**, new **riverbank themes** (Dawn Mist, Autumn Gold, Moonlit Cove), new **beds** (Driftwood 20 Dew, Flat Fern 30 Dew; the Moss Bed is always yours), and **Mystery Pebbles** (souvenirs). Pick an owned theme or bed to use it again. |
 
@@ -111,7 +111,7 @@ written in the **Journal**.
   rolls off downstream to explore. All you see is the **note it left on its stone**, a leaf held down by a
   pebble, and the bubble says "exploring – call it home". The same **three gentle actions call it home**,
   and it brings you a **souvenir** (river glass, snail shell, heron feather, acorn cap, smooth twig, shiny
-  pebble, seed pod, dragonfly wing). You also earn souvenirs by reaching adulthood, becoming an Elder, or opening a **Mystery Pebble** in the Dew Shop. Collect all 8 in the Journal!
+  pebble, seed pod, dragonfly wing, fossil track, wool tuft). You also earn souvenirs by reaching adulthood, becoming an Elder, or opening a **Mystery Pebble** in the Dew Shop. When it finds one, its picture shows with the message. Collect all 10 on the **Souvenirs** shelf (Book) or on the phone page!
 
 ## 7. Personality
 
