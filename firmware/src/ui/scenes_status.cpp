@@ -37,7 +37,7 @@ void drawLifePage(const AppContext& c) {
   display::text(80, 52, line, C_ACCENT, 1);
   int w = s.bond / 52 + 1;  // 1..5 warmth glyphs, never a meter
   for (int i = 0; i < w; ++i) gfx::blit(art::glyph_warmth, 80 - w * 9 + i * 18, 65, 2);
-  snprintf(line, sizeof(line), "answered %u / missed %u", s.ledger.answered, s.ledger.unanswered);
+  snprintf(line, sizeof(line), "%u answered / %u unanswered", s.ledger.answered, s.ledger.unanswered);
   display::text(80, 82, line, C_DIM, 1);
   if (s.hatchEpoch) {
     char dateStr[24];
