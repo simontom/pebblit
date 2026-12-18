@@ -301,6 +301,7 @@ const art::Sprite& activeBedSprite(const AppContext& c) {
   switch (c.pet->s.bedStyle) {
     case 1: return art::driftwood_bed;
     case 2: return art::fern_bed;
+    case 3: return art::wool_bed;
     default: return art::moss_bed;
   }
 }

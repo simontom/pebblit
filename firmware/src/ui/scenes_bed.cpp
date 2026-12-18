@@ -17,6 +17,7 @@ const char* tuckToast(uint8_t bedStyle) {
   switch (bedStyle) {
     case 1: return "tucked into driftwood";
     case 2: return "tucked into flat fern";
+    case 3: return "snug in soft wool";
     default: return "tucked into the moss bed";
   }
 }

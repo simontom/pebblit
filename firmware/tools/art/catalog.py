@@ -36,7 +36,7 @@ from .props import (
     art_c_props,
 )
 from .souvenirs import souvenir_sprites
-from .scene import dewstone, driftwood_bed, fern_bed, leaf_blanket, moss_bed, riverbank, waterline
+from .scene import dewstone, driftwood_bed, fern_bed, wool_bed, leaf_blanket, moss_bed, riverbank, waterline
 
 
 def build():
@@ -108,4 +108,6 @@ def build():
     sprites.append(("fern_bed", fern_bed(), 1))
     # Souvenir shelf: 10 keepsakes sv_* (12x12), in pet::souvenirName() order, appended last
     sprites += souvenir_sprites()
+    # Wool bed (from the visiting sheep), 46x10 bank 0, same anchor as moss_bed, appended last
+    sprites.append(("wool_bed", wool_bed(), 0))
     return sprites

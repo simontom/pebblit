@@ -376,3 +376,32 @@ def fern_bed():
         if out[dy][dx] in (6, 7, 14):
             out[dy][dx] = 12
     return out
+
+
+def wool_bed():
+    """A soft cushion of sheep's wool (from the visiting sheep). Bank 0 (UI). 46x10, same anchor as moss_bed.
+    Puffy round curls along the rim (one per 5 px), cream body, pale-lavender shading low and in the dip."""
+    w, h = 46, 10
+    img = blank(w, h)
+    cx = w / 2.0
+    tops, bots = [], []
+    for x in range(w):
+        u = (x + 0.5 - cx) / cx
+        e = (1.0 - abs(u)) * cx
+        top = 4.6 - 3.4 * (abs(u) / 0.8) ** 2 if abs(u) < 0.8 else 1.2
+        if e < 5:
+            top = max(top, 1.2 + (5 - math.sqrt(max(0.0, 25 - (5 - e) ** 2))))
+        k = ((x + 2) % 5 - 2.0) / 2.2
+        top += 2.0 * (1 - math.sqrt(max(0.0, 1 - min(1.0, k * k))))  # round wool puffs
+        bot = h - 0.4 - ((4.5 - math.sqrt(max(0.0, 4.5 ** 2 - (4.5 - e) ** 2))) if e < 4.5 else 0)
+        tops.append(top)
+        bots.append(bot)
+    for y in range(h):
+        for x in range(w):
+            if tops[x] <= y + 0.5 <= bots[x]:
+                d = y + 0.5 - tops[x]
+                low = y >= h - 3 and bayer(x, y) < 0.7
+                curl = (x + 2 * y) % 5 == 0 or (d < 1.6 and (x + 2) % 5 in (0, 4))  # little C-curls, puff gaps
+                img[y][x] = 15 if (low or curl) else (5 if d < 1.0 else 1)
+    return outline_shape(img, 6)
+

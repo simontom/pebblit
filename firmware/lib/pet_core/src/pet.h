@@ -38,7 +38,7 @@ constexpr uint8_t kFullRefuse = 95;
 constexpr uint16_t kWanderAfterMin = 16u * 60u;
 constexpr int kSouvenirCount = 10;
 constexpr int kThemeCount = 4;
-constexpr int kBedCount = 3;
+constexpr int kBedCount = 4;
 constexpr uint8_t kDewDailyCap = 16;
 constexpr uint8_t kBerryCost = 6, kBerryMax = 9, kMysteryCost = 25;
 constexpr uint32_t kElderAfterMin = 10u * 1440u;     // adult -> Elder (M8a)

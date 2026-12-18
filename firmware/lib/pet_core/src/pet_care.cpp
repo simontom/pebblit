@@ -16,12 +16,12 @@ uint8_t themeCost(uint8_t id) {
 }
 
 const char* bedName(uint8_t id) {
-  static const char* k[rules::kBedCount] = {"Moss Bed", "Driftwood", "Flat Fern"};
+  static const char* k[rules::kBedCount] = {"Moss Bed", "Driftwood", "Flat Fern", "Wool"};
   return id < rules::kBedCount ? k[id] : "?";
 }
 
 uint8_t bedCost(uint8_t id) {
-  static const uint8_t k[rules::kBedCount] = {0, 20, 30};
+  static const uint8_t k[rules::kBedCount] = {0, 20, 30, 40};
   return id < rules::kBedCount ? k[id] : 255;
 }
 

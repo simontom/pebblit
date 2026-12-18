@@ -40,6 +40,9 @@ void cmdSet(AppContext& c, const char* arg, long v) {
     c.sendOffAsked = false;
   } else if (!std::strcmp(arg, "dew")) {
     s.dew = uint16_t(val);
+  } else if (!std::strcmp(arg, "beds")) {  // owned-beds bitmask (the Moss Bed stays owned); resets to it
+    s.ownedBeds = uint8_t((val & ((1u << pet::rules::kBedCount) - 1u)) | 1u);
+    s.bedStyle = 0;
   } else if (!std::strcmp(arg, "souvenirs")) {  // bitmask, e.g. 1023 = all ten (for testing the shelf)
     s.souvenirs = uint16_t(uint32_t(v) & ((1u << pet::rules::kSouvenirCount) - 1u));
   } else if (!std::strcmp(arg, "bed")) {
@@ -47,7 +50,7 @@ void cmdSet(AppContext& c, const char* arg, long v) {
     s.bedStyle = id;
     s.ownedBeds |= uint8_t(1u << id);
   } else {
-    Serial.println("set full|joy|clean|energy|health|bond|sick|dormant|stage|dew|bed|souvenirs <v>");
+    Serial.println("set full|joy|clean|energy|health|bond|sick|dormant|stage|dew|bed|beds|souvenirs <v>");
     return;
   }
   markDirty(true);
