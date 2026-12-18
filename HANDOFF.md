@@ -141,6 +141,9 @@ commands over COM4 and saves 3x PNG screenshots to `firmware/tools/shots/`. Exam
    (stats), wandering + souvenir, Elder, Status pages, Echo, Leaves, bedtime tuck. Fixed: overflowing status
    texts, z's while away, cut-off toast. The pet was then **reset to a fresh Dewstone** (user request).
    WiFi setup + NTP is verified working on the user's network; still user-only: Motion setup + gestures, real button feel.
+1b. **Phone portal (Feature 5/5b), user-only:** scan the on-screen QRs with a real phone camera (also at an angle
+   on the TN panel), type the key in a real phone browser, and try Direct mode's captive sign-in sheet on
+   iOS/Android (smoke 46-50). Everything else is automated (portal_client.py, portal_page_test.mjs, qr_check.py).
 2. **Battery (M4/M7):** light/deep sleep and VBAT reading. Blocked by the always-on backlight
    (it drains the battery); needs a hardware mod (transistor on the backlight from GPIO27) or acceptance.
 3. Originality: the friend silhouette test + reverse image search (user task, now including the Elder).
