@@ -1,4 +1,4 @@
-# Pebblit — project status and handoff (2026-12-12)
+# Pebblit — project status and handoff (2026-12-18)
 
 An original virtual pet ("Pebblit", a fluffy living river stone) for the **LilyGO TTGO TS v1.4**
 (ESP32-D0WDQ6, 1.8" ST7735 160x128, MPU9250, 3 buttons, microSD). Written in C++ with PlatformIO.
@@ -11,6 +11,7 @@ This file is the entry point for anyone (human or AI) continuing the work.
 - **Play-test checklist:** [docs/smoke_test.md](docs/smoke_test.md).
 - **Player's manual:** [MANUAL.md](MANUAL.md) (keep it in step with gameplay changes).
 - **Clean-code & 4-phase refactoring roadmap (specs, plans & worker handoff):** [docs/superpowers/REFACTORING_HANDOFF.md](docs/superpowers/REFACTORING_HANDOFF.md).
+- **Batch 2 (Teen, IMU toys, beds/Memories, Phone portal) specs + review amendments:** [docs/superpowers/BATCH2_HANDOFF.md](docs/superpowers/BATCH2_HANDOFF.md).
 - **Git:** local repo in this folder, every milestone committed (`git log --oneline`).
 
 ## 1. Build, flash, test
@@ -22,7 +23,7 @@ Tools: PlatformIO at `%USERPROFILE%\.platformio\penv\Scripts\pio.exe` (platform 
 cd D:\Work\Coding\pebblit\firmware
 pio run -e ttgo                                # build
 pio run -e ttgo -t upload --upload-port COM4   # flash (board = CP210x on COM4)
-pio test -e native                             # 176 unit tests on the PC (contracts, core, games, gestures, motion, rules)
+pio test -e native                             # 199 unit tests on the PC (contracts, core, games, gestures, motion, rules)
 pio device monitor                             # serial console 115200 (type: help)
 C:/Python314/python tools/gen_art.py           # regenerate all art -> src/gen/art.*, art/preview.png
 ```
@@ -48,34 +49,34 @@ Other projects in the repo: `board_test/` (hardware test sketch, Adafruit lib), 
 ## 3. Code map (firmware/)
 | Path | What |
 |---|---|
-| `lib/pet_core/src/pet.h, pet_{time,sim,care,life,save}.cpp` | **All game rules & save codec**, pure C++17, no Arduino: stats/decay, burrs, naps, bedtime/quiet hours, need calls (seen/answered/unanswered), Sniffles, Dormant/revive, bond, stages + Brightstone/Cobble/Skimmer/Driftle branching, Send-off, routine histogram, glow motif, time zone + EU summer time, clock rebase (`onClockStepped`), `pet_save.*` binary codec (schema 10) |
+| `lib/pet_core/src/pet.h, pet_{time,sim,care,life,save,restore}.cpp` | **All game rules & save codec**, pure C++17, no Arduino: stats/decay, burrs, naps, bedtime/quiet hours, need calls (seen/answered/unanswered), Sniffles, Dormant/revive, bond, stages (incl. Teen "Shingle") + Brightstone/Cobble/Skimmer/Driftle branching, Send-off, routine histogram, glow motif, time zone + EU summer time, clock rebase (`onClockStepped`), `pet_save.*` binary codec (schema 11) + hex codec (`toHex`/`fromHex`), `sanitize()` + `Pet::restoreState()` (phone-portal restore) |
 | `lib/pet_games/src/*` | **Mini-game logic**, pure C++17, no Arduino: `game_leaves`, `game_echo`, `game_lift`, `game_dance`, `game_drip`, `game_skip` + `pet_games.h` |
 | `lib/pet_core/src/gestures.*` | Button gestures (short/long/repeat/nuzzle) from debounced levels |
 | `lib/pet_core/src/motion.*` | Accelerometer gestures: tilt (lean), shake, face-down (4 s), and `RockDetector` (gentle 0.4–1.5 Hz rock-to-sleep + desk button fallback) |
 | `lib/pet_core/src/pcg32.*` | Deterministic RNG |
 | `test/test_*` | Unity tests: contracts, core (incl. save codec & time math), games, gestures, motion, rules |
 | `src/main.cpp` | Boot: pins, display, load save, clock, `app::begin`, serial console |
-| `src/ui/*` | Modularized UI & scenes (`app.cpp`, `ui_internal.h`, `chrome`, `weather_fx`, `stage_view`, `motion_net`, `scenes_{care,bed,games,games_river,setup,status}`, `console`): Home, Carousel, Pantry, Brush, Bed (Rock-to-sleep), Mend, Status, Settings, Shop, Clock set, Name, Hatch, games, Send-off, Motion setup, WiFi setup; animations; mood dot; LED policy; save policy; console commands |
+| `src/ui/*` | Modularized UI & scenes (`app.cpp`, `ui_internal.h`, `chrome`, `weather_fx`, `stage_view`, `motion_net`, `scenes_{care,bed,games,games_river,setup,shop,status}`, `scene_portal`, `portal` + `portal_page` (phone portal routes / page), `console`): Home, Carousel, Pantry, Brush, Bed (Rock-to-sleep), Mend, Status, Settings, Shop, Clock set, Name, Hatch, games, Send-off, Motion setup, WiFi setup, Phone portal; animations; mood dot; LED policy; save policy; console commands |
 | `src/ui/gfx.*` | 8bpp framebuffer drawing: 4bpp sprite blitter (2x), clip, ellipse, LUT night/sick tints |
 | `src/hal/display_lgfx.cpp` | LovyanGFX panel, own framebuffer → LUT → DMA strips, direct fb text via original 5×7 font (`src/hal/font5x7.h`) |
-| `src/hal/save.*` | NVS A/B pet record, CRC32, **schema 10** (schemas 1-9 migrate; 9 = rotateMode 0/1/2, 10 = `skipBest`), `past` send-off lines |
-| `src/hal/net.*` | WiFi setup AP + captive page, NTP over UDP in a background task, radio off afterwards |
+| `src/hal/save.*` | NVS A/B pet record, CRC32, **schema 11** (schemas 1-10 migrate; 9 = rotateMode 0/1/2, 10 = `skipBest`, 11 = `bedStyle`/`ownedBeds`/`weatherSeenMask`/`seasonSeenMask`), `past` send-off lines; boot load runs `pet::sanitize()` |
+| `src/hal/net.*` | Shared WPA2 access point (`acquireAp` from Idle only / `releaseAp`, random 8-digit PIN, captive DNS) used by the WiFi setup page and the phone portal; NTP over UDP in a background task, radio off afterwards |
 | `src/hal/imu.*` | MPU9250 driver + `imucal` (axis mapping) in NVS |
 | `src/hal/led.*`, `buttons.*`, `backlight.*` | LED patterns, debounced buttons, backlight (no-op on this board) |
 | `src/gen/art.*` | **Generated** sprites + palette (do not edit by hand; edit `tools/gen_art.py`) |
 | `art/preview.png` | Picture of every sprite/scene; `art/PROVENANCE.txt` (all art made from scratch by Claude) |
 
 ## 4. What works today (v0.9 "desk pet on USB")
-- Dewstone hatch: waits for Nudge/Listen/Wait (user likes that), then ~4 min with a countdown; hold Wait (R) = Settings → name picker → Pebbling (24 h lived) → Pebblit child (96 h) → adult
-  **Brightstone** (attentive) or **Cobble** (uneven) with an evolution flash; child dreams of its leaning form.
+- Dewstone hatch: waits for Nudge/Listen/Wait (user likes that), then ~4 min with a countdown; hold Wait (R) = Settings → name picker → Pebbling (24 h lived) → Pebblit child (48 h) → **Shingle** teen (48 h) → adult
+  **Brightstone** (attentive) or **Cobble** (uneven) with an evolution flash; the child dreams of the teen, the teen dreams of its leaning adult form.
 - Home: need bubble (priority sick > hungry > tired > burrs > bored, "+" when more), mood dot +
   glow-seam colour/pulse, posture by mood, burrs in the fluff, night palette in quiet hours.
 - Buttons on Home: L click = Look (quick peek at meters, click again or 4 s hides), hold L = nuzzle, M = act on the bubble or "Hi!",
   R = menu, hold R = screen off. **While asleep R opens a quiet menu (Status, Settings only)** and never asks to
   wake it (user, 2026-12-13); waking is M ("Wake").
 - Care & Menu: Pantry (cracker / rain drop / River Berry), Brush (alternate L/R), Play, Read, Bed, Mend (tea),
-  Status (4 pages: Needs, Life, Personality, Journal), Settings (clock, time zone, summer time, quiet hours,
-  pause, WiFi setup, sync time, motion setup, Rotate 180, **Reset pet** (own warning screen, hold OK to erase),
+  Status (5 pages: Needs, Life, Personality, Journal, Memories), Settings (clock, time zone, summer time, quiet hours,
+  pause, WiFi setup, sync time, **Phone portal**, motion setup, Rotate 180, **Reset pet** (own warning screen, hold OK to erase),
   about), Shop.
 - Games (R → Play): Three Leaves (track the pebble under swapping leaves), Echo Glow (repeat light sequences,
   from the child stage), and **exercise**: **Pebble Lift** (stop the swinging marker in the green zone to lift an
@@ -83,6 +84,9 @@ Other projects in the repo: `board_test/` (hardware test sketch, Adafruit lib), 
   glide into a ring, press the matching button; the pet dances on the beat). A workout also costs Fullness 4,
   Clean 6 (Lift) / 10 (Dance), Energy 5 extra, and gives Health +3 for the first 2 workouts a day; personal bests saved (schema 6).
 - Motion: tilt → it rolls; shake → dizzy (Joy -5, floor 30); face-down 4 s → bed; **Rock-to-sleep (M5b):** Menu → Bed (or Tired bubble) opens the cozy Rock-to-sleep scene — gently rock the board side-to-side (or tap RIGHT "Rock" rhythmically on a desk) to fill the drowsiness meter for a once-per-day cozy bonus (Calm +1, Bond +2, Dew +1), or tap MIDDLE "Tuck" to put it straight to bed immediately. Needs Settings → Motion setup once for IMU gestures.
+- **IMU toys (Batch 2):** **double-tap** the case = a nuzzle (also counts as a gentle action for Dormant); **toss & catch** (short free fall, then a firm catch) = a playful splash (Joy +2, Playful +1, 5/day, never harmful); rolling into a bank makes a small water ripple.
+- **Beds & Memories (Batch 2, schema 11):** the Shop sells **Driftwood** (20 Dew) and **Flat Fern** (30 Dew) beds besides the Moss Bed; Status page 5 **Memories** shows game bests, seasons seen (x/4) and weather seen (x/5); beds carry across graduation.
+- **Phone portal (Batch 2):** Settings → Phone portal opens a WPA2 access point `Pebblit-portal` (PIN on screen) with an offline Field Journal at 192.168.4.1 (stats, Warmth, traits, riverbank, Memories, Journal) and a backup card: download `pebblit.pblt` or copy the hex text; restore by upload/paste, then **hold OK on the device** to confirm (two-step). The board keeps its own Settings and Journal; the backup's age is not simulated. Closes after 5 idle minutes (15 min hard cap) or with M.
 - Kindness: never dies; Dormant (leaf blanket) revived by 3 gentle actions; Sniffles cured by tea + rest.
 - **Elder + graduation (M8a):** after 10 adult days Brightstone/Cobble becomes an **Elder** (own art, needs food a bit less). After 5 Elder days it may ask to graduate downriver ("not yet" asks again after 3 days). The next Dewstone inherits 2 glow-motif steps **and its strongest trait**. Journal line keeps the adult form.
 - **Second branching axis (M8b):** attentive pets now branch into **Brightstone** (balanced), **Skimmer** (play-heavy, thin skipping stone), or **Driftle** (calm/routine-heavy, tranquil loaf); uneven care yields **Cobble**. Child dreams of its exact leaning adult; all 4 evolve to Elder after 10 days keeping `adultForm`.
@@ -90,7 +94,7 @@ Other projects in the repo: `board_test/` (hardware test sketch, Adafruit lib), 
 - **Dew & Shop (M8d) + extra souvenir sources (M8c):** Dew earned from answering calls, routine check-ins, games, Read, Rock-to-sleep, Rain/Storm raindrops, Snow puffs, and tilting/rolling (cap 16/day, `kDewDailyCap = 16`); spent in Menu → Shop on **River Berries** (special treat in Pantry), 3 unlockable **riverbank palettes** (Dawn Mist, Autumn Gold, Moonlit Cove), and **Mystery Pebbles** (souvenirs). Souvenirs also drop on Adult and Elder milestones, and Dew/themes/souvenirs/berries carry across graduation.
 - **Seasons & Weather:** calendar-driven seasons (`Spring`, `Summer`, `Autumn`, `Winter`) and deterministic 4-hour weather blocks (`Clear`, `Mist`, `Rain`, `Storm`, `Snow`) via throwaway `Pcg32` (never mutates `s.rngState`, zero save-schema bump). Layered `gfx::envPalette()` tints compose with all 4 shop themes and night mode, plus two-layer 80×48 stage particles, subtle lightning sky-lift + soft `led::Pattern::StormPulse`, and kindness-first gameplay hooks (fresh raindrops & cozy reading in Rain/Storm, storm comfort nuzzle, snow-dust puff on tilt/brush/shake). Shown on Status → Life.
 - **Wandering off (M8c):** Dormant for 16 h (`kWanderAfterMin = 16 * 60`) while powered → it goes exploring and leaves a note on the stone. The same 3 gentle actions call it home; it brings one of 8 souvenirs (river glass, snail shell, heron feather, ...). Journal shows the souvenir collection.
-- **Personality (M6):** 5 traits (curious, playful, shy, foodie = hungry-hearted, calm); every pet hatches with a leaning, care nudges them (meals → foodie, games → playful, nuzzles → less shy, bed → calm, long neglect → shy). The dominant trait (≥ 60) shifts one decay rate by 10 %, sets a favourite food (+5 Joy, "its favourite!") and favourite game (+5 Joy), and plays its own idle moment every 8 s. Chronotype (early bird / night owl) from the check-in hours. Status has 4 pages: Needs, Life, Personality, Journal (past send-offs).
+- **Personality (M6):** 5 traits (curious, playful, shy, foodie = hungry-hearted, calm); every pet hatches with a leaning, care nudges them (meals → foodie, games → playful, nuzzles → less shy, bed → calm, long neglect → shy). The dominant trait (≥ 60) shifts one decay rate by 10 %, sets a favourite food (+5 Joy, "its favourite!") and favourite game (+5 Joy), and plays its own idle moment every 8 s. Chronotype (early bird / night owl) from the check-in hours. Status has 5 pages: Needs, Life, Personality, Journal (past send-offs), Memories.
 - Saves to flash (A/B), survives unplugging/reflashing; time while unplugged is NOT simulated.
 - Clock: **never asked after a reset** (user): kept in RTC memory + NVS `clk/e` every 10 min, restored at boot
   as approximate "~" (verified: ~15 s behind after a reset). Asked only on a brand-new board. Settings → Clock
@@ -114,9 +118,9 @@ Other projects in the repo: `board_test/` (hardware test sketch, Adafruit lib), 
 - First `advanceTo()` on an unanchored pet just anchors (no 72 h catch-up).
 
 ## 6. Serial console (115200, `help`)
-`stat`, `set full|joy|clean|energy|health|bond|dew|sick|dormant|wander|stage|adultdays <v>` (stage 5 = Elder), `warp <min>`,
+`stat`, `set full|joy|clean|energy|health|bond|dew|sick|dormant|wander|stage|adultdays|bed <v>` (stage 5 = Elder, 8 = Teen), `warp <min>`,
 `heap`, `time <epoch>`, `led on|need|sick|off`, `save`, `save dump`, `hatch`, `reset` (erases the pet!),
-`imu`, `wifi <ssid> <pass>`, `ntp`, `weather [clear|mist|rain|storm|snow|auto]`, `season [spring|summer|autumn|winter|auto]`,
+`imu`, `wifi <ssid> <pass>`, `ntp` (prints "busy" while an access point is open), `weather [clear|mist|rain|storm|snow|auto]`, `season [spring|summer|autumn|winter|auto]`,
 **test driving:** `btn l|m|r [long|hold|release]` (virtual buttons), `go home|bed|lift|dance|drip|skip|echo|leaves|status|settings|shop`, `rng <seed>`,
 `do nuzzle|brush|tea|cracker|rain|read|bed`, `shot` (framebuffer dump).
 
@@ -133,7 +137,7 @@ commands over COM4 and saves 3x PNG screenshots to `firmware/tools/shots/`. Exam
    (it drains the battery); needs a hardware mod (transistor on the backlight from GPIO27) or acceptance.
 3. Originality: the friend silhouette test + reverse image search (user task, now including the Elder).
 4. Code health: `src/ui/` is modularized (`<= 380` lines/file), `lib/pet_core` is split into focused modules, and `lib/pet_games` holds pure mini-game engines.
-5. Save format: any new field → bump `pet::kSaveSchema` in `lib/pet_core/src/pet_save.h/.cpp` (and update `th::sameState()` + `test_save_codec.cpp`), gating migrations like schemas 1-9 -> 10.
+5. Save format: any new field → bump `pet::kSaveSchema` in `lib/pet_core/src/pet_save.h/.cpp` (and update `th::sameState()` + `test_save_codec.cpp`, plus `sanitize()` in `pet_restore.cpp` if the field indexes anything), gating migrations like schemas 1-10 -> 11.
 
 ## 8. Gotchas
 - Never call `Wire.begin()`/`SPI.begin()` without explicit pins (core defaults collide with our pins).

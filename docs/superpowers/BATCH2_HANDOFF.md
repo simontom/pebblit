@@ -1,11 +1,10 @@
 # Pebblit — Batch 2 Status & Feature 4 Handoff
 
 **Last updated:** 2026-12-18  
-**Current HEAD:** `ef44921` (`main`)  
-**Repo state:** Clean working tree — all completed work is committed and verified.  
-**Verified baseline:**
-- `pio test -d firmware -e native`: **188 / 188 PASSED** (6 suites: `test_contracts`, `test_core`, `test_games`, `test_gestures`, `test_motion`, `test_rules`)
-- `pio run -d firmware -e ttgo`: **SUCCESS** (0 warnings; RAM 25.4% / 83,248 B, Flash 39.2% / 1,233,687 B)
+**Status:** **Batch 2 complete** — Features 1–4 implemented, reviewed and committed on `main`.  
+**Verified baseline (after Feature 4):**
+- `pio test -d firmware -e native`: **199 / 199 PASSED** (6 suites: `test_contracts`, `test_core`, `test_games`, `test_gestures`, `test_motion`, `test_rules`)
+- `pio run -d firmware -e ttgo`: **SUCCESS** (0 warnings; RAM 25.4% / 83,280 B static, Flash 39.6% / 1,246,743 B)
 - `pio check -d firmware -e ttgo --fail-on-defect=medium --fail-on-defect=high`: **PASSED** (0 defects)
 
 ---
@@ -34,7 +33,7 @@
 
 ---
 
-## 2. What Remains to Implement
+## 2. Feature 4 (done) — original spec, kept for history
 
 ### Feature 4: Phone Web Companion (On-Demand WiFi AP Portal) — Critic-Approved Spec
 
@@ -84,6 +83,34 @@ Follow `AGENTS.md` and `docs/clean_code.md` (files ≤ 450 lines, functions ≤ 
 #### E. Native Tests (`firmware/test/test_core/test_save_codec.cpp`)
 - `encodeSaveHex` / `decodeSaveHex` round-trip, whitespace tolerance, invalid input rejection.
 - `Pet::restoreState` rejecting `stage >= kStageCount`, rebasing `lastSimEpoch = wallNow`, preserving board `clock`, sanitizing out-of-range fields/HTML chars, resetting ephemeral state.
+
+---
+
+### Feature 4 — Review Amendments (2026-12-18, supersede the spec above where they conflict)
+
+Three independent read-only reviewers (ESP32/net, pure core, security/originality) all returned *approve-with-amendments*. Binding changes:
+
+**Core**
+- Byte-level hex API: `size_t toHex(const uint8_t* in, size_t n, char* out, size_t cap)` (returns `2n`, needs `cap >= 2n+1`, never truncates) and `size_t fromHex(const char* hex, uint8_t* out, size_t cap)` (upper/lower case, ASCII whitespace anywhere incl. between nibbles; `0` on null/empty/odd/non-hex/overflow). Callers use `encodeSave`/`decodeSave` for framing.
+- New pure `void sanitize(PetState&)` (`pet_restore.cpp`), split into ≤ 60-line helpers; called by `restoreState` **and** after the boot NVS load. Name: printable `[A-Za-z ]` only up to the first NUL, zero-fill after. Elder rule fixes **`adultForm`** (not `stage`). Themes masked with `kThemeCount`.
+- `restoreState(loaded, wallNow)` is atomic: rejects `stage >= kStageCount` or `wallNow == 0`; sanitizes a local copy; keeps this board's **whole `Settings`** (clock, zone, quiet hours, pause, rotate); `lastSimEpoch = wallNow`; `updateTz(wallNow)`; resets ephemeral state but never `screenOn_` / weather & season overrides.
+
+**Net / portal**
+- `acquireAp` CASes from **`Idle` only** (never overwrites `Done`/`Failed`); generates the 8-digit PIN after `WiFi.mode()` and uses it as the WPA2 password. `releaseAp()` is a no-op unless state is `SetupAp`/`PortalAp`. Settings rows enter their scene only when `acquireAp` succeeded (else toast `"WiFi busy"`). `startSync` and console `ntp` refuse `PortalAp`.
+- Portal logic lives in `src/ui/` (`portal.cpp` routes + restore, `portal_page.cpp` page, `scene_portal.cpp` screen) — `hal/net` only owns the AP.
+- **Two-step restore:** `POST /restore` only validates + stages the candidate; the device shows `Restore <name> (<stage>)? hold M`; live state changes only on that hold. Any short press cancels.
+- Idle deadline (5 min) resets only on `/`, `/backup`, `/restore` (not captive probes); hard 15-min cap. `Content-Length > 1400` or `hex` > `2*kSaveMaxBytes + 64` → `400`. File `<input>` has no `name` (form stays urlencoded). Drop `GET /backup.txt` (textarea covers it). `/backup` uses fixed `Content-Disposition: attachment; filename=pebblit.pblt`. Chunked responses end with `sendContent("")`; `text/html; charset=utf-8`.
+- Device screen shows SSID `Pebblit-portal`, PIN, `192.168.4.1`, minutes left, `M = close`. Page says "open 192.168.4.1 in your browser to download" (captive sheets block downloads).
+- After a restore: clear anim/roll, re-apply flip, `resetWeatherFx`, save immediately (roll back on NVS failure); on close route Dewstone → Hatch, else Home + greet.
+
+**Post-implementation adversarial review (fixed before commit)**
+- An AP belongs to its scene: `netStep` stops the portal / setup AP whenever its scene was left by any other path (console `go`/`do`), so the Idle-only CAS can never wedge.
+- `POST /restore` uses a raw `RequestHandler` streaming into a fixed 1400-char session buffer (the default urlencoded path mallocs `Content-Length` bytes before any handler runs).
+- NVS-failure rollback restores the whole `pet::Pet` (incl. ephemeral daily state); `WiFi.softAP()` failure releases; result notes show once; `sanitize` forces an odd `rngInc`; names are `[A-Za-z ]`.
+- Accepted risk: HTTP/1.0 clients would get chunk framing without the header (all browsers use 1.1).
+- Still user-only: the on-device smoke test (`docs/smoke_test.md` items 32–39), incl. free heap with the AP up.
+
+**Wording (originality)**: Warmth = ember pips (not a gem/heart); "River Berry"; "Journal" (past stones, not in the backup); game names "Three Leaves / Echo Glow / Pebble Lift / River Dance / Drip Catch / Stone Skip"; "early bird / night owl"; "woke on" (never "hatch"); "Unanswered calls". Also fixed existing strings `"missed"` (status page) and `"heart"` (send-off prompt).
 
 ---
 

@@ -45,3 +45,13 @@ Useful: `stat`, `set full 10`, `set clean 15`, `set joy 10`, `set dormant 1`, `w
 29. **No clock question:** reset or replug the board → straight back to the pet, time shown with "~", at most a minute behind (plus the unplugged time).
 30. **Easier games:** Lift swings slowly with a wide green zone; Dance has 12 slow notes; presses count on button-down.
 31. **Buttons:** L click = Look (meters, 4 s / Hide), L hold = Nuzzle (warm glows); R hold = screen black at once. Top strip shows dd.mm.; Settings → Clock has day/month/year.
+
+## Added 2026-12-18 (Batch 2)
+32. **Teen:** console `set stage 8` → Shingle art and name on Status → Life; a sleeping child dreams of the Shingle, a sleeping Shingle of its leaning adult.
+33. **IMU toys (after Motion setup):** double-tap the case on Home → warm glow + "warm little purr..."; toss & catch → splash + "wheee! splash!" (6th toss in a day still animates but gives no more Joy); roll hard into a bank → small ripple.
+34. **Beds & Memories:** Shop → buy Driftwood (20 Dew) / Flat Fern (30 Dew) with `set dew 60`; Menu → Bed and Rock-to-sleep show the chosen bed; Status page 5 Memories shows bests and seen seasons/weather.
+35. **Phone portal:** Settings → Phone portal → screen shows `Pebblit-portal`, an 8-digit pass, 192.168.4.1 and "closes in N min"; serial logs `portal: open, free heap ...`. Join on the phone (password required), open 192.168.4.1 → Field Journal with name, needs, Warmth embers, calls, traits, riverbank, Memories, Journal.
+36. **Backup:** in a normal browser tap "Download backup (.pblt)" → file `pebblit.pblt`; the text box holds the same backup as hex.
+37. **Restore (two-step):** change the pet (e.g. `set dew 5`), then upload the .pblt (or paste the text), tick the box, send → page says it is waiting; device asks "Restore this backup?". Short press → "nothing was restored", pet unchanged. Send again, **hold MIDDLE** → "backup restored!", Home, dew back; Settings (zone, quiet hours, rotate) unchanged; `stat` shows no catch-up jump.
+38. **Bad input:** send without ticking the box → "Tick the confirm box"; send random text → "not a Pebblit backup"; the device does not change.
+39. **Portal lifecycle:** M on the portal screen closes it (WiFi off, back to Settings). Leave it 5 min without loading a page → "phone portal closed". Console `ntp` while it is open → "ntp: busy". Open it right after Sync time → "WiFi busy, try again" until the sync finishes.

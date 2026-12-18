@@ -1,7 +1,7 @@
 # Pebblit — Player's Manual
 
 Pebblit is a small, fluffy, living river stone that lives on your desk. It hatches from a Dewstone, grows
-up through five stages, has a personality of its own, and one day graduates downriver, leaving a new
+up through six stages, has a personality of its own, and one day graduates downriver, leaving a new
 Dewstone behind. **Pebblit never dies.** The worst that can happen is a deep sleep you can always wake
 it from.
 
@@ -28,7 +28,7 @@ Elsewhere: LEFT/RIGHT move, MIDDLE chooses, **MIDDLE hold = back**.
 
 - **Thought bubble** (upper left): its most urgent wish, as an icon. A small "+" means there is more than one.
   Order: sick > hungry > tired > dirty > bored.
-- **Dream bubble** (top right, child stage only): while the Pebblit child sleeps, a pale oval shows a dim silhouette of the adult form it is currently leaning toward. It changes as your care shapes it.
+- **Dream bubble** (top right, child and teen only): while the Pebblit child sleeps, a pale oval shows a dim silhouette of the **Shingle** teen it will become; a sleeping Shingle dreams of the adult form it is currently leaning toward. It changes as your care shapes it.
 - **Coloured dot** (top right) and the **glowing seam** on its body show its mood (and flash its personal glow pattern when waking up or when you press **Hi!**):
   - **Warm gold** (slow pulse): content (or Dewstone)
   - **Soft blue** (lively pulse): dirty or bored
@@ -58,11 +58,11 @@ Elsewhere: LEFT/RIGHT move, MIDDLE chooses, **MIDDLE hold = back**.
 | Brush | **Brush** | Press **LEFT, RIGHT, LEFT, RIGHT...** alternately to sweep the burrs out. |
 | Kite | **Play** | Choose a game (see section 4). Games cost Energy. |
 | Storybook | **Read** | Pebblit opens a tiny book and reads a chapter: boosts **Joy** (extra if Curious or Calm), **Bond**, **Dew**, and nudges **Curious** and **Calm** for only a little Energy. |
-| Moon | **Bed** | Opens the cozy **Rock-to-sleep** screen: gently rock the board side-to-side (or tap **RIGHT** rhythmically on a desk) until the drowsiness bar fills for a once-a-day bonus (**Calm +1, Bond +2, Dew +1**), or press **MIDDLE (Tuck)** to tuck it straight into the moss bed immediately (at least 30 minutes). |
+| Moon | **Bed** | Opens the cozy **Rock-to-sleep** screen: gently rock the board side-to-side (or tap **RIGHT** rhythmically on a desk) until the drowsiness bar fills for a once-a-day bonus (**Calm +1, Bond +2, Dew +1**), or press **MIDDLE (Tuck)** to tuck it straight into its bed immediately (at least 30 minutes). It sleeps in the bed you chose in the Shop. |
 | Teacup | **Mend** | Medicine tea for the Sniffles (see section 6; Home quick-action shows **Tea** when sick or dormant). |
-| Book | **Status** | 4 pages (LEFT/RIGHT): Needs, Life (form, **age** in lived days and hours, **dew**, **season & weather**, warmth, answered/missed wishes, **hatch date**), Personality, Journal. Today's date (dd.mm.) shows at the top. |
+| Book | **Status** | 5 pages (LEFT/RIGHT): Needs, Life (form, **age** in lived days and hours, **dew**, **season & weather**, warmth, answered/unanswered calls, the date it woke), Personality, Journal, **Memories** (game bests, seasons seen x/4, weather seen x/5). Today's date (dd.mm.) shows at the top. |
 | Cog | **Settings** | See section 8. |
-| Dewdrop stall | **Shop** | Spend **Dew** earned from answering wishes, routine check-ins, games, and tilting/rolling (up to 16 dew/day) on **River Berries**, new **riverbank themes** (Dawn Mist, Autumn Gold, Moonlit Cove), and **Mystery Pebbles** (souvenirs). |
+| Dewdrop stall | **Shop** | Spend **Dew** earned from answering wishes, routine check-ins, games, and tilting/rolling (up to 16 dew/day) on **River Berries**, new **riverbank themes** (Dawn Mist, Autumn Gold, Moonlit Cove), new **beds** (Driftwood 20 Dew, Flat Fern 30 Dew; the Moss Bed is always yours), and **Mystery Pebbles** (souvenirs). Pick an owned theme or bed to use it again. |
 
 ## 4. Games and exercise (Menu → Play)
 
@@ -85,9 +85,10 @@ Your personal bests for Pebble Lift, River Dance, Drip Catch, and Stone Skip are
 
 | Form | When |
 |---|---|
-| **Dewstone** | An egg-like dewy stone in the shallows. It waits for you: **Nudge** (it wobbles), **Listen** (a faint hum) or **Wait** all start it warming up, and it hatches about **4 minutes** later (a countdown shows at the top). **Hold Wait** for the menu (Settings, e.g. to set the clock), on the right like the Menu button later. Then you **give it a name**. |
+| **Dewstone** | A dewy stone resting in the shallows. It waits for you: **Nudge** (it wobbles), **Listen** (a faint hum) or **Wait** all start it warming up, and it hatches about **4 minutes** later (a countdown shows at the top). **Hold Wait** for the menu (Settings, e.g. to set the clock), on the right like the Menu button later. Then you **give it a name**. |
 | **Pebbling** | A tiny fluff ball, for its first **24 hours** of life. |
-| **Pebblit** (child) | For the next **4 days**. It dreams of what it might become (see the **dream bubble** in section 2). |
+| **Pebblit** (child) | For the next **2 days**. It dreams of the teen it will become (see the **dream bubble** in section 2). |
+| **Shingle** (teen) | For the next **2 days**: the in-between river stone: a little wider and sleeker, with a confident lopsided smile. It dreams of the adult it is leaning toward. |
 | **Brightstone**, **Skimmer**, **Driftle**, or **Cobble** | The adult. Attentive care grows **Brightstone** (balanced), **Skimmer** (play-heavy, sleek skipping stone), or **Driftle** (calm, routine-heavy, tranquil loaf). Uneven care grows **Cobble**. All four are lovable. |
 | **Elder** | After **10 adult days**: a smaller, polished, wise old stone. It needs a little less food. |
 
@@ -144,6 +145,7 @@ LEFT/RIGHT change it, MIDDLE saves.
 | Motion setup | Teach it which way is down (lay flat, tilt left, tilt right, face down). Needed for the motion tricks. |
 | Rotate 180 | **off** / **on** / **auto** (uses Motion setup to flip automatically when you turn the board upside down). Also swaps LEFT/RIGHT buttons and tilt direction so it stays natural. |
 | **Reset pet** | **Erases your Pebblit for good** and starts a new Dewstone. A warning screen asks "Really reset?": you must **hold MIDDLE** to erase; any short press cancels. Its souvenirs go with it; the Journal of past stones, WiFi and motion settings are kept. |
+| Phone portal | Opens the pet's **Field Journal** and **backup / restore** on your phone (see below). |
 | About | Version. |
 
 **WiFi setup:** choose it, then on your phone join the WiFi network **Pebblit-setup** with the password
@@ -153,11 +155,25 @@ address** is shown on the WiFi setup screen, on the setup webpage, and when you 
 About**. Pebblit then fetches the time at every power-on and once a day, and switches WiFi off in between.
 Your password is stored only on the device.
 
+**Phone portal:** choose it, then on your phone join the WiFi network **Pebblit-portal** with the 8-digit
+password shown on the screen and open **192.168.4.1**. No internet is needed. The page shows its needs,
+Warmth, calls, personality, riverbank, Memories and the Journal of past stones.
+- **Backup:** tap **Download backup (.pblt)**, or copy the backup text into a note. Downloads usually need
+  your normal browser (the WiFi sign-in sheet some phones show may block them).
+- **Restore:** pick a `.pblt` file (or paste the backup text), tick the confirm box and send it. Nothing
+  changes yet: Pebblit asks **"Restore this backup?"** on its own screen. **Hold MIDDLE** to restore; any
+  short press cancels. This Pebblit keeps its own settings (clock, time zone, quiet hours, pause, rotate)
+  and its Journal; the time since the backup was made is not lived.
+- The portal closes with MIDDLE, after **5 minutes** without page visits, or after 15 minutes at most, and
+  switches WiFi off. While it is open, time sync waits.
+
 ## 9. Motion tricks (after Motion setup)
 
 - **Tilt** the board like a steering wheel (left side down → rolls left, right side down → rolls right): Pebblit glides in the water, bumps softly off the banks, and drifts back to its spot when level.
 - **Shake** it: Pebblit gets dizzy (stars, a sweat drop, a little less Joy). Be gentle!
 - **Lay it face down for 4 seconds**: Pebblit goes to bed and the screen turns off.
+- **Double-tap** the case: a quick nuzzle (warm glow). It also counts as a gentle action to wake it from deep sleep.
+- **Toss and catch**: a tiny toss (or quick drop) and a firm catch makes it splash happily (Joy, a little more Playful; up to 5 times a day, always kind).
 - **Rock-to-sleep** (Menu → Bed): gently rock the board side-to-side to fill the drowsiness bar for a once-a-day cozy bonus (or tap **RIGHT** rhythmically on a desk).
 
 ## 10. Good to know
