@@ -12,9 +12,10 @@ namespace {
 
 using pet::Stage;
 
-enum PlayId : int { kPlayLeaves, kPlayEcho, kPlayLift, kPlayDance, kPlayDrip, kPlaySkip, kPlayCount };
+enum PlayId : int { kPlayLeaves, kPlayEcho, kPlayLift, kPlayDance, kPlayDrip, kPlaySkip, kPlayLamb, kPlayCount };
 constexpr const char* kWeights[3] = {"acorn", "pebble", "river stone"};
-constexpr Scene kPlayScenes[] = {Scene::Leaves, Scene::Echo, Scene::Lift, Scene::Dance, Scene::Drip, Scene::Skip};
+constexpr Scene kPlayScenes[] = {Scene::Leaves, Scene::Echo, Scene::Lift, Scene::Dance,
+                                 Scene::Drip,   Scene::Skip, Scene::Lamb};
 static_assert(sizeof(kPlayScenes) / sizeof(kPlayScenes[0]) == kPlayCount, "kPlayScenes size mismatch");
 
 void finishGameOutcome(AppContext& c, const pet::games::GameOutcome& out, uint32_t now) {
@@ -61,6 +62,12 @@ void finishGameOutcome(AppContext& c, const pet::games::GameOutcome& out, uint32
       if (newBest && out.score > 0u) snprintf(msg, sizeof(msg), "skipped %u! new best!", unsigned(out.score));
       else if (out.won) snprintf(msg, sizeof(msg), "skipped %u times!", unsigned(out.score));
       else snprintf(msg, sizeof(msg), "skipped %u - nice try!", unsigned(out.score));
+      showToast(c, msg, now, 3000);
+      break;
+    case pet::Game::Lamb:
+      if (newBest && out.score > 0u) snprintf(msg, sizeof(msg), "%u across! new best!", unsigned(out.score));
+      else if (out.won) snprintf(msg, sizeof(msg), "%u times across!", unsigned(out.score));
+      else snprintf(msg, sizeof(msg), "%u across - nice try!", unsigned(out.score));
       showToast(c, msg, now, 3000);
       break;
   }
@@ -169,21 +176,23 @@ int playItems(const AppContext& c, int* ids) {
   ids[n++] = kPlayDance;
   ids[n++] = kPlayDrip;
   ids[n++] = kPlaySkip;
+  ids[n++] = kPlayLamb;
   return n;
 }
 
 void drawPlayPick(AppContext& c, uint32_t now) {
   drawStage(c, now);
   int ids[kPlayCount], n = playItems(c, ids);
-  int rowH = 12, h = 18 + n * rowH, y0 = 16;
+  int rowH = 11, h = 17 + n * rowH, y0 = 14;  // 7 games fit above the soft keys
   gfx::fillRect(24, y0, 112, h, C_STRIP);
   gfx::frameRect(24, y0, 112, h, C_BORDER);
   display::text(80, y0 + 3, "Play", C_TEXT, 1);
-  static const char* names[] = {"Three Leaves", "Echo Glow", "Pebble Lift", "River Dance", "Drip Catch", "Stone Skip"};
+  static const char* names[] = {"Three Leaves", "Echo Glow",  "Pebble Lift",  "River Dance",
+                                "Drip Catch",   "Stone Skip", "Lamb Crossing"};
   static_assert(sizeof(names) / sizeof(names[0]) == kPlayCount, "names size mismatch");
   for (int i = 0; i < n; ++i) {
-    if (i == c.playIdx) gfx::fillRect(30, y0 + 15 + i * rowH, 100, 11, C_CELL);
-    display::text(80, y0 + 17 + i * rowH, names[ids[i]], i == c.playIdx ? C_TEXT : C_DIM, 1);
+    if (i == c.playIdx) gfx::fillRect(30, y0 + 14 + i * rowH, 100, 10, C_CELL);
+    display::text(80, y0 + 15 + i * rowH, names[ids[i]], i == c.playIdx ? C_TEXT : C_DIM, 1);
   }
   statusStrip(c);
   softKeys(c, "Up", "Play", "Down");
@@ -217,6 +226,7 @@ void startGameScene(AppContext& c, Scene gameScene, uint32_t now) {
     case Scene::Dance: c.dance.start(now, c.pet->s.stage == Stage::Pebbling, c.gameRng); c.scene = Scene::Dance; break;
     case Scene::Drip: c.drip.start(now); c.scene = Scene::Drip; break;
     case Scene::Skip: c.skip.start(now, c.gameRng); c.scene = Scene::Skip; break;
+    case Scene::Lamb: c.lamb.start(now, c.gameRng); c.scene = Scene::Lamb; break;
     default: break;
   }
 }
@@ -229,6 +239,7 @@ void stepGameScene(AppContext& c, uint32_t now) {
     case Scene::Dance: finishGameOutcome(c, c.dance.step(now), now); break;
     case Scene::Drip: dripStep(c, now); break;
     case Scene::Skip: finishGameOutcome(c, c.skip.step(now, c.gameRng), now); break;
+    case Scene::Lamb: finishGameOutcome(c, c.lamb.step(now, c.gameRng), now); break;
     default: break;
   }
 }
@@ -242,6 +253,7 @@ void drawGameScene(AppContext& c, uint32_t now) {
     case Scene::Dance: drawDance(c, now); break;
     case Scene::Drip: drawDrip(c, now); break;
     case Scene::Skip: drawSkip(c, now); break;
+    case Scene::Lamb: drawLamb(c, now); break;
     default: break;
   }
 }
@@ -266,6 +278,7 @@ void handleGameScene(AppContext& c, const Ev& e, uint32_t now) {
     case Scene::Dance: c.dance.onButton(btn, pk, now); break;
     case Scene::Drip: c.drip.onButton(btn, pk, now); break;
     case Scene::Skip: finishGameOutcome(c, c.skip.onButton(btn, pk, now), now); break;
+    case Scene::Lamb: finishGameOutcome(c, c.lamb.onButton(btn, pk, now), now); break;
     default: break;
   }
 }

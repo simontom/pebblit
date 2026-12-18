@@ -8,7 +8,7 @@
 
 namespace pet {
 
-constexpr uint16_t kSaveSchema = 11;
+constexpr uint16_t kSaveSchema = 12;
 constexpr size_t kSaveMaxBytes = 512;
 
 size_t encodeSave(const PetState& st, uint32_t seq, uint8_t* buf, size_t cap);

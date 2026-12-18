@@ -49,7 +49,7 @@ void formatRow(const AppContext& c, Row r, char* left, size_t lcap, char* right,
       break;
     case RowType::Mystery:
       std::snprintf(left, lcap, "Mystery Pebble");
-      if (c.pet->souvenirCount() >= pet::rules::kSouvenirCount) std::snprintf(right, rcap, "all found");
+      if (c.pet->allFindablesOwned()) std::snprintf(right, rcap, "all found");
       else std::snprintf(right, rcap, "%u dew", pet::rules::kMysteryCost);
       break;
     case RowType::OpenThemes:
@@ -84,7 +84,7 @@ const char* midLabel(const AppContext& c, Row r) {
     case RowType::OpenBeds: return "Open";
     case RowType::Theme: return s.roomTheme == r.id ? "OK" : (s.ownedThemes & (1u << r.id)) ? "Use" : "Buy";
     case RowType::Bed: return s.bedStyle == r.id ? "OK" : (s.ownedBeds & (1u << r.id)) ? "Use" : "Buy";
-    case RowType::Mystery: return c.pet->souvenirCount() >= pet::rules::kSouvenirCount ? "Done" : "Buy";
+    case RowType::Mystery: return c.pet->allFindablesOwned() ? "Done" : "Buy";
     default: return "Buy";
   }
 }
@@ -98,7 +98,7 @@ void buyMystery(AppContext& c, uint32_t now) {
     showFindToast(c, sv, msg, now, 3000);
     markDirty(true);
   } else {
-    showToast(c, c.pet->souvenirCount() >= pet::rules::kSouvenirCount ? "all found!" : "not enough dew", now);
+    showToast(c, c.pet->allFindablesOwned() ? "all found!" : "not enough dew", now);
   }
 }
 

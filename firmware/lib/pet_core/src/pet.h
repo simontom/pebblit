@@ -19,7 +19,7 @@ enum class ClockState : uint8_t { None, Approx, Known };
 // Personality (M6). A trait is "dominant" when it is the highest and at least 60.
 enum class Trait : uint8_t { Curious, Playful, Shy, HungryHearted, Calm, None };
 enum class Food : uint8_t { Cracker, Raindrop };
-enum class Game : uint8_t { Leaves, Echo, Lift, Dance, Drip, Skip };  // Lift/Dance = exercise; Drip/Skip = riverbank games
+enum class Game : uint8_t { Leaves, Echo, Lift, Dance, Drip, Skip, Lamb };  // Lift/Dance = exercise; Drip/Skip/Lamb = riverbank games
 enum class Season : uint8_t { Spring, Summer, Autumn, Winter };
 enum class Weather : uint8_t { Clear, Mist, Rain, Storm, Snow };
 
@@ -39,6 +39,7 @@ constexpr uint8_t kFullRefuse = 95;
 constexpr uint16_t kWanderAfterMin = 16u * 60u;
 constexpr int kSouvenirCount = 10;
 constexpr int kSouvenirFossil = 8, kSouvenirWool = 9;  // gifts of the visiting dino and sheep
+constexpr int kFindableSouvenirs = 8;  // 0..7 come from exploring, growing up and the Mystery Pebble
 constexpr int kThemeCount = 4;
 constexpr int kBedCount = 4;
 constexpr uint8_t kDewDailyCap = 16;
@@ -113,6 +114,7 @@ struct PetState {
   uint16_t souvenirs = 0;                   // bitmask of souvenirs collected
   // Exercise: Health +3 for the first 2 workouts a day; personal bests
   uint8_t exerciseToday = 0, liftBest = 0, danceBest = 0, dripBest = 0, skipBest = 0;
+  uint8_t lambBest = 0;                     // Lamb Crossing: most crossings in a round (schema 12)
   uint32_t hatchEpoch = 0;                  // wall clock when it hatched (0 = unknown)
   // Dew & Shop (M8d): earned via routine/care/games/motion, spent on treats, riverbank themes, souvenirs
   uint16_t dew = 0;
@@ -181,7 +183,8 @@ class Pet {
 
   // --- wandering off & souvenirs (M8c)
   int takeSouvenir();
-  int awardSouvenir();           // unlocks a random uncollected souvenir (or -1 if all are owned)
+  int awardSouvenir();           // a random uncollected findable souvenir (0..7), or -1 if all are owned
+  bool allFindablesOwned() const;  // nothing left for the Mystery Pebble
   // Saying hi to a visitor (the UI allows once per visit): Joy +2, Curious +1. The first time, the sheep
   // leaves a wool tuft and the dino shows a fossil track: returns that souvenir (or -1).
   int greetVisitor(Visitor v);

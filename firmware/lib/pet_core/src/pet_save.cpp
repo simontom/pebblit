@@ -145,6 +145,7 @@ void fields(IOW& io, PetState& s, uint16_t schema) {
     io.b(s.weatherSeenMask);
     io.b(s.seasonSeenMask);
   }
+  if (schema >= 12) io.b(s.lambBest);
 }
 
 }  // namespace

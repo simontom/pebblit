@@ -83,6 +83,7 @@ void cmdGo(AppContext& c, const char* line) {
   else if (!std::strcmp(where, "dance")) startGameScene(c, Scene::Dance, now);
   else if (!std::strcmp(where, "drip")) startGameScene(c, Scene::Drip, now);
   else if (!std::strcmp(where, "skip")) startGameScene(c, Scene::Skip, now);
+  else if (!std::strcmp(where, "lamb")) startGameScene(c, Scene::Lamb, now);
   else if (!std::strcmp(where, "echo")) startGameScene(c, Scene::Echo, now);
   else if (!std::strcmp(where, "leaves")) startGameScene(c, Scene::Leaves, now);
   else if (!std::strcmp(where, "status")) enterStatus(c);
@@ -180,8 +181,12 @@ void cmdBtn(AppContext& c, const char* line) {  // virtual button: btn l|m|r [lo
   Btn b = which[0] == 'l' ? Btn::L : which[0] == 'r' ? Btn::R : Btn::M;
   Kind k = !std::strcmp(how, "long") ? Kind::Long : !std::strcmp(how, "repeat") ? Kind::Repeat
          : !std::strcmp(how, "hold") ? Kind::HoldStart : !std::strcmp(how, "release") ? Kind::HoldEnd : Kind::Short;
-  if (k == Kind::Short && (c.scene == Scene::Dance || ((c.scene == Scene::Lift || c.scene == Scene::Skip) && b == Btn::M))) pushEvent(b, Kind::Down);
-  else pushEvent(b, k);
+  if (k == Kind::Short && (c.scene == Scene::Dance || c.scene == Scene::Lamb ||
+                          ((c.scene == Scene::Lift || c.scene == Scene::Skip) && b == Btn::M))) {
+    pushEvent(b, Kind::Down);
+  } else {
+    pushEvent(b, k);
+  }
   Serial.println("ok");
 }
 
@@ -272,7 +277,7 @@ void consoleLine(const char* line) {
     c.visitOverride = !std::strcmp(who, "sheep") ? 1 : !std::strcmp(who, "dino") ? 2 : !std::strcmp(who, "none") ? 0 : -1;
     c.greetedVisitSlot = 0;
     Serial.println(pet::visitorName(currentVisit(c).who));
-  } else if (!std::strcmp(cmd, "go")) {  // jump to a scene for testing: go home|lift|dance|echo|leaves|status|settings
+  } else if (!std::strcmp(cmd, "go")) {  // jump to a scene for testing: go home|lift|dance|echo|leaves|skip|lamb|status|settings|shop|bed
     cmdGo(c, line);
   } else if (!std::strcmp(cmd, "shot")) {
     cmdShot();

@@ -27,7 +27,7 @@ Useful: `stat`, `set full 10`, `set clean 15`, `set joy 10`, `set dormant 1`, `w
 | 13 | Tilt the board left/right | Pebblit rolls toward the low side and back when level. |
 | 14 | Shake the board | Dizzy stars, "whoa... dizzy" (small Joy cost, never below 30). |
 | 15 | Lay it face down 4 s | Tucked into the moss bed, screen goes to sleep. |
-| 16 | Menu > Play | Picker lists all 6 games: Three Leaves, Echo Glow (from child stage), Pebble Lift, River Dance, Drip Catch, Stone Skip. |
+| 16 | Menu > Play | Picker lists all 7 games: Three Leaves, Echo Glow (from child stage), Pebble Lift, River Dance, Drip Catch, Stone Skip, Lamb Crossing (the list stays above the soft keys). |
 | 17 | Unplug, replug | Same pet resumes straight back with `~` approximate clock (no clock screen; see item 29); no time passed while unplugged. |
 
 ## Added 2026-12-12 (v0.9+)
@@ -49,7 +49,10 @@ Useful: `stat`, `set full 10`, `set clean 15`, `set joy 10`, `set dormant 1`, `w
 ## Added 2026-12-18 (Batch 2)
 32. **Teen:** console `set stage 8` → Shingle art and name on Status → Life; a sleeping child dreams of the Shingle, a sleeping Shingle of its leaning adult.
 33. **IMU toys (after Motion setup):** pat pat: double-tap the case on Home (screen, top edge and side; board flat and standing) → hop, warm glow + "pat pat!"; one tap, a slow tilt or a button press → nothing; toss & catch → splash + "wheee! splash!" (6th toss in a day still animates but gives no more Joy); roll hard into a bank → small ripple.
-34. **Beds & Memories:** Shop → buy Driftwood (20 Dew) / Flat Fern (30 Dew) with `set dew 60`; Menu → Bed and Rock-to-sleep show the chosen bed; Status page 5 Memories shows bests and seen seasons/weather.
+34. **Beds & Memories:** Shop → Beds > buy Driftwood (20 Dew) / Flat Fern (30 Dew) / Wool (40 Dew) with `set dew 90`; Menu → Bed and Rock-to-sleep show the chosen bed; Status page 6 Memories shows 5 bests (incl. Lamb) and seen seasons/weather.
+51. **Souvenir shelf:** `set souvenirs 869` → Book page 5 shows 6 pictures + 4 dim outlines, the highlight names each; Journal page shows the small row; phone page Souvenirs card shows the same pictures. A Mystery Pebble find shows its picture in the toast.
+52. **Visitors:** `visit sheep` / `visit dino` → the sheep on the right bank (grazes now and then), the dino wading left (nods); with the pet awake and no wish, Hi! → hop + "the sheep left a wool tuft!" (first time, picture) or "baa!"; again in the same visit → a normal Hi. `visit auto` returns to the clock.
+53. **Lamb Crossing:** Play → Lamb Crossing: stones bob, ripple before sinking; MIDDLE hops, LEFT hops back; a sunk stone → splash and back to start; reaching the right bank → "across!" and quicker stones; 45 s, 2+ crossings win, best on Memories and the phone page.
 35. **Phone portal (direct):** with no saved network nearby, Settings → WiFi & phone → "1/2 join" screen: a QR code, `Pebblit-portal`, an 8-digit pass and "N min"; serial logs `portal: open (direct), free heap ...`. Join on the phone (scan or password), then the "2/2 open" QR (or 192.168.4.1 + the key) → Field Journal with name, needs, Warmth embers, calls, traits, riverbank, Memories, Journal.
 36. **Backup:** in a normal browser tap "Download backup (.pblt)" → file `pebblit.pblt`; the text box holds the same backup as hex.
 37. **Restore (two-step):** change the pet (e.g. `set dew 5`), then upload the .pblt (or paste the text), tick the box, send → page says it is waiting; device asks "Restore this backup?". Short press → "nothing was restored", pet unchanged. Send again, **hold MIDDLE** → "backup restored!", Home, dew back; Settings (zone, quiet hours, rotate) unchanged; `stat` shows no catch-up jump.

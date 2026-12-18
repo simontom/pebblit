@@ -53,7 +53,7 @@ Elsewhere: LEFT/RIGHT move, MIDDLE chooses, **MIDDLE hold = back**.
   **little sheep** grazes on the right bank or a small round **river dino** wades on the left, for about
   12 minutes. With nothing else needed, **Hi!** says hello: both hop and Pebblit gets +2 Joy and a little
   more curious (once per visit). The first time, the sheep leaves a **wool tuft** and the dino shows a
-  **fossil track**: two souvenirs you can only get from them (or the Mystery Pebble).
+  **fossil track**: two souvenirs you can only get from them (the Mystery Pebble and exploring find the other 8).
 
 ## 3. The menu (RIGHT)
 
@@ -79,12 +79,13 @@ Elsewhere: LEFT/RIGHT move, MIDDLE chooses, **MIDDLE hold = back**.
 | **River Dance** | 12 notes marked L, M, R glide in slowly from the right. Press the matching button as each note reaches the ring (the timing is forgiving). Hit at least half to win. Pebblit dances to the beat. | always |
 | **Drip Catch** | 30-second round! Tilt the board or hold **LEFT/RIGHT** to slide along the shallows, catching falling rain drops and dodging spiky grit. Catch 10 or more to win. | always |
 | **Stone Skip** | Three throws across the river! A breeze shifts the green sweet-spot on the power bar each throw. Press **MIDDLE** on the sweet-spot to skip a flat pebble up to 5 times per throw (6+ total skips to win). Nudges **Calm** and saves your best total. | always |
+| **Lamb Crossing** | Help a lamb over the river on five stepping stones that bob under and back up, each on its own rhythm. **MIDDLE** hops forward, **LEFT** hops back. Ripples mean a stone is about to sink: landing on a sunk stone, or standing on one as it sinks, is a splash and the lamb paddles back to the start (only time is lost). Each crossing scores 1 and makes the stones a little quicker. 45 seconds; **2 crossings win**. Nudges **Calm**. | always |
 
 All games give **Joy** and **Bond**. Its **favourite game** gives extra Joy.
 
 **Exercise** (Lift and Dance) also makes it **hungrier**, **dirtier** (dancing splashes mud: Clean −10,
 lifting −6) and more tired. The first **2 workouts each day also make it healthier** (Health +3).
-Your personal bests for Pebble Lift, River Dance, Drip Catch, and Stone Skip are remembered.
+Your personal bests for Pebble Lift, River Dance, Drip Catch, Stone Skip and Lamb Crossing are remembered.
 
 ## 5. Growing up
 
@@ -116,7 +117,7 @@ written in the **Journal**.
   rolls off downstream to explore. All you see is the **note it left on its stone**, a leaf held down by a
   pebble, and the bubble says "exploring – call it home". The same **three gentle actions call it home**,
   and it brings you a **souvenir** (river glass, snail shell, heron feather, acorn cap, smooth twig, shiny
-  pebble, seed pod, dragonfly wing, fossil track, wool tuft). You also earn souvenirs by reaching adulthood, becoming an Elder, or opening a **Mystery Pebble** in the Dew Shop. When it finds one, its picture shows with the message. Collect all 10 on the **Souvenirs** shelf (Book) or on the phone page!
+  pebble, seed pod, dragonfly wing, fossil track, wool tuft). You also earn souvenirs by reaching adulthood, becoming an Elder, or opening a **Mystery Pebble** in the Dew Shop (these find the first 8; the fossil track and the wool tuft are gifts from the riverbank visitors, see section 2). When it finds one, its picture shows with the message. Collect all 10 on the **Souvenirs** shelf (Book) or on the phone page!
 
 ## 7. Personality
 
@@ -128,7 +129,7 @@ Every Pebblit hatches with a leaning towards one of five traits, and **how you r
 | **Playful** | games, dancing | little bounces; gets bored a bit faster |
 | **Shy** | being left alone a long time (nuzzles make it less shy) | ducks into the water and peeks out |
 | **Foodie** | meals, lifting | daydreams of crackers; hungry a bit faster |
-| **Calm** | bedtimes, steady routine, Read, Stone Skip | slow contented breaths; gets bored more slowly |
+| **Calm** | bedtimes, steady routine, Read, Stone Skip, Lamb Crossing | slow contented breaths; gets bored more slowly |
 
 The strongest trait (shown in yellow on Status → Personality) decides its **favourite food** ("its
 favourite!") and **favourite game** (both give extra Joy). The page also says whether it is an **early

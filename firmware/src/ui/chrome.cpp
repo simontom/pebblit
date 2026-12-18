@@ -204,8 +204,10 @@ void drawToast(AppContext& c, uint32_t now) {
     c.toast[0] = '\0';
     return;
   }
-  const int icon = c.toastIcon >= 0 ? 14 : 0;  // a found souvenir shows its picture before the text
-  int w = display::textWidth(c.toast) + 8 + icon;
+  const int text = display::textWidth(c.toast) + 8;
+  // a found souvenir shows its picture before the text, when both fit the screen
+  const int icon = c.toastIcon >= 0 && text + 14 <= 156 ? 14 : 0;
+  int w = text + icon;
   gfx::fillRect(80 - w / 2, 16, w, 12, C_CELL);
   gfx::frameRect(80 - w / 2, 16, w, 12, C_BORDER);
   if (icon) gfx::blit(souvenirArt(c.toastIcon), 80 - w / 2 + 2, 16, 1);

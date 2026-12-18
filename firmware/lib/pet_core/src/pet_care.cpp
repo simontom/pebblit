@@ -94,7 +94,7 @@ bool Pet::buyOrSelectBed(uint8_t id) {
 }
 
 int Pet::buyMysteryPebble() {
-  if (s.dew < rules::kMysteryCost || souvenirCount() >= rules::kSouvenirCount) return -1;
+  if (s.dew < rules::kMysteryCost || allFindablesOwned()) return -1;
   s.dew -= rules::kMysteryCost;
   return awardSouvenir();
 }
@@ -326,7 +326,7 @@ bool Pet::gameResult(bool won, Game g, uint16_t score) {
     nudge(g == Game::Lift ? Trait::HungryHearted : Trait::Playful, 1);
   }
   if (g == Game::Echo || g == Game::Drip) nudge(Trait::Curious, 1);
-  if (g == Game::Skip) nudge(Trait::Calm, 1);
+  if (g == Game::Skip || g == Game::Lamb) nudge(Trait::Calm, 1);  // patience by the water
 
   const uint8_t clamped = score > 255 ? 255 : uint8_t(score);
   uint8_t* best = nullptr;
@@ -334,6 +334,7 @@ bool Pet::gameResult(bool won, Game g, uint16_t score) {
   else if (g == Game::Dance) best = &s.danceBest;
   else if (g == Game::Drip) best = &s.dripBest;
   else if (g == Game::Skip) best = &s.skipBest;
+  else if (g == Game::Lamb) best = &s.lambBest;
   if (best && clamped > *best) {
     *best = clamped;
     return true;

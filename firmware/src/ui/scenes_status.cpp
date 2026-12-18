@@ -124,35 +124,34 @@ void drawMemoriesPage(const AppContext& c) {
   char buf[24];
   display::text(80, 16, "Memories", C_TEXT, 1);
 
-  formatBest(buf, sizeof(buf), "Lift", s.liftBest);
-  display::text(12, 28, buf, C_TEXT);
-  formatBest(buf, sizeof(buf), "Dance", s.danceBest);
-  display::text(86, 28, buf, C_TEXT);
-  formatBest(buf, sizeof(buf), "Drip", s.dripBest);
-  display::text(12, 39, buf, C_TEXT);
-  formatBest(buf, sizeof(buf), "Skip", s.skipBest);
-  display::text(86, 39, buf, C_TEXT);
+  // game bests: 2 columns x 3 rows (Lift Dance / Drip Skip / Lamb)
+  const char* kLabel[5] = {"Lift", "Dance", "Drip", "Skip", "Lamb"};
+  const uint8_t kBest[5] = {s.liftBest, s.danceBest, s.dripBest, s.skipBest, s.lambBest};
+  for (int i = 0; i < 5; ++i) {
+    formatBest(buf, sizeof(buf), kLabel[i], kBest[i]);
+    display::text(12 + (i % 2) * 74, 26 + (i / 2) * 10, buf, C_TEXT);
+  }
 
-  gfx::fillRect(8, 50, 144, 1, C_BORDER);
+  gfx::fillRect(8, 56, 144, 1, C_BORDER);
 
   std::snprintf(buf, sizeof(buf), "Seasons %u/4", c.pet->seasonSeenCount());
-  display::text(80, 54, buf, C_ACCENT, 1);
+  display::text(80, 59, buf, C_ACCENT, 1);
   static const char* kSeasonAbbr[4] = {"Spr", "Sum", "Aut", "Win"};
   for (int i = 0; i < 4; ++i) {
     int x = 10 + i * 36;
     bool seen = (s.seasonSeenMask & (1u << i)) != 0;
-    gfx::fillRect(x, 64, 32, 11, seen ? C_CELL_HELD : C_CELL);
-    display::text(x + 16, 66, seen ? kSeasonAbbr[i] : "?", seen ? C_TEXT : C_DIM, 1);
+    gfx::fillRect(x, 68, 32, 11, seen ? C_CELL_HELD : C_CELL);
+    display::text(x + 16, 70, seen ? kSeasonAbbr[i] : "?", seen ? C_TEXT : C_DIM, 1);
   }
 
   std::snprintf(buf, sizeof(buf), "Weather %u/5", c.pet->weatherSeenCount());
-  display::text(80, 79, buf, C_ACCENT, 1);
+  display::text(80, 82, buf, C_ACCENT, 1);
   static const char* kWeatherAbbr[5] = {"Clr", "Mst", "Ran", "Stm", "Snw"};
   for (int i = 0; i < 5; ++i) {
     int x = 7 + i * 30;
     bool seen = (s.weatherSeenMask & (1u << i)) != 0;
-    gfx::fillRect(x, 89, 26, 11, seen ? C_CELL_HELD : C_CELL);
-    display::text(x + 13, 91, seen ? kWeatherAbbr[i] : "?", seen ? C_TEXT : C_DIM, 1);
+    gfx::fillRect(x, 92, 26, 11, seen ? C_CELL_HELD : C_CELL);
+    display::text(x + 13, 94, seen ? kWeatherAbbr[i] : "?", seen ? C_TEXT : C_DIM, 1);
   }
 }
 

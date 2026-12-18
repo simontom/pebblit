@@ -73,6 +73,7 @@ void test_save_roundtrip_all_schema11_fields() {
   src.danceBest = 11;
   src.dripBest = 27;
   src.skipBest = 12;
+  src.lambBest = 4;
   src.hatchEpoch = 1797000000u;
   src.dew = 432;
   src.dewToday = 18;
@@ -138,8 +139,9 @@ void test_save_migrates_schema1_record_preserving_newer_defaults() {
   src.joy = 66;
   uint8_t fullBuf[pet::kSaveMaxBytes] = {};
   size_t fullLen = pet::encodeSave(src, 9u, fullBuf, sizeof(fullBuf));
-  // Schema 2..11 added: 2B (s2) + 5B (s3) + 2B (s4) + 5B (s5) + 3B (s6) + 4B (s7) + 7B (s8) + 1B (s9) + 1B (s10) + 4B (s11) = 34 bytes
-  const size_t s1Len = fullLen - 34;
+  // Schema 2..12 added: 2B (s2) + 5B (s3) + 2B (s4) + 5B (s5) + 3B (s6) + 4B (s7) + 7B (s8) + 1B (s9) + 1B (s10) + 4B (s11)
+  // + 1B (s12) = 35 bytes
+  const size_t s1Len = fullLen - 35;
   uint8_t s1Buf[pet::kSaveMaxBytes] = {};
   std::memcpy(s1Buf, fullBuf, s1Len - 4);
   s1Buf[4] = 1;  // schema = 1
@@ -179,8 +181,8 @@ void test_save_migrates_schema9_record_to_schema10() {
   src.settings.rotateMode = 2;
   uint8_t fullBuf[pet::kSaveMaxBytes] = {};
   size_t fullLen = pet::encodeSave(src, 42u, fullBuf, sizeof(fullBuf));
-  // Schema 10..11 added 1B (skipBest) + 4B (bedStyle, ownedBeds, weatherSeenMask, seasonSeenMask) = 5 bytes after Schema 9
-  const size_t s9Len = fullLen - 5;
+  // Schema 10..12 added 1B (skipBest) + 4B (bedStyle, ownedBeds, weatherSeenMask, seasonSeenMask) + 1B (lambBest)
+  const size_t s9Len = fullLen - 6;
   uint8_t s9Buf[pet::kSaveMaxBytes] = {};
   std::memcpy(s9Buf, fullBuf, s9Len - 4);
   s9Buf[4] = 9;  // schema = 9
@@ -220,8 +222,8 @@ void test_save_migrates_schema10_record_to_schema11() {
   src.seasonSeenMask = 0x0F;
   uint8_t fullBuf[pet::kSaveMaxBytes] = {};
   size_t fullLen = pet::encodeSave(src, 43u, fullBuf, sizeof(fullBuf));
-  // Schema 11 added 4 bytes (bedStyle, ownedBeds, weatherSeenMask, seasonSeenMask) after Schema 10
-  const size_t s10Len = fullLen - 4;
+  // Schema 11..12 added 4 bytes (bedStyle, ownedBeds, weatherSeenMask, seasonSeenMask) + 1 (lambBest)
+  const size_t s10Len = fullLen - 5;
   uint8_t s10Buf[pet::kSaveMaxBytes] = {};
   std::memcpy(s10Buf, fullBuf, s10Len - 4);
   s10Buf[4] = 10;  // schema = 10
@@ -251,9 +253,34 @@ void test_save_migrates_schema10_record_to_schema11() {
   TEST_ASSERT_EQUAL_UINT8(0, migrated.seasonSeenMask);
 }
 
+// Schema 12 added lambBest (1 byte): an 11 record loads with the Lamb Crossing best at 0.
+void test_save_migrates_schema11_record_to_schema12() {
+  pet::PetState src;
+  src.full = 61;
+  src.ownedBeds = 0x05;
+  src.lambBest = 7;
+  uint8_t fullBuf[pet::kSaveMaxBytes] = {};
+  size_t fullLen = pet::encodeSave(src, 44u, fullBuf, sizeof(fullBuf));
+  const size_t s11Len = fullLen - 1;
+  uint8_t s11Buf[pet::kSaveMaxBytes] = {};
+  std::memcpy(s11Buf, fullBuf, s11Len - 4);
+  s11Buf[4] = 11;
+  s11Buf[5] = 0;
+  s11Buf[10] = uint8_t(s11Len);
+  s11Buf[11] = uint8_t(s11Len >> 8);
+  uint32_t crc = testCrc32(s11Buf, s11Len - 4);
+  for (int i = 0; i < 4; ++i) s11Buf[s11Len - 4 + i] = uint8_t(crc >> (8 * i));
+  pet::PetState migrated;
+  migrated.lambBest = 9;
+  TEST_ASSERT_TRUE(pet::decodeSave(s11Buf, s11Len, migrated, nullptr));
+  TEST_ASSERT_EQUAL_UINT8(61, migrated.full);
+  TEST_ASSERT_EQUAL_UINT8(0x05, migrated.ownedBeds);
+  TEST_ASSERT_EQUAL_UINT8(0, migrated.lambBest);
+}
+
 void test_save_roundtrip_teen_stage() {
   TEST_ASSERT_EQUAL_UINT8(8, uint8_t(pet::Stage::Teen));
-  TEST_ASSERT_EQUAL_UINT16(11, pet::kSaveSchema);
+  TEST_ASSERT_EQUAL_UINT16(12, pet::kSaveSchema);
   pet::PetState src;
   src.stage = pet::Stage::Teen;
   src.stageLivedMin = 1234u;
@@ -277,5 +304,6 @@ void run_save_codec_tests() {
   RUN_TEST(test_save_migrates_schema1_record_preserving_newer_defaults);
   RUN_TEST(test_save_migrates_schema9_record_to_schema10);
   RUN_TEST(test_save_migrates_schema10_record_to_schema11);
+  RUN_TEST(test_save_migrates_schema11_record_to_schema12);
   RUN_TEST(test_save_roundtrip_teen_stage);
 }

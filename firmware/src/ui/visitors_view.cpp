@@ -30,7 +30,7 @@ bool greetVisitor(AppContext& c, uint32_t now) {
   int gift = c.pet->greetVisitor(v.who);
   const bool sheep = v.who == pet::Visitor::Sheep;
   if (gift >= 0) {
-    showFindToast(c, gift, sheep ? "the sheep left a wool tuft!" : "it shows you a fossil track!", now, 3500);
+    showFindToast(c, gift, sheep ? "a wool tuft for you!" : "a fossil track!", now, 3500);
   } else {
     showToast(c, sheep ? "baa! (a friendly sheep)" : "a tiny happy rumble!", now);
   }

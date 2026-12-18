@@ -64,7 +64,7 @@ inline bool sameState(const PetState& a, const PetState& b) {
             a.adultForm == b.adultForm && a.inheritedTrait == b.inheritedTrait &&
             a.dormantMin == b.dormantMin && a.wanderedOff == b.wanderedOff && a.souvenirs == b.souvenirs &&
             a.exerciseToday == b.exerciseToday && a.liftBest == b.liftBest && a.danceBest == b.danceBest &&
-            a.dripBest == b.dripBest && a.skipBest == b.skipBest && a.hatchEpoch == b.hatchEpoch && a.dew == b.dew &&
+            a.dripBest == b.dripBest && a.skipBest == b.skipBest && a.lambBest == b.lambBest && a.hatchEpoch == b.hatchEpoch && a.dew == b.dew &&
             a.dewToday == b.dewToday && a.riverBerry == b.riverBerry && a.roomTheme == b.roomTheme &&
             a.ownedThemes == b.ownedThemes && a.bedStyle == b.bedStyle && a.ownedBeds == b.ownedBeds &&
             a.weatherSeenMask == b.weatherSeenMask && a.seasonSeenMask == b.seasonSeenMask &&

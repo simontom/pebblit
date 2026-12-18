@@ -40,6 +40,10 @@ uint8_t Pet::souvenirCount() const {
   return n;
 }
 
+bool Pet::allFindablesOwned() const {
+  return (s.souvenirs & ((1u << rules::kFindableSouvenirs) - 1u)) == (1u << rules::kFindableSouvenirs) - 1u;
+}
+
 int Pet::greetVisitor(Visitor v) {
   if (v == Visitor::None) return -1;
   s.joy = clampAdd(s.joy, 2);
@@ -51,9 +55,9 @@ int Pet::greetVisitor(Visitor v) {
 }
 
 int Pet::awardSouvenir() {
-  uint8_t avail[rules::kSouvenirCount];
+  uint8_t avail[rules::kFindableSouvenirs];
   int n = 0;
-  for (int i = 0; i < rules::kSouvenirCount; ++i)
+  for (int i = 0; i < rules::kFindableSouvenirs; ++i)
     if (!((s.souvenirs >> i) & 1)) avail[n++] = uint8_t(i);
   if (!n) return -1;
   int pick = avail[rand(uint32_t(n))];

@@ -180,7 +180,7 @@ static void test_wanders_off_after_48h_dormant_and_returns_with_souvenir() {
   TEST_ASSERT_EQUAL(Reaction::Revived, P.mend());
   TEST_ASSERT_FALSE(P.s.wanderedOff);
   int souv = P.takeSouvenir();
-  TEST_ASSERT_TRUE(souv >= 0 && souv < pet::rules::kSouvenirCount);
+  TEST_ASSERT_TRUE(souv >= 0 && souv < pet::rules::kFindableSouvenirs);
   TEST_ASSERT_TRUE(P.s.souvenirs & (1u << souv));
   TEST_ASSERT_EQUAL(-1, P.takeSouvenir());  // read once
 }

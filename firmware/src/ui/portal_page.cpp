@@ -186,6 +186,7 @@ void sendMemories(Out& o, const pet::Pet& p) {
   o.raw("<div class=c><h2>Memories</h2><div class=g>");
   o.put("<span>Pebble Lift %u</span><span>River Dance %u</span>", s.liftBest, s.danceBest);
   o.put("<span>Drip Catch %u</span><span>Stone Skip %u</span>", s.dripBest, s.skipBest);
+  o.put("<span>Lamb Crossing %u</span><span></span>", s.lambBest);
   o.put("<span>Seasons %u/4</span><span>Weather %u/5</span>", p.seasonSeenCount(), p.weatherSeenCount());
   o.raw("</div></div>");
 }
