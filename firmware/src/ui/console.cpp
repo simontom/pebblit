@@ -261,9 +261,14 @@ void consoleLine(const char* line) {
   } else if (!std::strcmp(cmd, "wifi")) {
     cmdWifi(line);
   } else if (!std::strcmp(cmd, "ntp")) {
-    c.syncRequested = true;
-    net::startSync();
-    Serial.println("ntp: syncing...");
+    net::State ns = net::state();
+    if (ns == net::State::SetupAp || ns == net::State::PortalAp) {
+      Serial.println("ntp: busy (access point open)");
+    } else {
+      c.syncRequested = true;
+      net::startSync();
+      Serial.println("ntp: syncing...");
+    }
   } else if (!std::strcmp(cmd, "imu")) {
     const auto& cal = c.motion.cal();
     Serial.printf("acc mg: %d %d %d, lean %d, face-down %d, cal valid %d tilt axis %d sign %d up axis %d sign %d\n",

@@ -188,4 +188,47 @@ bool decodeSave(const uint8_t* buf, size_t len, PetState& out, uint32_t* outSeq)
   return true;
 }
 
+namespace {
+
+int nibble(char c) {
+  if (c >= '0' && c <= '9') return c - '0';
+  if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+  if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+  return -1;
+}
+
+bool isHexSpace(char c) { return c == ' ' || c == '\t' || c == '\r' || c == '\n'; }
+
+}  // namespace
+
+size_t toHex(const uint8_t* in, size_t n, char* out, size_t cap) {
+  if (!in || !out || n == 0 || cap == 0 || n > (cap - 1) / 2) return 0;
+  static const char kDigits[] = "0123456789abcdef";
+  for (size_t i = 0; i < n; ++i) {
+    out[2 * i] = kDigits[in[i] >> 4];
+    out[2 * i + 1] = kDigits[in[i] & 0x0Fu];
+  }
+  out[2 * n] = '\0';
+  return 2 * n;
+}
+
+size_t fromHex(const char* hex, uint8_t* out, size_t cap) {
+  if (!hex || !out) return 0;
+  size_t n = 0;
+  int hi = -1;
+  for (; *hex; ++hex) {
+    if (isHexSpace(*hex)) continue;
+    int v = nibble(*hex);
+    if (v < 0) return 0;
+    if (hi < 0) {
+      hi = v;
+      continue;
+    }
+    if (n >= cap) return 0;
+    out[n++] = uint8_t((hi << 4) | v);
+    hi = -1;
+  }
+  return hi < 0 ? n : 0;
+}
+
 }  // namespace pet

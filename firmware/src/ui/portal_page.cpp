@@ -1,0 +1,217 @@
+// Phone portal page: offline, mobile-first HTML (no CDNs), streamed with chunked encoding so the
+// whole page never sits in RAM. Every pet-derived string is HTML-escaped at output.
+// Wording follows docs/originality.md: Warmth embers (never hearts), "unanswered calls", Journal.
+#include "portal_page.h"
+
+#include <Arduino.h>
+#include <WebServer.h>
+
+#include <cstdarg>
+#include <cstdio>
+#include <cstring>
+
+#include "ui_internal.h"
+
+namespace app {
+namespace {
+
+const char kHead[] PROGMEM = R"HTML(<!doctype html><html><head><meta charset=utf-8>
+<meta name=viewport content="width=device-width,initial-scale=1"><title>Pebblit Field Journal</title><style>
+*{box-sizing:border-box}body{font-family:sans-serif;background:#2c2650;color:#f4f0fa;max-width:460px;margin:auto;padding:12px}
+h1{font-size:22px;margin:4px 0}h2{font-size:15px;margin:0 0 8px;color:#ffd678}p{margin:4px 0}
+.c{background:#3b3466;border-radius:12px;padding:12px;margin:10px 0}.d{color:#b9b0d6;font-size:13px}
+.r{display:flex;align-items:center;gap:8px;margin:5px 0;font-size:13px}.r span{width:64px}
+.b{flex:1;height:8px;background:#2c2650;border-radius:4px;overflow:hidden}.b i{display:block;height:100%;background:#9fe0c0}
+.e{display:inline-block;width:14px;height:14px;border-radius:50%;margin-right:5px;background:radial-gradient(#ffe2a0,#ff9a3c);box-shadow:0 0 6px #ff8c1a}
+.g{display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;font-size:14px}
+.n{background:#ffd678;color:#2c2650;border-radius:12px;padding:12px;font-weight:bold}
+textarea,input,button{width:100%;margin:6px 0;border-radius:8px;border:0;padding:8px;font-size:14px}
+textarea{height:72px;font-family:monospace;font-size:11px}
+button,.a{background:#ffd678;color:#2c2650;font-weight:bold;display:block;text-align:center;padding:10px;border-radius:8px;text-decoration:none}
+.k{display:flex;align-items:center;gap:8px;font-size:14px}.k input{width:auto;margin:0}
+</style></head><body>)HTML";
+
+const char kBackupTop[] PROGMEM = R"HTML(<div class=c><h2>Backup</h2>
+<p class=d>Open 192.168.4.1 in your normal browser (not the WiFi sign-in sheet) to download.</p>
+<a class=a href=/backup download=pebblit.pblt>Download backup (.pblt)</a>
+<p class=d>or copy this text and keep it somewhere safe:</p><textarea readonly>)HTML";
+
+const char kRestore[] PROGMEM = R"HTML(</textarea></div><div class=c><h2>Restore</h2>
+<p class=d>Replaces the pet on this Pebblit with the backup. This Pebblit keeps its own settings and
+Journal. You confirm on the device before anything changes.</p>
+<input type=file id=f accept=".pblt,.txt"><form method=post action=/restore>
+<textarea name=hex id=h placeholder="backup text"></textarea>
+<label class=k><input type=checkbox name=confirm value=yes> Replace the pet on this Pebblit</label>
+<button>Send to Pebblit</button></form></div>
+<script>var f=document.getElementById('f'),h=document.getElementById('h');f.onchange=function(){
+var x=f.files[0];if(!x)return;var r=new FileReader();r.onload=function(){var b=new Uint8Array(r.result),t='';
+if(b[0]==80&&b[1]==66&&b[2]==76&&b[3]==84){for(var i=0;i<b.length;i++)t+=(b[i]<16?'0':'')+b[i].toString(16);}
+else{t=new TextDecoder().decode(b);}h.value=t.trim();};r.readAsArrayBuffer(x);};</script></body></html>)HTML";
+
+// Escape for HTML text/attribute context. Never splits an entity; truncates safely.
+void escapeHtml(const char* in, char* out, size_t cap) {
+  size_t n = 0;
+  for (; in && *in; ++in) {
+    const char* rep = nullptr;
+    switch (*in) {
+      case '&': rep = "&amp;"; break;
+      case '<': rep = "&lt;"; break;
+      case '>': rep = "&gt;"; break;
+      case '"': rep = "&quot;"; break;
+      case '\'': rep = "&#39;"; break;
+      default: break;
+    }
+    size_t len = rep ? std::strlen(rep) : 1;
+    if (n + len >= cap) break;
+    if (rep) std::memcpy(out + n, rep, len);
+    else out[n] = (*in >= 32 && *in < 127) ? *in : ' ';
+    n += len;
+  }
+  out[n] = '\0';
+}
+
+class Out {
+ public:
+  Out(WebServer& srv, const PortalPage& pg) : srv_(srv), pg_(pg) {}
+  void raw_P(PGM_P s) { srv_.chunkWrite(s, strlen_P(s)); }  // ESP32 flash is memory-mapped
+  void raw(const char* s) { srv_.chunkWrite(s, std::strlen(s)); }
+  void put(const char* fmt, ...) __attribute__((format(printf, 2, 3))) {
+    va_list ap;
+    va_start(ap, fmt);
+    int n = std::vsnprintf(pg_.chunk, pg_.chunkCap, fmt, ap);
+    va_end(ap);
+    if (n > 0) srv_.chunkWrite(pg_.chunk, std::strlen(pg_.chunk));
+  }
+  void bar(const char* label, uint8_t v) {
+    put("<div class=r><span>%s</span><div class=b><i style=\"width:%u%%\"></i></div></div>", label,
+        unsigned(v > 100 ? 100 : v));
+  }
+
+ private:
+  WebServer& srv_;
+  const PortalPage& pg_;
+};
+
+void sendNotice(Out& o, const PortalPage& pg) {
+  char name[56];
+  if (pg.staged) {
+    escapeHtml(pg.staged->name[0] ? pg.staged->name : "a Pebblit", name, sizeof(name));
+    o.put("<div class=n>Backup of %s (%s) is waiting. Hold OK (the middle button) on your Pebblit to restore it,"
+          " or press any other button to cancel.</div>", name, pet::stageName(pg.staged->stage));
+  } else if (pg.notice == PortalNotice::Cancelled) {
+    o.raw("<div class=n>Nothing was restored.</div>");
+  } else if (pg.notice == PortalNotice::Failed) {
+    o.raw("<div class=n>The restore did not finish; your pet was not changed.</div>");
+  }
+}
+
+void sendIdentity(Out& o, const AppContext& c) {
+  const pet::PetState& s = c.pet->s;
+  char name[56], when[24];
+  escapeHtml(s.name[0] ? s.name : "your Pebblit", name, sizeof(name));
+  o.put("<h1>%s</h1>", name);
+  if (s.stage == pet::Stage::Elder) o.put("<p>Elder (was %s)</p>", pet::stageName(s.adultForm));
+  else o.put("<p>%s</p>", pet::stageName(s.stage));
+  o.put("<p class=d>age %lud %luh", (unsigned long)(s.totalLivedMin / 1440), (unsigned long)(s.totalLivedMin / 60 % 24));
+  if (s.hatchEpoch) {
+    formatDate(c, s.hatchEpoch, when, sizeof(when));
+    o.put(" &middot; woke on %s", when);
+  }
+  o.raw("</p>");
+}
+
+void sendNeeds(Out& o, const pet::PetState& s) {
+  o.raw("<div class=c><h2>Needs</h2>");
+  o.bar("food", s.full);
+  o.bar("joy", s.joy);
+  o.bar("clean", s.clean);
+  o.bar("energy", s.energy);
+  o.bar("health", s.health);
+  if (s.sick) o.raw("<p class=d>has the sniffles</p>");
+  o.raw("</div>");
+}
+
+void sendBond(Out& o, const pet::PetState& s) {
+  o.raw("<div class=c><h2>Warmth</h2><p>");
+  int w = s.bond / 52 + 1;  // 1..5 embers, never a meter (same as the device)
+  for (int i = 0; i < w; ++i) o.raw("<i class=e></i>");
+  o.put("</p><p class=d>%u answered calls &middot; %u unanswered calls</p></div>", s.ledger.answered,
+        s.ledger.unanswered);
+}
+
+void sendPersonality(Out& o, const pet::Pet& p) {
+  static const char* kNames[5] = {"curious", "playful", "shy", "foodie", "calm"};
+  o.raw("<div class=c><h2>Personality</h2>");
+  for (int i = 0; i < 5; ++i) o.bar(kNames[i], p.s.traits[i]);
+  int dom = int(p.dominant());
+  o.put("<p class=d>%s%s &middot; %s &middot; loves %s</p></div>", dom < 5 ? "mostly " : "a bit of everything",
+        dom < 5 ? kNames[dom] : "", p.earlyBird() ? "early bird" : "night owl",
+        p.favouriteFood() == pet::Food::Cracker ? "crackers" : "rain");
+}
+
+int popcount(uint32_t m) {
+  int n = 0;
+  for (; m; m &= m - 1) ++n;
+  return n;
+}
+
+void sendRiverbank(Out& o, const pet::Pet& p) {
+  const pet::PetState& s = p.s;
+  o.raw("<div class=c><h2>Riverbank</h2><div class=g>");
+  o.put("<span>%s</span><span>%s</span>", pet::seasonName(p.season()), pet::weatherName(p.weather()));
+  o.put("<span>Dew %u</span><span>River Berry %u/%u</span>", s.dew, s.riverBerry, pet::rules::kBerryMax);
+  o.put("<span>Themes %d/%d</span><span>%s</span>", popcount(s.ownedThemes), pet::rules::kThemeCount,
+        pet::themeName(s.roomTheme));
+  o.put("<span>Beds %d/%d</span><span>%s</span>", popcount(s.ownedBeds), pet::rules::kBedCount,
+        pet::bedName(s.bedStyle));
+  o.raw("</div></div>");
+}
+
+void sendMemories(Out& o, const pet::Pet& p) {
+  const pet::PetState& s = p.s;
+  o.raw("<div class=c><h2>Memories</h2><div class=g>");
+  o.put("<span>Pebble Lift %u</span><span>River Dance %u</span>", s.liftBest, s.danceBest);
+  o.put("<span>Drip Catch %u</span><span>Stone Skip %u</span>", s.dripBest, s.skipBest);
+  o.put("<span>Seasons %u/4</span><span>Weather %u/5</span>", p.seasonSeenCount(), p.weatherSeenCount());
+  o.put("<span>Souvenirs %d/%d</span></div></div>", popcount(s.souvenirs), pet::rules::kSouvenirCount);
+}
+
+void sendJournal(Out& o, const char* past) {
+  o.raw("<div class=c><h2>Journal</h2>");
+  if (!past || !past[0]) o.raw("<p class=d>no stones have gone downriver yet</p>");
+  char line[120], esc[200];
+  while (past && *past) {
+    const char* nl = std::strchr(past, '\n');
+    size_t len = nl ? size_t(nl - past) : std::strlen(past);
+    if (len >= sizeof(line)) len = sizeof(line) - 1;
+    std::memcpy(line, past, len);
+    line[len] = '\0';
+    escapeHtml(line, esc, sizeof(esc));
+    if (esc[0]) o.put("<p>%s</p>", esc);
+    past = nl ? nl + 1 : past + std::strlen(past);
+  }
+  o.raw("<p class=d>The Journal stays on this Pebblit; it is not part of a backup.</p></div>");
+}
+
+}  // namespace
+
+void sendPortalPage(WebServer& srv, const AppContext& c, const PortalPage& pg) {
+  srv.sendHeader("Cache-Control", "no-store");
+  srv.chunkResponseBegin("text/html; charset=utf-8");
+  Out o(srv, pg);
+  o.raw_P(kHead);
+  sendNotice(o, pg);
+  sendIdentity(o, c);
+  sendNeeds(o, c.pet->s);
+  sendBond(o, c.pet->s);
+  sendPersonality(o, *c.pet);
+  sendRiverbank(o, *c.pet);
+  sendMemories(o, *c.pet);
+  sendJournal(o, pg.past);
+  o.raw_P(kBackupTop);
+  if (pg.hex && pg.hex[0]) o.raw(pg.hex);
+  o.raw_P(kRestore);
+  srv.chunkResponseEnd();
+}
+
+}  // namespace app

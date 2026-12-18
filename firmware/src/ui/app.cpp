@@ -110,6 +110,9 @@ void handle(const Ev& e, uint32_t now) {
     case Scene::MotionSetup:
       handleSetupScene(g_ctx, e, now);
       break;
+    case Scene::PhonePortal:
+      handlePhonePortal(g_ctx, e, now);
+      break;
   }
 }
 
@@ -213,6 +216,9 @@ void drawCurrentScene(uint32_t now) {
     case Scene::WifiSetup:
     case Scene::MotionSetup:
       drawSetupScene(g_ctx, now);
+      break;
+    case Scene::PhonePortal:
+      drawPhonePortal(g_ctx, now);
       break;
   }
 }

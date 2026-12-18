@@ -15,10 +15,12 @@ namespace {
 using pet::Stage;
 
 enum SetId : uint8_t {
-  S_CLOCK, S_ZONE, S_SUMMER, S_QFROM, S_QUNTIL, S_PAUSE, S_WIFI, S_SYNC, S_MOTION, S_ROTATE, S_NEW, S_ABOUT, S_COUNT
+  S_CLOCK, S_ZONE, S_SUMMER, S_QFROM, S_QUNTIL, S_PAUSE, S_WIFI, S_SYNC, S_PORTAL, S_MOTION, S_ROTATE, S_NEW, S_ABOUT,
+  S_COUNT
 };
-const char* kSettings[] = {"Clock",      "Time zone", "Summer time", "Quiet from", "Quiet until", "Pause",
-                           "WiFi setup", "Sync time", "Motion setup", "Rotate 180", "Reset pet",  "About"};
+const char* kSettings[] = {"Clock",      "Time zone", "Summer time",  "Quiet from",   "Quiet until",
+                           "Pause",      "WiFi setup", "Sync time",   "Phone portal", "Motion setup",
+                           "Rotate 180", "Reset pet", "About"};
 constexpr int kSettingCount = S_COUNT;
 static_assert(S_COUNT == sizeof(kSettings) / sizeof(kSettings[0]), "kSettings size mismatch");
 bool editable(int i) { return i == S_ZONE || i == S_QFROM || i == S_QUNTIL; }
@@ -38,6 +40,7 @@ void settingValue(const AppContext& c, int i, char* v, size_t n) {
       else if (net::lastSyncMs()) snprintf(v, n, "%lum ago", (unsigned long)((millis() - net::lastSyncMs()) / 60000));
       else snprintf(v, n, "%s", net::haveCreds() ? "not yet" : "-");
       break;
+    case S_PORTAL: snprintf(v, n, "backup"); break;
     case S_MOTION: snprintf(v, n, "%s", !imu::ok() ? "no sensor" : c.motion.cal().valid ? "done" : "not set"); break;
     case S_ROTATE: snprintf(v, n, "%s", st.rotateMode == 1 ? "on" : st.rotateMode == 2 ? "auto" : "off"); break;
     case S_NEW: snprintf(v, n, "..."); break;
@@ -238,7 +241,11 @@ void handleSettings(AppContext& c, const Ev& e, uint32_t now) {
       st.paused = !st.paused; markDirty(true);
       showToast(c, st.paused ? "napping in the moss bed" : "welcome back", now);
       break;
-    case S_WIFI: net::startSetupAp(); c.scene = Scene::WifiSetup; break;
+    case S_WIFI:
+      if (net::startSetupAp()) c.scene = Scene::WifiSetup;
+      else showToast(c, "WiFi busy, try again", now, 2500);
+      break;
+    case S_PORTAL: openPhonePortal(c, now); break;
     case S_SYNC:
       if (!net::haveCreds()) showToast(c, "do WiFi setup first", now);
       else { c.syncRequested = true; net::startSync(); }

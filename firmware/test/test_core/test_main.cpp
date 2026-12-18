@@ -34,5 +34,6 @@ int main(int, char**) {
   RUN_TEST(test_below_stays_in_range);
   run_save_codec_tests();
   run_time_math_tests();
+  run_restore_tests();
   return UNITY_END();
 }

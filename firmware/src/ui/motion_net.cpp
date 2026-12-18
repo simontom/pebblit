@@ -169,6 +169,14 @@ void netStep(AppContext& c, uint32_t now) {
     c.lastTzMs = now;
     c.pet->updateTz(nowEpoch());
   }
+  // An access point belongs to its scene: leaving it any other way (console go/do, a big moment)
+  // must not keep the AP up and wedge the net state machine.
+  if (c.scene != Scene::PhonePortal && portalActive()) portalStop();
+  if (c.scene != Scene::WifiSetup && net::state() == net::State::SetupAp) net::stopSetupAp();
+  if (c.scene == Scene::PhonePortal) {
+    phonePortalStep(c, now);
+    return;
+  }
   if (c.scene == Scene::WifiSetup) {
     net::loopSetupAp();
     if (net::setupGotCreds()) {

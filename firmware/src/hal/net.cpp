@@ -18,6 +18,7 @@ char g_syncSsid[33] = "", g_syncPass[65] = "";
 std::atomic<State> g_state{State::Idle};
 std::atomic<uint32_t> g_epoch{0}, g_rxMs{0}, g_lastOkMs{0};
 char g_apPass[9] = "";
+char g_apSsid[33] = "";
 char g_mac[18] = "";
 bool g_gotCreds = false;
 
@@ -169,7 +170,7 @@ void forget() { storeCreds("", ""); }
 
 void startSync() {
   State cur = g_state.load(std::memory_order_acquire);
-  if (!haveCreds() || cur == State::Syncing || cur == State::SetupAp) return;
+  if (!haveCreds() || cur == State::Syncing || cur == State::SetupAp || cur == State::PortalAp) return;
   std::snprintf(g_syncSsid, sizeof(g_syncSsid), "%s", g_ssid);
   std::snprintf(g_syncPass, sizeof(g_syncPass), "%s", g_pass);
   g_state.store(State::Syncing, std::memory_order_release);
@@ -186,29 +187,29 @@ void ack() {
 }
 uint32_t lastSyncMs() { return g_lastOkMs.load(std::memory_order_acquire); }
 
-void startSetupAp() {
-  if (g_state.load(std::memory_order_acquire) == State::Syncing) return;
+bool acquireAp(State mode, const char* apSsid, bool withStaScan) {
+  if (mode != State::SetupAp && mode != State::PortalAp) return false;
+  State expected = State::Idle;
+  if (!g_state.compare_exchange_strong(expected, mode, std::memory_order_acq_rel)) return false;
+  snprintf(g_apSsid, sizeof(g_apSsid), "%s", apSsid);
+  WiFi.mode(withStaScan ? WIFI_AP_STA : WIFI_AP);
+  // after WiFi.mode(): esp_random() is only a true RNG while the radio is on
   snprintf(g_apPass, sizeof(g_apPass), "%08lu", (unsigned long)(esp_random() % 100000000ul));
-  g_gotCreds = false;
-  WiFi.mode(WIFI_AP_STA);
-  WiFi.softAP(apName(), g_apPass);
-  WiFi.scanNetworks(true);
+  if (!WiFi.softAP(g_apSsid, g_apPass)) {
+    radioOff();
+    g_state.store(State::Idle, std::memory_order_release);
+    return false;
+  }
+  if (withStaScan) WiFi.scanNetworks(true);
   dns = new DNSServer();
   dns->start(53, "*", WiFi.softAPIP());  // captive portal: every name points at us
   server = new WebServer(80);
-  server->on("/", handleRoot);
-  server->on("/save", HTTP_POST, handleSave);
-  server->onNotFound(handleRedirect);
-  server->begin();
-  g_state.store(State::SetupAp, std::memory_order_release);
+  return true;
 }
 
-void loopSetupAp() {
-  if (dns) dns->processNextRequest();
-  if (server) server->handleClient();
-}
-
-void stopSetupAp() {
+void releaseAp() {
+  State cur = g_state.load(std::memory_order_acquire);
+  if (cur != State::SetupAp && cur != State::PortalAp) return;  // never touch a sync's radio
   if (server) {
     server->stop();
     delete server;
@@ -224,7 +225,28 @@ void stopSetupAp() {
   g_state.store(State::Idle, std::memory_order_release);
 }
 
-const char* apName() { return "Pebblit-setup"; }
+void pollAp() {
+  if (dns) dns->processNextRequest();
+  if (server) server->handleClient();
+}
+
+WebServer* apServer() { return server; }
+
+bool startSetupAp() {
+  if (!acquireAp(State::SetupAp, "Pebblit-setup", true)) return false;
+  g_gotCreds = false;
+  server->on("/", handleRoot);
+  server->on("/save", HTTP_POST, handleSave);
+  server->onNotFound(handleRedirect);
+  server->begin();
+  return true;
+}
+
+void loopSetupAp() { pollAp(); }
+
+void stopSetupAp() { releaseAp(); }
+
+const char* apName() { return g_apSsid; }
 const char* apPass() { return g_apPass; }
 const char* macAddr() { return g_mac; }
 bool setupGotCreds() { return g_gotCreds; }

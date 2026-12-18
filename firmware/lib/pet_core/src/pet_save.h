@@ -14,4 +14,10 @@ constexpr size_t kSaveMaxBytes = 512;
 size_t encodeSave(const PetState& st, uint32_t seq, uint8_t* buf, size_t cap);
 bool decodeSave(const uint8_t* buf, size_t len, PetState& out, uint32_t* outSeq = nullptr);
 
+// Lowercase hex of `n` bytes + NUL. Returns 2n, or 0 if `cap < 2n + 1` (never truncates) or input is empty.
+size_t toHex(const uint8_t* in, size_t n, char* out, size_t cap);
+// Hex (either case) -> bytes. ASCII whitespace is ignored anywhere. Returns the byte count, or 0 on
+// null/empty input, a non-hex character, an odd nibble count or more than `cap` bytes.
+size_t fromHex(const char* hex, uint8_t* out, size_t cap);
+
 }  // namespace pet

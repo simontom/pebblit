@@ -43,7 +43,7 @@ inline bool activeDeadline(uint32_t now, uint32_t& untilMs) {
 enum class Scene : uint8_t {
   Hatch, Name, ClockSet, Home, Carousel, Pantry, Brush, Status, Settings,
   Leaves, WakeAsk, SendOff, MotionSetup, PlayPick, Echo, WifiSetup, Lift,
-  Dance, ResetAsk, Drip, Shop, Skip, Bed
+  Dance, ResetAsk, Drip, Shop, Skip, Bed, PhonePortal
 };
 
 enum ItemId : int {
@@ -92,6 +92,7 @@ constexpr SceneTraits sceneTraits(Scene sc) {
     case Scene::ClockSet:
     case Scene::MotionSetup:
     case Scene::WifiSetup:
+    case Scene::PhonePortal:
       return {uint8_t(kIdleFrameMs), false, true};
     default:
       return {uint8_t(kIdleFrameMs), false, false};
@@ -271,6 +272,23 @@ void hatchStep(AppContext& c, uint32_t now);
 void motionSetupStep(AppContext& c, uint32_t now);
 void drawSetupScene(AppContext& c, uint32_t now);
 void handleSetupScene(AppContext& c, const Ev& e, uint32_t now);
+
+// portal.cpp (phone portal session: heap-allocated only while open)
+bool portalStart(uint32_t now);
+bool portalActive();
+void portalStop();
+void portalLoop(uint32_t now);
+bool portalTimedOut(uint32_t now);
+uint32_t portalMinutesLeft(uint32_t now);
+const pet::PetState* portalStaged();  // backup waiting for the hold-OK confirm, or nullptr
+void portalDropStaged();
+bool portalApplyStaged(pet::Pet& p, uint32_t wallNow);  // restore + store; rolls back on NVS failure
+
+// scene_portal.cpp
+void openPhonePortal(AppContext& c, uint32_t now);
+void phonePortalStep(AppContext& c, uint32_t now);
+void drawPhonePortal(AppContext& c, uint32_t now);
+void handlePhonePortal(AppContext& c, const Ev& e, uint32_t now);
 
 // console.cpp
 void printStat(const AppContext& c);

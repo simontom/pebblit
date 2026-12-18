@@ -102,7 +102,7 @@ struct PetState {
   uint32_t sendOffAskAtMin = 0;
   uint16_t inheritedMotif = 0;
   uint8_t traits[5] = {50, 50, 50, 50, 50};  // indexed by Trait
-  Stage adultForm = Stage::Dewstone;        // Brightstone or Cobble, kept through the Elder stage
+  Stage adultForm = Stage::Dewstone;        // adult form (isAdult), kept through the Elder stage
   uint8_t inheritedTrait = 5;               // Trait from the parent (graduation); 5 = none
   // Wandering off (M8c): Dormant > 48 h while powered -> it goes exploring (leaves a note);
   // the usual 3 gentle actions call it home, and it brings back a souvenir.
@@ -162,6 +162,9 @@ class Pet {
   void hatch();                  // Dewstone -> Pebbling
   void seed(uint64_t seed, uint64_t seq);  // new pet: RNG state + motif seed
   uint32_t rand(uint32_t bound);  // deterministic, from the saved RNG state
+  // Phone-portal restore: replaces the pet with a sanitized copy of `loaded`, keeping this board's
+  // Settings and rebasing lastSimEpoch to `wallNow` (no catch-up shock). Atomic: false leaves `s` as is.
+  bool restoreState(const PetState& loaded, uint32_t wallNow);
 
   // --- life cycle (1.5 Send-off) and bond (2.8)
   bool sendOffOffered() const;   // Elder for 5 lived days: may ask to graduate ("head downriver")
@@ -242,6 +245,9 @@ class Pet {
   bool halfRate() const;
   uint32_t lived() const { return s.totalLivedMin; }
 };
+
+// Clamp every field of an untrusted (restored or CRC-valid but odd) state into its valid range.
+void sanitize(PetState& s);
 
 const char* needName(Need n);
 const char* stageName(Stage st);
