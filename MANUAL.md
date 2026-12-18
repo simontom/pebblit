@@ -140,24 +140,31 @@ LEFT/RIGHT change it, MIDDLE saves.
 | Time zone / Summer time | UTC offset; summer time switches automatically on the EU dates. |
 | Quiet from / until | Its night (no calls, night colours). |
 | Pause | Freezes it (holiday mode): nothing changes while paused. |
-| WiFi setup | Lets Pebblit fetch the exact time from the internet (see below). |
+| WiFi & phone | Opens the **phone portal**: Field Journal, saved **WiFi networks** and **backup / restore** on your phone (see below). Shows how many networks are saved. |
 | Sync time | Fetch the time now; shows when it last synced. |
 | Motion setup | Teach it which way is down (lay flat, tilt left, tilt right, face down). Needed for the motion tricks. |
 | Rotate 180 | **off** / **on** / **auto** (uses Motion setup to flip automatically when you turn the board upside down). Also swaps LEFT/RIGHT buttons and tilt direction so it stays natural. |
 | **Reset pet** | **Erases your Pebblit for good** and starts a new Dewstone. A warning screen asks "Really reset?": you must **hold MIDDLE** to erase; any short press cancels. Its souvenirs go with it; the Journal of past stones, WiFi and motion settings are kept. |
-| Phone portal | Opens the pet's **Field Journal** and **backup / restore** on your phone (see below). |
 | About | Version. |
 
-**WiFi setup:** choose it, then on your phone join the WiFi network **Pebblit-setup** with the password
-shown on the screen. A page opens (or go to 192.168.4.1). Choose your home network, type its password (you
-can tick **Show password** to verify it), and save. If your router uses MAC filtering, Pebblit's WiFi **MAC
-address** is shown on the WiFi setup screen, on the setup webpage, and when you press MIDDLE on **Settings →
-About**. Pebblit then fetches the time at every power-on and once a day, and switches WiFi off in between.
-Your password is stored only on the device.
-
-**Phone portal:** choose it, then on your phone join the WiFi network **Pebblit-portal** with the 8-digit
-password shown on the screen and open **192.168.4.1**. No internet is needed. The page shows its needs,
-Warmth, calls, personality, riverbank, Memories and the Journal of past stones.
+**WiFi & phone (the phone portal):** choose it and Pebblit looks for a WiFi network it knows.
+- **At a place it knows** it joins that network (the strongest one if it knows several) and the screen
+  says where to go, e.g. **http://192.168.1.23** (or **pebblit.local** on phones and computers that support
+  it). Your phone stays on your own WiFi: just open that address.
+- **Somewhere new** (or with nothing saved yet) it opens its own network instead: join **Pebblit-portal** with
+  the 8-digit password on the screen and open **192.168.4.1**. No internet is needed. On a network you
+  don't trust (café, hotel, guest WiFi) press **LEFT (Direct)** to switch to this own network on purpose.
+- **Pairing code:** the page first asks for the **6-digit code** shown on Pebblit's screen. Each code works
+  once (a new one appears after you pair), so only someone who can see the screen gets in. After 5 wrong
+  tries the code changes and Pebblit shows "wrong code tried"; wait 30 seconds before trying again. If
+  that keeps happening, someone else on the network is guessing: close the portal (MIDDLE) or use **Direct**.
+- The page shows its needs, Warmth, calls, personality, riverbank, Memories and the Journal of past stones.
+- **WiFi networks:** the page lists the networks Pebblit knows (up to **5**, for home, work, a cottage...).
+  **Save network** adds one (pick it from the nearby list or type the name; leave the password empty for
+  an open network), **Forget** removes one. Passwords stay on the device and are never shown again. WiFi
+  needs WPA2 or newer (very old WPA/TKIP-only routers do not work). Pebblit uses the networks to fetch the
+  exact time at power-on and once a day (after a failure it tries again at most once an hour), and switches
+  WiFi off in between. If your router uses MAC filtering, Settings → About shows Pebblit's **MAC address**.
 - **Backup:** tap **Download backup (.pblt)**, or copy the backup text into a note. Downloads usually need
   your normal browser (the WiFi sign-in sheet some phones show may block them).
 - **Restore:** pick a `.pblt` file (or paste the backup text), tick the confirm box and send it. Nothing
@@ -165,7 +172,12 @@ Warmth, calls, personality, riverbank, Memories and the Journal of past stones.
   short press cancels. This Pebblit keeps its own settings (clock, time zone, quiet hours, pause, rotate)
   and its Journal; the time since the backup was made is not lived.
 - The portal closes with MIDDLE, after **5 minutes** without page visits, or after 15 minutes at most, and
-  switches WiFi off. While it is open, time sync waits.
+  switches WiFi off (then it fetches the time if a network was added or the clock is old). While it is
+  open, time sync waits.
+- **Security:** nothing listens unless you open the portal on the device, the pairing code is needed for
+  every page, and a restore must still be confirmed on the device. The connection is plain HTTP: on a shared
+  network someone who can watch the traffic could take over the open session until the portal closes, so on
+  networks you don't trust use **Direct**.
 
 ## 9. Motion tricks (after Motion setup)
 

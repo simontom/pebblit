@@ -12,6 +12,7 @@ This file is the entry point for anyone (human or AI) continuing the work.
 - **Player's manual:** [MANUAL.md](MANUAL.md) (keep it in step with gameplay changes).
 - **Clean-code & 4-phase refactoring roadmap (specs, plans & worker handoff):** [docs/superpowers/REFACTORING_HANDOFF.md](docs/superpowers/REFACTORING_HANDOFF.md).
 - **Batch 2 (Teen, IMU toys, beds/Memories, Phone portal) specs + review amendments:** [docs/superpowers/BATCH2_HANDOFF.md](docs/superpowers/BATCH2_HANDOFF.md).
+- **Feature 5 (home-network portal, saved networks, pairing security) spec + review amendments:** [docs/superpowers/FEATURE5_HOME_WIFI_SPEC.md](docs/superpowers/FEATURE5_HOME_WIFI_SPEC.md).
 - **Git:** local repo in this folder, every milestone committed (`git log --oneline`).
 
 ## 1. Build, flash, test
@@ -23,7 +24,7 @@ Tools: PlatformIO at `%USERPROFILE%\.platformio\penv\Scripts\pio.exe` (platform 
 cd D:\Work\Coding\pebblit\firmware
 pio run -e ttgo                                # build
 pio run -e ttgo -t upload --upload-port COM4   # flash (board = CP210x on COM4)
-pio test -e native                             # 199 unit tests on the PC (contracts, core, games, gestures, motion, rules)
+pio test -e native                             # 207 unit tests on the PC (contracts, core, games, gestures, motion, rules)
 pio device monitor                             # serial console 115200 (type: help)
 C:/Python314/python tools/gen_art.py           # regenerate all art -> src/gen/art.*, art/preview.png
 ```
@@ -51,16 +52,17 @@ Other projects in the repo: `board_test/` (hardware test sketch, Adafruit lib), 
 |---|---|
 | `lib/pet_core/src/pet.h, pet_{time,sim,care,life,save,restore}.cpp` | **All game rules & save codec**, pure C++17, no Arduino: stats/decay, burrs, naps, bedtime/quiet hours, need calls (seen/answered/unanswered), Sniffles, Dormant/revive, bond, stages (incl. Teen "Shingle") + Brightstone/Cobble/Skimmer/Driftle branching, Send-off, routine histogram, glow motif, time zone + EU summer time, clock rebase (`onClockStepped`), `pet_save.*` binary codec (schema 11) + hex codec (`toHex`/`fromHex`), `sanitize()` + `Pet::restoreState()` (phone-portal restore) |
 | `lib/pet_games/src/*` | **Mini-game logic**, pure C++17, no Arduino: `game_leaves`, `game_echo`, `game_lift`, `game_dance`, `game_drip`, `game_skip` + `pet_games.h` |
+| `lib/pet_core/src/wifi_list.*`, `portal_auth.*` | Saved WiFi list (≤ 5, most recent first, strongest-pick, NVS blob codec, resync back-off) and phone-portal pairing (6-digit code, 2 session tokens, lockout, Host/Origin/cookie checks), pure + tested |
 | `lib/pet_core/src/gestures.*` | Button gestures (short/long/repeat/nuzzle) from debounced levels |
 | `lib/pet_core/src/motion.*` | Accelerometer gestures: tilt (lean), shake, face-down (4 s), and `RockDetector` (gentle 0.4–1.5 Hz rock-to-sleep + desk button fallback) |
 | `lib/pet_core/src/pcg32.*` | Deterministic RNG |
 | `test/test_*` | Unity tests: contracts, core (incl. save codec & time math), games, gestures, motion, rules |
 | `src/main.cpp` | Boot: pins, display, load save, clock, `app::begin`, serial console |
-| `src/ui/*` | Modularized UI & scenes (`app.cpp`, `ui_internal.h`, `chrome`, `weather_fx`, `stage_view`, `motion_net`, `scenes_{care,bed,games,games_river,setup,shop,status}`, `scene_portal`, `portal` + `portal_page` (phone portal routes / page), `console`): Home, Carousel, Pantry, Brush, Bed (Rock-to-sleep), Mend, Status, Settings, Shop, Clock set, Name, Hatch, games, Send-off, Motion setup, WiFi setup, Phone portal; animations; mood dot; LED policy; save policy; console commands |
+| `src/ui/*` | Modularized UI & scenes (`app.cpp`, `ui_internal.h`, `chrome`, `weather_fx`, `stage_view`, `motion_net`, `scenes_{care,bed,games,games_river,setup,shop,status}`, `scene_portal`, `portal` (session + security gate) + `portal_routes` + `portal_page`, `console`): Home, Carousel, Pantry, Brush, Bed (Rock-to-sleep), Mend, Status, Settings, Shop, Clock set, Name, Hatch, games, Send-off, Motion setup, WiFi & phone portal; animations; mood dot; LED policy; save policy; console commands |
 | `src/ui/gfx.*` | 8bpp framebuffer drawing: 4bpp sprite blitter (2x), clip, ellipse, LUT night/sick tints |
 | `src/hal/display_lgfx.cpp` | LovyanGFX panel, own framebuffer → LUT → DMA strips, direct fb text via original 5×7 font (`src/hal/font5x7.h`) |
 | `src/hal/save.*` | NVS A/B pet record, CRC32, **schema 11** (schemas 1-10 migrate; 9 = rotateMode 0/1/2, 10 = `skipBest`, 11 = `bedStyle`/`ownedBeds`/`weatherSeenMask`/`seasonSeenMask`), `past` send-off lines; boot load runs `pet::sanitize()` |
-| `src/hal/net.*` | Shared WPA2 access point (`acquireAp` from Idle only / `releaseAp`, random 8-digit PIN, captive DNS) used by the WiFi setup page and the phone portal; NTP over UDP in a background task, radio off afterwards |
+| `src/hal/net*.cpp` | `net.cpp`: state (every start is a CAS from Idle), time sync task (scan → strongest saved network → NTP, radio off), `WiFi.persistent(false)`; `net_creds.cpp`: saved networks as one NVS blob `wifiL` (migrates old `wifiS`/`wifiP`, erases the driver's copy); `net_portal.cpp`: portal link — home mode (async scan + join, mDNS `pebblit.local`) or direct mode (WPA2 AP `Pebblit-portal` + captive DNS), routes installed by the UI |
 | `src/hal/imu.*` | MPU9250 driver + `imucal` (axis mapping) in NVS |
 | `src/hal/led.*`, `buttons.*`, `backlight.*` | LED patterns, debounced buttons, backlight (no-op on this board) |
 | `src/gen/art.*` | **Generated** sprites + palette (do not edit by hand; edit `tools/gen_art.py`) |
@@ -76,7 +78,7 @@ Other projects in the repo: `board_test/` (hardware test sketch, Adafruit lib), 
   wake it (user, 2026-12-13); waking is M ("Wake").
 - Care & Menu: Pantry (cracker / rain drop / River Berry), Brush (alternate L/R), Play, Read, Bed, Mend (tea),
   Status (5 pages: Needs, Life, Personality, Journal, Memories), Settings (clock, time zone, summer time, quiet hours,
-  pause, WiFi setup, sync time, **Phone portal**, motion setup, Rotate 180, **Reset pet** (own warning screen, hold OK to erase),
+  pause, **WiFi & phone**, sync time, motion setup, Rotate 180, **Reset pet** (own warning screen, hold OK to erase),
   about), Shop.
 - Games (R → Play): Three Leaves (track the pebble under swapping leaves), Echo Glow (repeat light sequences,
   from the child stage), and **exercise**: **Pebble Lift** (stop the swinging marker in the green zone to lift an
@@ -86,7 +88,7 @@ Other projects in the repo: `board_test/` (hardware test sketch, Adafruit lib), 
 - Motion: tilt → it rolls; shake → dizzy (Joy -5, floor 30); face-down 4 s → bed; **Rock-to-sleep (M5b):** Menu → Bed (or Tired bubble) opens the cozy Rock-to-sleep scene — gently rock the board side-to-side (or tap RIGHT "Rock" rhythmically on a desk) to fill the drowsiness meter for a once-per-day cozy bonus (Calm +1, Bond +2, Dew +1), or tap MIDDLE "Tuck" to put it straight to bed immediately. Needs Settings → Motion setup once for IMU gestures.
 - **IMU toys (Batch 2):** **double-tap** the case = a nuzzle (also counts as a gentle action for Dormant); **toss & catch** (short free fall, then a firm catch) = a playful splash (Joy +2, Playful +1, 5/day, never harmful); rolling into a bank makes a small water ripple.
 - **Beds & Memories (Batch 2, schema 11):** the Shop sells **Driftwood** (20 Dew) and **Flat Fern** (30 Dew) beds besides the Moss Bed; Status page 5 **Memories** shows game bests, seasons seen (x/4) and weather seen (x/5); beds carry across graduation.
-- **Phone portal (Batch 2):** Settings → Phone portal opens a WPA2 access point `Pebblit-portal` (PIN on screen) with an offline Field Journal at 192.168.4.1 (stats, Warmth, traits, riverbank, Memories, Journal) and a backup card: download `pebblit.pblt` or copy the hex text; restore by upload/paste, then **hold OK on the device** to confirm (two-step). The board keeps its own Settings and Journal; the backup's age is not simulated. Closes after 5 idle minutes (15 min hard cap) or with M.
+- **WiFi & phone portal (Batch 2 + Feature 5):** Settings → WiFi & phone joins the strongest saved network (≤ 5 saved) and shows `http://<IP>` / `pebblit.local`, or falls back to (or with L switches to) a WPA2 access point `Pebblit-portal` (PIN on screen). Every page needs the 6-digit pairing code from the screen (one-time; 5 wrong → new code + 30 s lockout) → HttpOnly SameSite=Strict session cookie; Host checked on all routes, Origin on POSTs; all non-GET bodies streamed through one gate that drops bad clients before reading. The page manages saved networks (add / forget). Pages: an offline Field Journal at 192.168.4.1 (stats, Warmth, traits, riverbank, Memories, Journal) and a backup card: download `pebblit.pblt` or copy the hex text; restore by upload/paste, then **hold OK on the device** to confirm (two-step). The board keeps its own Settings and Journal; the backup's age is not simulated. Closes after 5 idle minutes (15 min hard cap) or with M.
 - Kindness: never dies; Dormant (leaf blanket) revived by 3 gentle actions; Sniffles cured by tea + rest.
 - **Elder + graduation (M8a):** after 10 adult days Brightstone/Cobble becomes an **Elder** (own art, needs food a bit less). After 5 Elder days it may ask to graduate downriver ("not yet" asks again after 3 days). The next Dewstone inherits 2 glow-motif steps **and its strongest trait**. Journal line keeps the adult form.
 - **Second branching axis (M8b):** attentive pets now branch into **Brightstone** (balanced), **Skimmer** (play-heavy, thin skipping stone), or **Driftle** (calm/routine-heavy, tranquil loaf); uneven care yields **Cobble**. Child dreams of its exact leaning adult; all 4 evolve to Elder after 10 days keeping `adultForm`.
@@ -120,7 +122,7 @@ Other projects in the repo: `board_test/` (hardware test sketch, Adafruit lib), 
 ## 6. Serial console (115200, `help`)
 `stat`, `set full|joy|clean|energy|health|bond|dew|sick|dormant|wander|stage|adultdays|bed <v>` (stage 5 = Elder, 8 = Teen), `warp <min>`,
 `heap`, `time <epoch>`, `led on|need|sick|off`, `save`, `save dump`, `hatch`, `reset` (erases the pet!),
-`imu`, `wifi <ssid> <pass>`, `ntp` (prints "busy" while an access point is open), `weather [clear|mist|rain|storm|snow|auto]`, `season [spring|summer|autumn|winter|auto]`,
+`imu`, `wifi` (list) / `wifi <ssid> [pass]` / `wifi forget <ssid|all>`, `ntp` (prints "busy" while the portal is open), `weather [clear|mist|rain|storm|snow|auto]`, `season [spring|summer|autumn|winter|auto]`,
 **test driving:** `btn l|m|r [long|hold|release]` (virtual buttons), `go home|bed|lift|dance|drip|skip|echo|leaves|status|settings|shop`, `rng <seed>`,
 `do nuzzle|brush|tea|cracker|rain|read|bed`, `shot` (framebuffer dump).
 

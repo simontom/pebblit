@@ -31,7 +31,7 @@ Useful: `stat`, `set full 10`, `set clean 15`, `set joy 10`, `set dormant 1`, `w
 | 17 | Unplug, replug | Same pet resumes straight back with `~` approximate clock (no clock screen; see item 29); no time passed while unplugged. |
 
 ## Added 2026-12-12 (v0.9+)
-18. **WiFi:** Settings → WiFi setup; join "Pebblit-setup" with the shown password; the page opens; save your network. Toast "time synced"; Settings → Sync time shows "0m ago". Power-cycle: the clock screen closes by itself.
+18. **WiFi:** (Feature 5: see 40-45) Settings → WiFi & phone → direct mode → pair → WiFi networks → Save network. Toast "time synced"; Settings → Sync time shows "0m ago". Power-cycle: the clock screen closes by itself.
 19. **Animations:** feed a cracker (arc, chomp, chew, crumbs, hop), rain drop (splash), brush (leaf sweep), tea (cup + warm glow), bed (yawn, moss, big z). Hold L: warm glows rise.
 20. **Personality:** Status page 3 shows trait bars; within 8 s of idle you see the trait moment; feeding the favourite shows "its favourite!".
 21. **Elder:** console `set stage 5` → Elder art; `set adultdays 5` style test: Send-off asks to "graduate".
@@ -50,8 +50,16 @@ Useful: `stat`, `set full 10`, `set clean 15`, `set joy 10`, `set dormant 1`, `w
 32. **Teen:** console `set stage 8` → Shingle art and name on Status → Life; a sleeping child dreams of the Shingle, a sleeping Shingle of its leaning adult.
 33. **IMU toys (after Motion setup):** double-tap the case on Home → warm glow + "warm little purr..."; toss & catch → splash + "wheee! splash!" (6th toss in a day still animates but gives no more Joy); roll hard into a bank → small ripple.
 34. **Beds & Memories:** Shop → buy Driftwood (20 Dew) / Flat Fern (30 Dew) with `set dew 60`; Menu → Bed and Rock-to-sleep show the chosen bed; Status page 5 Memories shows bests and seen seasons/weather.
-35. **Phone portal:** Settings → Phone portal → screen shows `Pebblit-portal`, an 8-digit pass, 192.168.4.1 and "closes in N min"; serial logs `portal: open, free heap ...`. Join on the phone (password required), open 192.168.4.1 → Field Journal with name, needs, Warmth embers, calls, traits, riverbank, Memories, Journal.
+35. **Phone portal (direct):** with no saved network nearby, Settings → WiFi & phone → screen shows `Pebblit-portal`, an 8-digit pass, 192.168.4.1, a 6-digit code and "closes in N min"; serial logs `portal: open, free heap ...`. Join on the phone (password required), open 192.168.4.1, enter the code → Field Journal with name, needs, Warmth embers, calls, traits, riverbank, Memories, Journal.
 36. **Backup:** in a normal browser tap "Download backup (.pblt)" → file `pebblit.pblt`; the text box holds the same backup as hex.
 37. **Restore (two-step):** change the pet (e.g. `set dew 5`), then upload the .pblt (or paste the text), tick the box, send → page says it is waiting; device asks "Restore this backup?". Short press → "nothing was restored", pet unchanged. Send again, **hold MIDDLE** → "backup restored!", Home, dew back; Settings (zone, quiet hours, rotate) unchanged; `stat` shows no catch-up jump.
 38. **Bad input:** send without ticking the box → "Tick the confirm box"; send random text → "not a Pebblit backup"; the device does not change.
 39. **Portal lifecycle:** M on the portal screen closes it (WiFi off, back to Settings). Leave it 5 min without loading a page → "phone portal closed". Console `ntp` while it is open → "ntp: busy". Open it right after Sync time → "WiFi busy, try again" until the sync finishes.
+
+## Added 2026-12-18 (Feature 5: home network, saved networks, pairing)
+40. **Migration:** a board that had a network from the old WiFi setup → after flashing, `wifi` on the console lists it as `0: <ssid>`; time still syncs at boot.
+41. **Home mode:** at home, Settings → WiFi & phone → "looking for a saved WiFi network..." → screen shows `http://<IP>`, `or pebblit.local`, `on <ssid>`, `code NNNNNN`. On the phone (still on your own WiFi) open the IP → pairing page → enter the code → Field Journal; the code on the screen changes after pairing.
+42. **Pairing security:** a second browser without the cookie gets the pairing page; `curl -X POST http://<IP>/restore` → connection dropped / 400 (no session); `curl -H "Host: evil.example" http://<IP>/` → 403; 5 wrong codes → device toast "wrong code tried: new code", page says wait 30 s.
+43. **Networks:** on the page add a second network (nearby list or typed), forget one → notes "Saved..." / "Forgotten..."; a 6th → "5 networks are saved: forget one first". After closing (M) the board syncs the time ("time synced").
+44. **Away / Direct:** where no saved network is in range → toast "no saved WiFi here: direct" and the direct screen. At home press LEFT (Direct) → switches to `Pebblit-portal`.
+45. **Back-off:** with only an out-of-range network saved, the serial log shows at most one sync attempt per hour (not continuous scanning).
