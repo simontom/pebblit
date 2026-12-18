@@ -66,8 +66,9 @@ function open(keys,req,buf){if(buf.length<528||(buf.length-16)%512)return null;
 return{sha256:sha256,hmac:hmac,ks:ks,utf8:utf8,keyFromText:keyFromText,derive:derive,seal:seal,open:open};})();
 if(typeof document!=='undefined')(function(){'use strict';
 var keys=null,ctr=0,busy=false,pending=null,ss=window.sessionStorage,m=document.getElementById('m');
-function say(t){var e=document.getElementById('msg');if(e)e.textContent=t;else{m.textContent='';var p=document.createElement('p');
-  p.className='n';p.textContent=t;m.appendChild(p);}}
+// A note: in the key card, or above the page (which stays usable). textContent only: never HTML.
+function say(t){var e=document.getElementById('msg')||document.getElementById('note');
+  if(!e){e=document.createElement('p');e.id='note';e.className='n';m.insertBefore(e,m.firstChild);}e.textContent=t;}
 function askKey(t){keys=null;ss.removeItem('pbk');m.innerHTML=document.getElementById('kt0').innerHTML;
   var i=document.getElementById('kt'),b=document.getElementById('kb');i.disabled=b.disabled=false;if(t)say(t);}
 function useKey(t){var k=PB.keyFromText(t);if(!k)return false;keys=PB.derive(k);ss.setItem('pbk',t);

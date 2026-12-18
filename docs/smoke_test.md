@@ -71,7 +71,8 @@ oversized and dripping clients), `python firmware/tools/qr_check.py firmware/too
 on-screen QR codes decode with valid format bits and Reed-Solomon), and the page in a desktop browser.
 46. **Phone scan (home):** Settings → WiFi & phone → QR + key on screen. The phone camera opens the page already
     paired; the address bar shows only `http://<IP>/`. Reload → still paired.
-47. **Typed key:** another phone/browser opens `http://<IP>` → key card → type the key in lower case with spaces →
+47. **Typed key** (automated 2026-12-18 by `node firmware/tools/portal_page_test.mjs <URL>` against the board; still worth one
+    real phone): another phone/browser opens `http://<IP>` → key card → type the key in lower case with spaces →
     journal. A wrong key → "That key does not match"; the device shows "wrong key (old tab?)".
 48. **Direct:** LEFT → "1/2 join" QR: the camera offers to join Pebblit-portal; after joining the screen turns to
     "2/2 open" (or press RIGHT) → scan → journal (also in the captive sign-in sheet; downloads may need a browser).

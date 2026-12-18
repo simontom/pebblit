@@ -1,0 +1,252 @@
+// Tests the phone-portal page glue (src/ui/portal_script.cpp) in node with a small fake DOM:
+//   node firmware/tools/portal_page_test.mjs                       (against a simulated board)
+//   node firmware/tools/portal_page_test.mjs http://<IP>/#<KEY>    (+ the typed-key flow on the real board)
+// Covers what the crypto vectors in portal_js_test.mjs do not: typing the key, the QR fragment, error
+// paths (wrong key, replay resync, damaged reply, closed portal, oversize, status 2), key changes while
+// a request is out, and that a thrown render does not leave the page stuck.
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
+import { webcrypto } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const src = readFileSync(path.join(here, '../src/ui/portal_script.cpp'), 'utf8');
+const SCRIPT = src.slice(src.indexOf('R"JS(') + 5, src.indexOf(')JS"'));
+const enc = new TextEncoder();
+const dec = new TextDecoder();
+const BASE = { TextEncoder, TextDecoder, Uint8Array, Int32Array, Math, String, Error, Promise, parseInt,
+  decodeURIComponent, Symbol, Array, Object, JSON };
+
+// PB alone (no DOM) for the simulated board's side of the protocol.
+const pbCtx = vm.createContext({ ...BASE });
+vm.runInContext(SCRIPT + '\nthis.PB = PB;', pbCtx);
+const PB = pbCtx.PB;
+const cat = (...a) => { const r = new Uint8Array(a.reduce((n, x) => n + x.length, 0)); let o = 0; for (const x of a) { r.set(x, o); o += x.length; } return r; };
+const eq = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
+
+// The board's half of seal.h, written from the spec (independent of the C++ and of PB.open/PB.seal).
+class SimBoard {
+  constructor(keyText) { this.keys = PB.derive(PB.keyFromText(keyText)); this.lastCtr = 0; this.log = []; this.override = null; }
+  reply(status, content, nonce, reqTag) {
+    const total = Math.ceil((1 + content.length + 4) / 512) * 512;
+    const p = new Uint8Array(total); p[0] = status; p.set(content, 1);
+    const n = content.length; p.set([n >>> 24 & 255, n >>> 16 & 255, n >>> 8 & 255, n & 255], total - 4);
+    const c = PB.ks(this.keys.r, nonce, p);
+    return { status: 200, body: cat(c, PB.hmac(this.keys.m, cat(enc.encode('R'), reqTag, c)).subarray(0, 16)) };
+  }
+  handle(wire) {
+    const head = wire.subarray(0, 17), c = wire.subarray(17, wire.length - 16), tag = wire.subarray(wire.length - 16);
+    if (wire[0] !== 1 || c.length % 128) return { status: 400, body: enc.encode('bad request') };
+    if (!eq(PB.hmac(this.keys.m, cat(enc.encode('Q'), head, c)).subarray(0, 16), tag)) return { status: 401, body: enc.encode('key') };
+    const ctr = (wire[13] << 24 | wire[14] << 16 | wire[15] << 8 | wire[16]) >>> 0;
+    if (ctr <= this.lastCtr) return { status: 409, body: enc.encode(String(this.lastCtr)) };
+    this.lastCtr = ctr;
+    const nonce = wire.slice(1, 13), p = PB.ks(this.keys.q, nonce, new Uint8Array(c));
+    const inner = dec.decode(p.subarray(2, 2 + (p[0] << 8 | p[1])));
+    this.log.push(inner);
+    const path = inner.split('\n')[0];
+    if (this.override) { const o = this.override(inner, nonce, tag); if (o) return o; }
+    if (path === '/page') return this.reply(0, enc.encode('<h2>WiFi networks</h2>'), nonce, tag);
+    if (path === '/backup') return this.reply(1, enc.encode('PBLT-backup'), nonce, tag);
+    if (path === '/wifi/add') return this.reply(0, enc.encode('<p>Saved.</p>' + inner), nonce, tag);
+    return this.reply(2, new Uint8Array(0), nonce, tag);
+  }
+}
+
+// A fake page holding the shell's elements; m.innerHTML = template (key card) recreates kt / kb / msg.
+function makePage({ hash = '', storage = {}, fetchImpl }) {
+  const els = {}, docListeners = {}, winListeners = {}, clicks = [], replaced = [];
+  const mk = (id) => ({ id, value: '', disabled: true, textContent: '', className: '', attrs: {}, children: [],
+    appendChild(ch) { this.children.push(ch); }, getAttribute(n) { return n in this.attrs ? this.attrs[n] : null; },
+    closest(sel) { return sel === '[data-get]' && this.attrs['data-get'] ? this : null; }, click() { clicks.push(this); }, remove() {} });
+  const keyCard = () => { els.msg = mk('msg'); els.kt = mk('kt'); els.kb = mk('kb'); };
+  let html = 'KEYCARD', throwOnce = false;
+  els.m = { id: 'm', children: [],
+    get innerHTML() { return html; },
+    set innerHTML(v) { if (throwOnce) { throwOnce = false; throw new Error('render'); } html = v;
+      delete els.note; this.children = [];
+      if (v === 'KEYCARD') keyCard(); else { delete els.msg; delete els.kt; delete els.kb; } },
+    insertBefore(ch) { this.children.unshift(ch); if (ch.id) els[ch.id] = ch; } };
+  els.kt0 = { id: 'kt0', innerHTML: 'KEYCARD' };
+  keyCard();
+  const store = { ...storage };
+  const ss = { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: (k) => { delete store[k]; } };
+  const location = { hash };
+  class FormData { constructor(f) { this.f = f; } [Symbol.iterator]() { return this.f.fields[Symbol.iterator](); } }
+  const ctx = vm.createContext({ ...BASE, setTimeout, URLSearchParams, FormData, Blob,
+    crypto: webcrypto, location, fetch: fetchImpl,
+    URL: { createObjectURL: () => 'blob:x', revokeObjectURL: () => {} },
+    history: { replaceState: (a, b, url) => { replaced.push(url); location.hash = ''; } },
+    window: { sessionStorage: ss, addEventListener: (t, f) => { winListeners[t] = f; } },
+    document: { getElementById: (id) => els[id] || null, addEventListener: (t, f) => { docListeners[t] = f; },
+      createElement: (tag) => mk(tag), body: { appendChild() {} } } });
+  vm.runInContext(SCRIPT, ctx);
+  const page = {
+    els, store, clicks, replaced, location,
+    msg: () => (els.msg || els.note || { textContent: '' }).textContent,
+    html: () => els.m.innerHTML,
+    type(text) { els.kt.value = text; docListeners.submit({ preventDefault() {}, target: { id: 'kf' } }); },
+    submit(x, fields) { docListeners.submit({ preventDefault() {}, target: { id: '', attrs: { 'data-x': x }, fields,
+      getAttribute: (n) => (n === 'data-x' ? x : null) } }); },
+    clickGet(p) { const b = mk('b'); b.attrs['data-get'] = p; docListeners.click({ preventDefault() {}, target: b }); },
+    scan(h) { location.hash = '#' + h; winListeners.hashchange(); },
+    failNextRender() { throwOnce = true; },
+  };
+  return page;
+}
+
+function simFetch(board, { delayMs = 0, down = false, mangle = false } = {}) {
+  const calls = [];
+  const fn = (url, opts) => {
+    calls.push(url);
+    if (down) return Promise.reject(new TypeError('Failed to fetch'));
+    const r = board.handle(new Uint8Array(opts.body));
+    if (mangle && r.status === 200) r.body[3] ^= 1;
+    const res = { status: r.status, text: () => Promise.resolve(dec.decode(r.body)),
+      arrayBuffer: () => Promise.resolve(r.body.buffer.slice(r.body.byteOffset, r.body.byteOffset + r.body.length)) };
+    return new Promise((ok) => setTimeout(() => ok(res), delayMs));
+  };
+  fn.calls = calls;
+  return fn;
+}
+
+const settle = (ms = 30) => new Promise((r) => setTimeout(r, ms));
+let passed = 0, failed = 0;
+function check(name, ok, detail) {
+  if (ok) { passed++; return; }
+  failed++;
+  console.log(`FAIL ${name}${detail === undefined ? '' : '\n  ' + JSON.stringify(detail)}`);
+}
+
+const KEY = '6RX7BQHRR4FHB0ZN', KEY2 = 'AMJP4KKM6023RQ8N';
+
+// 1. Typed key: lower case, spaces and dashes, O for 0 -> journal; key kept per tab.
+{
+  const board = new SimBoard(KEY), f = simFetch(board);
+  const p = makePage({ fetchImpl: f });
+  check('fresh shell asks for the key', p.els.kt && !p.els.kt.disabled && f.calls.length === 0);
+  p.type('6rx7-bqhr r4fh-boz n');
+  await settle();
+  check('typed key opens the journal', p.html().includes('WiFi networks'), p.html());
+  check('typed key kept for reloads', p.store.pbk === '6rx7-bqhr r4fh-boz n');
+  check('only POST /x is used', f.calls.every((u) => u === '/x'), f.calls);
+}
+// 2. Malformed key: no request at all.
+{
+  const board = new SimBoard(KEY), f = simFetch(board);
+  const p = makePage({ fetchImpl: f });
+  p.type('6RX7-BQHR');
+  await settle();
+  check('short key refused locally', p.msg().includes('16 letters') && f.calls.length === 0, p.msg());
+}
+// 3. Well-formed but wrong key: 401 -> key card again with a message, stored key dropped.
+{
+  const board = new SimBoard(KEY), f = simFetch(board);
+  const p = makePage({ fetchImpl: f });
+  p.type(KEY2);
+  await settle();
+  check('wrong key -> asks again', p.els.kt && p.msg().includes('does not match'), p.msg());
+  check('wrong key forgotten', !('pbk' in p.store));
+}
+// 4. QR fragment: key used, removed from the address bar; a bad % escape does not stop the script.
+{
+  const board = new SimBoard(KEY), f = simFetch(board);
+  const p = makePage({ hash: '#' + KEY, fetchImpl: f });
+  await settle();
+  check('QR fragment opens the journal', p.html().includes('WiFi networks'));
+  check('fragment stripped from the URL', p.replaced[0] === '/' && p.location.hash === '');
+  const q = makePage({ hash: '#%E0%A4', fetchImpl: simFetch(board) });
+  await settle();
+  check('bad fragment still shows the key card', q.els.kt && !q.els.kt.disabled);
+}
+// 5. Reload: the stored key is used without asking.
+{
+  const board = new SimBoard(KEY), f = simFetch(board);
+  const p = makePage({ storage: { pbk: KEY, pbc: '5' }, fetchImpl: f });
+  await settle();
+  check('reload stays paired', p.html().includes('WiFi networks'));
+}
+// 6. Replay guard: a stale counter (another tab went ahead) resyncs once and succeeds.
+{
+  const board = new SimBoard(KEY); board.lastCtr = 900;
+  const f = simFetch(board);
+  const p = makePage({ storage: { pbk: KEY, pbc: '3' }, fetchImpl: f });
+  await settle();
+  check('409 resync then success', p.html().includes('WiFi networks') && f.calls.length === 2, f.calls.length);
+  check('counter moved past the board', Number(p.store.pbc) > 900, p.store.pbc);
+}
+// 7. Damaged reply, closed portal, status 2, oversize.
+{
+  const board = new SimBoard(KEY);
+  const p = makePage({ storage: { pbk: KEY }, fetchImpl: simFetch(board, { mangle: true }) });
+  await settle();
+  check('damaged reply reported', p.msg().includes('damaged'), p.msg());
+  const q = makePage({ storage: { pbk: KEY }, fetchImpl: simFetch(board, { down: true }) });
+  await settle();
+  check('closed portal reported', q.msg().includes('closed the portal'), q.msg());
+  const ok = simFetch(board);
+  const r = makePage({ storage: { pbk: KEY }, fetchImpl: ok });
+  await settle();
+  r.clickGet('/nope');
+  await settle();
+  check('status 2 keeps the page', r.html().includes('WiFi networks') && r.msg().includes('could not do that'), r.msg());
+  const n = ok.calls.length;
+  r.submit('/restore', [['hex', 'ab'.repeat(800)], ['confirm', 'yes']]);
+  await settle();
+  check('oversize refused before sending', ok.calls.length === n && r.msg().includes('too large'), r.msg());
+}
+// 8. Forms and the backup button go out sealed with their fields; the backup becomes a download.
+{
+  const board = new SimBoard(KEY), f = simFetch(board);
+  const p = makePage({ storage: { pbk: KEY }, fetchImpl: f });
+  await settle();
+  p.submit('/wifi/add', [['ssid', 'Café Net'], ['pass', 'a&b=c d']]);
+  await settle();
+  check('form fields sealed and decoded on the board', board.log.includes('/wifi/add\nssid=Caf%C3%A9+Net&pass=a%26b%3Dc+d'), board.log);
+  p.clickGet('/backup');
+  await settle();
+  check('backup triggers a download', p.clicks.length === 1, p.clicks.length);
+}
+// 9. A new QR scanned while a request is out: the old answer is ignored, the new key wins.
+{
+  const board = new SimBoard(KEY2), f = simFetch(board, { delayMs: 40 });
+  const p = makePage({ storage: { pbk: KEY }, fetchImpl: f });  // old tab: last opening's key
+  await settle(5);
+  p.scan(KEY2);
+  await settle(150);
+  check('new key adopted mid-request', p.html().includes('WiFi networks'), p.html());
+  check('new key stored', p.store.pbk === KEY2);
+}
+// 10. A render that throws does not leave the page stuck "busy".
+{
+  const board = new SimBoard(KEY), f = simFetch(board);
+  const p = makePage({ storage: { pbk: KEY }, fetchImpl: f });
+  await settle();
+  p.failNextRender();
+  p.clickGet('/page');
+  await settle();
+  const n = f.calls.length;
+  p.clickGet('/page');
+  await settle();
+  check('page not stuck after a render error', f.calls.length === n + 1, [n, f.calls.length]);
+}
+
+// 11. Optional: the real board, with the key typed by hand (lower case, grouped).
+const live = process.argv[2];
+if (live) {
+  const m = live.match(/^(http:\/\/[^/]+)\/#(.+)$/);
+  const realFetch = (url, opts) => fetch(m[1] + url, opts);
+  const p = makePage({ fetchImpl: realFetch });
+  const typed = m[2].toLowerCase().match(/.{4}/g).join(' ');
+  p.type(typed);
+  await settle(3000);
+  check('live board: typed key opens the journal', p.html().includes('WiFi networks'), p.html().slice(0, 120));
+  const q = makePage({ fetchImpl: realFetch });
+  q.type('0000 0000 0000 0000');
+  await settle(3000);
+  check('live board: wrong typed key refused', q.msg().includes('does not match'), q.msg());
+}
+
+console.log(`${passed} passed, ${failed} failed`);
+process.exit(failed ? 1 : 0);

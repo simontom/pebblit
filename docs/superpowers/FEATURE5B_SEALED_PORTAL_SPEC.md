@@ -112,5 +112,12 @@ QR decoded on the PC (opencv / zxing), a Python client that speaks the sealed pr
 - On the ESP32: all unit suites (`pio test -e ttgo`), `tools/portal_client.py` (35 checks against the
   live board), `tools/qr_check.py` (all three on-screen QR codes decode with valid BCH + Reed-Solomon),
   and the real page in a desktop browser (QR-link flow, reload, key change, add/forget network).
+- Page glue (`tools/portal_page_test.mjs`, fake DOM + a simulated board written from the spec): typed
+  key (case, spaces, dashes, O/0), QR fragment, reload, wrong key, 409 resync, damaged reply, closed
+  portal, status 2, oversize, sealed form fields, backup download, key change mid-request, render error;
+  plus the typed key against the live board. It found that notes wiped the journal page (fixed: notes
+  now sit above the page).
+- Opening the portal while the display slept (console `portal open`) left the screen dark and the
+  first press only woke it; the portal scene now wakes the display (the QR must show).
 - Not verified: scanning with a phone camera on the TN panel at an angle; the captive sign-in sheets of
   iOS/Android in Direct mode (smoke test 46-50).

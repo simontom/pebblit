@@ -27,6 +27,7 @@ pio run -e ttgo                                # build
 pio run -e ttgo -t upload --upload-port COM4   # flash (board = CP210x on COM4)
 pio test -e native                             # 227 unit tests on the PC (also on the board: pio test -e ttgo) (contracts, core, games, gestures, motion, rules)
 node tools/portal_js_test.mjs                  # phone-portal page script (38 checks, same vectors as C++/Python)
+node tools/portal_page_test.mjs [<URL>]        # page glue on a fake DOM (22 checks; + typed key on the live board)
 python tools/portal_client.py <URL>            # sealed-portal end-to-end test against the board (console `portal` prints the URL)
 python tools/qr_check.py tools/shots/<x>.png   # decode + verify a QR from a drive.py screenshot
 pio device monitor                             # serial console 115200 (type: help)

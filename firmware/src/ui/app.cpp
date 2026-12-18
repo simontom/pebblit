@@ -324,6 +324,7 @@ void update(uint32_t now) {
   // screen power: off after 30 s without input (never during the hatch or a game)
   bool busy = tr.alwaysKeepAwake || (g_ctx.scene == Scene::Hatch && g_ctx.hatchPhase >= 1);
   if (busy) g_ctx.lastInputMs = now;
+  if (g_ctx.scene == Scene::PhonePortal && !g_ctx.screenOn) wakeScreenNow(g_ctx, now, false);  // QR must show
   if (g_ctx.screenOn && !busy && now - g_ctx.lastInputMs > kScreenOffMs) {
     g_ctx.scene = g_ctx.scene == Scene::Hatch ? Scene::Hatch : Scene::Home;
     sleepScreenNow(g_ctx);

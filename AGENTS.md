@@ -15,6 +15,7 @@ Mandatory verification gate before every commit:
 & "$env:USERPROFILE\.platformio\penv\Scripts\pio.exe" run -d firmware -e ttgo; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 & "$env:USERPROFILE\.platformio\penv\Scripts\pio.exe" check -d firmware -e ttgo --fail-on-defect=medium --fail-on-defect=high; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 node firmware/tools/portal_js_test.mjs   # phone-portal page script vs the C++/Python seal vectors (needs python)
+node firmware/tools/portal_page_test.mjs # page glue on a fake DOM: typed key, QR fragment, error paths, key changes
 ```
 
 ## Non-Negotiable Invariants
