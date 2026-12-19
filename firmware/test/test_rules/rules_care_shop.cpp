@@ -264,14 +264,14 @@ static void test_rock_to_sleep_bonus_once_per_day() {
   P.s.dew = 0;
   TEST_ASSERT_EQUAL(Reaction::Ok, P.rockToSleep());
   TEST_ASSERT_EQUAL(Sleep::Bed, P.s.sleep);
-  TEST_ASSERT_EQUAL_UINT8(53, P.s.traits[int(Trait::Calm)]);  // +2 base +1 cozy bonus
+  TEST_ASSERT_EQUAL_UINT8(55, P.s.traits[int(Trait::Calm)]);  // +4 first bedtime of the day +1 cozy bonus
   TEST_ASSERT_EQUAL_UINT8(12, P.s.bond);                      // +2 bond
   TEST_ASSERT_EQUAL_UINT16(1, P.s.dew);                       // +1 dew
 
-  // Waking and rocking again on the same day gives only the base Calm +2 (no Bond/Dew spam).
+  // Waking and rocking again on the same day gives only Calm +1 (no Bond/Dew spam).
   P.wake();
   TEST_ASSERT_EQUAL(Reaction::Ok, P.rockToSleep());
-  TEST_ASSERT_EQUAL_UINT8(55, P.s.traits[int(Trait::Calm)]);
+  TEST_ASSERT_EQUAL_UINT8(56, P.s.traits[int(Trait::Calm)]);
   TEST_ASSERT_EQUAL_UINT8(12, P.s.bond);
   TEST_ASSERT_EQUAL_UINT16(1, P.s.dew);
 
@@ -279,7 +279,7 @@ static void test_rock_to_sleep_bonus_once_per_day() {
   P.wake();
   P.s.tick += 1440;
   TEST_ASSERT_EQUAL(Reaction::Ok, P.rockToSleep());
-  TEST_ASSERT_EQUAL_UINT8(58, P.s.traits[int(Trait::Calm)]);
+  TEST_ASSERT_EQUAL_UINT8(61, P.s.traits[int(Trait::Calm)]);  // +4 first bedtime +1 cozy bonus
   TEST_ASSERT_EQUAL_UINT8(14, P.s.bond);
   TEST_ASSERT_EQUAL_UINT16(2, P.s.dew);
 

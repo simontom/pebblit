@@ -19,9 +19,11 @@ def forms_section(spr, scene, W):
     titles = {"child": "pebblit (child)", "brightstone": "brightstone (adult, attentive)",
               "cobble": "cobble (adult, uneven)", "elder": "elder (last stage)",
               "skimmer": "skimmer (adult, play-heavy)", "driftle": "driftle (adult, calm)",
-              "teen": "shingle (teen)"}
-    for f in GROWN_FORMS + ["elder", "skimmer", "driftle", "teen"]:
-        sfxs = FRAME_SUFFIXES + (["chew"] if f in ("elder", "skimmer", "driftle", "teen") else [])
+              "teen": "shingle (teen)", "glint": "glint (adult, curious)",
+              "puddingstone": "puddingstone (adult, foodie)"}
+    late = ["elder", "skimmer", "driftle", "teen", "glint", "puddingstone"]  # 13 frames incl. chew
+    for f in GROWN_FORMS + late:
+        sfxs = FRAME_SUFFIXES + (["chew"] if f in late else [])
         nrow = (len(sfxs) + 5) // 6
         cv = make_canvas(W, 16 + nrow * (SPR_H * S + 22))
         draw_text(cv, 8, 4, titles[f], PREVIEW_LBL, 2)
@@ -62,10 +64,13 @@ def forms_section(spr, scene, W):
         ("elder day", scene(False, [("elder_rest", 20, 16), ("waterline0", 16, 38), ("sparkle0", 60, 12)])),
         ("elder happy", scene(False, [("elder_happy0", 20, 16), ("waterline1", 16, 38), ("warmth_puff", 62, 10)])),
         ("elder sleep", scene(True, [("elder_sleep", 20, 16), ("moss_bed", 17, 33), ("zz", 56, 12)])),
+        ("glint day", scene(False, [("glint_rest", 20, 16), ("waterline0", 16, 38), ("sparkle1", 60, 10)])),
+        ("puddingstone day", scene(False, [("puddingstone_happy0", 20, 16), ("waterline1", 16, 38),
+                                           ("cracker", 66, 36)])),
     ]
     SS = 4
     blk = BG_H * SS + 30 + BG_H * 2 + 16
-    cv = make_canvas(W, 2 * blk)
+    cv = make_canvas(W, (len(scenes) + 2) // 3 * blk)
     for i, (label, c) in enumerate(scenes):
         k, base = i % 3, (i // 3) * blk
         ox = 8 + k * (BG_W * SS + 8)

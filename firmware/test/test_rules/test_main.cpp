@@ -14,5 +14,6 @@ PET_TEST_MAIN {
   run_rules_time_calls_tests();
   run_rules_care_shop_tests();
   run_rules_life_traits_tests();
+  run_rules_forms_tests();
   return UNITY_END();
 }

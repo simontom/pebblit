@@ -282,6 +282,8 @@ void drawAnimProps(const AppContext& c, int bx, int by, bool nuzzleGlow) {
 
 }  // namespace
 
+static_assert(sizeof(art::kForms) / sizeof(art::kForms[0]) == 10, "formFor() maps every Stage to one of 10 form art sets");
+
 const art::FormFrames& formFor(pet::Stage st) {
   switch (st) {
     case pet::Stage::Child: return art::kForms[1];
@@ -291,6 +293,8 @@ const art::FormFrames& formFor(pet::Stage st) {
     case pet::Stage::Skimmer: return art::kForms[5];
     case pet::Stage::Driftle: return art::kForms[6];
     case pet::Stage::Teen: return art::kForms[7];
+    case pet::Stage::Glint: return art::kForms[8];
+    case pet::Stage::Puddingstone: return art::kForms[9];
     default: return art::kForms[0];
   }
 }

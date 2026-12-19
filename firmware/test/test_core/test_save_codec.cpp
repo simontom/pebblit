@@ -280,7 +280,7 @@ void test_save_migrates_schema11_record_to_schema12() {
 
 void test_save_roundtrip_teen_stage() {
   TEST_ASSERT_EQUAL_UINT8(8, uint8_t(pet::Stage::Teen));
-  TEST_ASSERT_EQUAL_UINT16(12, pet::kSaveSchema);
+  TEST_ASSERT_EQUAL_UINT16(13, pet::kSaveSchema);
   pet::PetState src;
   src.stage = pet::Stage::Teen;
   src.stageLivedMin = 1234u;
@@ -295,6 +295,44 @@ void test_save_roundtrip_teen_stage() {
   TEST_ASSERT_TRUE(th::sameState(src, dst));
 }
 
+// Schema 13 adds ledger.lowSamples (2 bytes): a schema-12 record loads with it at 0; Glint and Puddingstone round-trip.
+void test_save_schema13_new_forms_and_schema12_record() {
+  TEST_ASSERT_EQUAL_UINT8(9, uint8_t(pet::Stage::Glint));
+  TEST_ASSERT_EQUAL_UINT8(10, uint8_t(pet::Stage::Puddingstone));
+  for (pet::Stage st : {pet::Stage::Glint, pet::Stage::Puddingstone}) {
+    pet::PetState src;
+    src.stage = pet::Stage::Elder;
+    src.adultForm = st;
+    uint8_t buf[pet::kSaveMaxBytes] = {};
+    size_t len = pet::encodeSave(src, 7u, buf, sizeof(buf));
+    pet::PetState dst;
+    TEST_ASSERT_TRUE(pet::decodeSave(buf, len, dst, nullptr));
+    TEST_ASSERT_EQUAL(st, dst.adultForm);
+    TEST_ASSERT_TRUE(th::sameState(src, dst));
+  }
+  pet::PetState src;
+  src.full = 66;
+  src.lambBest = 5;
+  src.ledger.lowSamples = 7;
+  uint8_t fullBuf[pet::kSaveMaxBytes] = {};
+  size_t fullLen = pet::encodeSave(src, 45u, fullBuf, sizeof(fullBuf));
+  const size_t s12Len = fullLen - 2;
+  uint8_t s12Buf[pet::kSaveMaxBytes] = {};
+  std::memcpy(s12Buf, fullBuf, s12Len - 4);
+  s12Buf[4] = 12;
+  s12Buf[5] = 0;
+  s12Buf[10] = uint8_t(s12Len);
+  s12Buf[11] = uint8_t(s12Len >> 8);
+  uint32_t crc = testCrc32(s12Buf, s12Len - 4);
+  for (int i = 0; i < 4; ++i) s12Buf[s12Len - 4 + i] = uint8_t(crc >> (8 * i));
+  pet::PetState migrated;
+  migrated.ledger.lowSamples = 99;
+  TEST_ASSERT_TRUE(pet::decodeSave(s12Buf, s12Len, migrated, nullptr));
+  TEST_ASSERT_EQUAL_UINT8(66, migrated.full);
+  TEST_ASSERT_EQUAL_UINT8(5, migrated.lambBest);
+  TEST_ASSERT_EQUAL_UINT16(0, migrated.ledger.lowSamples);
+}
+
 }  // namespace
 
 void run_save_codec_tests() {
@@ -306,4 +344,5 @@ void run_save_codec_tests() {
   RUN_TEST(test_save_migrates_schema10_record_to_schema11);
   RUN_TEST(test_save_migrates_schema11_record_to_schema12);
   RUN_TEST(test_save_roundtrip_teen_stage);
+  RUN_TEST(test_save_schema13_new_forms_and_schema12_record);
 }

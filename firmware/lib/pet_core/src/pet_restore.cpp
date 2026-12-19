@@ -39,6 +39,7 @@ void sanitizeLife(PetState& s) {
   if (s.stage == Stage::Elder && !isAdult(s.adultForm)) s.adultForm = Stage::Brightstone;
   if (uint8_t(s.sleep) > uint8_t(Sleep::Bedtime)) s.sleep = Sleep::Awake;
   clampMax<uint8_t>(s.full, 100);
+  clampMax<uint16_t>(s.ledger.lowSamples, s.ledger.samples);
   clampMax<uint8_t>(s.joy, 100);
   clampMax<uint8_t>(s.clean, 100);
   clampMax<uint8_t>(s.energy, 100);
@@ -93,6 +94,7 @@ bool Pet::restoreState(const PetState& loaded, uint32_t wallNow) {
   newSouvenir = -1;
   lastSnowBlock_ = 0xFFFFFFFFu;
   lastRockDay_ = 0xFFFFFFFFu;
+  lastBedCalmDay_ = 0xFFFFFFFFu;
   tossToday_ = 0;
   return true;
 }

@@ -60,6 +60,13 @@ EYES_B.update({
     # Teen (Shingle): wider, bright crescent bridging child and adult
     "teen": ([(-3, 1), (-2, 0), (-1, -1), (0, -1), (1, -1), (2, 0), (3, 1)], (-1, -2)),
     "teen_happy": ([(-3, 1), (-3, 0), (-2, -1), (-1, -1), (0, -1), (1, -1), (2, -1), (3, 0), (3, 1)], (-1, -2)),
+    # Glint (curious): a crescent peaked towards its right end, the glint tucked up and to the side
+    # under it, so both eyes glance up and over (wondering what that was)
+    "glint": ([(-2, 1), (-1, 0), (0, -1), (1, -1), (2, -1), (3, 0)], (1, 0)),
+    "glint_happy": ([(-2, 1), (-2, 0), (-1, -1), (0, -2), (1, -2), (2, -1), (3, 0), (3, 1)], (1, -1)),
+    # Puddingstone (foodie, contented): a soft smiling crescent with a small glint resting under it
+    "pud": ([(-2, 1), (-1, 0), (0, 0), (1, 0), (2, 1)], (0, 1)),
+    "pud_happy": ([(-3, 1), (-2, 0), (-1, -1), (0, -1), (1, -1), (2, 0), (3, 1)], None),
 })
 
 MOUTHS_B = dict(MOUTHS)
@@ -78,6 +85,10 @@ MOUTHS_B.update({
     "zen_smile": [(-1, 0, 15), (0, 1, 15), (1, 0, 15)],
     # Teen (Shingle): confident, slightly lopsided teenage smile
     "teen_smile": [(-3, 0, 15), (-2, 1, 15), (-1, 1, 15), (0, 1, 15), (1, 1, 15), (2, 0, 15)],
+    # Glint: a small round "oh?" with a coral inside (alert, curious)
+    "glint_o": [(0, 0, 15), (-1, 1, 15), (0, 1, 12), (1, 1, 15), (0, 2, 15)],
+    # Puddingstone: a full, contented closed smile, round at the bottom
+    "pud_smile": [(-3, 0, 15), (-2, 1, 15), (-1, 2, 15), (0, 2, 15), (1, 2, 15), (2, 1, 15), (3, 0, 15)],
 })
 
 FORM_CFG = {
@@ -100,7 +111,34 @@ FORM_CFG = {
     # Teen / Shingle (M8b): sleeker bridge between Child and Adult, subtle lean and emerging seam twig.
     "teen": dict(rx=18.2, ry=10.9, p=2.45, f9=0.026, f17=0.010, f5=0.0, lump=0.0, lean=0.05,
                  eyes="teen", mouth="teen_smile", gap=7, sheen=1.18, speckle=False, veins=False, teen=True),
+    # Glint (adult, attentive + curious): medium-flat, boxy stone that rises towards its right end
+    # (alert, head up), with a flush clear-quartz window on the left flank.
+    "glint": dict(rx=17.0, ry=10.6, p=2.8, f9=0.016, f17=0.008, f5=0.0, lump=0.0, lean=-0.24, ph=2.0,
+                  eyes="glint", mouth="glint_o", gap=7, fdx=1, sheen=1.3, speckle=False, veins=False, glint=True),
+    # Puddingstone (adult, attentive + foodie): a big round pudding dome, broad at the waterline and
+    # narrowing to a full rounded crown (taper > 0), soft fuzz, warm pebble "raisins" set in the surface.
+    "puddingstone": dict(rx=18.8, ry=11.4, p=2.9, f9=0.022, f17=0.012, f5=0.0, lump=0.0, lean=0.0,
+                         taper=0.45, ph=3.2, eyes="pud", mouth="pud_smile", gap=7, sheen=1.0, speckle=False,
+                         veins=False, pudding=True),
 }
+
+# Glint's window: a flush clear-quartz inset low on the LEFT flank (flat, inside the outline, never a
+# raised point). Rows of (dx, colour) from the anchor (u, v) on the body: pale-blue glass with a wet-white
+# streak, one white sparkle and a mint facet; shadow rim top-left, light rim bottom-right (set in, polished).
+GLINT_WINDOW_AT = (-0.74, 0.22)
+GLINT_WINDOW = [
+    [(1, 3), (2, 3), (3, 3), (4, 3)],
+    [(0, 3), (1, 11), (2, 9), (3, 11), (4, 11), (5, 7)],
+    [(0, 3), (1, 11), (2, 8), (3, 11), (4, 14), (5, 8)],
+    [(0, 3), (1, 11), (2, 11), (3, 8), (4, 11), (5, 8)],
+    [(1, 7), (2, 8), (3, 8), (4, 8)],
+]
+
+# Puddingstone's raisins: tiny warm pebbles set flat into the surface, (u, v, colour): coral 12 and warm
+# cream 6 (cream only on the shaded lower half, where it shows), some 2 px wide. Off the face, flat.
+PUDDING_RAISINS = [(-0.60, -0.34, 12, 2), (-0.22, -0.64, 12, 1), (0.26, -0.62, 12, 1), (0.52, -0.28, 12, 2),
+                   (-0.78, 0.30, 6, 1), (-0.46, 0.56, 6, 2), (0.08, 0.66, 12, 1), (0.40, 0.52, 6, 2),
+                   (0.74, 0.30, 6, 1), (-0.20, 0.44, 12, 1)]
 
 # Elder lichen: tiny mint dots low on the LEFT flank only (never on top of the head), (u, v) on the body
 ELDER_LICHEN = [(-0.80, 0.28), (-0.70, 0.46), (-0.86, 0.50), (-0.60, 0.60)]
@@ -123,8 +161,8 @@ FRAME_SUFFIXES = ["rest", "puff", "rest_blink", "puff_blink", "eat0", "eat1", "h
 
 CHEW_EYES = {"pebbling": "content", "child": "content_tall", "brightstone": "content_long",
              "cobble": "lidded_happy", "elder": "elder_happy", "skimmer": "skim_happy", "driftle": "zen_happy",
-             "teen": "content_long"}
+             "teen": "content_long", "glint": "content_tall", "puddingstone": "pud_happy"}
 
 GROWN_FORMS = ["child", "brightstone", "cobble"]
 FORM_PREFIXES = ["pebbling"] + GROWN_FORMS   # Art A-C forms (evolve_flash union, chew row)
-KFORMS = FORM_PREFIXES + ["elder", "skimmer", "driftle", "teen"]  # kForms index order
+KFORMS = FORM_PREFIXES + ["elder", "skimmer", "driftle", "teen", "glint", "puddingstone"]  # kForms index order

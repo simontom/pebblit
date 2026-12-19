@@ -27,3 +27,4 @@ void run_rules_sim_tests();
 void run_rules_time_calls_tests();
 void run_rules_care_shop_tests();
 void run_rules_life_traits_tests();
+void run_rules_forms_tests();

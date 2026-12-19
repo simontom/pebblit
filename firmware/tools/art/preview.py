@@ -1,7 +1,7 @@
 """Preview PNG composer (scenes, sprite sheet, Art B/C/D sections, and palette strip)."""
 import os
 
-from .creature_data import GROWN_FORMS
+from .creature_data import KFORMS
 from .overlays import ART_D_NAMES
 from .palette import BANKS, CREATURE, ENV, NIGHT_ENV, UI
 from .preview_sections import ART_C_NAMES, art_c_section, art_d_section, forms_section
@@ -58,7 +58,8 @@ def write_preview(sprites, root):
                     rows[oy + y][ox + x] = c[y // 2][x // 2]
 
     # sprite sheet: flow layout, each sprite at S on a light checker, label underneath
-    order = [n for n, _, _ in sprites if n != "riverbank" and not n.startswith(tuple(f + "_" for f in GROWN_FORMS + ["elder"]))
+    # every grown form has its own labelled row in forms_section, so only Pebbling's frames go here
+    order = [n for n, _, _ in sprites if n != "riverbank" and not n.startswith(tuple(f + "_" for f in KFORMS[1:]))
              and n not in ART_C_NAMES and n not in ART_D_NAMES]
     cells = []
     for n in order:

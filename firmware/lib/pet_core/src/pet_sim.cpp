@@ -60,7 +60,7 @@ void Pet::tick() {
   if (s.sleep == Sleep::Awake && s.energy == 0) s.sleep = Sleep::Nap;
 
   for (auto& t : s.mossTimer) {  // burr events scheduled by meals
-    if (t && --t == 0) s.clean = clampAdd(s.clean, -20);
+    if (t && --t == 0) s.clean = clampAdd(s.clean, perkForm() == Stage::Cobble ? -18 : -20);  // Cobble perk
   }
 
   updateHealthStates();
@@ -136,7 +136,8 @@ void Pet::decay() {
       s.energy = clampAdd(s.energy, -1);
     }
   } else {
-    s.accEnergy += kUnit;
+    // Driftle perk: rests a quarter faster when tucked into bed
+    s.accEnergy += (s.sleep == Sleep::Bed && perkForm() == Stage::Driftle) ? kUnit * 5 / 4 : kUnit;
     while (s.accEnergy >= 2 * kUnit) {
       s.accEnergy -= 2 * kUnit;
       s.energy = clampAdd(s.energy, +1);
@@ -226,14 +227,16 @@ void Pet::resolveCall(Need n) {
   if (c.shown && !c.counted && n != Need::Tired) {
     ++s.ledger.answered;
     addBond(2);
-    addDew(2);
+    addDew(perkForm() == Stage::Brightstone ? 3 : 2);  // Brightstone perk: +1 Dew for an answered wish
   }
   c = Call();
 }
 
 void Pet::sampleLedger() {
-  s.ledger.sampleSum += (s.full + s.joy + s.clean + s.energy) / 4;
+  const uint32_t mean = (s.full + s.joy + s.clean + s.energy) / 4;
+  s.ledger.sampleSum += mean;
   ++s.ledger.samples;
+  if ((s.sick || mean < rules::kCallBelow) && s.ledger.lowSamples < 0xFFFF) ++s.ledger.lowSamples;
 }
 
 void Pet::setScreenOn(bool on) {

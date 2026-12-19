@@ -25,3 +25,8 @@ Teen / Shingle (M8b) Antigravity (AI), 2026-12-17, drawn from scratch procedural
                     form_frames(), chew_frame()): teen_rest/puff/rest_blink/puff_blink/eat0/eat1/happy0/happy1/sad/tired/
                     sleep/refuse/chew (13, appended last; kForms[8], index 7), plus the Shingle row and 8-form silhouette
                     lineup in preview.png. No existing pixels, sprite names or palette entries changed. No external assets.
+Glint & Puddingstone Claude (AI), 2026-12-19, drawn from scratch procedurally by tools/gen_art.py (grown("glint"/"puddingstone"),
+                    form_frames(), chew_frame()): glint_* and puddingstone_* rest/puff/rest_blink/puff_blink/eat0/eat1/happy0/
+                    happy1/sad/tired/sleep/refuse/chew (13 each, appended last; kForms[10], indices 8 and 9), plus their rows,
+                    the 10-form silhouette lineup and the glint/puddingstone day scenes in preview.png. No existing pixels,
+                    sprite names or palette entries changed. No external assets.

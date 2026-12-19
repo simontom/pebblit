@@ -56,9 +56,9 @@ static Stage adultWith(uint16_t answered, uint16_t unanswered, uint32_t mean) {
 
 static void test_branching() {
   TEST_ASSERT_EQUAL(Stage::Brightstone, adultWith(0, 0, 70));   // no calls = ratio 1.0
-  TEST_ASSERT_EQUAL(Stage::Brightstone, adultWith(3, 1, 55));   // exactly 0.75 and 55
+  TEST_ASSERT_EQUAL(Stage::Brightstone, adultWith(3, 1, 45));   // exactly 0.75 and 45
   TEST_ASSERT_EQUAL(Stage::Cobble, adultWith(2, 1, 80));        // 0.67
-  TEST_ASSERT_EQUAL(Stage::Cobble, adultWith(10, 0, 54));       // stats too low
+  TEST_ASSERT_EQUAL(Stage::Cobble, adultWith(10, 0, 44));       // stats too low
 }
 
 static void test_second_axis_skimmer_and_driftle() {

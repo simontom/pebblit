@@ -57,7 +57,7 @@ inline bool sameState(const PetState& a, const PetState& b) {
             a.accFull == b.accFull && a.accJoy == b.accJoy && a.accEnergy == b.accEnergy &&
             a.accHealth == b.accHealth && a.ledger.answered == b.ledger.answered &&
             a.ledger.unanswered == b.ledger.unanswered && a.ledger.sampleSum == b.ledger.sampleSum &&
-            a.ledger.samples == b.ledger.samples && a.lastSimEpoch == b.lastSimEpoch && a.tick == b.tick &&
+            a.ledger.samples == b.ledger.samples && a.ledger.lowSamples == b.ledger.lowSamples && a.lastSimEpoch == b.lastSimEpoch && a.tick == b.tick &&
             a.stageLivedMin == b.stageLivedMin && a.totalLivedMin == b.totalLivedMin &&
             a.rngState == b.rngState && a.rngInc == b.rngInc && a.motifSeed == b.motifSeed &&
             a.sendOffAskAtMin == b.sendOffAskAtMin && a.inheritedMotif == b.inheritedMotif &&

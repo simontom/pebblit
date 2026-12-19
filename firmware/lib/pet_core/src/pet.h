@@ -8,10 +8,13 @@
 
 namespace pet {
 
-enum class Stage : uint8_t { Dewstone, Pebbling, Child, Brightstone, Cobble, Elder, Skimmer, Driftle, Teen };  // values are saved: append only
-constexpr uint8_t kStageCount = 9;
+enum class Stage : uint8_t {  // values are saved: append only (Glint/Puddingstone need save schema 13)
+  Dewstone, Pebbling, Child, Brightstone, Cobble, Elder, Skimmer, Driftle, Teen, Glint, Puddingstone
+};
+constexpr uint8_t kStageCount = 11;
 inline bool isAdult(Stage st) {
-  return st == Stage::Brightstone || st == Stage::Cobble || st == Stage::Skimmer || st == Stage::Driftle;
+  return st == Stage::Brightstone || st == Stage::Cobble || st == Stage::Skimmer || st == Stage::Driftle ||
+         st == Stage::Glint || st == Stage::Puddingstone;
 }
 enum class Need : uint8_t { None, Sick, Hungry, Tired, Mossy, Bored };  // in priority order
 enum class Sleep : uint8_t { Awake, Bed, Nap, Bedtime };
@@ -46,6 +49,11 @@ constexpr uint8_t kDewDailyCap = 16;
 constexpr uint8_t kBerryCost = 6, kBerryMax = 9, kMysteryCost = 25;
 constexpr uint32_t kElderAfterMin = 10u * 1440u;     // adult -> Elder (M8a)
 constexpr uint32_t kSendOffAfterMin = 5u * 1440u, kSendOffRetryMin = 3u * 1440u;  // Elder -> graduation
+// Adult branching (2.6, tuned 2026-12-19 with player-profile runs): attentive = >= 3/4 of calls answered and
+// meters averaging >= kAttentiveAvg; then the leading trait of Curious/Playful/Calm/Foodie picks the form when it
+// is >= kFormLead and >= kFormMargin ahead of the next, else Brightstone.
+constexpr uint8_t kAttentiveAvg = 45, kFormLead = 70, kFormMargin = 6;
+constexpr uint8_t kFoodieMealFull = 60;  // a cracker eaten at Fullness >= this (not needed) nudges Foodie
 constexpr uint16_t kBedMinRestMin = 30;  // a bed rest is never shorter (cure rest, 1.5)
 }  // namespace rules
 
@@ -64,6 +72,7 @@ struct Ledger {
   uint16_t answered = 0, unanswered = 0;
   uint32_t sampleSum = 0;  // hourly samples of the mean visible stat
   uint16_t samples = 0;
+  uint16_t lowSamples = 0;  // of those: sick, or the mean below kCallBelow (schema 13)
   void reset() { *this = Ledger(); }
 };
 
@@ -216,7 +225,8 @@ class Pet {
   void updateTz(uint32_t epoch);  // tzOffsetSec from zoneHours + EU summer time
   static bool euSummerTime(uint32_t epoch);  // EU DST active at UTC epoch
   bool attentive() const;        // current branch lean (2.6)
-  Stage leaningAdult() const;    // adult form it leans toward (Brightstone, Cobble, Skimmer, Driftle)
+  Stage leaningAdult() const;    // adult form it leans toward (Brightstone, Cobble, Skimmer, Driftle, Glint, Puddingstone)
+  Stage perkForm() const;        // the adult form whose perk applies (an Elder keeps its adult's); else Dewstone
 
   // --- seasons & weather (calendar + deterministic randomness; console overrides are runtime-only)
   Season season() const;
@@ -238,6 +248,8 @@ class Pet {
   int8_t weatherOverride_ = -1;
   uint32_t lastSnowBlock_ = 0xFFFFFFFFu;
   uint32_t lastRockDay_ = 0xFFFFFFFFu;
+  uint32_t lastBedCalmDay_ = 0xFFFFFFFFu;
+  void bedtimeCalm();  // the first bed of the day: Calm +4, later ones +1
   uint8_t tossToday_ = 0;
   uint32_t epochAtTick() const { return s.lastSimEpoch; }
   void decay();

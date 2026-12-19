@@ -24,6 +24,7 @@ extern const uint8_t kThemeEnv[4][16][3];
 //   leaf_blanket 42x9 at (19,37), drawn after the waterline: tucked up to the chin (Dormant).
 //   child_* / brightstone_* / cobble_*  40x26, same canvas and bottom row as pebbling_* (swap in place).
 //   elder_*  40x26, the Elder (last stage), same canvas and bottom row (swap in place).
+//   skimmer_* / driftle_* / teen_* / glint_* / puddingstone_*  40x26, same canvas and bottom row.
 //   evolve_flash 40x26 bank 0: white silhouette glow covering every form, same anchor.
 // Art C props (bank 0 unless noted; draw at any stage position):
 //   teacup0/1 12x11 (steam wisps alternate), bristle0/1 14x9 (two sweep angles),
@@ -235,6 +236,32 @@ extern const Sprite visitor_dino1;  // 16x13 bank 0
 extern const Sprite lamb0;  // 12x8 bank 0
 extern const Sprite lamb1;  // 12x8 bank 0
 extern const Sprite step_stone;  // 10x5 bank 2
+extern const Sprite glint_rest;  // 40x26 bank 2
+extern const Sprite glint_puff;  // 40x26 bank 2
+extern const Sprite glint_rest_blink;  // 40x26 bank 2
+extern const Sprite glint_puff_blink;  // 40x26 bank 2
+extern const Sprite glint_eat0;  // 40x26 bank 2
+extern const Sprite glint_eat1;  // 40x26 bank 2
+extern const Sprite glint_happy0;  // 40x26 bank 2
+extern const Sprite glint_happy1;  // 40x26 bank 2
+extern const Sprite glint_sad;  // 40x26 bank 2
+extern const Sprite glint_tired;  // 40x26 bank 2
+extern const Sprite glint_sleep;  // 40x26 bank 2
+extern const Sprite glint_refuse;  // 40x26 bank 2
+extern const Sprite glint_chew;  // 40x26 bank 2
+extern const Sprite puddingstone_rest;  // 40x26 bank 2
+extern const Sprite puddingstone_puff;  // 40x26 bank 2
+extern const Sprite puddingstone_rest_blink;  // 40x26 bank 2
+extern const Sprite puddingstone_puff_blink;  // 40x26 bank 2
+extern const Sprite puddingstone_eat0;  // 40x26 bank 2
+extern const Sprite puddingstone_eat1;  // 40x26 bank 2
+extern const Sprite puddingstone_happy0;  // 40x26 bank 2
+extern const Sprite puddingstone_happy1;  // 40x26 bank 2
+extern const Sprite puddingstone_sad;  // 40x26 bank 2
+extern const Sprite puddingstone_tired;  // 40x26 bank 2
+extern const Sprite puddingstone_sleep;  // 40x26 bank 2
+extern const Sprite puddingstone_refuse;  // 40x26 bank 2
+extern const Sprite puddingstone_chew;  // 40x26 bank 2
 
 // Every form's 13 frames, same 40x26 canvas and bottom anchor (swap in place at (20,16)).
 // chew (Art C): chewing contentedly after a meal; alternate with eat1 or rest.
@@ -242,7 +269,8 @@ struct FormFrames {
   const Sprite *rest, *puff, *rest_blink, *puff_blink, *eat0, *eat1, *happy0, *happy1, *sad, *tired,
       *sleep, *refuse, *chew;
 };
-// 0 pebbling (baby), 1 child (Pebblit), 2 brightstone (adult), 3 cobble (adult), 4 elder, 5 skimmer, 6 driftle, 7 teen.
-extern const FormFrames kForms[8];
+// 0 pebbling (baby), 1 child (Pebblit), 2 brightstone (adult), 3 cobble (adult), 4 elder, 5 skimmer, 6 driftle, 7 teen,
+// 8 glint (adult, curious), 9 puddingstone (adult, foodie).
+extern const FormFrames kForms[10];
 
 }  // namespace art

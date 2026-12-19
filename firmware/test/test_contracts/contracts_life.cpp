@@ -99,9 +99,10 @@ static void contract_energy_edges() {
   TEST_ASSERT_EQUAL(Reaction::Ok, p.canPlay());
 }
 
-// ------------------------------------------------------------------ 9. M8b second axis (Skimmer & Driftle)
+// ------------------------------------------------------------------ 9. trait-led adults (Brightstone and Cobble:
+// contracts_care.cpp) - each reachable by a realistic owner
 
-static void contract_second_axis_all_four_adults() {
+static void contract_all_six_adults() {
   // Play-heavy attentive owner -> Skimmer
   {
     Life L;
@@ -138,6 +139,44 @@ static void contract_second_axis_all_four_adults() {
     report("driftle_calm", L);
     TEST_ASSERT_EQUAL(Stage::Driftle, L.p.s.stage);
   }
+  // A reading, Echo-playing attentive owner -> Glint
+  {
+    Life L;
+    startLife(L);
+    Profile pr;
+    pr.proactive = true;
+    for (uint32_t d = 0; d < 6; ++d) {
+      for (const auto& t : kFour) {
+        L.runTo(localAt(d, t.first, t.second));
+        checkIn(L, pr);
+        if (!L.p.asleep() && (t.first == 12 || t.first == 17)) L.p.readBook();
+        if (!L.p.asleep() && t.first == 17 && L.p.canPlay() == Reaction::Ok) L.p.gameResult(true, Game::Echo);
+      }
+    }
+    L.runTo(localAt(6, 7, 0));
+    report("glint_curious", L);
+    TEST_ASSERT_EQUAL(Stage::Glint, L.p.s.stage);
+  }
+  // An owner who spoils it with treats and extra meals -> Puddingstone
+  {
+    Life L;
+    startLife(L);
+    Profile pr;
+    pr.proactive = true;
+    for (uint32_t d = 0; d < 6; ++d) {
+      for (const auto& t : kFour) {
+        L.runTo(localAt(d, t.first, t.second));
+        if (!L.p.asleep()) {  // treats first (before a meal fills it up), then the usual care
+          L.p.feedRaindrop();
+          L.p.feedRaindrop();
+        }
+        checkIn(L, pr);
+      }
+    }
+    L.runTo(localAt(6, 7, 0));
+    report("puddingstone_foodie", L);
+    TEST_ASSERT_EQUAL(Stage::Puddingstone, L.p.s.stage);
+  }
 }
 
 void run_contracts_life_tests() {
@@ -145,5 +184,5 @@ void run_contracts_life_tests() {
   RUN_TEST(contract_noclock_night);
   RUN_TEST(contract_clock_integrity);
   RUN_TEST(contract_energy_edges);
-  RUN_TEST(contract_second_axis_all_four_adults);
+  RUN_TEST(contract_all_six_adults);
 }

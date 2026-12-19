@@ -135,9 +135,11 @@ Reaction Pet::feedCracker() {
   Reaction b = blocked(s);
   if (b != Reaction::Ok) return b;
   if (s.full >= rules::kFullRefuse) return Reaction::Full;
+  const bool needed = s.full < rules::kFoodieMealFull;  // only a meal it did not need makes it more of a foodie
   s.full = clampAdd(s.full, 30);
   if (favouriteFood() == Food::Cracker) s.joy = clampAdd(s.joy, 5);
-  nudge(Trait::HungryHearted, 1);
+  if (perkForm() == Stage::Puddingstone) s.joy = clampAdd(s.joy, 4);  // Puddingstone perk: loves its meals
+  if (!needed) nudge(Trait::HungryHearted, 1);
   for (auto& t : s.mossTimer) {  // each meal schedules one burr event 2-3 h later (max 2)
     if (!t) {
       t = uint16_t(120 + rand(61));
@@ -194,16 +196,22 @@ Reaction Pet::brushSweep() {
 
 Reaction Pet::tuckIntoBed() {
   if (s.dormant) return Reaction::Dormant;
-  if (s.sleep == Sleep::Awake) nudge(Trait::Calm, 2);
+  if (s.sleep == Sleep::Awake) bedtimeCalm();
   s.sleep = Sleep::Bed;
   return Reaction::Ok;
+}
+
+void Pet::bedtimeCalm() {
+  uint32_t day = s.tick / 1440;
+  nudge(Trait::Calm, lastBedCalmDay_ != day ? 4 : 1);
+  lastBedCalmDay_ = day;
 }
 
 Reaction Pet::rockToSleep() {
   if (s.dormant) return Reaction::Dormant;
   if (s.sleep == Sleep::Awake) {
     rollDay();
-    nudge(Trait::Calm, 2);
+    bedtimeCalm();
     uint32_t day = s.tick / 1440;
     if (lastRockDay_ != day) {
       lastRockDay_ = day;
@@ -261,7 +269,7 @@ Reaction Pet::readBook() {
   s.joy = clampAdd(s.joy, (loves ? 12 : 8) + (cozyRain ? 4 : 0));
   s.energy = clampAdd(s.energy, -4);
   addBond(1);
-  addDew(1);
+  addDew(perkForm() == Stage::Glint ? 2 : 1);  // Glint perk: a curious reader finds more dew
   nudge(Trait::Curious, 2);
   nudge(Trait::Calm, 1);
   return Reaction::Ok;
@@ -314,6 +322,7 @@ void Pet::gameResult(bool won) {
 
 bool Pet::gameResult(bool won, Game g, uint16_t score) {
   gameResult(won);
+  if (perkForm() == Stage::Skimmer) addDew(1);  // Skimmer perk: +1 Dew per game
   if (g == favouriteGame()) s.joy = clampAdd(s.joy, 5);
   nudge(Trait::Playful, 2);
   if (g == Game::Lift || g == Game::Dance) {  // a workout: hungrier, a bit sweaty, fitter

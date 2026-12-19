@@ -9,8 +9,11 @@ from .creature_data import (
     EYES,
     EYES_B,
     FORM_CFG,
+    GLINT_WINDOW,
+    GLINT_WINDOW_AT,
     MOUTHS,
     MOUTHS_B,
+    PUDDING_RAISINS,
     SPR_H,
     SPR_W,
 )
@@ -152,6 +155,7 @@ def grown(form, breath=0.0, eyes=None, mouth=None, sx=1.0, sy=1.0, sink=0.0, fac
         u, v = (x - cx) / rx, (y - cy) / ry
         if v < 0:
             v *= 1.0 + cfg["lean"] * u        # lean > 0: right end slopes lower (sleek river stone)
+            u /= 1.0 + cfg.get("taper", 0.0) * v  # taper > 0: narrows towards the crown (pudding dome)
         th = math.atan2(v, u)
         fuzz = cfg["f9"] * math.sin(9 * th + phase) + cfg["f17"] * math.sin(17 * th + 1.3 + phase)
         fuzz *= min(1.0, 0.2 + 1.6 * abs(v))  # calmer flanks, the fluff gathers on top (no side nubs)
@@ -235,7 +239,7 @@ def grown(form, breath=0.0, eyes=None, mouth=None, sx=1.0, sy=1.0, sink=0.0, fac
         return 0 <= y < h and 0 <= x < w and mask[y][x] and img[y][x] not in (1, 2)
 
     fy = int(round(cy + 0.5))
-    fx = int(cx) + face_dx
+    fx = int(cx) + face_dx + cfg.get("fdx", 0)  # fdx: a form's face sits a touch off-centre
 
     # glow-seam on the right flank (same placement idea as Pebbling, scaled to the body)
     sx0 = int(cx + 0.60 * rx)
@@ -282,6 +286,21 @@ def grown(form, breath=0.0, eyes=None, mouth=None, sx=1.0, sy=1.0, sink=0.0, fac
             if interior(rx0 + dx, ry0 + dy):
                 img[ry0 + dy][rx0 + dx] = 14 if j == 2 else 10
 
+    if cfg.get("glint"):
+        # Glint: a flush clear-quartz window on the left flank (flat inset, rimmed, never raised)
+        wx, wy = int(cx + GLINT_WINDOW_AT[0] * rx), int(cy + GLINT_WINDOW_AT[1] * ry)
+        for dy, row in enumerate(GLINT_WINDOW):
+            for dx, c in row:
+                if interior(wx + dx, wy + dy):
+                    img[wy + dy][wx + dx] = c
+    if cfg.get("pudding"):
+        # Puddingstone: tiny warm pebble "raisins" set flat into the surface (conglomerate stone)
+        for (gx, gy, c, n) in PUDDING_RAISINS:
+            x, y = int(cx + gx * rx), int(cy + gy * ry)
+            for k in range(n):
+                if interior(x + k, y):
+                    img[y][x + k] = c
+
     pts, glint = EYES_B[eyes]
     for side, ex in ((-1, fx - eye_gap), (1, fx + eye_gap)):
         mirror = side == 1 and eyes in ("sad", "squeeze")
@@ -301,7 +320,7 @@ def form_frames(form):
     g = lambda **k: grown(form, **k)  # noqa: E731
     happy_eyes = {"child": "kid_big", "brightstone": "big", "cobble": "lidded_happy",
                   "elder": "elder_happy", "skimmer": "skim_happy", "driftle": "zen_happy",
-                  "teen": "teen_happy"}[form]
+                  "teen": "teen_happy", "glint": "glint_happy", "puddingstone": "pud_happy"}[form]
     blink = "lidded_blink" if form == "cobble" else "blink"
     hs = {"child": 1.10, "elder": 1.06}.get(form, 1.08)
     return {

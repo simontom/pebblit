@@ -1,6 +1,6 @@
 """Sprite catalog assembly in deterministic output order."""
 
-from .creature_data import FORM_PREFIXES, FRAME_SUFFIXES, GROWN_FORMS
+from .creature_data import FORM_PREFIXES, FRAME_SUFFIXES, GROWN_FORMS, KFORMS
 from .creatures import chew_frame, evolve_flash, form_frames, pebbling_frames
 from .draw import K_CR, K_UI, from_strings
 from .icons import (
@@ -77,7 +77,8 @@ def build():
         frames = form_frames(form)
         sprites += [("%s_%s" % (form, sfx), frames[sfx], 2) for sfx in FRAME_SUFFIXES]
     by = {n: img for n, img, _ in sprites}
-    rest = [by["%s_rest" % f] for f in FORM_PREFIXES]
+    # the flash covers every form, later ones included (2026-12-19: Skimmer, Glint and Puddingstone poked out)
+    rest = [by["%s_rest" % f] if "%s_rest" % f in by else form_frames(f)["rest"] for f in KFORMS]
     sprites.append(("evolve_flash", evolve_flash([[[v != 0 for v in r] for r in im] for im in rest]), 0))
     # Art C: a chew frame per form + new props (appended; nothing above changes)
     sprites += [("%s_chew" % f, chew_frame(f), 2) for f in FORM_PREFIXES]
@@ -113,4 +114,9 @@ def build():
     sprites.append(("wool_bed", wool_bed(), 0))
     # Riverbank visitors (sheep on the right bank, river dino on the left), 2 frames each, appended last
     sprites += visitor_sprites()
+    # Glint & Puddingstone (curious / foodie adults), 13 frames each, appended last (kForms[8], [9])
+    for form in ("glint", "puddingstone"):
+        frames = form_frames(form)
+        frames["chew"] = chew_frame(form)
+        sprites += [("%s_%s" % (form, sfx), frames[sfx], 2) for sfx in FRAME_SUFFIXES + ["chew"]]
     return sprites

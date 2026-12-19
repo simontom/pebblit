@@ -24,6 +24,8 @@ const char* stageName(Stage st) {
     case Stage::Skimmer: return "Skimmer";
     case Stage::Driftle: return "Driftle";
     case Stage::Teen: return "Shingle";
+    case Stage::Glint: return "Glint";
+    case Stage::Puddingstone: return "Puddingstone";
   }
   return "?";
 }
@@ -70,18 +72,40 @@ bool Pet::attentive() const {
   const Ledger& l = s.ledger;
   uint32_t calls = l.answered + l.unanswered;
   bool ratioOk = calls == 0 || l.answered * 4 >= calls * 3;  // >= 0.75
-  bool statsOk = l.samples == 0 || l.sampleSum / l.samples >= 55;
+  // meters fine on average, and rarely low or sick (at most 1 sampled hour in 10)
+  bool statsOk = l.samples == 0 || (l.sampleSum / l.samples >= rules::kAttentiveAvg && l.lowSamples * 10u <= l.samples);
   return ratioOk && statsOk;
 }
 
 Stage Pet::leaningAdult() const {
   if (!attentive()) return Stage::Cobble;
-  // Second axis (M8b): play-heavy -> Skimmer, calm/routine-heavy -> Driftle, balanced -> Brightstone.
-  uint8_t playful = s.traits[int(Trait::Playful)];
-  uint8_t calm = s.traits[int(Trait::Calm)];
-  if (playful >= 75 && playful >= calm + 10) return Stage::Skimmer;
-  if (calm >= 75 && calm >= playful + 10) return Stage::Driftle;
+  // The trait the care has made stand out picks the form: play-heavy -> Skimmer, calm/routine-heavy -> Driftle,
+  // curious (reading, Echo, Drip, visitors) -> Glint, treats and unneeded meals -> Puddingstone; else Brightstone.
+  struct Lean {
+    Trait t;
+    Stage form;
+  };
+  static constexpr Lean kLeans[] = {{Trait::Playful, Stage::Skimmer},
+                                    {Trait::Calm, Stage::Driftle},
+                                    {Trait::Curious, Stage::Glint},
+                                    {Trait::HungryHearted, Stage::Puddingstone}};
+  int best = 0, second = -1;
+  for (int i = 1; i < 4; ++i) {
+    if (s.traits[int(kLeans[i].t)] > s.traits[int(kLeans[best].t)]) {
+      second = best;
+      best = i;
+    } else if (second < 0 || s.traits[int(kLeans[i].t)] > s.traits[int(kLeans[second].t)]) {
+      second = i;
+    }
+  }
+  const int lead = s.traits[int(kLeans[best].t)], next = s.traits[int(kLeans[second].t)];
+  if (lead >= rules::kFormLead && lead >= next + rules::kFormMargin) return kLeans[best].form;
   return Stage::Brightstone;
+}
+
+Stage Pet::perkForm() const {
+  if (s.stage == Stage::Elder) return isAdult(s.adultForm) ? s.adultForm : Stage::Dewstone;
+  return isAdult(s.stage) ? s.stage : Stage::Dewstone;
 }
 
 void Pet::updateStage() {
@@ -160,6 +184,7 @@ Food Pet::favouriteFood() const {
 }
 
 Game Pet::favouriteGame() const {
+  if (perkForm() == Stage::Skimmer) return Game::Skip;  // Skimmer perk: born to skip across the water
   switch (dominant()) {
     case Trait::Curious:
     case Trait::Calm: return Game::Echo;

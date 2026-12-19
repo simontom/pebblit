@@ -40,6 +40,7 @@ def write_sources(sprites, root):
            "//   leaf_blanket 42x9 at (19,37), drawn after the waterline: tucked up to the chin (Dormant).",
            "//   child_* / brightstone_* / cobble_*  40x26, same canvas and bottom row as pebbling_* (swap in place).",
            "//   elder_*  40x26, the Elder (last stage), same canvas and bottom row (swap in place).",
+           "//   skimmer_* / driftle_* / teen_* / glint_* / puddingstone_*  40x26, same canvas and bottom row.",
            "//   evolve_flash 40x26 bank 0: white silhouette glow covering every form, same anchor.",
            "// Art C props (bank 0 unless noted; draw at any stage position):",
            "//   teacup0/1 12x11 (steam wisps alternate), bristle0/1 14x9 (two sweep angles),",
@@ -96,7 +97,8 @@ def write_sources(sprites, root):
             "  const Sprite *rest, *puff, *rest_blink, *puff_blink, *eat0, *eat1, *happy0, *happy1, *sad, *tired,",
             "      *sleep, *refuse, *chew;",
             "};",
-            "// 0 pebbling (baby), 1 child (Pebblit), 2 brightstone (adult), 3 cobble (adult), 4 elder, 5 skimmer, 6 driftle, 7 teen.",
+            "// 0 pebbling (baby), 1 child (Pebblit), 2 brightstone (adult), 3 cobble (adult), 4 elder, 5 skimmer, 6 driftle, 7 teen,",
+            "// 8 glint (adult, curious), 9 puddingstone (adult, foodie).",
             "extern const FormFrames kForms[%d];" % len(KFORMS),
             "", "}  // namespace art", ""]
     src.append("const FormFrames kForms[%d] = {" % len(KFORMS))
