@@ -18,6 +18,16 @@ bool isFlipped(const AppContext& c) {
   return false;
 }
 
+namespace {
+// Home, awake and Motion setup done: the only time it can roll at all.
+bool rollFree(const AppContext& c) {
+  return c.scene == Scene::Home && !c.pet->s.dormant && c.pet->s.sleep == pet::Sleep::Awake &&
+         c.motion.cal().valid && imu::ok();
+}
+}  // namespace
+
+bool rollHeld(const AppContext& c) { return rollFree(c) && c.anim != Anim::None && c.anim != Anim::Tuck; }
+
 // Tilt rolling: a little physics. The tilt (mg along the calibrated axis)
 // accelerates it, water friction slows it, it bumps softly off the banks and drifts home when level.
 // During a reaction it holds still where it is (a slide under the hop reads as a rushed animation),
@@ -27,14 +37,12 @@ void rollStep(AppContext& c, uint32_t now) {
   c.lastRollMs = now;
   if (dt > 0.2f) dt = 0.2f;
   const auto& cal = c.motion.cal();
-  const bool free = c.scene == Scene::Home && !c.pet->s.dormant && c.pet->s.sleep == pet::Sleep::Awake &&
-                    cal.valid && imu::ok();
-  if (free && c.anim != Anim::None && c.anim != Anim::Tuck) {
+  if (rollHeld(c)) {
     c.rollVel = 0;
     if (c.bankSplashFrames > 0) --c.bankSplashFrames;
     return;
   }
-  bool canRoll = free && c.anim == Anim::None;
+  bool canRoll = rollFree(c) && c.anim == Anim::None;
   float tilt = 0;
   if (canRoll) {
     tilt = c.lastAcc[cal.tiltAxis] * cal.tiltSign / 1000.0f;  // about sin(angle)

@@ -347,7 +347,8 @@ void update(uint32_t now) {
   hal::moodLight().update(now);
   maybeSave(now);
 
-  bool rolling = g_ctx.rollX != 0 || g_ctx.rollVel > 1.0f || g_ctx.rollVel < -1.0f;
+  // held still by a reaction, it needs no fast redraws even off-centre
+  bool rolling = !rollHeld(g_ctx) && (g_ctx.rollX != 0 || g_ctx.rollVel > 1.0f || g_ctx.rollVel < -1.0f);
   const uint32_t redrawMs = (tr.isGame || rolling) ? kGameFrameMs : tr.frameMs;
   const bool tick = pet::timeReached(now, g_ctx.nextTickMs);
   if (!tick && !pet::timeReached(now, g_ctx.nextFrameMs)) return;
