@@ -353,11 +353,39 @@ static void test_pat_pat_not_from_walking_or_settling() {
     feed(g, t, 60, 0, 0, 0);
   }
   TEST_ASSERT_EQUAL(Motion::None, feedDoubleTap(g, t, 1000, 0, 0, 0, 0, 400, 150));
-  // A too-firm knock pauses pats briefly (it counts as a shake peak) and leaves no phantom tap behind.
+  // A bang harder than any pat (|a| ~3.3 g) is ignored and leaves no phantom tap behind.
   feed(g, t, 2500, 1000, 0, 0);
-  feed(g, t, 20, 1000, 0, 1900);  // |a| ~2150: gated
+  feed(g, t, 20, 1000, 0, 3100);
   TEST_ASSERT_EQUAL(Motion::None, feed(g, t, 600, 1000, 0, 0));
   TEST_ASSERT_EQUAL(Motion::DoubleTap, feedDoubleTap(g, t, 1000, 0, 0, 0, 0, 400));
+}
+
+// Firm knocks (up to 2.5 g, one or two samples long) are pats, not a shake.
+static void test_pat_pat_firm_knocks() {
+  MotionGestures g;
+  uint32_t t = 1000;
+  feed(g, t, 300, 0, 0, 1000);
+  bool shook = false;
+  auto knock = [&](uint32_t ms, int16_t dz) {
+    Motion m = feed(g, t, ms, 0, 0, int16_t(1000 + dz));
+    shook |= m == Motion::Shake;
+    return m;
+  };
+  Motion got = Motion::None;
+  const uint32_t kLen[2] = {20u, 40u};  // a one-sample blip, then a knock that lasts two samples
+  const int16_t kDz[2] = {1500, 2300};
+  for (uint32_t ms : kLen) {
+    for (int16_t dz : kDz) {
+      got = Motion::None;
+      knock(ms, dz);
+      knock(200, 0);
+      knock(ms, dz);
+      if (knock(560, 0) == Motion::DoubleTap) got = Motion::DoubleTap;
+      TEST_ASSERT_EQUAL(Motion::DoubleTap, got);
+      feed(g, t, 2200, 0, 0, 1000);  // past the pat cooldown
+    }
+  }
+  TEST_ASSERT_FALSE(shook);
 }
 
 static void test_vigorous_shake_only_triggers_shake() {
@@ -463,6 +491,7 @@ PET_TEST_MAIN {
   RUN_TEST(test_double_tap_flat_tilted_and_cooldown);
   RUN_TEST(test_double_tap_calibrated_axes);
   RUN_TEST(test_double_tap_negatives_and_lockout);
+  RUN_TEST(test_pat_pat_firm_knocks);
   RUN_TEST(test_pat_pat_any_side_without_setup);
   RUN_TEST(test_pat_pat_not_from_walking_or_settling);
   RUN_TEST(test_vigorous_shake_only_triggers_shake);

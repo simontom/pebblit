@@ -29,7 +29,7 @@ class MotionGestures {
   // Double-tap ("pat pat"): two short jolts in any direction, at any angle, no Motion setup needed.
   // Sizes are the jump of the whole acceleration vector from its slowly tracked resting value.
   static constexpr int kTapSpikeMg = 320;
-  static constexpr int kTapMaxMg = 1400;
+  static constexpr int kTapMaxMg = 2500;  // firm knocks count; a harder bang (or a drop) does not
   static constexpr int kTapQuietMg = 140;
   static constexpr uint32_t kTapMaxPulseMs = 100;
   static constexpr uint32_t kTapMinGapMs = 100;
@@ -88,6 +88,7 @@ class MotionGestures {
   uint8_t peakCount_ = 0;
   bool inPeak_ = false;
   int8_t peakSign_ = 0;
+  int8_t pendPeakSign_ = 0;  // a shake peak counts once it lasts 2 samples (a knock is a 1-sample blip)
   uint32_t lastShakeMs_ = 0;
   bool faceDown_ = false, downTiming_ = false;
   uint32_t downSinceMs_ = 0;

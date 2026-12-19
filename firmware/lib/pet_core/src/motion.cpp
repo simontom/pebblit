@@ -127,8 +127,14 @@ bool MotionGestures::detectShake(uint32_t now, int32_t mag, bool suppress) {
   int32_t sdev = mag - 1000;
   int32_t dev = sdev < 0 ? -sdev : sdev;
   int8_t sign = sdev < 0 ? -1 : 1;
-  // a new peak: after calming down, or when the swing flips straight from push to free-fall
-  if (dev > kShakePeakMg && (!inPeak_ || sign != peakSign_)) {
+  // a new peak: after calming down, or when the swing flips straight from push to free-fall. It must
+  // last 2 samples: a shake swings for tens of ms, a firm knock on the case is a single blip.
+  const bool newPeak = dev > kShakePeakMg && (!inPeak_ || sign != peakSign_);
+  if (!newPeak) pendPeakSign_ = 0;  // only back-to-back samples make a peak
+  if (newPeak && pendPeakSign_ != sign) {
+    pendPeakSign_ = sign;
+  } else if (newPeak) {
+    pendPeakSign_ = 0;
     inPeak_ = true;
     peakSign_ = sign;
     if (!suppress) {
@@ -158,8 +164,10 @@ void MotionGestures::trackTapBase(const int16_t a[3]) {
 bool MotionGestures::detectDoubleTap(uint32_t now, const int16_t a[3], int32_t mag, bool locked) {
   int32_t dev = mag - 1000;
   if (dev < 0) dev = -dev;
-  if (locked || fallState_ != FallState::Idle || tapCooldownUntil_ != 0 || recentShakePeaks(now, 500) > 0 ||
-      dev > kShakePeakMg || !hasTapBase_) {
+  // Paused by a shake in progress (3+ peaks: each firm knock of a pat may add one) or a bang harder than
+  // any pat.
+  if (locked || fallState_ != FallState::Idle || tapCooldownUntil_ != 0 || recentShakePeaks(now, 500) >= 3 ||
+      dev > kTapMaxMg || !hasTapBase_) {
     tapState_ = TapState::Idle;
     // Paused. A button (or the first sample) restarts the rest here; otherwise keep following it, so a
     // firm jolt that caused the pause never becomes the rest (and the next sample a phantom first tap).
