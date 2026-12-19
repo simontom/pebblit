@@ -130,6 +130,21 @@ void handleHomeMotion(AppContext& c, pet::Motion m, uint32_t now) {
 }
 }  // namespace
 
+namespace {
+// One line per pat-pat decision, while `taplog on` (for tuning the limits on the board).
+void logTap(AppContext& c, uint32_t now) {
+  const pet::TapTrace& t = c.motion.tapTrace();
+  if (t.seq == c.tapLogSeq) return;
+  c.tapLogSeq = t.seq;
+  static const char* const kName[] = {"-",        "soft",   "knock", "too long", "no second",
+                                      "too soon", "second", "weak",  "third",    "PAT",       "paused"};
+  const unsigned i = unsigned(t.note);
+  const char why[] = {t.why ? ' ' : '\0', t.why, '\0'};
+  Serial.printf("tap %lu: %s jolt %d ms %u%s\n", (unsigned long)now, i < sizeof(kName) / sizeof(kName[0]) ? kName[i] : "?",
+                t.jolt, unsigned(t.ms), why);
+}
+}  // namespace
+
 void motionStep(AppContext& c, uint32_t now) {
   if (!imu::ok() || !c.screenOn || !pet::timeReached(now, c.nextImuMs)) return;
   c.nextImuMs = now + 20;  // 50 Hz
@@ -143,6 +158,7 @@ void motionStep(AppContext& c, uint32_t now) {
     return;
   }
   pet::Motion m = c.motion.update(now, x, y, z);
+  if (c.tapLog) logTap(c, now);
   if (c.pet->s.settings.rotateMode == 2 && c.motion.cal().valid) {  // Auto 180 rotation from the 3rd IMU axis
     const auto& cal = c.motion.cal();
     int vertAxis = 3 - cal.upAxis - cal.tiltAxis;

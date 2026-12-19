@@ -353,9 +353,9 @@ static void test_pat_pat_not_from_walking_or_settling() {
     feed(g, t, 60, 0, 0, 0);
   }
   TEST_ASSERT_EQUAL(Motion::None, feedDoubleTap(g, t, 1000, 0, 0, 0, 0, 400, 150));
-  // A bang harder than any pat (|a| ~3.3 g) is ignored and leaves no phantom tap behind.
+  // A bang harder than any pat (|a| ~6.6 g) is ignored and leaves no phantom tap behind.
   feed(g, t, 2500, 1000, 0, 0);
-  feed(g, t, 20, 1000, 0, 3100);
+  feed(g, t, 20, 1000, 0, 6500);
   TEST_ASSERT_EQUAL(Motion::None, feed(g, t, 600, 1000, 0, 0));
   TEST_ASSERT_EQUAL(Motion::DoubleTap, feedDoubleTap(g, t, 1000, 0, 0, 0, 0, 400));
 }
@@ -386,6 +386,152 @@ static void test_pat_pat_firm_knocks() {
     }
   }
   TEST_ASSERT_FALSE(shook);
+}
+
+// Knocks as traced on the board: the case trembles 150-500 mg for ~120 ms after each knock (more in a
+// hand), echoes ~40-80 ms later, the second knock comes 120-280 ms after the first, firm ones reach 4 g.
+static Motion feedRealPat(MotionGestures& g, uint32_t& t, int16_t peak, uint32_t gapMs) {
+  Motion got = Motion::None;
+  auto knock = [&](uint32_t len) {  // a knock, its echo, then a trembling tail that dies down
+    const int16_t z[] = {int16_t(1000 + peak), 1250, int16_t(1000 + peak / 2), 1350, 1200, 1300, 1150};
+    uint32_t n = len / 20;
+    for (uint32_t i = 0; i < n; ++i, t += 20) {
+      Motion m = g.update(t, 0, 0, i < 7 ? z[i] : 1000);
+      if (m != Motion::None) got = m;
+    }
+  };
+  knock(gapMs);
+  knock(140);
+  Motion m = feed(g, t, 500, 0, 0, 1000);
+  return m != Motion::None ? m : got;
+}
+
+static void test_pat_pat_real_knock_shapes() {
+  MotionGestures g;
+  uint32_t t = 1000;
+  feed(g, t, 300, 0, 0, 1000);
+  const int16_t kPeak[] = {500, 1200, 3300};
+  const uint32_t kGap[] = {140, 200, 280};
+  for (int16_t peak : kPeak) {
+    for (uint32_t gap : kGap) {
+      TEST_ASSERT_EQUAL(Motion::DoubleTap, feedRealPat(g, t, peak, gap));
+      TEST_ASSERT_EQUAL(int(pet::TapNote::Pat), int(g.tapTrace().note));
+      feed(g, t, 2100, 0, 0, 1000);  // past the cooldown
+    }
+  }
+  // In a hand the case never goes quiet between the knocks, and a knock's rebound can dip below the
+  // free-fall level for a sample: still a pat.
+  for (uint32_t gap : kGap) {
+    Motion got = Motion::None;
+    auto put = [&](int16_t z) {
+      Motion m = g.update(t += 20, 0, 0, z);
+      if (m != Motion::None) got = m;
+    };
+    put(2400);
+    put(300);  // rebound: |a| 300 mg
+    for (uint32_t e = 40; e < gap; e += 20) put(int16_t(e % 40 ? 1300 : 1200));  // trembling, never quiet
+    put(2200);
+    for (int i = 0; i < 12; ++i) put(int16_t(i % 2 ? 1300 : 1200));
+    if (feed(g, t, 400, 0, 0, 1000) == Motion::DoubleTap) got = Motion::DoubleTap;
+    TEST_ASSERT_EQUAL(Motion::DoubleTap, got);
+    feed(g, t, 2100, 0, 0, 1000);
+  }
+  // Three knocks 250 ms apart (a rhythm), or two knocks 600 ms apart (too slow): no pat.
+  for (int i = 0; i < 3; ++i) {
+    TEST_ASSERT_NOT_EQUAL(Motion::DoubleTap, feed(g, t, 20, 0, 0, 1900));
+    TEST_ASSERT_NOT_EQUAL(Motion::DoubleTap, feed(g, t, 230, 0, 0, 1000));
+  }
+  TEST_ASSERT_EQUAL(Motion::None, feed(g, t, 600, 0, 0, 1000));
+  TEST_ASSERT_EQUAL(int(pet::TapNote::Third), int(g.tapTrace().note));
+  feed(g, t, 2100, 0, 0, 1000);
+  TEST_ASSERT_EQUAL(Motion::None, feedRealPat(g, t, 900, 600));
+}
+
+// Review cases (2026-12-19): each would have broken a real pat or made a false one.
+static void test_pat_pat_review_cases() {
+  using pet::TapNote;
+  MotionGestures g;
+  uint32_t t = 1000;
+  Motion got = Motion::None;
+  auto put = [&](int16_t z, uint32_t ms = 20) {
+    for (uint32_t e = 0; e < ms; e += 20) {
+      Motion m = g.update(t += 20, 0, 0, z);
+      if (m != Motion::None) got = m;
+    }
+  };
+  put(1000, 300);
+  // One firm knock whose trembling swings 180 -> 500 mg after the echo window: not a pat.
+  got = Motion::None;
+  put(3000);
+  put(1180, 120);
+  put(1500);
+  put(1180, 60);
+  put(1000, 700);
+  TEST_ASSERT_EQUAL(Motion::None, got);
+  TEST_ASSERT_EQUAL(int(TapNote::NoSecond), int(g.tapTrace().note));
+  put(1000, 2200);
+  // Hand-held: the second knock tilts the case 10 deg (jolt ~170 mg) for longer than the settle time.
+  got = Motion::None;
+  put(1900);
+  put(1000, 180);
+  put(1800);
+  put(1170, 700);
+  TEST_ASSERT_EQUAL(Motion::DoubleTap, got);
+  put(1170, 2200);
+  // A bump, then a real pat whose first knock lands on the bump's time-out sample.
+  got = Motion::None;
+  put(1800);
+  put(1170, 440);  // the bump times out on the next sample
+  put(1900);
+  put(1170, 200);
+  put(1900);
+  put(1170, 700);
+  TEST_ASSERT_EQUAL(Motion::DoubleTap, got);
+  put(1170, 2200);
+  // After a pause (a button) a knock on the very first sample still counts, though the case was
+  // moving for a while before the pause.
+  put(1000, 2200);
+  got = Motion::None;
+  put(1500, 200);  // moving (under the settle time) ...
+  g.buttonEdge(t);
+  put(1000, 140);  // ... the lockout (150 ms) ...
+  put(1900);       // ... and the knock on its first free sample
+  put(1000, 200);
+  put(1900);
+  put(1000, 700);
+  TEST_ASSERT_EQUAL(Motion::DoubleTap, got);
+}
+
+// The trace names each decision, so the limits can be tuned from real knocks on the board.
+static void test_tap_trace_notes() {
+  using pet::TapNote;
+  MotionGestures g;
+  uint32_t t = 1000;
+  feed(g, t, 300, 0, 0, 1000);
+  feed(g, t, 20, 0, 0, 1600);
+  TEST_ASSERT_EQUAL(int(TapNote::Knock), int(g.tapTrace().note));
+  TEST_ASSERT_EQUAL_INT16(600, g.tapTrace().jolt);
+  feed(g, t, 200, 0, 0, 1000);
+  feed(g, t, 20, 0, 0, 1500);
+  TEST_ASSERT_EQUAL(int(TapNote::Second), int(g.tapTrace().note));
+  TEST_ASSERT_EQUAL_UINT16(220, g.tapTrace().ms);  // since the first tap began
+  TEST_ASSERT_EQUAL(Motion::DoubleTap, feed(g, t, 560, 0, 0, 1000));
+  TEST_ASSERT_EQUAL(int(TapNote::Pat), int(g.tapTrace().note));
+  const uint16_t seq = g.tapTrace().seq;
+  feed(g, t, 20, 0, 0, 1600);  // in the cooldown
+  TEST_ASSERT_EQUAL(int(TapNote::Paused), int(g.tapTrace().note));
+  TEST_ASSERT_EQUAL('c', g.tapTrace().why);
+  TEST_ASSERT_TRUE(g.tapTrace().seq != seq);
+  feed(g, t, 2500, 0, 0, 1000);
+  feed(g, t, 20, 0, 0, 1600);
+  feed(g, t, 40, 0, 0, 1000);  // ringing: a second jolt 40 ms later
+  feed(g, t, 20, 0, 0, 1600);
+  TEST_ASSERT_EQUAL(int(TapNote::TooSoon), int(g.tapTrace().note));
+  feed(g, t, 600, 0, 0, 1000);
+  feed(g, t, 20, 0, 0, 1600);
+  TEST_ASSERT_EQUAL(int(TapNote::Knock), int(g.tapTrace().note));
+  feed(g, t, 600, 0, 0, 1000);
+  TEST_ASSERT_EQUAL(int(TapNote::NoSecond), int(g.tapTrace().note));
 }
 
 static void test_vigorous_shake_only_triggers_shake() {
@@ -492,6 +638,9 @@ PET_TEST_MAIN {
   RUN_TEST(test_double_tap_calibrated_axes);
   RUN_TEST(test_double_tap_negatives_and_lockout);
   RUN_TEST(test_pat_pat_firm_knocks);
+  RUN_TEST(test_tap_trace_notes);
+  RUN_TEST(test_pat_pat_real_knock_shapes);
+  RUN_TEST(test_pat_pat_review_cases);
   RUN_TEST(test_pat_pat_any_side_without_setup);
   RUN_TEST(test_pat_pat_not_from_walking_or_settling);
   RUN_TEST(test_vigorous_shake_only_triggers_shake);

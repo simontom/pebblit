@@ -199,9 +199,11 @@ LEFT/RIGHT change it, MIDDLE saves.
 - **Tilt** the board like a steering wheel (left side down → rolls left, right side down → rolls right): Pebblit glides in the water, bumps softly off the banks, and drifts back to its spot when level.
 - **Shake** it: Pebblit gets dizzy (stars, a sweat drop, a little less Joy). Be gentle!
 - **Lay it face down for 4 seconds**: Pebblit goes to bed and the screen turns off.
-- **Pat pat:** tap the case twice, quickly and lightly (screen, top or side, at any angle; no Motion setup
-  needed). It hops, says "pat pat!" and glows warm: a nuzzle (Joy and Bond, the first 5 a day count). It
-  also counts as a gentle action to wake it from deep sleep. Not while it naps.
+- **Pat pat:** knock on the case twice, like a light knock on a door (screen, top or side, at any angle,
+  on the table or in your hand; no Motion setup needed). The second knock comes within about half a
+  second, then stop: three knocks in a row (like walking) are ignored. About half a second later it hops,
+  says "pat pat!" and glows warm: a nuzzle (Joy and Bond, the first 5 a day count). Works on Home with the
+  screen on; it also counts as a gentle action to wake it from deep sleep. Not while it naps.
 - **Toss and catch**: a tiny toss (or quick drop) and a firm catch makes it splash happily (Joy, a little more Playful; up to 5 times a day, always kind).
 - **Rock-to-sleep** (Menu → Bed): gently rock the board side-to-side to fill the drowsiness bar for a once-a-day cozy bonus (or tap **RIGHT** rhythmically on a desk).
 

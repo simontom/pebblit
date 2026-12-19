@@ -277,6 +277,12 @@ void consoleLine(const char* line) {
     c.visitOverride = !std::strcmp(who, "sheep") ? 1 : !std::strcmp(who, "dino") ? 2 : !std::strcmp(who, "none") ? 0 : -1;
     c.greetedVisitSlot = 0;
     Serial.println(pet::visitorName(currentVisit(c).who));
+  } else if (!std::strcmp(cmd, "taplog")) {  // taplog on|off: print each pat-pat decision (tuning)
+    char onOff[4] = "";
+    std::sscanf(line, "%*s %3s", onOff);
+    c.tapLog = !std::strcmp(onOff, "on");
+    c.tapLogSeq = c.motion.tapTrace().seq;
+    Serial.println(c.tapLog ? "taplog on" : "taplog off");
   } else if (!std::strcmp(cmd, "go")) {  // jump to a scene for testing: go home|lift|dance|echo|leaves|skip|lamb|status|settings|shop|bed
     cmdGo(c, line);
   } else if (!std::strcmp(cmd, "shot")) {
@@ -325,7 +331,7 @@ void consoleLine(const char* line) {
     ESP.restart();
   } else {
     Serial.println("commands: stat | set <stat> <v> | warp <min> | heap | time <epoch> | led on|need|sick|off |"
-                   " save [dump] | hatch | reset | visit sheep|dino|none|auto | imu | wifi [<ssid> <pass>|forget <ssid|all>] | ntp | portal [open] |"
+                   " save [dump] | hatch | reset | visit sheep|dino|none|auto | imu | taplog on|off | wifi [<ssid> <pass>|forget <ssid|all>] | ntp | portal [open] |"
                    " weather [clear|mist|rain|storm|snow|auto] | season [spring|summer|autumn|winter|auto] | rng <seed>");
   }
 }

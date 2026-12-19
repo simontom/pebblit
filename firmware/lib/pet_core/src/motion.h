@@ -16,6 +16,28 @@ struct ImuCal {
 
 enum class Motion : uint8_t { None, Shake, FaceDown, FaceUp, DoubleTap, TossCatch };
 
+// What the double-tap detector last decided, for tuning on the board (console "taplog on").
+enum class TapNote : uint8_t {
+  None,
+  Soft,      // a jolt too small to be a tap (jolt)
+  Knock,     // first tap began (jolt)
+  TooLong,   // kept moving: a push or handling, not a pat (ms)
+  NoSecond,  // no second tap in time (ms since the first)
+  TooSoon,   // an echo of the last knock, ignored (ms since the first)
+  Second,    // second tap began (jolt, ms since the first)
+  Weak,      // a later knock under half the first: its trembling, not a second tap (jolt, ms)
+  Third,     // a third jolt soon after: a rhythm such as walking (ms)
+  Pat,       // confirmed
+  Paused,    // a jolt while pats are paused (jolt; why: b button, c cooldown, s shake, h bang, f fall)
+};
+struct TapTrace {
+  uint16_t seq = 0;  // bumps on every new note
+  TapNote note = TapNote::None;
+  int16_t jolt = 0;
+  uint16_t ms = 0;
+  char why = 0;
+};
+
 class MotionGestures {
  public:
   static constexpr int kTiltOnMg = 350, kTiltOffMg = 200;  // hysteresis
@@ -26,16 +48,18 @@ class MotionGestures {
   static constexpr uint32_t kShakeWindowMs = 1200;
   static constexpr uint32_t kFaceDownMs = 4000;  // user: 4 s (2026-12-12)
   static constexpr uint32_t kLockoutMs = 150;              // after any button edge
-  // Double-tap ("pat pat"): two short jolts in any direction, at any angle, no Motion setup needed.
-  // Sizes are the jump of the whole acceleration vector from its slowly tracked resting value.
-  static constexpr int kTapSpikeMg = 320;
-  static constexpr int kTapMaxMg = 2500;  // firm knocks count; a harder bang (or a drop) does not
-  static constexpr int kTapQuietMg = 140;
-  static constexpr uint32_t kTapMaxPulseMs = 100;
-  static constexpr uint32_t kTapMinGapMs = 100;
-  static constexpr uint32_t kTapMaxGapMs = 500;
+  // Double-tap ("pat pat"): two knocks in any direction, at any angle, no Motion setup needed. A knock
+  // is the moment the acceleration jumps away from its resting value ("jolt"); the case may keep
+  // trembling after it, which does not matter. Tuned from knocks traced on the board (2026-12-19):
+  // real second knocks come 120-280 ms after the first, echoes within ~100 ms, firm knocks reach 4.3 g.
+  static constexpr int kTapRiseMg = 300;    // the jolt grows at least this much in one sample
+  static constexpr int kTapMaxMg = 5000;    // only a harder bang is not a knock
+  static constexpr int kTapQuietMg = 140;   // at rest: the resting value follows slow tilts
+  static constexpr uint32_t kTapRingMs = 110;     // the case's own echo of a knock, not a new knock
+  static constexpr uint32_t kTapSettleMs = 300;   // moving this long after a knock: a push or handling
+  static constexpr uint32_t kTapMaxGapMs = 450;   // the second knock comes this soon after the first
   static constexpr uint32_t kTapCooldownMs = 2000;
-  static constexpr uint32_t kTapConfirmMs = 500;   // no third jolt this soon after the second (walking)
+  static constexpr uint32_t kTapConfirmMs = 550;  // then no third knock (longer than any gap: walking)
   static constexpr uint32_t kTapHoldOffMs = 1000;  // no pats right after a shake or a toss (settling bobs)
   // Gentle free-fall / toss-catch splash thresholds
   static constexpr int kFreeFallMg = 350;
@@ -66,17 +90,22 @@ class MotionGestures {
     catchDeadlineMs_ = 0;
   }
   bool faceDown() const { return faceDown_; }
+  const TapTrace& tapTrace() const { return trace_; }
 
  private:
-  enum class TapState : uint8_t { Idle, Pulse1, WaitSecond, Pulse2, Confirm };
+  enum class TapState : uint8_t { Idle, One, Two };
   enum class FallState : uint8_t { Idle, Falling, WaitCatch };
 
   void updateTiltAndLean(uint32_t nowMs, int tilt, int up);
   void trackTapBase(const int16_t a[3]);
+  void note(TapNote n, int32_t jolt = 0, uint32_t ms = 0, char why = 0);
+  bool tapPaused(uint32_t nowMs, int32_t dev, bool locked, char* why) const;
   uint8_t recentShakePeaks(uint32_t nowMs, uint32_t windowMs) const;
   bool detectTossCatch(uint32_t nowMs, int32_t mag, bool locked);
   bool detectShake(uint32_t nowMs, int32_t mag, bool suppress);
   bool detectDoubleTap(uint32_t nowMs, const int16_t a[3], int32_t mag, bool locked);
+  bool stepTap(uint32_t nowMs, const int16_t a[3], int32_t jolt);
+  bool settleRest(uint32_t nowMs, const int16_t a[3], int32_t jolt);
   Motion detectFaceOrientation(uint32_t nowMs, int up);
 
   ImuCal cal_;
@@ -97,8 +126,12 @@ class MotionGestures {
   TapState tapState_ = TapState::Idle;
   bool hasTapBase_ = false;
   int16_t tapBase_[3] = {};
-  uint32_t tapPhaseStartMs_ = 0;
   uint32_t tapCooldownUntil_ = 0;
+  uint32_t tapFirstMs_ = 0, lastKnockMs_ = 0;
+  int32_t prevJolt_ = 0, knockPeak_ = 0;
+  bool tapLoud_ = false;  // away from rest since tapLoudSinceMs_
+  uint32_t tapLoudSinceMs_ = 0;
+  TapTrace trace_;
   // Toss-catch state
   FallState fallState_ = FallState::Idle;
   bool fallConfirmed_ = false;

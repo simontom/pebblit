@@ -132,6 +132,8 @@ struct AppContext {
   int8_t toastIcon = -1;  // souvenir picture shown left of the toast (-1 none)
   uint32_t greetedVisitSlot = 0;  // the visit already greeted with Hi!
   int8_t visitOverride = -1;      // console `visit`: -1 by the clock, else a pet::Visitor
+  bool tapLog = false;            // console `taplog on`: print every pat-pat decision
+  uint16_t tapLogSeq = 0;
 
   // Held-button visual feedback
   bool midDown = false, midLongFired = false, rightDown = false;

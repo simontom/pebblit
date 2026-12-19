@@ -1,30 +1,12 @@
 #include "motion.h"
 
+#include "motion_math.h"
 #include "time_math.h"
 
 namespace pet {
 
-namespace {
-int32_t isqrt(uint32_t v) {
-  uint32_t r = 0, b = 1u << 30;
-  while (b > v) b >>= 2;
-  while (b) {
-    if (v >= r + b) {
-      v -= r + b;
-      r = (r >> 1) + b;
-    } else {
-      r >>= 1;
-    }
-    b >>= 2;
-  }
-  return int32_t(r);
-}
-
-uint32_t makeDeadline(uint32_t now, uint32_t ms) {
-  uint32_t u = now + ms;
-  return u ? u : 1u;
-}
-}  // namespace
+using motion_math::isqrt;
+using motion_math::makeDeadline;
 
 void MotionGestures::updateTiltAndLean(uint32_t now, int tilt, int up) {
   // --- active tilt movement (a steady resting tilt does not count as activity)
@@ -152,83 +134,6 @@ bool MotionGestures::detectShake(uint32_t now, int32_t mag, bool suppress) {
     lastShakeMs_ = now;
     peakCount_ = 0;
     return true;
-  }
-  return false;
-}
-
-// The resting vector follows slow changes (a new angle) in ~10 samples; a tap's edge barely moves it.
-void MotionGestures::trackTapBase(const int16_t a[3]) {
-  for (int i = 0; i < 3; ++i) tapBase_[i] = int16_t(tapBase_[i] + (a[i] - tapBase_[i]) / 8);
-}
-
-bool MotionGestures::detectDoubleTap(uint32_t now, const int16_t a[3], int32_t mag, bool locked) {
-  int32_t dev = mag - 1000;
-  if (dev < 0) dev = -dev;
-  // Paused by a shake in progress (3+ peaks: each firm knock of a pat may add one) or a bang harder than
-  // any pat.
-  if (locked || fallState_ != FallState::Idle || tapCooldownUntil_ != 0 || recentShakePeaks(now, 500) >= 3 ||
-      dev > kTapMaxMg || !hasTapBase_) {
-    tapState_ = TapState::Idle;
-    // Paused. A button (or the first sample) restarts the rest here; otherwise keep following it, so a
-    // firm jolt that caused the pause never becomes the rest (and the next sample a phantom first tap).
-    if (locked || !hasTapBase_) {
-      for (int i = 0; i < 3; ++i) tapBase_[i] = a[i];
-    } else {
-      trackTapBase(a);
-    }
-    hasTapBase_ = true;
-    return false;
-  }
-  uint32_t sq = 0;
-  for (int i = 0; i < 3; ++i) {
-    int32_t d = int32_t(a[i]) - tapBase_[i];
-    sq += uint32_t(d * d);
-  }
-  const int32_t jolt = isqrt(sq);  // any direction: screen, top or side of the case
-  const bool spike = jolt >= kTapSpikeMg && jolt <= kTapMaxMg;
-  const bool quiet = jolt < kTapQuietMg;
-
-  switch (tapState_) {
-    case TapState::Idle:
-      if (spike) {
-        tapState_ = TapState::Pulse1;
-        tapPhaseStartMs_ = now;
-      } else {
-        trackTapBase(a);
-      }
-      return false;
-    case TapState::Pulse1:
-      if (jolt > kTapMaxMg || now - tapPhaseStartMs_ > kTapMaxPulseMs) {  // a push or a move, not a pat
-        tapState_ = TapState::Idle;
-        for (int i = 0; i < 3; ++i) tapBase_[i] = a[i];
-      }
-      else if (quiet) { tapState_ = TapState::WaitSecond; tapPhaseStartMs_ = now; }
-      return false;
-    case TapState::WaitSecond: {
-      uint32_t gap = now - tapPhaseStartMs_;
-      if (gap > kTapMaxGapMs) tapState_ = TapState::Idle;
-      else if (spike) {
-        if (gap < kTapMinGapMs) tapState_ = TapState::Idle;
-        else { tapState_ = TapState::Pulse2; tapPhaseStartMs_ = now; }
-      } else if (jolt >= kTapSpikeMg) {
-        tapState_ = TapState::Idle;
-      }
-      return false;
-    }
-    case TapState::Pulse2:
-      if (jolt > kTapMaxMg || now - tapPhaseStartMs_ > kTapMaxPulseMs) tapState_ = TapState::Idle;
-      else if (quiet) { tapState_ = TapState::Confirm; tapPhaseStartMs_ = now; }
-      return false;
-    case TapState::Confirm:  // a pat is two jolts; a third one soon after is a footstep rhythm
-      if (spike) {
-        tapState_ = TapState::Idle;
-        tapCooldownUntil_ = makeDeadline(now, kTapConfirmMs);  // let the rhythm pass before re-arming
-      } else if (now - tapPhaseStartMs_ >= kTapConfirmMs) {
-        tapState_ = TapState::Idle;
-        tapCooldownUntil_ = makeDeadline(now, kTapCooldownMs);
-        return true;
-      }
-      return false;
   }
   return false;
 }
