@@ -20,13 +20,21 @@ bool isFlipped(const AppContext& c) {
 
 // Tilt rolling: a little physics. The tilt (mg along the calibrated axis)
 // accelerates it, water friction slows it, it bumps softly off the banks and drifts home when level.
+// During a reaction it holds still where it is (a slide under the hop reads as a rushed animation),
+// except tucking into bed, which happens at the bed in the middle.
 void rollStep(AppContext& c, uint32_t now) {
   float dt = c.lastRollMs ? (now - c.lastRollMs) / 1000.0f : 0;
   c.lastRollMs = now;
   if (dt > 0.2f) dt = 0.2f;
   const auto& cal = c.motion.cal();
-  bool canRoll = c.scene == Scene::Home && !c.pet->s.dormant && c.pet->s.sleep == pet::Sleep::Awake &&
-                 c.anim == Anim::None && cal.valid && imu::ok();
+  const bool free = c.scene == Scene::Home && !c.pet->s.dormant && c.pet->s.sleep == pet::Sleep::Awake &&
+                    cal.valid && imu::ok();
+  if (free && c.anim != Anim::None && c.anim != Anim::Tuck) {
+    c.rollVel = 0;
+    if (c.bankSplashFrames > 0) --c.bankSplashFrames;
+    return;
+  }
+  bool canRoll = free && c.anim == Anim::None;
   float tilt = 0;
   if (canRoll) {
     tilt = c.lastAcc[cal.tiltAxis] * cal.tiltSign / 1000.0f;  // about sin(angle)

@@ -229,7 +229,8 @@ void drawCurrentScene(uint32_t now) {
   }
 }
 
-void renderFrame(uint32_t now) {
+// One step of the scene's own clock: reactions, frame-counted effects and scene logic.
+void tickFrame(uint32_t now) {
   if (g_ctx.anim != Anim::None) {
     g_ctx.lastInputMs = now;  // a reaction playing is activity too
     if (++g_ctx.animFrame >= animLen(g_ctx.anim)) {
@@ -240,9 +241,13 @@ void renderFrame(uint32_t now) {
   if (g_ctx.pet->s.groggy && g_ctx.anim == Anim::None && (g_ctx.frame % 64) == 0) g_ctx.pet->s.groggy = false;
   if (g_ctx.scene == Scene::Hatch) hatchStep(g_ctx, now);
   weatherStep(g_ctx, now);
-  rollStep(g_ctx, now);
   stepBed(g_ctx, now);
   stepGameScene(g_ctx, now);
+}
+
+void renderFrame(uint32_t now, bool tick) {
+  if (tick) tickFrame(now);
+  rollStep(g_ctx, now);  // time-based physics: steps on every redraw
   drawCurrentScene(now);
   if (g_ctx.scene != Scene::Hatch && !gameSuppressesSeam(g_ctx)) animateSeam(g_ctx, now);
   display::push();
@@ -343,12 +348,20 @@ void update(uint32_t now) {
   maybeSave(now);
 
   bool rolling = g_ctx.rollX != 0 || g_ctx.rollVel > 1.0f || g_ctx.rollVel < -1.0f;
-  uint32_t frameMs = (tr.isGame || rolling) ? kGameFrameMs : tr.frameMs;
-  if (!pet::timeReached(now, g_ctx.nextFrameMs)) return;
-  g_ctx.nextFrameMs = now + frameMs;
-  ++g_ctx.frame;
+  const uint32_t redrawMs = (tr.isGame || rolling) ? kGameFrameMs : tr.frameMs;
+  const bool tick = pet::timeReached(now, g_ctx.nextTickMs);
+  if (!tick && !pet::timeReached(now, g_ctx.nextFrameMs)) return;
+  if (tick) {
+    const uint32_t next = g_ctx.nextTickMs + tr.frameMs;  // a steady grid, not drifting by the redraw that saw it
+    g_ctx.nextTickMs = pet::timeReached(now, next) ? now + tr.frameMs : next;
+    ++g_ctx.frame;
+  }
+  // A redraw due just before the tick would still be pushing when the tick comes and delay it
+  // (uneven 108/142 ms steps); land that redraw on the tick instead.
+  g_ctx.nextFrameMs = now + redrawMs;
+  if (pet::timeReached(g_ctx.nextFrameMs + redrawMs / 2, g_ctx.nextTickMs)) g_ctx.nextFrameMs = g_ctx.nextTickMs;
   if (!g_ctx.screenOn) return;
-  renderFrame(now);
+  renderFrame(now, tick);
 }
 
 }  // namespace app

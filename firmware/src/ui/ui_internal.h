@@ -114,7 +114,9 @@ struct AppContext {
   pet::Pet* pet = nullptr;
   Scene scene = Scene::Home;
   bool screenOn = true;
-  uint32_t lastInputMs = 0, frame = 0, nextFrameMs = 0;
+  // nextFrameMs paces redraws (faster while it rolls); nextTickMs paces `frame` and animations at the
+  // scene's own rate, so rolling smoothly never speeds a reaction up.
+  uint32_t lastInputMs = 0, frame = 0, nextFrameMs = 0, nextTickMs = 0;
   bool dirty = false, urgentSave = false;
   uint32_t dirtySinceMs = 0, lastSaveMs = 0;
 
