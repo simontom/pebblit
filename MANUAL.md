@@ -196,7 +196,7 @@ LEFT/RIGHT change it, MIDDLE saves.
 
 ## 9. Motion tricks (after Motion setup)
 
-- **Tilt** the board like a steering wheel (left side down → rolls left, right side down → rolls right): Pebblit glides in the water, bumps softly off the banks, and drifts back to its spot when level.
+- **Tilt** the board like a steering wheel (left side down → rolls left, right side down → rolls right): Pebblit glides in the water, bumps softly off the banks, and drifts back to its spot when level. If it reacts while off to the side (a pat pat, **Hi!**, a snack...), it stays right where it is for the reaction and rolls on afterwards; only tucking into bed takes it back to the middle.
 - **Shake** it: Pebblit gets dizzy (stars, a sweat drop, a little less Joy). Be gentle!
 - **Lay it face down for 4 seconds**: Pebblit goes to bed and the screen turns off.
 - **Pat pat:** hold the board still (on the table or in your hand), then knock on the case twice, like
