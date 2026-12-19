@@ -85,7 +85,7 @@ bool MotionGestures::settleRest(uint32_t now, const int16_t a[3], int32_t jolt) 
   return true;
 }
 
-// One sample through the pat steps: knock, a second knock within kTapMaxGapMs at least half as firm
+// One sample through the pat steps: knock, a second knock within kTapMaxGapMs at least a third as firm
 // (the first one's trembling is not a knock), then no third knock for kTapConfirmMs.
 bool MotionGestures::stepTap(uint32_t now, const int16_t a[3], int32_t jolt) {
   const int32_t rise = jolt - prevJolt_;
@@ -118,7 +118,7 @@ bool MotionGestures::stepTap(uint32_t now, const int16_t a[3], int32_t jolt) {
       }
       return false;
     case TapState::One:
-      if (knock && jolt * 2 >= knockPeak_) {
+      if (knock && jolt * 3 >= knockPeak_) {
         tapState_ = TapState::Two;
         lastKnockMs_ = now;
         note(TapNote::Second, jolt, now - tapFirstMs_);

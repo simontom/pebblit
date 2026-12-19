@@ -25,7 +25,7 @@ enum class TapNote : uint8_t {
   NoSecond,  // no second tap in time (ms since the first)
   TooSoon,   // an echo of the last knock, ignored (ms since the first)
   Second,    // second tap began (jolt, ms since the first)
-  Weak,      // a later knock under half the first: its trembling, not a second tap (jolt, ms)
+  Weak,      // a later knock under a third of the first: its trembling, not a second tap (jolt, ms)
   Third,     // a third jolt soon after: a rhythm such as walking (ms)
   Pat,       // confirmed
   Paused,    // a jolt while pats are paused (jolt; why: b button, c cooldown, s shake, h bang, f fall)
@@ -57,9 +57,9 @@ class MotionGestures {
   static constexpr int kTapQuietMg = 140;   // at rest: the resting value follows slow tilts
   static constexpr uint32_t kTapRingMs = 110;     // the case's own echo of a knock, not a new knock
   static constexpr uint32_t kTapSettleMs = 300;   // moving this long after a knock: a push or handling
-  static constexpr uint32_t kTapMaxGapMs = 450;   // the second knock comes this soon after the first
+  static constexpr uint32_t kTapMaxGapMs = 350;   // the second knock comes this soon (traced: 120-290 ms)
   static constexpr uint32_t kTapCooldownMs = 2000;
-  static constexpr uint32_t kTapConfirmMs = 550;  // then no third knock (longer than any gap: walking)
+  static constexpr uint32_t kTapConfirmMs = 450;  // then no third knock (longer than any gap: walking)
   static constexpr uint32_t kTapHoldOffMs = 1000;  // no pats right after a shake or a toss (settling bobs)
   // Gentle free-fall / toss-catch splash thresholds
   static constexpr int kFreeFallMg = 350;

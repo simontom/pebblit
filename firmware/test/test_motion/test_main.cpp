@@ -406,6 +406,17 @@ static Motion feedRealPat(MotionGestures& g, uint32_t& t, int16_t peak, uint32_t
   return m != Motion::None ? m : got;
 }
 
+// Two clean knocks of the given sizes (mg above rest) gapMs apart, then quiet.
+static Motion feed2(MotionGestures& g, uint32_t& t, int16_t first, int16_t second, uint32_t gapMs) {
+  Motion got = Motion::None;
+  auto take = [&](Motion m) { if (m != Motion::None) got = m; };
+  take(feed(g, t, 20, 0, 0, int16_t(1000 + first)));
+  take(feed(g, t, gapMs - 20, 0, 0, 1000));
+  take(feed(g, t, 20, 0, 0, int16_t(1000 + second)));
+  take(feed(g, t, 600, 0, 0, 1000));
+  return got;
+}
+
 static void test_pat_pat_real_knock_shapes() {
   MotionGestures g;
   uint32_t t = 1000;
@@ -436,6 +447,15 @@ static void test_pat_pat_real_knock_shapes() {
     TEST_ASSERT_EQUAL(Motion::DoubleTap, got);
     feed(g, t, 2100, 0, 0, 1000);
   }
+  // A very firm first knock and an ordinary second one (traced: 2.7 g then 0.9 g, 210 ms): a pat.
+  TEST_ASSERT_EQUAL(Motion::DoubleTap, feed2(g, t, 2700, 900, 210));
+  feed(g, t, 2100, 0, 0, 1000);
+  // 340 ms apart still counts; 400 ms apart is two separate knocks.
+  TEST_ASSERT_EQUAL(Motion::DoubleTap, feed2(g, t, 900, 900, 340));
+  feed(g, t, 2100, 0, 0, 1000);
+  TEST_ASSERT_EQUAL(Motion::None, feed2(g, t, 900, 900, 400));
+  TEST_ASSERT_EQUAL(int(pet::TapNote::NoSecond), int(g.tapTrace().note));  // each knock alone
+  feed(g, t, 2100, 0, 0, 1000);
   // Three knocks 250 ms apart (a rhythm), or two knocks 600 ms apart (too slow): no pat.
   for (int i = 0; i < 3; ++i) {
     TEST_ASSERT_NOT_EQUAL(Motion::DoubleTap, feed(g, t, 20, 0, 0, 1900));
@@ -481,7 +501,7 @@ static void test_pat_pat_review_cases() {
   // A bump, then a real pat whose first knock lands on the bump's time-out sample.
   got = Motion::None;
   put(1800);
-  put(1170, 440);  // the bump times out on the next sample
+  put(1170, 340);  // the bump times out on the next sample (kTapMaxGapMs 350)
   put(1900);
   put(1170, 200);
   put(1900);
