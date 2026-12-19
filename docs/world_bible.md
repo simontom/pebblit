@@ -54,7 +54,20 @@ with a crisp horizontal gleam beside its right-flank seam.
 with soft plush fuzz, serene curved crack-eyes, a tiny peaceful smile, and two pale-mint river-moss
 flecks low on its left flank (never on top of its head).
 
-**Elder** (the last stage, reached by any of the four adults after 10 adult days) is a river stone
+**Glint** (adult, attentive + curious) is a medium-flat, boxy river stone that rises a little towards
+its right end, as if lifting its head to look. Low on its left flank sits a small clear-quartz window:
+a flat, flush inset of pale-blue glass with a wet-white streak, a mint facet and one white sparkle,
+polished into the stone (never a raised crystal, point or ear). Its crescent eyes peak to one side
+with the glint tucked up under them, so it always seems to be glancing at something, and its face sits
+a touch towards its raised end above a small round "oh?" mouth. Same thin seam on the flank.
+
+**Puddingstone** (adult, attentive + foodie) is a big, plump, contented dome: broad at the waterline
+and narrowing to a full rounded crown, with soft fuzz. Like the real conglomerate rock, tiny warm
+pebbles (coral and cream "raisins") are set flat into its surface, never moss and never mud. It
+smiles with its whole face: soft smiling crescent eyes with a small glint beneath and a full, round,
+closed smile. Same thin seam on the flank.
+
+**Elder** (the last stage, reached by any of the six adults after 10 adult days) is a river stone
 polished by years of water: a little smaller, lower and rounder than the adults, almost no fuzz left,
 with a broad silvery sheen across its back. Its seam has faded: the mood light still shows in a few
 places, the rest has worn pale silver, with a couple of silvery-white streaks beside it. A few tiny

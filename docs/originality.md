@@ -55,10 +55,31 @@ Pass rule: nobody names a specific character, no close match on the first 2 resu
 | 2026-12-11 | Design revision 2 | Head sprout and dot-eyes removed after a critic flagged Chao/Pikmin likeness; replaced by crack-eyes and a glow-seam |
 | 2026-12-12 | Art B forms (written part) | Pebblit child, Brightstone, Cobble: one pebble species, no head features, no dot eyes. Watch: Brightstone's vein fan must stay 1 px surface lines (Roggenrola); happy faces are the generic kawaii crescent-and-smile. Friend test and reverse-image search pending, with the silhouette row in `firmware/art/preview.png` |
 | 2026-12-12 | Silhouette check 1 (written part) | No specific match; watch items: keep the seam thin (Roggenrola), keep the shape stone-like (Sumikko Gurashi). Friend test and reverse-image search pending |
-| 2026-12-19 | Not yet checked | Skimmer and Driftle (M8b "third silhouette check"), the riverbank visitors (little sheep, small round river dino), the 10 souvenir pictures and the beds have no written comparison yet. To do: written part by Claude, then friend test + reverse image search (user) |
+| 2026-12-19 | Silhouette check 2 (written part): Skimmer, Driftle, Glint, Puddingstone, visitors, souvenirs | See the section below. No specific match; watch items: Glint's window (Roggenrola), the river dino (Nessie mascots). Friend test and reverse-image search pending |
 
 ## Elder form (2026-12-12)
 Smaller, rounder, polished stone; faded seam, half-lidded eyes, lichen dots low on one flank; no head ornaments, beard or brows. Same stone-specific signature traits as the other forms. Still to do (user): friend silhouette test + reverse image search including the Elder.
 
 ## Teen / Shingle form (2026-12-17)
 Slightly wider, sleeker horizontal river stone bridging Pebblit (child) and the adult forms, with a gentle forward lean, calmer scalloped fuzz, bright crescent crack-eyes, and a slightly lopsided closed smile. Adds a single 3 px 1 px-wide surface vein twig off the top of the right-flank glow-seam (strictly flat surface line, no raised crystal, nothing on top of the head, no limbs or ears). Same stone-specific signature traits as the other forms; watch item: keep the emerging twig 1 px thin (Roggenrola). Still to do (user): friend silhouette test + reverse image search including Shingle from `firmware/art/preview.png`.
+
+## Silhouette check 2 - the later adults, visitors and souvenirs (written part, 2026-12-19)
+Reference: the "Life line and silhouette check" row and the day scenes in `firmware/art/preview.png`.
+All six adults share the stone-specific signature (wide flat river stone at the waterline, crescent
+crack-eyes, thin glow-seam on the right flank, scalloped fuzz top, nothing on the head, no limbs) and
+differ by outline:
+
+| Form / art | Silhouette and comparison (Claude, written) |
+|---|---|
+| **Skimmer** (adult, play-heavy) | The thinnest, widest outline: a flat skipping stone with a low profile and a horizontal gleam. Pet Rock and generic pebble icons are the only things it resembles; no character match. |
+| **Driftle** (adult, calm) | A plump, smooth oval loaf with two moss flecks low on one flank. Closest in mood to Sumikko Gurashi's soft blobs, but it has crack-eyes, no blush and a stone outline. Watch item shared with the Pebbling. |
+| **Glint** (adult, curious) | A boxy stone whose right end rises like a lifted head, with a small polished quartz window on the left flank. **Watch item (Roggenrola):** the window must stay a flush inset inside the outline (no point, no raised crystal, nothing that reads as an ear or a gem on the head). As drawn it is a 6x5 px inset with a single sparkle pixel. No character match. |
+| **Puddingstone** (adult, foodie) | A wide bell/dome, broad at the waterline, speckled with tiny flat pebble "raisins" (named after the real conglomerate rock). The raisins are small and scattered on the body, never paired under the eyes, so they do not read as blush; they are warm colours, not mud. No character match. |
+| **Little sheep** (visitor) | A generic side-view white fluffy sheep with a dark face and legs. Shaun the Sheep is the famous sheep character; he is a clay, upright, big-eyed character, while ours is a 2-3 colour grazing sheep with no face detail. Generic farm animal; no match. |
+| **River dino** (visitor) | A small, round green long-necked swimmer, nodding in the water. **Watch item (Nessie):** the long neck plus humped back in water is the generic "lake monster" image used by many Loch Ness mascots; keep it round, small and friendly-dinosaur-like (stubby head, no fins or humps in a row) and never call it Nessie. |
+| **Souvenirs** (10) | Everyday objects drawn as small icons: river glass, snail shell, heron feather, acorn cap, twig, pebble, seed pod, dragonfly wing, fossil track, wool tuft. Generic items; nothing to match. |
+| **Beds** (Moss, Driftwood, Flat Fern, Wool) | Flat cushions and a log; generic. |
+
+Still to do (user): show a friend who has not seen the design the black silhouettes of Skimmer, Driftle,
+Glint and Puddingstone and the two visitors; Google Lens and TinEye on the same sprites. Same pass rule
+as check 1.

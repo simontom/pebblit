@@ -26,7 +26,7 @@ This revision answers every issue from the latest critic round. Blockers and maj
 
 These override anything below that disagrees.
 
-- **Names:** Pebblit, Dewstone, Pebbling, Brightstone, Cobble, Skimmer and Driftle are accepted. **Pebblit** is also the game's title.
+- **Names:** Pebblit, Dewstone, Pebbling, Brightstone, Cobble, Skimmer, Driftle, Shingle, Glint and Puddingstone are accepted. **Pebblit** is also the game's title.
 - **Art:** the user will not draw. **Claude creates all art** (sprites, backgrounds, icons) as indexed PNGs plus the JSON sidecars from 5.1. The style is **soft, fluffy and cute** (see 5.1, "Art direction"). The user reviews it on the device.
 - **Quiet hours:** they start at **19:00**. The end is assumed to be **07:00** until the user says otherwise. Every balancing number and worked example in 2.9 that assumed 21:30 gets re-tuned in M1a, when the contract tests are written.
 - **Use mode:** **USB desk pet first.** A battery will probably be added later, so v0.9 targets USB and the battery work in M4 stays planned but not urgent.
@@ -43,7 +43,7 @@ These override anything below that disagrees.
 - **Also done:** M5 motion (MPU9250 driver, on-device Motion setup learns the axes into `imucal`, tilt to roll, shake = dizzy (Joy -5, never below 30), face-down 2 s (now 4 s) = bed, 150 ms button lockout, 8 native motion tests), M3b Echo Glow (from the child stage on), labelled need meters, Settings edit mode, Home MIDDLE = "Hi!" when nothing is needed.
 - **Also done (later 2026-12-12):** WiFi time sync (M7 part): setup page on a temporary access point "Pebblit-setup" (random password shown on screen, captive page), NTP over UDP in a background task, radio off afterwards, rebase on sync, at boot and daily; time zone + EU summer time; scrolling Settings; huge_app partitions (3 MB app, NVS unchanged) with save schema 2 migration; Art C (chew frames, teacup, leaf brush, splash, warmth puff, sweat drop, bigger sparkle/zz, redrawn icons) and longer action animations; face-down bed after 4 s; screen "off" = painted black (no white sleeping panel).
 - **Also done:** M6 personality (traits, favourites, ±10 % decay shift, trait idle moments, chronotype, Personality + Journal status pages); save schema 3.
-- **Also done (2026-12-13 to 2026-12-19):** M5b (Rock-to-sleep, Drip Catch), Stone Skip, Lamb Crossing, River Dance and Pebble Lift (timed 30 s round since 2026-12-19), Teen "Shingle", M8a-d (Elder + graduation with trait inheritance, Skimmer/Driftle, wandering off + souvenirs, Dew Shop with themes, beds and Mystery Pebbles), seasons and weather, riverbank visitors and the souvenir shelf, IMU toys (pat-pat, toss & catch), Rotate 180 (auto), the original 5x7 font, the sealed phone portal (Feature 4/5/5b: Field Journal, saved WiFi networks, backup/restore); save schema 12. Details: HANDOFF.md §4.
+- **Also done (2026-12-13 to 2026-12-19):** M5b (Rock-to-sleep, Drip Catch), Stone Skip, Lamb Crossing, River Dance and Pebble Lift (timed 30 s round since 2026-12-19), Teen "Shingle", M8a-d (Elder + graduation with trait inheritance, Skimmer/Driftle, wandering off + souvenirs, Dew Shop with themes, beds and Mystery Pebbles), seasons and weather, riverbank visitors and the souvenir shelf, IMU toys (pat-pat, toss & catch), Rotate 180 (auto), the original 5x7 font, the sealed phone portal (Feature 4/5/5b: Field Journal, saved WiFi networks, backup/restore); six adult forms with perks (Glint and Puddingstone added and the branching re-tuned 2026-12-19); save schema 13. Details: HANDOFF.md §4.
 - **Not yet:** asset packer from PNG (the generator emits C directly instead), light/deep sleep (USB desk pet), recorded walking traces for the M5 false-trigger criterion, battery (M7 part).
 - **Save format note:** the field list grew during development; old dev saves are detected as corrupt and set aside. From the first real pet on, any field change must bump `pet::kSaveSchema` (`lib/pet_core/src/pet_save.h`) and add a migration.
 
@@ -77,7 +77,7 @@ Stage timers count **lived time** (section 4.7), not wall-clock time. Lived time
 | **Pebblit** (child) | 48 h, then 48 h as the Teen **Shingle** (originally 96 h) | 24x16 | Art B, M3 |
 | Adult **Brightstone** (attentive care; its seam branches into a fan of crystal veins across its back) | 10 days, then Elder (graduation offered after 5 Elder days) | 28x20 | Art B, M3 |
 | Adult **Cobble** (uneven care; chunky, speckled, sleepy smile, **no moss in its design**) | 10 days, then Elder (graduation offered after 5 Elder days) | 28x20 | Art B, M3 |
-| Teen look; adults **Skimmer** (play-heavy, a thin skipping stone) and **Driftle** (calm, routine-heavy); Elder | | 28x20 | M8a/M8b |
+| Teen look; adults **Skimmer** (play-heavy, a thin skipping stone), **Driftle** (calm, routine-heavy), and since 2026-12-19 **Glint** (curious, a quartz window) and **Puddingstone** (foodie, pebble raisins); Elder | | 28x20 | M8a/M8b |
 
 A typical v1 life is Dewstone, then 1 day as Pebbling, 4 days as child, then about 10 or more days as an adult. That gives the **2-3 week** life promised in 2.1. v1 has a kind ending (section 1.5, Send-off).
 
@@ -249,9 +249,9 @@ Further rules:
 ### 2.6 Growth and branching (v1)
 - **Attentiveness axis, using positive metrics.** Across the Pebbling and child stages the pet is **Brightstone** if both of these hold, and **Cobble** otherwise:
   - the **answered ratio**, answered seen calls / (answered + unanswered), is at least 0.75. A life with no calls counts as 1.0;
-  - the hourly-sampled average of the visible stats is at least 55.
+  - the hourly-sampled average of the visible stats is at least 55 (as built since 2026-12-19: at least 45, and at most 1 sampled hour in 10 sick or with the mean below 25).
 - During child-stage sleep, Pebblit **dreams** of the silhouette of the form it is currently leaning toward, so branching never feels random.
-- M8b adds the second axis (play-heavy vs routine-heavy) for Skimmer and Driftle.
+- M8b adds the second axis (play-heavy vs routine-heavy) for Skimmer and Driftle. As built since 2026-12-19: the leading trait of Playful / Calm / Curious / Foodie at 70+ and 6 ahead picks Skimmer / Driftle / Glint / Puddingstone, else Brightstone; each adult has a small perk (HANDOFF.md §4).
 
 ### 2.7 Mini-games
 | Game | Milestone | Controls | Notes |
@@ -1016,7 +1016,7 @@ An "evening" is about 2-3 focused hours. Every milestone ends with something cha
 
 ### M8b "Second axis" (6-8 evenings)
 - Teen look, Skimmer and Driftle, third silhouette check.
-- **Done when:** the profile life runs reach all 4 adults on purpose, and the silhouette check passes.
+- **Done when:** the profile life runs reach all 4 adults on purpose, and the silhouette check passes. (Now 6 adults: `contract_all_six_adults`.)
 
 ### M8c "Journal, souvenirs, wandering off" (5-6 evenings)
 - Field Journal, souvenirs.

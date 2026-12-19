@@ -83,3 +83,12 @@ on-screen QR codes decode with valid format bits and Reed-Solomon), and the page
 51. **Souvenir shelf:** `set souvenirs 869` → Status page 5 (Souvenirs) shows 6 pictures + 4 dim outlines, the highlight names each; Journal page shows the small row; phone page Souvenirs card shows the same pictures. A Mystery Pebble find shows its picture in the toast.
 52. **Visitors:** `visit sheep` / `visit dino` → the sheep on the right bank (grazes now and then), the dino wading left (nods); with the pet awake and no wish, Hi! → hop + "the sheep left a wool tuft!" (first time, picture) or "baa!"; again in the same visit → a normal Hi. `visit auto` returns to the clock.
 53. **Lamb Crossing:** Play → Lamb Crossing: stones bob, ripple before sinking; MIDDLE hops, LEFT hops back; a sunk stone → splash and back to start; reaching the right bank → "across!" and quicker stones; 45 s, 2+ crossings win, best on Memories and the phone page.
+
+## Added 2026-12-19 (six adult forms)
+54. **New forms:** `set stage 9` → Glint (boxy stone, quartz window on the left flank, "oh?" mouth); `set stage 10` →
+    Puddingstone (round dome with tiny warm raisins). Both animate like the others (blink, eat, happy, sleep, chew), the
+    snow, sweat and sniffle overlays sit right, and Status → Life names them. `set stage 5` from each → "Elder (was …)".
+55. **Dream bubble:** a sleeping Shingle with Curious or Foodie clearly ahead dreams of a Glint / Puddingstone silhouette.
+56. **Perks:** as Glint, Read → Dew +2 (`stat` before and after); as Skimmer, a game → one more Dew than as
+    Brightstone, and Stone Skip gives +5 Joy more than Three Leaves (its favourite game); as Puddingstone a cracker
+    gives +4 Joy more.

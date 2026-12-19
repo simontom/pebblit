@@ -97,8 +97,21 @@ Your personal bests for Pebble Lift, River Dance, Drip Catch, Stone Skip and Lam
 | **Pebbling** | A tiny fluff ball, for its first **24 hours** of life. |
 | **Pebblit** (child) | For the next **2 days**. It dreams of the teen it will become (see the **dream bubble** in section 2). |
 | **Shingle** (teen) | For the next **2 days**: the in-between river stone: a little wider and sleeker, with a confident lopsided smile. It dreams of the adult it is leaning toward. |
-| **Brightstone**, **Skimmer**, **Driftle**, or **Cobble** | The adult. Attentive care grows **Brightstone** (balanced), **Skimmer** (play-heavy, sleek skipping stone), or **Driftle** (calm, routine-heavy, tranquil loaf). Uneven care grows **Cobble**. All four are lovable. |
-| **Elder** | After **10 adult days**: a smaller, polished, wise old stone. It needs a little less food. |
+| **The adult** (six forms) | Which one depends on how you raised it (see below). All six are lovable. |
+| **Elder** | After **10 adult days**: a smaller, polished, wise old stone. It needs a little less food, and keeps the gift of the adult it was. |
+
+**Which adult?** If wishes were often missed, or it was often very low or sick, it grows into **Cobble**.
+Otherwise the personality trait your care made stand out (70 or more, and clearly ahead of the others) picks
+the form; if none stands out, it becomes **Brightstone**. Each adult has a small gift:
+
+| Adult | Grows from | Looks | Its gift |
+|---|---|---|---|
+| **Brightstone** | balanced, attentive care | crystal veins fanning across its back | +1 Dew for every answered wish |
+| **Skimmer** | lots of play (**Playful**) | a thin, sleek skipping stone | +1 Dew per game; loves **Stone Skip** |
+| **Driftle** | bedtimes and routine (**Calm**) | a plump, tranquil loaf with moss flecks | rests a quarter faster when tucked into bed |
+| **Glint** | reading, Echo Glow, visitors (**Curious**) | a stone with a little quartz window | reading finds +1 Dew |
+| **Puddingstone** | treats and extra meals (**Foodie**) | a round dome speckled with pebble "raisins" | +4 Joy from every cracker |
+| **Cobble** | uneven care | chunky and speckled, sleepy smile | burrs bother it less (dirt builds a little slower) |
 
 Only time **while the board is powered** (and not paused, and not in deep sleep) counts as lived time. Time
 while it is unplugged is not lived; Pebblit simply waits for you.
@@ -131,13 +144,13 @@ Every Pebblit hatches with a leaning towards one of five traits, and **how you r
 | **Curious** | Echo Glow, Drip Catch, Read, greeting visitors | looks around; tires a bit faster |
 | **Playful** | games, dancing, toss and catch | little bounces; gets bored a bit faster |
 | **Shy** | being left alone a long time (nuzzles make it less shy) | ducks into the water and peeks out |
-| **Foodie** | meals, lifting | daydreams of crackers; hungry a bit faster |
-| **Calm** | bedtimes and rocking to sleep, steady routine, Read, Stone Skip, Lamb Crossing | slow contented breaths; gets bored more slowly |
+| **Foodie** | treats, crackers it did not need (eaten while still at least 60 % full), lifting | daydreams of crackers; hungry a bit faster |
+| **Calm** | bedtimes and rocking to sleep (the first of the day counts most), steady routine, Read, Stone Skip, Lamb Crossing | slow contented breaths; gets bored more slowly |
 
 A trait that stands out (60 or more, shown in yellow on Status → Personality) decides its **favourite food**
 ("its favourite!": rain drops for a Curious, Playful or Shy Pebblit, crackers otherwise) and **favourite game**
 (Echo Glow for Curious or Calm, Three Leaves otherwise); both give extra Joy. The page also says whether it is an **early
-bird** or a **night owl**, based on when you usually visit.
+bird** or a **night owl**, based on when you usually visit. The trait that stands out when it grows up also decides its adult form (section 5).
 
 ## 8. Settings (Menu → cog)
 
