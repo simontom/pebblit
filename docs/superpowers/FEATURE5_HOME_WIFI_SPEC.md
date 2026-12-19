@@ -1,5 +1,7 @@
 # Feature 5 — Home-Network Portal, Saved Networks & Pairing Security (spec draft, 2026-12-18)
 
+> **Status:** implemented 2026-12-18 (6b1b488); the pairing/session part was replaced by Feature 5b (33372a8, [FEATURE5B_SEALED_PORTAL_SPEC.md](FEATURE5B_SEALED_PORTAL_SPEC.md)).
+
 User request: "I would like not to re-join from my router to the board and back. Better: the board joins
 the saved WiFi and tells me how to open its pages. A manager for multiple saved WiFi credentials, so I can
 use it in different places. Some security so attackers cannot just call endpoints on the board."

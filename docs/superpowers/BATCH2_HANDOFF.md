@@ -108,7 +108,7 @@ Three independent read-only reviewers (ESP32/net, pure core, security/originalit
 - `POST /restore` uses a raw `RequestHandler` streaming into a fixed 1400-char session buffer (the default urlencoded path mallocs `Content-Length` bytes before any handler runs).
 - NVS-failure rollback restores the whole `pet::Pet` (incl. ephemeral daily state); `WiFi.softAP()` failure releases; result notes show once; `sanitize` forces an odd `rngInc`; names are `[A-Za-z ]`.
 - Accepted risk: HTTP/1.0 clients would get chunk framing without the header (all browsers use 1.1).
-- Still user-only: the on-device smoke test (`docs/smoke_test.md` items 32–39), incl. free heap with the AP up.
+- On-device smoke test (`docs/smoke_test.md` items 32–39): gestures and the phone portal verified by the user (2026-12-19).
 
 **Wording (originality)**: Warmth = ember pips (not a gem/heart); "River Berry"; "Journal" (past stones, not in the backup); game names "Three Leaves / Echo Glow / Pebble Lift / River Dance / Drip Catch / Stone Skip"; "early bird / night owl"; "woke on" (never "hatch"); "Unanswered calls". Also fixed existing strings `"missed"` (status page) and `"heart"` (send-off prompt).
 
@@ -126,7 +126,7 @@ Three independent read-only reviewers (ESP32/net, pure core, security/originalit
 
 ---
 
-## 3. Ready-to-Paste Prompt for Another Agent
+## 3. Ready-to-Paste Prompt for Another Agent (historical: Feature 4 shipped in e7a0c01)
 
 ```text
 Read AGENTS.md, docs/clean_code.md, docs/originality.md, and docs/superpowers/BATCH2_HANDOFF.md.

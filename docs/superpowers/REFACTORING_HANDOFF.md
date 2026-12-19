@@ -1,6 +1,6 @@
 # Pebblit Refactoring & Clean-Code Master Handoff (Gemini 4 Neon Medium + Workers)
 
-> **STATUS: COMPLETED & ARCHIVED** — All 4 phases are merged on master (0e7a756, 223eebf). Current test suite: 176/176 passing across 6 suites.
+> **STATUS: COMPLETED & ARCHIVED** — All 4 phases are merged on main (0e7a756, 223eebf). Current test suite: 176/176 passing across 6 suites.
 
 **Prepared:** 2026-12-14  
 **Clean Baseline:** `master` (post-`acadea7`, including Seasons & Weather implementations `cb4a12c`, tracked `pin_probe/` `ada881e`, `bubbleAct` `ItemId` fix `997791d`, and Pebble Lift tuning `ef0aa7c`)  
@@ -76,7 +76,7 @@ Phase 1 was purposefully engineered (by placing `Pet::gameResult(..., uint16_t s
 
 ---
 
-## 4. Ready-to-Paste Kickoff Prompts for the New Chat
+## 4. Ready-to-Paste Kickoff Prompts for the New Chat (historical, done)
 
 Switch model to **Gemini 4 Neon (Medium)** in a new chat and paste either Option A or Option B:
 

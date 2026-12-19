@@ -119,5 +119,5 @@ QR decoded on the PC (opencv / zxing), a Python client that speaks the sealed pr
   now sit above the page).
 - Opening the portal while the display slept (console `portal open`) left the screen dark and the
   first press only woke it; the portal scene now wakes the display (the QR must show).
-- Not verified: scanning with a phone camera on the TN panel at an angle; the captive sign-in sheets of
+- Phone-camera scanning verified by the user 2026-12-19. Not verified: scanning on the TN panel at an angle; the captive sign-in sheets of
   iOS/Android in Direct mode (smoke test 46-50).

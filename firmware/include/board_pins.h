@@ -27,7 +27,7 @@ constexpr int AMP_EN   = -1;   // PENDING
 constexpr int LED      = 22;   // CONFIRMED pin; NOT an RTC pin
 constexpr int LED_ON_LEVEL = 1;     // PENDING check 9
 constexpr int VBAT_ADC = -1;   // PENDING check 19: prefer GPIO36 if free (keeps 32/33 for a crystal mod)
-constexpr int RGB_LED  = 26;   // PLANNED: SK6812/WS2812B mood LED (not fitted yet)
+constexpr int RGB_LED  = 26;   // unused: an RGB mood LED was considered, not planned
 constexpr int SD_CS = 13, SD_MOSI = 15, SD_SCK = 14, SD_MISO = 2;  // CONFIRMED (card detected); unused in v1
 // Never use as probe or mod pins: 0, 2, 12 (strapping), 6-11 (flash).
 }  // namespace pins

@@ -1,6 +1,6 @@
 # Pebblit smoke test (play on the device, ~20 min)
 
-Serial console at 115200 baud (`pio device monitor` in `firmware/`): `help` lists the commands.
+Serial console at 115200 baud (`pio device monitor` in `firmware/`): an unknown word (e.g. `help`) prints the usage line; HANDOFF.md §6 lists every command.
 Useful: `stat`, `set full 10`, `set clean 15`, `set joy 10`, `set dormant 1`, `warp 120`, `time <epoch>`, `save`, `reset`.
 
 ## Buttons
@@ -37,22 +37,19 @@ Useful: `stat`, `set full 10`, `set clean 15`, `set joy 10`, `set dormant 1`, `w
 21. **Elder:** console `set stage 5` → Elder art; `set adultdays 5` style test: Send-off asks to "graduate".
 22. **Wandering:** console `set wander 1` → note on the stone, bubble "gone exploring"; nuzzle + brush + tea → "home! it brought a ..."; Journal shows the souvenir.
 23. **Screen off:** R hold → screen black (dark grey glow), never white.
-24. **Exercise:** R → Play → Pebble Lift: M when the white marker is in the green zone (3 lifts, sparkles on success). River Dance: press L/M/R as each note reaches the ring; the pet bounces and turns on the beat. Afterwards Health is a bit higher, Fullness/Clean a bit lower.
+24. **Exercise:** R → Play → Pebble Lift: M when the white marker is in the green zone, as often as you can in 30 s (counter and seconds top right; the weight grows to a pebble at 5 and a river stone at 12; 12+ lifts win; holding M after a lift does not quit; sparkles on each lift). River Dance: press L/M/R as each note reaches the ring; the pet bounces and turns on the beat. Afterwards Health is a bit higher, Fullness/Clean a bit lower.
 25. **States:** console `set clean 50/30/15` → 1/2/3 mud spots, at 15 dust + smell; `set sick 1` → pale + drip; hungry → rumble; after a workout → sweat beads.
 26. **Reset:** Settings → Reset pet → warning; short press = "nothing was erased"; hold OK = new Dewstone.
 27. **Hatch:** a fresh Dewstone waits; Nudge/Listen/Wait start a 4:00 countdown; hold Wait = Settings. Look and Status show the date; Life shows age + hatch date.
 28. **Quiet menu:** while it sleeps, R shows only Status and Settings (toast "shh - quiet menu"), no wake question; M (Wake) still asks.
 29. **No clock question:** reset or replug the board → straight back to the pet, time shown with "~", at most a minute behind (plus the unplugged time).
-30. **Easier games:** Lift swings slowly with a wide green zone; Dance has 12 slow notes; presses count on button-down.
+30. **Easier games:** Lift starts slow with a wide green zone; Dance has 12 slow notes; presses count on button-down.
 31. **Buttons:** L click = Look (meters, 4 s / Hide), L hold = Nuzzle (warm glows); R hold = screen black at once. Top strip shows dd.mm.; Settings → Clock has day/month/year.
 
 ## Added 2026-12-18 (Batch 2)
 32. **Teen:** console `set stage 8` → Shingle art and name on Status → Life; a sleeping child dreams of the Shingle, a sleeping Shingle of its leaning adult.
-33. **IMU toys (after Motion setup):** pat pat: double-tap the case on Home (screen, top edge and side; board flat and standing) → hop, warm glow + "pat pat!"; one tap, a slow tilt or a button press → nothing; toss & catch → splash + "wheee! splash!" (6th toss in a day still animates but gives no more Joy); roll hard into a bank → small ripple.
+33. **IMU toys (no Motion setup needed):** pat pat: double-tap the case on Home (screen, top edge and side; board flat and standing) → hop, warm glow + "pat pat!"; one tap, a slow tilt or a button press → nothing; toss & catch → splash + "wheee! splash!" (6th toss in a day still animates but gives no more Joy); roll hard into a bank → small ripple.
 34. **Beds & Memories:** Shop → Beds > buy Driftwood (20 Dew) / Flat Fern (30 Dew) / Wool (40 Dew) with `set dew 90`; Menu → Bed and Rock-to-sleep show the chosen bed; Status page 6 Memories shows 5 bests (incl. Lamb) and seen seasons/weather.
-51. **Souvenir shelf:** `set souvenirs 869` → Book page 5 shows 6 pictures + 4 dim outlines, the highlight names each; Journal page shows the small row; phone page Souvenirs card shows the same pictures. A Mystery Pebble find shows its picture in the toast.
-52. **Visitors:** `visit sheep` / `visit dino` → the sheep on the right bank (grazes now and then), the dino wading left (nods); with the pet awake and no wish, Hi! → hop + "the sheep left a wool tuft!" (first time, picture) or "baa!"; again in the same visit → a normal Hi. `visit auto` returns to the clock.
-53. **Lamb Crossing:** Play → Lamb Crossing: stones bob, ripple before sinking; MIDDLE hops, LEFT hops back; a sunk stone → splash and back to start; reaching the right bank → "across!" and quicker stones; 45 s, 2+ crossings win, best on Memories and the phone page.
 35. **Phone portal (direct):** with no saved network nearby, Settings → WiFi & phone → "1/2 join" screen: a QR code, `Pebblit-portal`, an 8-digit pass and "N min"; serial logs `portal: open (direct), free heap ...`. Join on the phone (scan or password), then the "2/2 open" QR (or 192.168.4.1 + the key) → Field Journal with name, needs, Warmth embers, calls, traits, riverbank, Memories, Journal.
 36. **Backup:** in a normal browser tap "Download backup (.pblt)" → file `pebblit.pblt`; the text box holds the same backup as hex.
 37. **Restore (two-step):** change the pet (e.g. `set dew 5`), then upload the .pblt (or paste the text), tick the box, send → page says it is waiting; device asks "Restore this backup?". Short press → "nothing was restored", pet unchanged. Send again, **hold MIDDLE** → "backup restored!", Home, dew back; Settings (zone, quiet hours, rotate) unchanged; `stat` shows no catch-up jump.
@@ -69,13 +66,12 @@ Useful: `stat`, `set full 10`, `set clean 15`, `set joy 10`, `set dormant 1`, `w
 
 ## Added 2026-12-18 (Feature 5b: sealed portal)
 Automated, run on the board 2026-12-18: `python firmware/tools/portal_client.py <URL from console "portal">`
-(35 checks: shell/CSP, Host/Origin, sealed page/backup, replay 409, wrong key / tamper 401, add/forget network,
+(40 checks: shell/CSP, Host/Origin, sealed page/backup, replay 409, wrong key / tamper 401, add/forget network,
 oversized and dripping clients), `python firmware/tools/qr_check.py firmware/tools/shots/<shot>.png` (all three
 on-screen QR codes decode with valid format bits and Reed-Solomon), and the page in a desktop browser.
-46. **Phone scan (home):** Settings → WiFi & phone → QR + key on screen. The phone camera opens the page already
+46. **Phone scan (home)** (verified by the user with a real phone, 2026-12-19): Settings → WiFi & phone → QR + key on screen. The phone camera opens the page already
     paired; the address bar shows only `http://<IP>/`. Reload → still paired.
-47. **Typed key** (automated 2026-12-18 by `node firmware/tools/portal_page_test.mjs <URL>` against the board; still worth one
-    real phone): another phone/browser opens `http://<IP>` → key card → type the key in lower case with spaces →
+47. **Typed key** (automated 2026-12-18 by `node firmware/tools/portal_page_test.mjs <URL>` against the board): another phone/browser opens `http://<IP>` → key card → type the key in lower case with spaces →
     journal. A wrong key → "That key does not match"; the device shows "wrong key (old tab?)".
 48. **Direct:** LEFT → "1/2 join" QR: the camera offers to join Pebblit-portal; after joining the screen turns to
     "2/2 open" (or press RIGHT) → scan → journal (also in the captive sign-in sheet; downloads may need a browser).
@@ -83,3 +79,7 @@ on-screen QR codes decode with valid format bits and Reed-Solomon), and the page
     the new key by itself.
 50. **QR at an angle:** the QR scans from about 30° and 45° off-axis on the TN panel.
 
+## Added 2026-12-18 (shelf, visitors, Lamb Crossing)
+51. **Souvenir shelf:** `set souvenirs 869` → Status page 5 (Souvenirs) shows 6 pictures + 4 dim outlines, the highlight names each; Journal page shows the small row; phone page Souvenirs card shows the same pictures. A Mystery Pebble find shows its picture in the toast.
+52. **Visitors:** `visit sheep` / `visit dino` → the sheep on the right bank (grazes now and then), the dino wading left (nods); with the pet awake and no wish, Hi! → hop + "the sheep left a wool tuft!" (first time, picture) or "baa!"; again in the same visit → a normal Hi. `visit auto` returns to the clock.
+53. **Lamb Crossing:** Play → Lamb Crossing: stones bob, ripple before sinking; MIDDLE hops, LEFT hops back; a sunk stone → splash and back to start; reaching the right bank → "across!" and quicker stones; 45 s, 2+ crossings win, best on Memories and the phone page.

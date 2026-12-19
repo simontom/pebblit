@@ -27,8 +27,8 @@ Sumikko Gurashi; Pet Rock; generic kawaii mascots.
 
 ## Provenance
 All art is drawn from scratch for this project (by Claude, at the user's request); one line per
-sheet in `firmware/art/PROVENANCE.txt`. All melodies are generated from the pet seed or composed
-from scratch. No downloaded sprite or sound packs.
+sheet in `firmware/art/PROVENANCE.txt`. There is no sound (the speaker was removed). No downloaded
+sprite packs.
 
 ## Silhouette check 1 - Pebbling frozen (M0, 2026-12-12)
 Reference: `firmware/art/m0_preview.png` (scene, 4 frames, black silhouette).
@@ -55,6 +55,7 @@ Pass rule: nobody names a specific character, no close match on the first 2 resu
 | 2026-12-11 | Design revision 2 | Head sprout and dot-eyes removed after a critic flagged Chao/Pikmin likeness; replaced by crack-eyes and a glow-seam |
 | 2026-12-12 | Art B forms (written part) | Pebblit child, Brightstone, Cobble: one pebble species, no head features, no dot eyes. Watch: Brightstone's vein fan must stay 1 px surface lines (Roggenrola); happy faces are the generic kawaii crescent-and-smile. Friend test and reverse-image search pending, with the silhouette row in `firmware/art/preview.png` |
 | 2026-12-12 | Silhouette check 1 (written part) | No specific match; watch items: keep the seam thin (Roggenrola), keep the shape stone-like (Sumikko Gurashi). Friend test and reverse-image search pending |
+| 2026-12-19 | Not yet checked | Skimmer and Driftle (M8b "third silhouette check"), the riverbank visitors (little sheep, small round river dino), the 10 souvenir pictures and the beds have no written comparison yet. To do: written part by Claude, then friend test + reverse image search (user) |
 
 ## Elder form (2026-12-12)
 Smaller, rounder, polished stone; faded seam, half-lidded eyes, lichen dots low on one flank; no head ornaments, beard or brows. Same stone-specific signature traits as the other forms. Still to do (user): friend silhouette test + reverse image search including the Elder.

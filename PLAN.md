@@ -1,16 +1,18 @@
 # Pebblit: project plan for an original virtual pet on the LilyGO TTGO TS v1.4 (revision 2)
 
+> **Status (2026-12-19):** this is the original design plan. Most of it is built: the as-built feature list is [HANDOFF.md](HANDOFF.md) §4, and the milestone table in section 6 has a Status column. Sections 4.2/4.3 and the sound/battery details are kept as the historical plan; the real files are `firmware/platformio.ini` and `firmware/include/board_pins.h`.
+
 This revision answers every issue from the latest critic round. Blockers and majors are fixed. Minor issues are fixed where it was cheap; the rest are now M0 hardware checks or open questions. Appendix A maps each issue to the place where it is handled.
 
-- **Workspace:** `D:\Work\Coding\tamagotchi`. The new firmware project goes in `firmware/`, next to the existing `board_test/`.
-- **Internal name only:** the folder is called "tamagotchi" for internal use. That word never appears on screen, in firmware strings or in a public repo name.
+- **Workspace:** `D:\Work\Coding\pebblit`. The new firmware project goes in `firmware/`, next to the existing `board_test/`.
+- **Internal name only:** the word "tamagotchi" never appears on screen, in firmware strings or in a repo name.
 - **Toolchain baseline:** an unpinned `platform = espressif32` currently resolves to **platform 9.0.0**, which ships **Arduino-ESP32 4.0.0 on ESP-IDF 6.1.1**. Every API note in this plan refers to that core. Both `board_test` and `firmware` pin `espressif32@9.0.0`.
-- **Pins:** verified on the board on 2026-12-11: display, all 3 buttons, MPU9250 + AK8963, LED, **speaker on GPIO25** (GPIO26 is silent, so it is free) and the **microSD slot** (a card was detected and its size shown). Still unknown: MPU INT, the VBAT ADC pin, amp enable, and LED polarity. The **backlight is wired always-on** (check 7, 2026-12-12; see 4.9). Every pin-dependent decision goes through `include/board_pins.h`. M0a and M0 can start now.
+- **Pins:** verified on the board on 2026-12-11: display, all 3 buttons, MPU9250 + AK8963, LED, **speaker on GPIO25** (since removed by the user; GPIO26 is silent, so it is free) and the **microSD slot** (a card was detected and its size shown). Still unknown: MPU INT, the VBAT ADC pin and LED polarity. The **backlight is wired always-on** (check 7, 2026-12-12; see 4.9). Every pin-dependent decision goes through `include/board_pins.h`. M0a and M0 can start now.
 
 ## Decisions from the user (2026-12-12)
 
 - **No speaker (user, 2026-12-12): the beeper has been removed from the board.** There is no sound anywhere in v1:
-  - Every cue that was a chirp or motif becomes **light**: the green LED (soft fades) plus a **mood dot**, a coloured dot in the status strip that shows the seam colour and pulse (amber content, coral hungry, lavender sleepy, pale blue bored, flicker sick). The planned RGB LED later mirrors the mood dot.
+  - Every cue that was a chirp or motif becomes **light**: the green LED (soft fades) plus a **mood dot**, a coloured dot in the status strip that shows the seam colour and pulse (amber content, coral hungry, lavender sleepy, pale blue bored, flicker sick). (An RGB LED to mirror it was considered; not planned, 2026-12-19.)
   - The pet's 5-note **motif becomes a 5-step glow motif** (colour + duration pattern from the pet seed), shown on the seam and the mood dot at greetings and hatching.
   - **Echo Song (M3b) becomes "Echo Glow":** repeat growing sequences of left/middle/right glows.
   - `ISound` is dropped from the core boundary; `MoodLight` carries all signalling. GPIO25 is a free pin (kept as `INPUT_PULLDOWN`). Checks 1 and 8 (speaker parts) and the sound pipeline (5.2) no longer apply; the mute chord is dropped.
@@ -20,7 +22,7 @@ This revision answers every issue from the latest critic round. Blockers and maj
 
 - **No clock question after a reset (user, 2026-12-13):** the time is kept in RTC memory (software restarts, exact) and written to NVS key `clk/e` every 10 minutes (user: spare the flash); at boot it continues from the newest of these and the save, marked Approx ("~") after a power-on reset. The clock screen appears only when the time is truly unknown (new board). Settings → Clock and WiFi sync correct it.
 
-- **Buttons and date (user, 2026-12-13):** LEFT click = nuzzle, LEFT hold = Look. Today's date (dd.mm.) always sits in the top strip beside the mood dot; the hatch date keeps dd.mm.yyyy on Status → Life. Settings → Clock sets hour, minute, day, month and year. MIDDLE hold blanks the screen immediately (it used to freeze the last frame).
+- **Buttons and date (user, 2026-12-13, as built):** LEFT click = Look (4 s peek), LEFT hold = nuzzle. Today's date (dd.mm.) always sits in the top strip beside the mood dot; the hatch date keeps dd.mm.yyyy on Status → Life. Settings → Clock sets hour, minute, day, month and year. RIGHT hold blanks the screen immediately (it used to freeze the last frame).
 
 These override anything below that disagrees.
 
@@ -29,20 +31,21 @@ These override anything below that disagrees.
 - **Quiet hours:** they start at **19:00**. The end is assumed to be **07:00** until the user says otherwise. Every balancing number and worked example in 2.9 that assumed 21:30 gets re-tuned in M1a, when the contract tests are written.
 - **Use mode:** **USB desk pet first.** A battery will probably be added later, so v0.9 targets USB and the battery work in M4 stays planned but not urgent.
 - **Platform pin:** kept as `espressif32@9.0.0`. Pinning is not strictly required, but it stops a silent PlatformIO update from changing the Arduino core under the project (see the answer to Q3).
-- **Mood light:** the user plans to add an **RGB LED (WS2812B / SK6812)** later to replace the green LED as the mood light. From M1a, all LED output goes through a `MoodLight` interface (section 4.4), with the green LED as the first backend. See "RGB mood LED" in section 8.
+- **Mood light:** the user once planned an **RGB LED (WS2812B / SK6812)** to replace the green LED as the mood light (**no longer planned**, user 2026-12-19). From M1a, all LED output goes through a `MoodLight` interface (section 4.4), with the green LED as the first backend. See "RGB mood LED" in section 8.
 - **Display edges:** the user saw coloured dots along the bottom and right edges. The cause is the ST7735's 132x162 RAM being larger than the 128x160 panel: the unused RAM keeps random power-on content, and the panel may also sit at an offset. `board_test` now clears the whole RAM and has an interactive offset test. **Result (2026-12-12, verified on hardware): offset col=2 row=1** (native portrait, before `setRotation(1)`) gives a clean white frame on all 4 edges with no dots. The firmware display init must clear the whole 132x162 RAM first, then use this offset.
 
 ---
 
-## Progress (2026-12-12)
+## Progress (2026-12-12, updated 2026-12-19)
 - **Done:** M0a, M0, Art A (`tools/gen_art.py`, preview `firmware/art/preview.png`), M1a core + 100 native tests (all 8 contracts pass), and most of M1c/M1b/M2: scenes (Home with bubble and mood dot, carousel, Pantry, Brush, Bed, Mend, Status, Settings), Three Leaves, Dewstone hatch, name picker, clock-set screen with rebase, NVS A/B saves, screen sleep after 30 s, LED call patterns, serial console.
 - **Rule decisions made while implementing (2026-12-12):** Joy does not fall while asleep (needed by contract 3); nuzzle Joy only counts for the first 5 nuzzles a day; bedtime (19:00-07:00) decays at 3/8 rate so a 12 h night costs what the planned 9.5 h night did; bed rest lasts at least 30 min; Energy 0 naps in the same minute.
 - **Also done:** Art B (Pebblit child, Brightstone, Cobble: 12 frames each on the shared 40x26 canvas, evolution flash), M3 growth with evolution animation, child dream bubble of its leaning form, Send-off ("head downriver", not-yet retry after 3 days, `past` record, the next Dewstone inherits the first two glow-motif steps), routine histogram, glow motif greeting on wake (replaces the sound motif), Bond greeting hop.
-- **Also done:** M5 motion (MPU9250 driver, on-device Motion setup learns the axes into `imucal`, tilt to roll, shake = dizzy (Joy -5, never below 30), face-down 2 s = bed, 150 ms button lockout, 8 native motion tests), M3b Echo Glow (from the child stage on), labelled need meters, Settings edit mode, Home MIDDLE = "Hi!" when nothing is needed.
+- **Also done:** M5 motion (MPU9250 driver, on-device Motion setup learns the axes into `imucal`, tilt to roll, shake = dizzy (Joy -5, never below 30), face-down 2 s (now 4 s) = bed, 150 ms button lockout, 8 native motion tests), M3b Echo Glow (from the child stage on), labelled need meters, Settings edit mode, Home MIDDLE = "Hi!" when nothing is needed.
 - **Also done (later 2026-12-12):** WiFi time sync (M7 part): setup page on a temporary access point "Pebblit-setup" (random password shown on screen, captive page), NTP over UDP in a background task, radio off afterwards, rebase on sync, at boot and daily; time zone + EU summer time; scrolling Settings; huge_app partitions (3 MB app, NVS unchanged) with save schema 2 migration; Art C (chew frames, teacup, leaf brush, splash, warmth puff, sweat drop, bigger sparkle/zz, redrawn icons) and longer action animations; face-down bed after 4 s; screen "off" = painted black (no white sleeping panel).
 - **Also done:** M6 personality (traits, favourites, ±10 % decay shift, trait idle moments, chronotype, Personality + Journal status pages); save schema 3.
-- **Not yet:** asset packer from PNG (the generator emits C directly instead), light/deep sleep (USB desk pet), recorded walking traces for the M5 false-trigger criterion, original 5x7 font, battery (M7 part), M8 (Elder, second axis, souvenirs, dew shop).
-- **Save format note:** the field list grew during development; old dev saves are detected as corrupt and set aside. From the first real pet on, any field change must bump `kSchema` and add a migration.
+- **Also done (2026-12-13 to 2026-12-19):** M5b (Rock-to-sleep, Drip Catch), Stone Skip, Lamb Crossing, River Dance and Pebble Lift (timed 30 s round since 2026-12-19), Teen "Shingle", M8a-d (Elder + graduation with trait inheritance, Skimmer/Driftle, wandering off + souvenirs, Dew Shop with themes, beds and Mystery Pebbles), seasons and weather, riverbank visitors and the souvenir shelf, IMU toys (pat-pat, toss & catch), Rotate 180 (auto), the original 5x7 font, the sealed phone portal (Feature 4/5/5b: Field Journal, saved WiFi networks, backup/restore); save schema 12. Details: HANDOFF.md §4.
+- **Not yet:** asset packer from PNG (the generator emits C directly instead), light/deep sleep (USB desk pet), recorded walking traces for the M5 false-trigger criterion, battery (M7 part).
+- **Save format note:** the field list grew during development; old dev saves are detected as corrupt and set aside. From the first real pet on, any field change must bump `pet::kSaveSchema` (`lib/pet_core/src/pet_save.h`) and add a migration.
 
 ## 1. Vision and original creature concept
 
@@ -71,9 +74,9 @@ Stage timers count **lived time** (section 4.7), not wall-clock time. Lived time
 |---|---|---|---|
 | **Dewstone** (start of life; not an egg) | **3-5 min for the first pet**; later generations optional 45 min | 20x12 | M1b |
 | **Pebbling** (baby) | 24 h | 40x26 canvas (all forms share it) | Art A, M1c |
-| **Pebblit** (child) | 96 h (4 days) | 24x16 | Art B, M3 |
-| Adult **Brightstone** (attentive care; its seam branches into a fan of crystal veins across its back) | open-ended; send-off offered after 10 days | 28x20 | Art B, M3 |
-| Adult **Cobble** (uneven care; chunky, speckled, sleepy smile, **no moss in its design**) | open-ended; send-off offered after 10 days | 28x20 | Art B, M3 |
+| **Pebblit** (child) | 48 h, then 48 h as the Teen **Shingle** (originally 96 h) | 24x16 | Art B, M3 |
+| Adult **Brightstone** (attentive care; its seam branches into a fan of crystal veins across its back) | 10 days, then Elder (graduation offered after 5 Elder days) | 28x20 | Art B, M3 |
+| Adult **Cobble** (uneven care; chunky, speckled, sleepy smile, **no moss in its design**) | 10 days, then Elder (graduation offered after 5 Elder days) | 28x20 | Art B, M3 |
 | Teen look; adults **Skimmer** (play-heavy, a thin skipping stone) and **Driftle** (calm, routine-heavy); Elder | | 28x20 | M8a/M8b |
 
 A typical v1 life is Dewstone, then 1 day as Pebbling, 4 days as child, then about 10 or more days as an adult. That gives the **2-3 week** life promised in 2.1. v1 has a kind ending (section 1.5, Send-off).
@@ -117,7 +120,7 @@ No form is "bad", and every form has a friendly journal blurb. All names are wor
   - There is no cocoon or chrysalis imagery anywhere. Evolution uses sparkles and a shrink-and-grow flash.
 - **Hibernation:** the slide switch is a hard pause, with no decay and no aging. Because check 11 may show that USB bypasses the switch, the documented pause is the **software Pause** in Settings ("nap in the moss bed"). Pause freezes all stats, calls and aging until you resume. It has no time limit and replaces the old "vacation mode".
 - **Send-off (v1 ending):**
-  - After 10 lived days as an adult, the pet may ask to "head downriver". You can accept or say "not yet", and it asks again after 3 days.
+  - After 10 lived days as an adult, the pet may ask to "head downriver" (as built since M8a: it becomes an Elder after 10 adult days and asks after 5 Elder days). You can accept or say "not yet", and it asks again after 3 days.
   - Settings also has **"Start a new Dewstone"**, for adults only, with a two-step confirmation.
   - Either way the pet leaves a Dewstone that inherits the first two notes of its motif, and one line is added to a small `past` record (name, form, days lived).
   - No Elder art is needed: the adult sprite rolls off the stage edge into the water.
@@ -254,7 +257,8 @@ Further rules:
 | Game | Milestone | Controls | Notes |
 |---|---|---|---|
 | **Three Leaves** | M1b | L/M/R pick a leaf | A **trackable shuffle, a skill game, not a 50/50 guess**: a glinting pebble is seen going under one leaf, the leaves swap in visible arcs, and the speed rises each round. No reaction-time pressure. |
-| **Echo Song** | M3b | L/M/R = low/mid/high | Repeat growing phrases built from the pet's own motif. Almost no art needed. |
+| **Echo Glow** (was Echo Song) | M3b | L/M/R glows | Repeat growing light sequences. Almost no art needed. |
+| Pebble Lift, River Dance, Stone Skip, Lamb Crossing | added later | see MANUAL.md section 4 | 7 games in total as built. |
 | **Drip Catch** | M5b (post-v1) | tilt or L/R | 30 s rounds: catch drips, dodge grit. |
 
 ### 2.8 Bond made visible (no meter)
@@ -374,7 +378,7 @@ There is a 2 px safe margin on every edge. The soft-key bar always shows what ea
 
 ### 4.1 Repository layout
 ```
-tamagotchi/                         (git root; internal name only)
+pebblit/                            (git root)
   board_test/                       Adafruit known-good reference (platform pinned to 9.0.0 too)
   firmware/
     platformio.ini                  env:ttgo, env:native
@@ -398,6 +402,7 @@ tamagotchi/                         (git root; internal name only)
 ```
 
 ### 4.2 `platformio.ini` essentials
+_Historical plan; the real file is `firmware/platformio.ini` (240 MHz, `huge_app.csv`)._
 ```ini
 [platformio]
 workspace_dir = ${sysenv.USERPROFILE}/.pio-ws/pebblit
@@ -428,6 +433,7 @@ lib_ldf_mode = chain
 - **API rule:** every core API used in this plan (LEDC, sleep, GPIO hold, reset reason) is checked against the 4.0.0 / IDF 6.1.1 headers when it is first written. Any surprise goes into `hw_findings.md`.
 
 ### 4.3 `include/board_pins.h` (written in M0a)
+_Historical plan; the real file is `firmware/include/board_pins.h` (the speaker is removed)._
 ```cpp
 // Status per line: CONFIRMED / PENDING. -1 = not available or not yet known.
 // WARNING: this core's variants/esp32/pins_arduino.h defaults are SDA=21, SCL=22 (=our LED!),
@@ -468,7 +474,7 @@ constexpr int CH_SPEAKER   = 8;  constexpr int SPK_BITS = 10;                  /
   - `IStore`
   - `IRng`
   - `ISound`
-  - `MoodLight` (`setMood(colour, pulsePeriodMs)`, `off()`): backend 1 is the green LED on GPIO22 (colour ignored, brightness and pulse only); backend 2 is the planned RGB LED on GPIO26 (section 8)
+  - `MoodLight` (`setMood(colour, pulsePeriodMs)`, `off()`): backend 1 is the green LED on GPIO22 (colour ignored, brightness and pulse only); an RGB LED backend on GPIO26 was considered (section 8; not planned, 2026-12-19)
   - the `InputEvent` and `MotionEvent` streams
 - **API:** `advance(seconds)`, `apply(Command)` and `onClockStepped(oldNow, newNow)`. One deterministic 1-minute tick path serves live play, catch-up, time-warp and tests.
 - Scenes only present state and issue commands. No game rule lives in UI code.
@@ -745,30 +751,30 @@ struct PetState {               // serialised field by field, little-endian; nev
 
 An "evening" is about 2-3 focused hours. Every milestone ends with something charming on the desk.
 
-| Milestone | Name | Evenings |
-|---|---|---|
-| M0a | Foundation (incl. LovyanGFX gate) | 1-2 |
-| M0 | It breathes | 3-4 |
-| Art A | Pebbling and Dewstone art set (~10 frames plus Dewstone) | 2-3 |
-| M1a | Core and tests | 4-5 |
-| M1c | Scenes and packer | 4-5 |
-| M1b | Knows its name | 4 |
-| M2 | Remembers me (save and clock) | 4-5 |
-| M2b | Survives resets (dev tools, life runs) | 3-4 |
-| Art B | Child, Brightstone, Cobble (~10 frames each) plus 8-frame evolution | 5-7 |
-| M3 | Grows up (incl. Send-off) | 3-4 |
-| **v0.9 "desk pet on USB"** | release after M3: fully playable, saved and kind on USB power | **~33-43** |
-| M3b | Echo Song | 2 |
-| M4 | Lives in my pocket | 5-6 |
-| M5 | Reacts to me (tilt, shake, face-down) | 5-6 |
-| **v1 (through M5)** | | **45-57; plan ~55-60 with slack** (about 6-8 months at 2 evenings a week) |
-| M5b | Rock-to-sleep and Drip Catch | 4-5 |
-| M6 | Has a personality | 4-5 |
-| M7 | Knows the time and its battery | 3-4 |
-| M8a | Elder and graduation | 6-8 |
-| M8b | Second axis: teen, Skimmer, Driftle | 6-8 |
-| M8c | Journal, souvenirs, wandering off | 5-6 |
-| M8d | Dew and shop | 3-4 |
+| Milestone | Name | Evenings | Status (2026-12-19) |
+|---|---|---|---|
+| M0a | Foundation (incl. LovyanGFX gate) | 1-2 | done |
+| M0 | It breathes | 3-4 | done |
+| Art A | Pebbling and Dewstone art set (~10 frames plus Dewstone) | 2-3 | done |
+| M1a | Core and tests | 4-5 | done |
+| M1c | Scenes and packer | 4-5 | done, except the PNG packer (the generator emits C) |
+| M1b | Knows its name | 4 | done (no sound: speaker removed) |
+| M2 | Remembers me (save and clock) | 4-5 | done |
+| M2b | Survives resets (dev tools, life runs) | 3-4 | mostly done |
+| Art B | Child, Brightstone, Cobble (~10 frames each) plus 8-frame evolution | 5-7 | done |
+| M3 | Grows up (incl. Send-off) | 3-4 | done |
+| **v0.9 "desk pet on USB"** | release after M3: fully playable, saved and kind on USB power | **~33-43** | reached |
+| M3b | Echo Glow (was Echo Song) | 2 | done |
+| M4 | Lives in my pocket | 5-6 | not started (battery blocked by the always-on backlight) |
+| M5 | Reacts to me (tilt, shake, face-down) | 5-6 | done, except recorded walking traces |
+| **v1 (through M5)** | | **45-57; plan ~55-60 with slack** (about 6-8 months at 2 evenings a week) | |
+| M5b | Rock-to-sleep and Drip Catch | 4-5 | done |
+| M6 | Has a personality | 4-5 | done |
+| M7 | Knows the time and its battery | 3-4 | time done (WiFi NTP); battery not started |
+| M8a | Elder and graduation | 6-8 | done |
+| M8b | Second axis: teen, Skimmer, Driftle | 6-8 | done (silhouette check: user task) |
+| M8c | Journal, souvenirs, wandering off | 5-6 | done (16 h, 3 gentle actions) |
+| M8d | Dew and shop | 3-4 | done |
 
 **Parking-lot rule:** nothing from section 8 starts until **v1 has been in daily use for 1 week**, in the use mode the user chose (USB desk or battery). After that, take one item at a time.
 
@@ -776,14 +782,14 @@ An "evening" is about 2-3 focused hours. Every milestone ends with something cha
 | # | Check | How | Needed by |
 |---|---|---|---|
 | 0 | **LovyanGFX on platform 9.0.0 / IDF 6.1.1**: compiles, swatch, DMA push; or choose a fallback (4.6) | throwaway build | M0a |
-| 1 | ~~Speaker pin~~ **GPIO25, confirmed**. Still to check: amp enable, boot pop, idle hiss, amp idle current | `board_test` beep | M1b |
+| 1 | ~~Speaker pin~~ **n/a: speaker removed 2026-12-12** (was GPIO25) | `board_test` beep | M1b |
 | 2 | Flash size and mode, **chip revision and package** as esptool reports them | `pio pkg exec -p tool-esptool -- esptool --port COM4 flash-id` (and `chip-id`) | M0a |
 | 3 | Orientation: long edge above the buttons | arrow test | M0 |
 | 4 | Panel 128x160 vs 132x162, offsets (**done: 132x162 RAM, col 2 row 1**), RGB order (**BGR**), invert (**off**); full push **12.5 ms**; **40 MHz SPI glitches, 26.67 MHz is final**; CPU 240 MHz by default (USB); 26.67 vs 40 MHz; **push time at 80 and 240 MHz CPU** | swatch and border test, timed push | M0 |
 | 5 | Free heap and largest block after the framebuffer | log | M0 |
 | 6 | Button bounce; external pull-ups on 34/35/39 | edge log | M0 |
 | 7 | ~~Backlight level and polarity~~ **Done 2026-12-12: the backlight is wired always-on.** LEDC on GPIO27 (2-100 %) and plain GPIO27 low/high change nothing; free pins 4, 14, 21, 26, 32, 33 driven low change nothing. See "Always-on backlight" in 4.9 | LEDC sweep, GPIO toggle, pin probe | M0 |
-| 8 | LEDC isolation: log the timer per channel; tone sweep on ch8 with the backlight at 15% and the LED pulsing; no flicker or whine | look, listen, log | M1b |
+| 8 | ~~LEDC isolation and tone sweep~~ **n/a: speaker removed 2026-12-12** | look, listen, log | M1b |
 | 9 | LED: **`LED_ON_LEVEL`**, PWM range | quick test | M1a |
 | 10 | Reset behaviour: monitor reset with dtr/rts = 0; reasons reported (flash, monitor, switch, crash, WDT, any new IDF 6 values) | boot log | M2b |
 | 11 | Slide switch: does USB bypass it? does it charge while off? | observe | M2b |
@@ -947,8 +953,8 @@ An "evening" is about 2-3 focused hours. Every milestone ends with something cha
   - UI colours never change during LUT swaps.
   - **v0.9 is tagged:** the user lives with it on USB.
 
-### M3b "Echo Song" (2 evenings)
-- Echo Song from the motif.
+### M3b "Echo Song" (2 evenings), built as Echo Glow
+- Echo Song from the motif (built as light sequences: Echo Glow, no sound).
 - **Done when:** a 3-note phrase can be repeated and 5 notes are reachable, and the cue sound always matches the motif generator test.
 
 ### M4 "Lives in my pocket" (5-6 evenings)
@@ -987,9 +993,9 @@ An "evening" is about 2-3 focused hours. Every milestone ends with something cha
 - **Done when:** the same false-trigger and recognition targets as M5 are met, and Drip Catch is completable with both tilt and buttons.
 
 ### M6 "Has a personality" (4-5 evenings)
-- Traits (Curious, Playful, Shy, Hungry-hearted, Calm), each with an idle animation, a favourite food and a favourite game, and up to ±15% on decay.
+- Traits (Curious, Playful, Shy, Hungry-hearted, Calm), each with an idle animation, a favourite food and a favourite game, and up to ±15% on decay (built: ±10 %).
 - Chronotype.
-- Original 5x7 font.
+- Original 5x7 font (done 2026-12-16, `src/hal/font5x7.h`).
 - Journal v0.
 - **Done when:** two fresh pets with different traits show **at least 2 different idle animations and different favourite foods** within 5 minutes, and their motifs differ.
 
@@ -1014,19 +1020,17 @@ An "evening" is about 2-3 focused hours. Every milestone ends with something cha
 
 ### M8c "Journal, souvenirs, wandering off" (5-6 evenings)
 - Field Journal, souvenirs.
-- **Wandering off = Dormant for more than 48 h while powered.** Two check-ins on 2 different days bring it back with a souvenir.
+- **Wandering off = Dormant for more than 48 h while powered.** Two check-ins on 2 different days bring it back with a souvenir. (As built: 16 h, and 3 gentle actions bring it home.)
 - **Done when:** a native test covers the Dormant → wandered → return path, and the journal survives a reflash.
 
 ### M8d "Dew and shop" (3-4 evenings)
 - Dew collected by carrying the board around (needs the WOM flag from the parking lot) or by daily routine. Small shop (foods, toys, room palettes).
 - **Done when:** dew is earned through 2 original routes and spent in the shop, and the purchases persist.
 
-### What can start right now
-1. M0a (the platform pin and the LovyanGFX gate first).
-2. M0 display bring-up.
-3. The palette and the hand-drawn Pebbling.
-
-The speaker pin is confirmed (GPIO25), so M1b sound is unblocked.
+### What is next (2026-12-19)
+1. Battery (M4/M7): blocked by the always-on backlight (a transistor on the backlight from GPIO27, or accept the drain).
+2. Originality: the friend silhouette test and reverse image search (user task).
+3. Recorded walking traces for the M5 false-trigger criterion.
 
 ---
 
@@ -1068,24 +1072,24 @@ They use a FakeClock and a seeded PCG32. Coverage:
 
 Nothing here starts until v1 has been in daily use for 1 week.
 
-- **Life and content:** M5b-M8d content; extra species; more than 3 mini-games.
+- **Life and content:** M5b-M8d content (done); extra species; more than 3 mini-games (done: 7).
 - **Deferred from v1 to cut scope:**
   - the WOM "carried around" flag (with the check 17 fixes already specified in 4.10);
   - golden-blob migration tests (once a v2 schema exists);
   - the `RTC_NOINIT_ATTR` panic marker and counter (v1 uses the simple "any non-deep-sleep reset → NVS + approximate clock" path);
   - the host/device timing-factor test (v1 times catch-up once with `bench`).
-- **Connectivity:** ESP-NOW visits (needs a second board), a WiFi sync web page and backup, OTA. **BLE is never used.**
+- **Connectivity:** ESP-NOW visits (needs a second board), a WiFi sync web page and backup (done: the phone portal), OTA. **BLE is never used.**
 - **Hardware features:**
   - ULP poller so RIGHT can wake from deep sleep;
   - MPU INT motion wake (ext1 redesign);
   - 32 kHz crystal mod: **needs GPIO32/33 (XTAL_32K_P/N), which conflicts with a VBAT divider on 33 and with 32 as a probe or mod pin**; only viable if VBAT is on GPIO36;
   - DAC synth and DAC volume;
-  - magnetometer games; pedometer; auto-rotate; tap-Nuzzle; free-fall startle.
+  - magnetometer games; pedometer; auto-rotate (done: Rotate 180 auto); tap-Nuzzle (done: pat-pat); free-fall startle (done as toss & catch).
 - **Toolchain:**
   - the SDL simulator;
   - a pioarduino `custom_sdkconfig` build to **disable the PSRAM probe** (only if check 12 shows it glitches TFT CS/DC or costs real boot time);
   - a deep-sleep wake stub.
-- **RGB mood LED (planned by the user):**
+- **RGB mood LED (not planned, user 2026-12-19; kept for reference):**
   - Part: one WS2812B or SK6812 (a "mini" or 2020 size fits best). It replaces the green LED as the mood light; the seam colours in 1.4 map directly to it.
   - Data pin: **GPIO26** (free, not a strapping pin). Driven by the ESP32's RMT peripheral, with the Adafruit NeoPixel library or FastLED (FastLED already works in the user's `esp32-rgb-ring` project).
   - Power: from 3.3V for a single LED at low brightness is usually fine. WS2812B is specified from 3.5V, so SK6812 is the safer choice at 3.3V. From 5V/VBAT, 3.3V data can be marginal and may need a level shifter or a series diode on the supply.
@@ -1126,20 +1130,20 @@ Nothing here starts until v1 has been in daily use for 1 week.
 
 ## 10. Open questions for the user
 
-1. **Speaker:** the pin is confirmed as GPIO25. Do you hear a pop at boot or an idle hiss? (This only matters for M1b sound.)
+1. ~~Speaker~~ **Obsolete:** the speaker was removed. (Was: the pin is confirmed as GPIO25. Do you hear a pop at boot or an idle hiss? (This only matters for M1b sound.))
 2. **Other pin findings:** MPU INT, a VBAT divider, LED polarity, backlight polarity, and whether GPIO36 is free on the header.
 3. ~~Platform~~ **Answered:** keep the pin (see Decisions).
-4. **Flash and chip:** may I run `esptool ... flash-id` / `chip-id` on COM4 at the start of M0a?
+4. ~~Flash and chip~~ **Answered:** esptool was run (hw_findings check 2). (Was: may I run `esptool ... flash-id` / `chip-id` on COM4 at the start of M0a?)
 5. **Slide switch:** with USB plugged in, does the board stay on when the switch is off, and does it charge?
 6. ~~Names~~ **Answered:** all accepted; the game is called Pebblit.
 7. **Daily rhythm:** quiet hours start at 19:00 (answered). **Still open:** when should they end (07:00 assumed), and what check-in pattern do you expect?
 8. **Use mode:** USB first, battery probably later (answered). **Still open for M4:** do you have a multimeter that can measure µA? (Without one, check 13 uses a run-down estimate.)
 9. ~~Art~~ **Answered:** Claude creates all art in a soft, fluffy, cute style.
-10. **Sound:** default Soft or Loud? Should it ever chirp from a sleeping board outside quiet hours, or use the LED only?
-11. **WiFi:** is NTP over your home WiFi acceptable? If yes, a time-only sync can move up to M2b and make cold-boot resumes automatic.
+10. ~~Sound~~ **Obsolete:** no speaker. (Was: default Soft or Loud? Should it ever chirp from a sleeping board outside quiet hours, or use the LED only?)
+11. ~~WiFi~~ **Answered:** NTP over home WiFi is built and verified. (Was: is NTP over your home WiFi acceptable? If yes, a time-only sync can move up to M2b and make cold-boot resumes automatic.)
 12. **Silhouette second opinion:** who is the friend who hasn't seen the design?
 13. **Second board:** only relevant for the shelved ESP-NOW visits.
-14. **Go-ahead:** shall I start M0a (platform pin, LovyanGFX gate, git, `firmware/`, gcc, `board_pins.h`, 2 docs)?
+14. ~~Go-ahead~~ **Answered:** done. (Was: shall I start M0a (platform pin, LovyanGFX gate, git, `firmware/`, gcc, `board_pins.h`, 2 docs)?)
 
 ---
 

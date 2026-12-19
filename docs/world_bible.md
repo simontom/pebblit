@@ -21,7 +21,7 @@ refuses things with its eyes squeezed shut and its face turned away, perks up in
 cracker, and pretends it does not care for attention while its seam warms when you stay.
 
 ## Growing up
-**Pebblit** (child) is Pebbling a few days on: bigger and rounder, filling more of the bank, with a
+**Pebblit** (child) is Pebbling a day on: bigger and rounder, filling more of the bank, with a
 thicker felt fuzz that gathers in soft scallops along its top while its flanks stay calm and stony.
 Its face got bolder: taller crescent crack-eyes with a glint above each and a small open grin
 with a coral inside. Still a flat, wide river stone, still nothing on its head, the same thin
@@ -74,6 +74,7 @@ Nothing cracks open and nothing hatches out of a shell.
 ## What it eats
 - **Mineral crackers** (a meal): small sand-coloured squares with docking dots. Crumbs fly.
 - **Rain drops** (a snack): glossy pale-blue drops caught from the sky.
+- **River Berries** (a special treat from the Dew Shop).
 
 ## Keeping it clean
 Grit and seed **burrs** get stuck in its fluff and are brushed off with the bristle leaf.
@@ -82,8 +83,19 @@ There are no droppings.
 
 ## Sleep and rest
 It is **tucked into the moss bed** (never "lights out"): a soft moss cushion it settles into,
-with a little lavender "zz". When its health runs out it does not die; it falls into a deep
+with a little lavender "zz". Other beds can be bought with Dew: a Driftwood bed, a Flat Fern bed and
+a Wool bed (a soft cushion of sheep's wool). When its health runs out it does not die; it falls into a deep
 hibernating sleep under a big leaf blanket, seam pulsing faintly, until gentle care wakes it.
+
+## The riverbank around it
+- **Seasons and weather:** the nook follows the calendar (spring, summer, autumn, winter) and the
+  weather changes every few hours (clear, mist, rain, storm, snow), always gently: rain brings fresh
+  drops, a storm is distant sky-flashes, snow leaves frost specks on its back.
+- **Visitors:** by day a **little sheep** grazes on the right bank or a small round **river dino**
+  wades on the left. They are neighbours, not pets: Pebblit can say hello, and the first time they
+  leave a gift (a wool tuft, a fossil track).
+- **Souvenirs:** small found things (river glass, snail shell, heron feather, acorn cap, smooth twig,
+  shiny pebble, seed pod, dragonfly wing, plus the two visitor gifts) kept on a shelf.
 
 ## The glow-seam: mood in light
 | Seam colour | Mood |
