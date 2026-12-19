@@ -40,15 +40,17 @@ void finishGameOutcome(AppContext& c, const pet::games::GameOutcome& out, uint32
       showToast(c, out.won ? "what a game!" : "good try!", now);
       break;
     case pet::Game::Echo:
-      snprintf(msg, sizeof(msg), "echoed %u glows%s", unsigned(out.score), out.won ? "!" : "");
+      snprintf(msg, sizeof(msg), "echoed %u glow%s%s", unsigned(out.score), out.score == 1u ? "" : "s", out.won ? "!" : "");
       showToast(c, msg, now, 2500);
       break;
-    case pet::Game::Lift:
-      if (newBest && out.score > 0u) snprintf(msg, sizeof(msg), "%u lifts! new best!", unsigned(out.score));
-      else if (out.won) snprintf(msg, sizeof(msg), "%u lifts - so strong!", unsigned(out.score));
-      else snprintf(msg, sizeof(msg), "%u lifts - nice try!", unsigned(out.score));
+    case pet::Game::Lift: {
+      const char* lifts = out.score == 1u ? "lift" : "lifts";
+      if (newBest && out.score > 0u) snprintf(msg, sizeof(msg), "%u %s! new best!", unsigned(out.score), lifts);
+      else if (out.won) snprintf(msg, sizeof(msg), "%u %s - so strong!", unsigned(out.score), lifts);
+      else snprintf(msg, sizeof(msg), "%u %s - nice try!", unsigned(out.score), lifts);
       showToast(c, msg, now, 3000);
       break;
+    }
     case pet::Game::Dance:
       snprintf(msg, sizeof(msg), "danced %u/%d steps%s", unsigned(out.score), pet::games::DanceGame::kNotes,
                out.won ? "!" : "");
