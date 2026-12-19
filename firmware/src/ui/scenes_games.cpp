@@ -13,7 +13,8 @@ namespace {
 using pet::Stage;
 
 enum PlayId : int { kPlayLeaves, kPlayEcho, kPlayLift, kPlayDance, kPlayDrip, kPlaySkip, kPlayLamb, kPlayCount };
-constexpr const char* kWeights[3] = {"acorn", "pebble", "river stone"};
+constexpr const char* kWeights[] = {"acorn", "pebble", "river stone"};
+static_assert(sizeof(kWeights) / sizeof(kWeights[0]) == pet::games::LiftGame::kTiers, "one name per Lift weight");
 constexpr Scene kPlayScenes[] = {Scene::Leaves, Scene::Echo, Scene::Lift, Scene::Dance,
                                  Scene::Drip,   Scene::Skip, Scene::Lamb};
 static_assert(sizeof(kPlayScenes) / sizeof(kPlayScenes[0]) == kPlayCount, "kPlayScenes size mismatch");
@@ -26,7 +27,7 @@ void finishGameOutcome(AppContext& c, const pet::games::GameOutcome& out, uint32
   if (!out.finished) return;
   bool newBest = c.pet->gameResult(out.won, out.game, out.score);
   if (out.workout) { uint32_t sw = now + 60000u; c.sweatyUntil = sw ? sw : 1u; }
-  if (out.game == pet::Game::Drip) {
+  if (out.game == pet::Game::Drip || out.game == pet::Game::Lift) {  // timed rounds: the last press must not reach Home
     swallowHeldButtons(c);
     c.lastInputMs = now;
   }
@@ -43,9 +44,10 @@ void finishGameOutcome(AppContext& c, const pet::games::GameOutcome& out, uint32
       showToast(c, msg, now, 2500);
       break;
     case pet::Game::Lift:
-      if (out.score == 3u) snprintf(msg, sizeof(msg), "lifted a river stone!");
-      else snprintf(msg, sizeof(msg), "lifted %u of 3", unsigned(out.score));
-      showToast(c, msg, now, 2500);
+      if (newBest && out.score > 0u) snprintf(msg, sizeof(msg), "%u lifts! new best!", unsigned(out.score));
+      else if (out.won) snprintf(msg, sizeof(msg), "%u lifts - so strong!", unsigned(out.score));
+      else snprintf(msg, sizeof(msg), "%u lifts - nice try!", unsigned(out.score));
+      showToast(c, msg, now, 3000);
       break;
     case pet::Game::Dance:
       snprintf(msg, sizeof(msg), "danced %u/%d steps%s", unsigned(out.score), pet::games::DanceGame::kNotes,
@@ -74,9 +76,9 @@ void finishGameOutcome(AppContext& c, const pet::games::GameOutcome& out, uint32
 }
 
 void drawLiftBarbellProp(const AppContext& c, int petDx, uint32_t now) {
-  bool up = c.lift.phase() == 1 && c.lift.roundOk();
+  bool up = c.lift.phase() == 1 && c.lift.lastOk();
   int barY = stagePy(PET_LY + (up ? -5 : 9));
-  int cx = (PET_LX + 20 + petDx) * 2, w = 3 + c.lift.round() * 2;
+  int cx = (PET_LX + 20 + petDx) * 2, w = 3 + c.lift.tier() * 2;
   gfx::fillRect(cx - 34, barY - 1, 68, 4, C_OUTLINE);
   gfx::fillRect(cx - 33, barY, 66, 2, uint8_t(11));
   for (int sd = -1; sd <= 1; sd += 2) {
@@ -93,7 +95,7 @@ void drawLiftBarbellProp(const AppContext& c, int petDx, uint32_t now) {
 
 void drawLift(AppContext& c, uint32_t now) {
   StageOverride ov;
-  bool up = c.lift.phase() == 1 && c.lift.roundOk();
+  bool up = c.lift.phase() == 1 && c.lift.lastOk();
   const auto& F = form(c);
   ov.body = up ? F.happy1 : c.lift.phase() == 1 ? F.refuse : F.eat0;  // strain, then triumph or wobble
   ov.dx = (c.lift.phase() == 0 && ((now / 90) % 2)) ? 1 : 0;          // trembling with effort
@@ -110,11 +112,11 @@ void drawLift(AppContext& c, uint32_t now) {
   int my = y0 + h - c.lift.meter() * h / 100;
   gfx::fillRect(x - 3, my - 1, 14, 3, C_WHITE);
   statusStrip(c);
-  int r = c.lift.round() < 3 ? c.lift.round() : 2;
   char t[28];
-  snprintf(t, sizeof(t), "lift %d/3: %s", r + 1, kWeights[r]);
+  snprintf(t, sizeof(t), "lifts %d %lus", c.lift.lifted(), (unsigned long)c.lift.remainingSec(now));
   display::text(70, 16, t, C_TEXT, 1);
-  if (c.lift.phase() == 1) display::text(70, 28, c.lift.roundOk() ? "hup! lifted!" : "oof... too heavy", C_ACCENT, 1);
+  if (c.lift.phase() == 1) display::text(70, 28, c.lift.lastOk() ? "hup!" : "oof...", C_ACCENT, 1);  // above the pet
+  else display::text(70, 28, kWeights[c.lift.tier()], C_TEXT, 1);
   softKeys(c, "", c.lift.phase() == 0 ? "Lift!" : "", c.lift.phase() == 0 ? "Back" : "");
 }
 
