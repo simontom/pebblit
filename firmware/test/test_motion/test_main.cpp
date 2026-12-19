@@ -421,7 +421,7 @@ static void test_pat_pat_real_knock_shapes() {
   MotionGestures g;
   uint32_t t = 1000;
   feed(g, t, 300, 0, 0, 1000);
-  const int16_t kPeak[] = {500, 1200, 3300};
+  const int16_t kPeak[] = {600, 1200, 3300};  // a knock rises >= 400 mg (kTapRiseMg)
   const uint32_t kGap[] = {140, 200, 280};
   for (int16_t peak : kPeak) {
     for (uint32_t gap : kGap) {
@@ -450,10 +450,10 @@ static void test_pat_pat_real_knock_shapes() {
   // A very firm first knock and an ordinary second one (traced: 2.7 g then 0.9 g, 210 ms): a pat.
   TEST_ASSERT_EQUAL(Motion::DoubleTap, feed2(g, t, 2700, 900, 210));
   feed(g, t, 2100, 0, 0, 1000);
-  // 340 ms apart still counts; 400 ms apart is two separate knocks.
-  TEST_ASSERT_EQUAL(Motion::DoubleTap, feed2(g, t, 900, 900, 340));
+  // 280 ms apart still counts; 340 ms apart is two separate knocks.
+  TEST_ASSERT_EQUAL(Motion::DoubleTap, feed2(g, t, 900, 900, 280));
   feed(g, t, 2100, 0, 0, 1000);
-  TEST_ASSERT_EQUAL(Motion::None, feed2(g, t, 900, 900, 400));
+  TEST_ASSERT_EQUAL(Motion::None, feed2(g, t, 900, 900, 340));
   TEST_ASSERT_EQUAL(int(pet::TapNote::NoSecond), int(g.tapTrace().note));  // each knock alone
   feed(g, t, 2100, 0, 0, 1000);
   // Three knocks 250 ms apart (a rhythm), or two knocks 600 ms apart (too slow): no pat.
@@ -501,7 +501,7 @@ static void test_pat_pat_review_cases() {
   // A bump, then a real pat whose first knock lands on the bump's time-out sample.
   got = Motion::None;
   put(1800);
-  put(1170, 340);  // the bump times out on the next sample (kTapMaxGapMs 350)
+  put(1170, 300);  // the bump times out on the next sample (kTapMaxGapMs 300)
   put(1900);
   put(1170, 200);
   put(1900);
@@ -514,12 +514,34 @@ static void test_pat_pat_review_cases() {
   got = Motion::None;
   put(1500, 200);  // moving (under the settle time) ...
   g.buttonEdge(t);
-  put(1000, 140);  // ... the lockout (150 ms) ...
-  put(1900);       // ... and the knock on its first free sample
+  put(1000, 200);  // ... the lockout (150 ms), then still for kTapStillMs ...
+  put(1900);       // ... and the knock
   put(1000, 200);
   put(1900);
   put(1000, 700);
   TEST_ASSERT_EQUAL(Motion::DoubleTap, got);
+}
+
+// A pat starts from a still case: knocks while it is being handled or carried start nothing.
+static void test_pat_pat_starts_from_stillness() {
+  using pet::TapNote;
+  MotionGestures g;
+  uint32_t t = 1000;
+  feed(g, t, 300, 0, 0, 1000);
+  for (int i = 0; i < 5; ++i) feed(g, t, 20, 0, 0, int16_t(i % 2 ? 1250 : 1150));  // handled: never still
+  TEST_ASSERT_EQUAL(Motion::None, feed2(g, t, 1200, 1200, 200));
+  bool sawBusy = false;
+  feed(g, t, 2100, 0, 0, 1000);
+  for (int i = 0; i < 5; ++i) feed(g, t, 20, 0, 0, int16_t(i % 2 ? 1250 : 1150));
+  feed(g, t, 20, 0, 0, 2200);
+  sawBusy = g.tapTrace().note == TapNote::Busy;
+  TEST_ASSERT_TRUE(sawBusy);
+  TEST_ASSERT_EQUAL_UINT16(20, g.tapTrace().ms);  // it moved one sample before
+  // Still for 160 ms first: the same knocks are a pat.
+  feed(g, t, 2100, 0, 0, 1000);
+  for (int i = 0; i < 5; ++i) feed(g, t, 20, 0, 0, int16_t(i % 2 ? 1250 : 1150));
+  feed(g, t, 160, 0, 0, 1000);
+  TEST_ASSERT_EQUAL(Motion::DoubleTap, feed2(g, t, 1200, 1200, 200));
 }
 
 // The trace names each decision, so the limits can be tuned from real knocks on the board.
@@ -661,6 +683,7 @@ PET_TEST_MAIN {
   RUN_TEST(test_tap_trace_notes);
   RUN_TEST(test_pat_pat_real_knock_shapes);
   RUN_TEST(test_pat_pat_review_cases);
+  RUN_TEST(test_pat_pat_starts_from_stillness);
   RUN_TEST(test_pat_pat_any_side_without_setup);
   RUN_TEST(test_pat_pat_not_from_walking_or_settling);
   RUN_TEST(test_vigorous_shake_only_triggers_shake);

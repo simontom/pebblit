@@ -50,6 +50,7 @@ bool MotionGestures::detectDoubleTap(uint32_t now, const int16_t a[3], int32_t m
   char why = 0;
   if (tapPaused(now, dev, locked, &why)) {
     if (tapState_ == TapState::Idle && jolt - prevJolt_ >= kTapRiseMg) note(TapNote::Paused, jolt, 0, why);
+    if (jolt >= kTapQuietMg) lastLoudMs_ = now;
     tapState_ = TapState::Idle;
     prevJolt_ = jolt;
     tapLoud_ = false;  // the settle time starts afresh after the pause
@@ -90,6 +91,8 @@ bool MotionGestures::settleRest(uint32_t now, const int16_t a[3], int32_t jolt) 
 bool MotionGestures::stepTap(uint32_t now, const int16_t a[3], int32_t jolt) {
   const int32_t rise = jolt - prevJolt_;
   prevJolt_ = jolt;
+  const uint32_t stillMs = now - lastLoudMs_;  // how long the case was at rest before this sample
+  if (jolt >= kTapQuietMg) lastLoudMs_ = now;
   bool knock = rise >= kTapRiseMg && jolt <= kTapMaxMg;
   if (knock) tapLoudSinceMs_ = now;  // each knock restarts the settle time (the case trembles in a hand)
   if (tapState_ != TapState::Idle && now - lastKnockMs_ <= kTapRingMs) {
@@ -108,7 +111,9 @@ bool MotionGestures::stepTap(uint32_t now, const int16_t a[3], int32_t jolt) {
   }
   switch (tapState_) {
     case TapState::Idle:
-      if (knock) {
+      if (knock && stillMs < kTapStillMs) {
+        note(TapNote::Busy, jolt, stillMs);  // moving, carried or handled: not the start of a pat
+      } else if (knock) {
         tapState_ = TapState::One;
         tapFirstMs_ = lastKnockMs_ = now;
         knockPeak_ = jolt;

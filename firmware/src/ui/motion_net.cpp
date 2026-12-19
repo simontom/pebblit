@@ -137,7 +137,7 @@ void logTap(AppContext& c, uint32_t now) {
   if (t.seq == c.tapLogSeq) return;
   c.tapLogSeq = t.seq;
   static const char* const kName[] = {"-",        "soft",   "knock", "too long", "no second",
-                                      "too soon", "second", "weak",  "third",    "PAT",       "paused"};
+                                      "too soon", "second", "weak",  "third",    "PAT",       "paused", "busy"};
   const unsigned i = unsigned(t.note);
   const char why[] = {t.why ? ' ' : '\0', t.why, '\0'};
   Serial.printf("tap %lu: %s jolt %d ms %u%s\n", (unsigned long)now, i < sizeof(kName) / sizeof(kName[0]) ? kName[i] : "?",

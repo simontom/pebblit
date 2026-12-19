@@ -29,6 +29,7 @@ enum class TapNote : uint8_t {
   Third,     // a third jolt soon after: a rhythm such as walking (ms)
   Pat,       // confirmed
   Paused,    // a jolt while pats are paused (jolt; why: b button, c cooldown, s shake, h bang, f fall)
+  Busy,      // a knock while the case was moving (jolt, ms since it last moved): no pat starts
 };
 struct TapTrace {
   uint16_t seq = 0;  // bumps on every new note
@@ -52,12 +53,13 @@ class MotionGestures {
   // is the moment the acceleration jumps away from its resting value ("jolt"); the case may keep
   // trembling after it, which does not matter. Tuned from knocks traced on the board (2026-12-19):
   // real second knocks come 120-280 ms after the first, echoes within ~100 ms, firm knocks reach 4.3 g.
-  static constexpr int kTapRiseMg = 300;    // the jolt grows at least this much in one sample
+  static constexpr int kTapRiseMg = 400;    // the jolt grows at least this much in one sample (a knock)
   static constexpr int kTapMaxMg = 5000;    // only a harder bang is not a knock
   static constexpr int kTapQuietMg = 140;   // at rest: the resting value follows slow tilts
   static constexpr uint32_t kTapRingMs = 110;     // the case's own echo of a knock, not a new knock
   static constexpr uint32_t kTapSettleMs = 300;   // moving this long after a knock: a push or handling
-  static constexpr uint32_t kTapMaxGapMs = 350;   // the second knock comes this soon (traced: 120-290 ms)
+  static constexpr uint32_t kTapMaxGapMs = 300;   // the second knock comes this soon (traced: 120-270 ms)
+  static constexpr uint32_t kTapStillMs = 150;    // a pat starts from a still case (not while handling)
   static constexpr uint32_t kTapCooldownMs = 2000;
   static constexpr uint32_t kTapConfirmMs = 450;  // then no third knock (longer than any gap: walking)
   static constexpr uint32_t kTapHoldOffMs = 1000;  // no pats right after a shake or a toss (settling bobs)
@@ -131,6 +133,7 @@ class MotionGestures {
   int32_t prevJolt_ = 0, knockPeak_ = 0;
   bool tapLoud_ = false;  // away from rest since tapLoudSinceMs_
   uint32_t tapLoudSinceMs_ = 0;
+  uint32_t lastLoudMs_ = 0;  // the last sample away from rest (for kTapStillMs)
   TapTrace trace_;
   // Toss-catch state
   FallState fallState_ = FallState::Idle;
