@@ -14,6 +14,7 @@ This file is the entry point for anyone (human or AI) continuing the work.
 - **Batch 2 (Teen, IMU toys, beds/Memories, Phone portal) specs + review amendments:** [docs/superpowers/BATCH2_HANDOFF.md](docs/superpowers/BATCH2_HANDOFF.md).
 - **Feature 5 (home-network portal, saved networks, pairing security) spec + review amendments:** [docs/superpowers/FEATURE5_HOME_WIFI_SPEC.md](docs/superpowers/FEATURE5_HOME_WIFI_SPEC.md).
 - **Feature 5b (sealed portal: QR pairing key, encrypted + signed requests/responses) spec + reviews:** [docs/superpowers/FEATURE5B_SEALED_PORTAL_SPEC.md](docs/superpowers/FEATURE5B_SEALED_PORTAL_SPEC.md).
+- **Feature 6 (OTA firmware updates: A/B slots, rollback-safe boot, sealed upload, Hold OK install) spec, draft, not implemented:** [docs/superpowers/FEATURE6_OTA_SPEC.md](docs/superpowers/FEATURE6_OTA_SPEC.md).
 - **Git:** local repo in this folder, every milestone committed (`git log --oneline`).
 
 ## 1. Build, flash, test
