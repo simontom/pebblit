@@ -15,7 +15,7 @@
 ## Highlights
 
 - **Kindness-first care:** No permadeath and no noise — quiet hours at night, a gentle LED pulse for needs, and a peaceful deep sleep you can always wake it from.
-- **Growth & personality:** Six life stages (including the *Shingle* teen), six adult forms (*Brightstone*, *Skimmer*, *Driftle*, *Glint*, *Puddingstone*, *Cobble*), each with a small gift, five personality traits, and graduation downriver that passes down a glow motif and trait to the next Dewstone.
+- **Growth & personality:** Six life stages (including the *Shingle* teen), six adult forms (*Brightstone*, *Skimmer*, *Driftle*, *Glint*, *Puddingstone*, *Cobble*), each with a small gift, a Forms collection across generations, six calendar moments through the year, five personality traits, and graduation downriver that passes down a glow motif and trait to the next Dewstone.
 - **Seven mini-games:** *Three Leaves*, *Echo Glow*, *Pebble Lift*, *River Dance*, *Drip Catch*, *Stone Skip* and *Lamb Crossing* — plus reading, brushing, feeding, nuzzling, and tilt/shake/face-down/rock-to-sleep/double-tap/toss-and-catch IMU gestures.
 - **A living riverbank:** Calendar-driven seasons and changing weather (*Clear*, *Mist*, *Rain*, *Storm*, *Snow*), riverbank visitors (a little sheep, a river dino), unlockable riverbank themes and beds in the Dew shop, collectible souvenirs on a shelf, and a Memories page.
 - **Phone portal:** on demand, Pebblit joins a saved Wi-Fi (up to 5 places) or opens its own, and shows a QR code: scan it and the page opens, paired with a fresh key that never crosses the network (everything after it is encrypted). See the Field Journal, manage saved networks, and back up / restore the pet (restore is confirmed on the device).

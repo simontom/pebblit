@@ -56,6 +56,21 @@ Elsewhere: LEFT/RIGHT move, MIDDLE chooses, **MIDDLE hold = back**.
   12 minutes. With nothing else needed, **Hi!** says hello: Pebblit hops and gets +2 Joy and a little
   more curious (once per visit). The first time, the sheep leaves a **wool tuft** and the dino shows a
   **fossil track**: two souvenirs you can only get from them (exploring, growing up and the Mystery Pebble find the other 8).
+- **Calendar moments**: six days a year the riverbank marks the date (with the exact clock set, not "~").
+  The first time you look that day, Pebblit glows its pattern, beams and gets a small gift (once a year each;
+  the day runs from 06:00 to 06:00, so a night belongs to its evening):
+
+  | Date | Moment | You'll see | Gift |
+  |---|---|---|---|
+  | 21.12. | Longest Night | night falls at 16:00, a sky full of stars | +5 Joy, +2 Bond, +3 Dew |
+  | 24.12. | Winter Feast | walnut-shell candle boats drift by | +5 Joy, a River Berry |
+  | 31.12. | Year's End | a quiet sparkler on the moss from 16:00 | +5 Joy, +2 Bond, +3 Dew |
+  | 20.3. | First Blossom | blossom petals in any weather | +3 Joy, +3 Dew |
+  | 21.6. | Midsummer | fireflies from 19:00 | +5 Joy, +3 Dew |
+  | 23.9. | Harvest Moon | a big moon at night | +3 Joy, +3 Dew |
+
+  Dew counts toward the daily 16; with a full berry jar the feast gives +3 Dew instead. No gifts while
+  Pebblit is paused, dormant or still a Dewstone.
 
 ## 3. The menu (RIGHT)
 
@@ -67,7 +82,7 @@ Elsewhere: LEFT/RIGHT move, MIDDLE chooses, **MIDDLE hold = back**.
 | Storybook | **Read** | Pebblit opens a tiny book and reads a chapter: boosts **Joy** (extra if Curious or Calm), **Bond**, **Dew**, and nudges **Curious** and **Calm** for only a little Energy (needs 10). |
 | Moon | **Bed** | Opens the cozy **Rock-to-sleep** screen: gently rock the board side-to-side (or tap **RIGHT** rhythmically on a desk) until the drowsiness bar fills for a once-a-day bonus (**Calm +1, Bond +2, Dew +1**), or press **MIDDLE (Tuck)** to tuck it straight into its bed immediately (at least 30 minutes). It sleeps in the bed you chose in the Shop. |
 | Teacup | **Mend** | Medicine tea for the Sniffles (see section 6; Home quick-action shows **Tea** when sick or dormant). |
-| Book | **Status** | 6 pages (LEFT/RIGHT): Needs, Life (form, **age** in lived days and hours, **dew**, **season & weather**, warmth, answered/unanswered calls, the date it hatched; an Elder shows what it was), Personality, Journal (past stones and a row of small souvenir pictures), **Souvenirs** (the shelf: every souvenir as a picture, missing ones as dim outlines; the highlight walks through the ones you have and names each), **Memories** (game bests, seasons seen x/4, weather seen x/5). Today's date (dd.mm.) shows at the top. |
+| Book | **Status** | 7 pages (LEFT/RIGHT): Needs, Life (form, **age** in lived days and hours, **dew**, **season & weather** or today's calendar moment, warmth, answered/unanswered calls, the date it hatched; an Elder shows what it was), Personality, Journal (past stones and a row of small souvenir pictures), **Souvenirs** (the shelf: every souvenir as a picture, missing ones as dim outlines; the highlight walks through the ones you have and names each), **Memories** (game bests, seasons seen x/4, weather seen x/5), **Forms** (the six adults: the ones you have raised as pictures, the rest as dark shapes with a hint of what grows them). Today's date (dd.mm.) shows at the top. |
 | Cog | **Settings** | See section 8. |
 | Dewdrop stall | **Shop** | Spend **Dew** (from answered wishes, routine check-ins, games, reading, rocking to sleep, rain drops in the rain, snow puffs and tilting/rolling; up to 16 a day) on **River Berries** (6 Dew, up to 9), new **riverbank themes** (Dawn Mist 25, Autumn Gold 35, Moonlit Cove 45 Dew; Dusk is always yours), new **beds** (Driftwood Bed 20, Flat Fern Bed 30, Wool Bed 40 Dew: a soft cushion of sheep's wool; the Moss Bed is always yours), and **Mystery Pebbles** (25 Dew, a souvenir; "all found" once you have the 8 they can hold). The top list buys River Berries and Mystery Pebbles right away; **Riverbank themes >** and **Beds >** open their own short lists (with how many you own). Pick an owned theme or bed to use it again. **< Back** returns; hold MIDDLE for Home. |
 
@@ -119,8 +134,8 @@ while it is unplugged is not lived; Pebblit simply waits for you.
 **Graduation:** after **5 Elder days** it may ask to **graduate downriver**. You choose **Graduate** (MIDDLE) or
 **Not yet** (LEFT/RIGHT; it asks again 3 days later). When it graduates, it rolls downstream and leaves a **new Dewstone**
 that inherits its **strongest personality trait** (if one stands out) and part of its **glow pattern**. Its name
-and life are written in the **Journal**. Your Dew, souvenirs, River Berries, themes and beds stay with you; game
-bests start over.
+and life are written in the **Journal**. Your Dew, souvenirs, River Berries, themes, beds and your **Forms** collection stay with you; game
+bests start over. Raise all six adult forms over the generations for a one-time **+30 Dew**.
 
 ## 6. Health, the Sniffles and deep sleep
 
@@ -149,7 +164,7 @@ Every Pebblit hatches with a leaning towards one of five traits, and **how you r
 
 A trait that stands out (60 or more, shown in yellow on Status → Personality) decides its **favourite food**
 ("its favourite!": rain drops for a Curious, Playful or Shy Pebblit, crackers otherwise) and **favourite game**
-(Echo Glow for Curious or Calm, Three Leaves otherwise); both give extra Joy. The page also says whether it is an **early
+(Echo Glow for Curious or Calm, Three Leaves otherwise; a Skimmer loves Stone Skip); both give extra Joy and show on the page. The page also says whether it is an **early
 bird** or a **night owl**, based on when you usually visit. The trait that stands out when it grows up also decides its adult form (section 5).
 
 ## 8. Settings (Menu → cog)
@@ -184,7 +199,7 @@ editing, LEFT/RIGHT change it, MIDDLE saves. Summer time, Pause and Rotate switc
   tab or another phone needs the key again. If Pebblit shows **"wrong key (old tab?)"**, a page from an
   earlier opening (or someone else) used a wrong key: nothing happened, but if it keeps appearing and you
   have no old tabs open, close the portal (MIDDLE) or use **Direct**.
-- The page shows its needs, Warmth, calls, personality, riverbank, Memories, Souvenirs and the Journal of past stones.
+- The page shows its needs, Warmth, calls, personality, riverbank, Memories, Souvenirs, Forms and the Journal of past stones.
 - **WiFi networks:** the page lists the networks Pebblit knows (up to **5**, for home, work, a cottage...).
   To add one, **tap it in the list of nearby networks** (strongest first, with a lock for networks that need
   a password, "saved" for ones it knows), type the password and press **Save network**. For a hidden

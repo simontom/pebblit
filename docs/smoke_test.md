@@ -92,3 +92,17 @@ on-screen QR codes decode with valid format bits and Reed-Solomon), and the page
 56. **Perks:** as Glint, Read → Dew +2 (`stat` before and after); as Skimmer, a game → one more Dew than as
     Brightstone, and Stone Skip gives +5 Joy more than Three Leaves (its favourite game); as Puddingstone a cracker
     gives +4 Joy more.
+
+## Added 2026-12-20 (Forms collection, calendar moments)
+57. **Forms:** after flashing over an older save, `stat` shows `forms 1/6` (the current adult) plus any form named in
+    the Journal; `go forms`: raised forms in colour, the rest dark with hints. `set forms 21` → three in colour; `set
+    stage 5` → still normal colours (no silver). Status → Personality ends with "likes <game> best".
+58. **All six:** `set stage 8` and note the dream bubble's form X; `set forms` to 63 minus X's bit (Brightstone 1, Skimmer 2,
+    Driftle 4, Glint 8, Puddingstone 16, Cobble 32; `set forms` also clears the paid flag), `set adultdays 2`, wait a
+    minute → "X! 6/6 +30 dew", Dew +30. Repeat with a bit cleared again → grows, but no second +30.
+59. **Moments (scene only):** `moment feast|spring|yearsend|midsummer|autumn|solstice` with `go home` (the sparkler and the
+    solstice night from 16:00, fireflies from 19:00, the moon at night); `moment auto` after.
+60. **Moment gift:** `time 1797872400` (21.12.2026 18:00 CET) on Home → night sky, stars, "longest night - stars!", glow
+    motif, Joy +5, Bond +2 (Dew +3 unless the daily cap is reached); `moment` shows mask 1. Reboot, set the same time
+    again → no second gift. Afterwards `ntp` (or restore a backup) for the real time.
+61. **Phone:** the portal shows a Forms card (6 pictures with hints), "Likes … best" and the moment name in Riverbank.
