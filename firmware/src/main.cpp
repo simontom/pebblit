@@ -106,7 +106,11 @@ void setup() {
   save::begin();
   save::LoadResult lr = save::load(thePet.s);
   bool havePet = lr == save::LoadResult::Ok;
-  if (havePet) pet::sanitize(thePet.s);  // CRC-valid is not the same as in range
+  if (havePet) {
+    pet::sanitize(thePet.s);  // CRC-valid is not the same as in range
+    save::mergeJournalForms(thePet.s);  // the Forms collection includes every past life in the Journal
+    thePet.giveAllFormsGift();          // a collection completed by that pays its +30 once
+  }
   Serial.printf("save: %s (seq %lu)\n",
                 lr == save::LoadResult::Ok ? "loaded" : lr == save::LoadResult::Empty ? "empty" : "CORRUPT, kept in 'corrupt'",
                 (unsigned long)save::lastSeq());

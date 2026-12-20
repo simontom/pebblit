@@ -93,6 +93,12 @@ size_t readPast(char* out, size_t cap) {
   return std::strlen(out);
 }
 
+void mergeJournalForms(pet::PetState& st) {
+  char past[400];
+  readPast(past, sizeof(past));
+  st.formsRaised = uint8_t(st.formsRaised | pet::formsInJournal(past));
+}
+
 void erase() {
   prefs.remove("petA");
   prefs.remove("petB");

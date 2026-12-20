@@ -123,6 +123,8 @@ void test_sanitize_leaves_valid_state_untouched() {
   std::snprintf(s.name, sizeof(s.name), "PIP");
   s.ownedBeds = 0x05; s.bedStyle = 2;
   s.ownedThemes = 0x0B; s.roomTheme = 3;
+  s.formsRaised = 0x05;  // holds Driftle (bit 2), the current Elder's adult form
+  s.settings.momentYear = 2026; s.settings.momentMask = 0x21;
   pet::PetState before = s;
   pet::sanitize(s);
   TEST_ASSERT_TRUE(th::sameState(before, s));

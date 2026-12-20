@@ -53,7 +53,7 @@ void sanitizeShop(PetState& s) {
   constexpr uint16_t kSouvenirMask = uint16_t((1u << rules::kSouvenirCount) - 1u);
   constexpr uint8_t kThemeMask = uint8_t((1u << rules::kThemeCount) - 1u);
   constexpr uint8_t kBedMask = uint8_t((1u << rules::kBedCount) - 1u);
-  clampMax<uint16_t>(s.dew, 9999);
+  clampMax<uint16_t>(s.dew, rules::kDewMax);
   clampMax<uint8_t>(s.riverBerry, rules::kBerryMax);
   s.souvenirs &= kSouvenirMask;
   s.ownedThemes = uint8_t((s.ownedThemes & kThemeMask) | 1u);
@@ -62,6 +62,10 @@ void sanitizeShop(PetState& s) {
   if (s.bedStyle >= rules::kBedCount || !((s.ownedBeds >> s.bedStyle) & 1u)) s.bedStyle = 0;
   s.seasonSeenMask &= 0x0Fu;
   s.weatherSeenMask &= 0x1Fu;
+  // the Forms collection always holds the current adult (also seeds saves from before schema 14)
+  s.formsRaised &= uint8_t(rules::kFormsMask | rules::kFormsGiftPaid);
+  int cur = adultFormIndex(s.stage == Stage::Elder ? s.adultForm : s.stage);
+  if (cur >= 0) s.formsRaised |= uint8_t(1u << cur);
 }
 
 void sanitizeSettings(Settings& st) {
@@ -70,6 +74,7 @@ void sanitizeSettings(Settings& st) {
   if (st.quietStartMin >= 1440) st.quietStartMin = 19 * 60;
   if (st.quietEndMin >= 1440) st.quietEndMin = 7 * 60;
   if (st.zoneHours < -12 || st.zoneHours > 14) st.zoneHours = 1;
+  st.momentMask &= uint8_t((1u << kMomentCount) - 1u);
 }
 
 }  // namespace
@@ -86,6 +91,7 @@ bool Pet::restoreState(const PetState& loaded, uint32_t wallNow) {
   PetState next = loaded;
   sanitize(next);
   next.settings = s.settings;  // this board's clock, zone, quiet hours, pause and mounting win
+  next.formsRaised |= s.formsRaised;  // the Forms collection belongs to the board: a restore only adds
   next.lastSimEpoch = wallNow;  // the backup's age is never simulated
   s = next;
   updateTz(wallNow);

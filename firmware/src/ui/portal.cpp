@@ -127,6 +127,8 @@ bool portalApplyStaged(pet::Pet& p, uint32_t wallNow) {
     g->notice = PortalNotice::Failed;
     return false;
   }
+  save::mergeJournalForms(p.s);  // the Journal stays on this board: its past lives keep their forms
+  p.giveAllFormsGift();
   if (!save::store(p.s)) {  // never leave a live pet that differs from NVS after a failed write
     p = g->oldPet;
     g->notice = PortalNotice::Failed;

@@ -258,20 +258,10 @@ void finishSendOff(AppContext& c, uint32_t now) {
   snprintf(line, sizeof(line), "%s %s %lud", s.name[0] ? s.name : "?", pet::stageName(s.adultForm),
            (unsigned long)(s.totalLivedMin / 1440));
   save::appendPast(line);
-  pet::Settings keep = s.settings;
-  uint16_t head = c.pet->packMotifHead(), keepDew = s.dew, keepSouv = s.souvenirs;
-  pet::Trait heir = c.pet->dominant();
-  uint8_t keepBerry = s.riverBerry, keepTheme = s.roomTheme, keepOwned = s.ownedThemes;
-  uint8_t keepBed = s.bedStyle, keepOwnedBeds = s.ownedBeds;
-  uint8_t keepWSeen = s.weatherSeenMask, keepSSeen = s.seasonSeenMask;
   uint32_t e = nowEpoch();
-  s = pet::PetState();
-  s.settings = keep; s.dew = keepDew; s.souvenirs = keepSouv;
-  s.riverBerry = keepBerry; s.roomTheme = keepTheme; s.ownedThemes = keepOwned;
-  s.bedStyle = keepBed; s.ownedBeds = keepOwnedBeds;
-  s.weatherSeenMask = keepWSeen; s.seasonSeenMask = keepSSeen;
+  s = pet::graduatedState(s, c.pet->packMotifHead(), c.pet->dominant());
   c.pet->seed((uint64_t(esp_random()) << 32) | esp_random(), (uint64_t(esp_random()) << 32) | esp_random());
-  s.inheritedMotif = head; s.inheritedTrait = uint8_t(heir); s.lastSimEpoch = e;
+  s.lastSimEpoch = e;
   c.hatchPhase = 0; c.sendOffAsked = false; c.scene = Scene::Hatch;
   showToast(c, "a new Dewstone...", now, 3000);
   markDirty(true);

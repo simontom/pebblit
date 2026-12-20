@@ -33,7 +33,10 @@ void cmdSet(AppContext& c, const char* arg, long v) {
   else if (!std::strcmp(arg, "wander")) { s.dormant = val != 0; s.wanderedOff = val != 0; }
   else if (!std::strcmp(arg, "stage")) {
     s.stage = Stage(val % pet::kStageCount);
-    if (pet::isAdult(s.stage)) s.adultForm = s.stage;
+    if (pet::isAdult(s.stage)) {
+      s.adultForm = s.stage;
+      c.pet->raiseForm(s.stage);
+    }
     startAnim(c, Anim::Evolve);
   } else if (!std::strcmp(arg, "adultdays")) {
     s.stageLivedMin = uint32_t(val) * 1440;
@@ -45,12 +48,14 @@ void cmdSet(AppContext& c, const char* arg, long v) {
     s.bedStyle = 0;
   } else if (!std::strcmp(arg, "souvenirs")) {  // bitmask, e.g. 1023 = all ten (for testing the shelf)
     s.souvenirs = uint16_t(uint32_t(v) & ((1u << pet::rules::kSouvenirCount) - 1u));
+  } else if (!std::strcmp(arg, "forms")) {  // Forms bitmask, 63 = all six; clears the paid +30 so it can be tested again
+    s.formsRaised = uint8_t(val & pet::rules::kFormsMask);
   } else if (!std::strcmp(arg, "bed")) {
     uint8_t id = uint8_t(val % pet::rules::kBedCount);
     s.bedStyle = id;
     s.ownedBeds |= uint8_t(1u << id);
   } else {
-    Serial.println("set full|joy|clean|energy|health|bond|sick|dormant|stage|dew|bed|beds|souvenirs <v>");
+    Serial.println("set full|joy|clean|energy|health|bond|sick|dormant|stage|dew|bed|beds|souvenirs|forms <v>");
     return;
   }
   markDirty(true);
@@ -87,6 +92,7 @@ void cmdGo(AppContext& c, const char* line) {
   else if (!std::strcmp(where, "echo")) startGameScene(c, Scene::Echo, now);
   else if (!std::strcmp(where, "leaves")) startGameScene(c, Scene::Leaves, now);
   else if (!std::strcmp(where, "status")) enterStatus(c);
+  else if (!std::strcmp(where, "forms")) { enterStatus(c); c.statusPage = kStatusFormsPage; }
   else if (!std::strcmp(where, "settings")) enterSettings(c);
   else if (!std::strcmp(where, "shop")) enterShop(c);
   else if (!std::strcmp(where, "bed")) enterBed(c);
@@ -161,6 +167,31 @@ void cmdSeason(AppContext& c, const char* arg, int n) {
     Serial.printf("season: %s (%s)\n", pet::seasonName(c.pet->season()),
                   c.pet->seasonOverridden() ? "manual" : "auto");
   }
+}
+
+// moment <name>|none|auto: shows a calendar moment's scene (no gift); moment reset: this year's gifts again
+void cmdMoment(AppContext& c, const char* arg, int n) {
+  static const char* const kNames[pet::kMomentCount + 1] = {"none",   "solstice",  "feast",
+                                                            "yearsend", "spring", "midsummer", "autumn"};
+  if (n >= 2 && !std::strcmp(arg, "reset")) {
+    c.pet->s.settings.momentMask = 0;
+    c.pet->s.settings.momentYear = 0;
+    markDirty(true);
+  } else if (n >= 2) {
+    int8_t ov = -2;
+    if (!std::strcmp(arg, "auto")) ov = -1;
+    for (int i = 0; i <= pet::kMomentCount; ++i)
+      if (!std::strcmp(arg, kNames[i])) ov = int8_t(i);
+    if (ov < -1) {
+      Serial.println("usage: moment solstice|feast|yearsend|spring|midsummer|autumn|none|auto|reset");
+      return;
+    }
+    c.pet->setMomentOverride(ov);
+    c.lastInputMs = millis();
+    markDirty(true);
+  }
+  Serial.printf("moment: %s (%s) | year %u mask %u\n", pet::momentName(c.pet->moment()),
+                c.pet->momentOverridden() ? "manual" : "auto", c.pet->s.settings.momentYear, c.pet->s.settings.momentMask);
 }
 
 void cmdWarp(AppContext& c, const char* arg) {
@@ -243,7 +274,9 @@ void printStat(const AppContext& c) {
                 pet::needName(c.pet->topNeed()), c.pet->needCount(), (unsigned long)s.totalLivedMin,
                 (unsigned long)s.stageLivedMin, s.ledger.answered, s.ledger.unanswered, (unsigned long)nowEpoch(),
                 int(s.settings.clock), pet::seasonName(c.pet->season()), c.pet->seasonOverridden() ? "*" : "",
-                pet::weatherName(c.pet->weather()), c.pet->weatherOverridden() ? "*" : "");  Serial.printf("  dew %u | souvenirs %u (mask) | beds %u (mask)\n", s.dew, s.souvenirs, s.ownedBeds);
+                pet::weatherName(c.pet->weather()), c.pet->weatherOverridden() ? "*" : "");
+  Serial.printf("  dew %u | souvenirs %u (mask) | beds %u (mask) | forms %u/6 (mask %u) | moment %s\n", s.dew, s.souvenirs,
+                s.ownedBeds, c.pet->formsRaisedCount(), s.formsRaised, pet::momentName(c.pet->moment()));
 }
 
 // portal [open]: opens WiFi & phone, or prints the page URL with the pairing key. USB serial means
@@ -322,6 +355,8 @@ void consoleLine(const char* line) {
     cmdWeather(c, arg, n);
   } else if (!std::strcmp(cmd, "season")) {
     cmdSeason(c, arg, n);
+  } else if (!std::strcmp(cmd, "moment")) {
+    cmdMoment(c, arg, n);
   } else if (!std::strcmp(cmd, "rng") && n >= 2) {
     uint64_t seed = std::strtoull(arg, nullptr, 0);
     c.gameRng.seed_(seed, 0xda3e39cb94b95bdbULL);
@@ -332,7 +367,7 @@ void consoleLine(const char* line) {
   } else {
     Serial.println("commands: stat | set <stat> <v> | warp <min> | heap | time <epoch> | led on|need|sick|off |"
                    " save [dump] | hatch | reset | visit sheep|dino|none|auto | imu | taplog on|off | wifi [<ssid> <pass>|forget <ssid|all>] | ntp | portal [open] |"
-                   " weather [clear|mist|rain|storm|snow|auto] | season [spring|summer|autumn|winter|auto] | rng <seed>");
+                   " weather [clear|mist|rain|storm|snow|auto] | season [spring|summer|autumn|winter|auto] | moment [<name>|none|auto|reset] | rng <seed>");
   }
 }
 

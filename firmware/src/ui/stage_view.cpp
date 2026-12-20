@@ -313,7 +313,7 @@ const art::Sprite& activeBedSprite(const AppContext& c) {
 void drawStage(AppContext& c, uint32_t now, const StageOverride* ov) {
   const auto& s = c.pet->s;
   const auto& F = form(c);
-  bool night = c.pet->inQuietHours(nowEpoch()) || s.sleep == Sleep::Bedtime;
+  bool night = c.pet->inQuietHours(nowEpoch()) || s.sleep == Sleep::Bedtime || momentNight(c);
   Season curSeason = c.pet->season();
   Weather curWeather = c.pet->weather();
   uint8_t flashAmt = c.weather.lightningStage == 2 ? 180 : c.weather.lightningStage == 1 ? 80 : 0;
@@ -328,6 +328,7 @@ void drawStage(AppContext& c, uint32_t now, const StageOverride* ov) {
     }
   }
   drawWeatherBack(now, curSeason, curWeather, night);
+  drawMomentBack(c, now, night);
   drawVisitor(c, now);
 
   const bool nuzzleGlow = activeDeadline(now, c.nuzzleGlowUntil);
@@ -355,6 +356,7 @@ void drawStage(AppContext& c, uint32_t now, const StageOverride* ov) {
     if (s.clean < 20) gfx::blitStage(art::mud_spot_c, bx + 5, by + 10);
   }
   gfx::blitStage((c.frame / 4) % 2 ? art::waterline1 : art::waterline0, (gfx::STAGE_LW - 48) / 2, 38);
+  drawMomentFront(c, now);
   bool backSnowOk = present && s.sleep == Sleep::Awake && p.body != F.sad && p.body != F.tired;
   drawWeatherFront(c, now, curWeather, bx, by, backSnowOk);
   drawConditionOverlays(c, now, bx, by, present, p.idleDream);

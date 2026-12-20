@@ -118,6 +118,7 @@ void Pet::updateStage() {
   } else if (s.stage == Stage::Teen && s.stageLivedMin >= rules::kTeenMin) {
     s.stage = leaningAdult();
     s.adultForm = s.stage;
+    raiseForm(s.stage);
     s.stageLivedMin = 0;
     awardSouvenir();
   } else if (isAdult(s.stage) && s.stageLivedMin >= rules::kElderAfterMin) {

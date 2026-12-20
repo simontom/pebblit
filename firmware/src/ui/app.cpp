@@ -167,6 +167,7 @@ void stepSimulation(uint32_t now) {
   bool wasSick = g_ctx.pet->s.sick, wasDormant = g_ctx.pet->s.dormant;
   Stage wasStage = g_ctx.pet->s.stage;
   uint8_t wasWMask = g_ctx.pet->s.weatherSeenMask, wasSMask = g_ctx.pet->s.seasonSeenMask;
+  uint8_t wasForms = g_ctx.pet->formsRaisedCount();
   if (g_ctx.pet->advanceTo(nowEpoch())) {
     if (g_ctx.pet->s.sick != wasSick || g_ctx.pet->s.dormant != wasDormant || g_ctx.pet->s.stage != wasStage) markDirty(true);
     else markDirty();
@@ -175,11 +176,17 @@ void stepSimulation(uint32_t now) {
   }
   if (g_ctx.pet->s.stage != wasStage && wasStage != Stage::Dewstone) {  // grew up
     char t[28];
-    snprintf(t, sizeof(t), "grew into %s!", pet::stageName(g_ctx.pet->s.stage));
+    if (wasForms < pet::rules::kAdultFormCount && g_ctx.pet->formsRaisedCount() == pet::rules::kAdultFormCount)
+      snprintf(t, sizeof(t), "%s! 6/6 +%u dew", pet::stageName(g_ctx.pet->s.stage), unsigned(pet::rules::kAllFormsDew));
+    else
+      snprintf(t, sizeof(t), "grew into %s!", pet::stageName(g_ctx.pet->s.stage));
     startAnim(g_ctx, Anim::Evolve);
     showToast(g_ctx, t, now, 4000);
     if (!g_ctx.screenOn) wakeScreenNow(g_ctx, now, false);  // a big moment: wake the screen for it
-  } else if (int sv = g_ctx.pet->takeSouvenir(); sv >= 0 && g_ctx.scene == Scene::Home) {
+  } else if (g_ctx.pet->newSouvenir >= 0 && g_ctx.scene == Scene::Home &&
+             !(g_ctx.toastUntilMs && !pet::timeReached(now, g_ctx.toastUntilMs))) {
+    // a find waits on Home until the toast on screen (say "grew into X!") has been read
+    int sv = g_ctx.pet->takeSouvenir();
     char t[36];
     snprintf(t, sizeof(t), "found: %s!", pet::souvenirName(sv));
     showFindToast(g_ctx, sv, t, now, 3500);
@@ -241,6 +248,7 @@ void tickFrame(uint32_t now) {
   if (g_ctx.pet->s.groggy && g_ctx.anim == Anim::None && (g_ctx.frame % 64) == 0) g_ctx.pet->s.groggy = false;
   if (g_ctx.scene == Scene::Hatch) hatchStep(g_ctx, now);
   weatherStep(g_ctx, now);
+  momentStep(g_ctx, now);
   stepBed(g_ctx, now);
   stepGameScene(g_ctx, now);
 }

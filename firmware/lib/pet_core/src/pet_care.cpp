@@ -51,7 +51,7 @@ void Pet::addDew(uint8_t n) {
   if (s.dewToday + n > rules::kDewDailyCap) n = rules::kDewDailyCap - s.dewToday;
   s.dewToday += n;
   uint32_t next = uint32_t(s.dew) + n;
-  s.dew = uint16_t(next > 9999 ? 9999 : next);
+  s.dew = uint16_t(next > rules::kDewMax ? rules::kDewMax : next);
 }
 
 void Pet::motionDew() { addDew(1); }

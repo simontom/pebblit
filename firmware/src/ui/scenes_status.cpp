@@ -10,7 +10,8 @@ namespace app {
 
 namespace {
 
-constexpr int kStatusPages = 6;
+constexpr int kStatusPages = 7;
+static_assert(kStatusFormsPage == kStatusPages - 1, "Forms is the last Status page");
 
 void drawNeedsPage(const AppContext& c) {
   const auto& s = c.pet->s;
@@ -32,8 +33,10 @@ void drawLifePage(const AppContext& c) {
   uint32_t d = s.totalLivedMin / 1440, h = (s.totalLivedMin / 60) % 24;
   snprintf(line, sizeof(line), "age %lud %luh  dew %u", (unsigned long)d, (unsigned long)h, s.dew);
   display::text(80, 40, line, C_DIM, 1);
-  snprintf(line, sizeof(line), "%s, %s%s", pet::seasonName(c.pet->season()), pet::weatherName(c.pet->weather()),
-           (c.pet->seasonOverridden() || c.pet->weatherOverridden()) ? "*" : "");
+  pet::Moment mo = c.pet->moment();  // on a calendar moment its name stands in for the season's
+  snprintf(line, sizeof(line), "%s, %s%s", mo != pet::Moment::None ? pet::momentName(mo) : pet::seasonName(c.pet->season()),
+           pet::weatherName(c.pet->weather()),
+           (c.pet->seasonOverridden() || c.pet->weatherOverridden() || c.pet->momentOverridden()) ? "*" : "");
   display::text(80, 52, line, C_ACCENT, 1);
   int w = s.bond / 52 + 1;  // 1..5 warmth glyphs, never a meter
   for (int i = 0; i < w; ++i) gfx::blit(art::glyph_warmth, 80 - w * 9 + i * 18, 65, 2);
@@ -60,7 +63,9 @@ void drawPersonalityPage(const AppContext& c) {
   }
   snprintf(line, sizeof(line), "%s, loves %s", c.pet->earlyBird() ? "early bird" : "night owl",
            c.pet->favouriteFood() == pet::Food::Cracker ? "crackers" : "rain");
-  display::text(80, 88, line, C_TEXT, 1);
+  display::text(80, 85, line, C_TEXT, 1);
+  snprintf(line, sizeof(line), "likes %s best", pet::gameName(c.pet->favouriteGame()));
+  display::text(80, 96, line, C_TEXT, 1);
 }
 
 void drawJournalPage(const AppContext& c) {
@@ -112,6 +117,31 @@ void drawSouvenirPage(const AppContext& c, uint32_t now) {
   } else {
     display::text(80, 90, "none found yet", C_DIM, 1);
   }
+}
+
+// The Forms collection: the six adults in a 3x2 grid, raised ones in colour, the others as dark shapes. The
+// highlight walks through all six by itself (LEFT/RIGHT stay page turns) and says what grows each.
+void drawFormsPage(const AppContext& c, uint32_t now) {
+  const auto& s = c.pet->s;
+  char line[40];
+  const uint8_t n = c.pet->formsRaisedCount();
+  snprintf(line, sizeof(line), "Forms %u/%d", n, pet::rules::kAdultFormCount);
+  display::text(80, 16, line, n == pet::rules::kAdultFormCount ? C_ACCENT : C_TEXT, 1);
+  gfx::creatureTint(false, false);  // the current pet's Elder/sick tint must not colour the collection
+  const int pick = int((now / 1800) % uint32_t(pet::rules::kAdultFormCount));
+  for (int i = 0; i < pet::rules::kAdultFormCount; ++i) {
+    int x = 8 + (i % 3) * 50, y = 27 + (i / 3) * 31;
+    const art::Sprite& rest = *formFor(pet::kAdultForms[i]).rest;
+    gfx::fillRect(x, y, 44, 28, i == pick ? C_CELL_HELD : C_CELL);
+    if ((s.formsRaised >> i) & 1u) gfx::blit(rest, x + 2, y + 1, 1);
+    else gfx::blitSolid(rest, x + 2, y + 1, 1, C_BORDER);
+  }
+  if ((s.formsRaised >> pick) & 1u)
+    snprintf(line, sizeof(line), "%s: %s", pet::stageName(pet::kAdultForms[pick]), pet::formHint(pick));
+  else
+    snprintf(line, sizeof(line), "?  %s", pet::formHint(pick));
+  display::text(80, 92, line, (s.formsRaised >> pick) & 1u ? C_ACCENT : C_DIM, 1);
+  gfx::creatureTint(s.sick, s.stage == pet::Stage::Elder);  // scenes drawn next expect the pet's own tint
 }
 
 void formatBest(char* out, size_t cap, const char* label, uint8_t best) {
@@ -171,7 +201,9 @@ void drawStatus(AppContext& c, uint32_t now) {
     case 2: drawPersonalityPage(c); break;
     case 3: drawJournalPage(c); break;
     case 4: drawSouvenirPage(c, now); break;
-    default: drawMemoriesPage(c); break;
+    case 5: drawMemoriesPage(c); break;
+    case kStatusFormsPage: drawFormsPage(c, now); break;
+    default: break;
   }
   char pg[16];
   snprintf(pg, sizeof(pg), "%d/%d", c.statusPage + 1, kStatusPages);

@@ -24,6 +24,10 @@ enum class Trait : uint8_t { Curious, Playful, Shy, HungryHearted, Calm, None };
 enum class Food : uint8_t { Cracker, Raindrop };
 enum class Game : uint8_t { Leaves, Echo, Lift, Dance, Drip, Skip, Lamb };  // Lift/Dance = exercise; Drip/Skip/Lamb = riverbank games
 enum class Season : uint8_t { Spring, Summer, Autumn, Winter };
+// Calendar moments: one-day touches on fixed local dates (saved as bit int(m)-1 of momentMask: append only)
+enum class Moment : uint8_t { None, WinterSolstice, WinterFeast, YearsEnd, SpringEquinox, Midsummer, AutumnEquinox };
+constexpr int kMomentCount = 6;
+static_assert(int(Moment::AutumnEquinox) == kMomentCount, "kMomentCount counts the moments after None");
 enum class Weather : uint8_t { Clear, Mist, Rain, Storm, Snow };
 
 // Result of a player action, for the UI to animate.
@@ -53,6 +57,10 @@ constexpr uint32_t kSendOffAfterMin = 5u * 1440u, kSendOffRetryMin = 3u * 1440u;
 // meters averaging >= kAttentiveAvg; then the leading trait of Curious/Playful/Calm/Foodie picks the form when it
 // is >= kFormLead and >= kFormMargin ahead of the next, else Brightstone.
 constexpr uint8_t kAttentiveAvg = 45, kFormLead = 70, kFormMargin = 6;
+constexpr int kAdultFormCount = 6;      // the Forms collection (schema 14)
+constexpr uint16_t kAllFormsDew = 30;  // once ever, when the collection is complete (outside the daily cap)
+constexpr uint8_t kFormsMask = 0x3F, kFormsGiftPaid = 0x80;  // formsRaised: six form bits + the paid flag
+constexpr uint16_t kDewMax = 9999;
 constexpr uint8_t kFoodieMealFull = 60;  // a cracker eaten at Fullness >= this (not needed) nudges Foodie
 constexpr uint16_t kBedMinRestMin = 30;  // a bed rest is never shorter (cure rest, 1.5)
 }  // namespace rules
@@ -66,6 +74,9 @@ struct Settings {
   int8_t zoneHours = 1;              // standard-time offset from UTC
   bool euSummer = true;              // EU summer time: last Sun Mar 01:00 UTC .. last Sun Oct 01:00 UTC
   uint8_t rotateMode = 0;            // 0 off, 1 on (180 deg), 2 auto (IMU)
+  // calendar moments (schema 14): per board, so a graduation or restore never repeats a gift
+  uint16_t momentYear = 0;           // the year momentMask belongs to
+  uint8_t momentMask = 0;            // bit int(Moment)-1 = celebrated in momentYear
 };
 
 struct Ledger {
@@ -135,6 +146,7 @@ struct PetState {
   uint8_t ownedBeds = 1;                    // bitmask; bit 0 (Moss Bed) always owned
   uint8_t weatherSeenMask = 0;              // bit i = 1u << int(Weather) (bits 0..4)
   uint8_t seasonSeenMask = 0;               // bit i = 1u << int(Season)  (bits 0..3)
+  uint8_t formsRaised = 0;                  // bit i = kAdultForms[i] ever raised on this board; bit 7 = 6/6 gift paid (schema 14)
   Settings settings;
 };
 
@@ -147,7 +159,7 @@ class Pet {
   uint32_t advanceTo(uint32_t now);
   void tick();  // exactly one simulated minute
   // The wall clock was set or stepped: the correction itself is never simulated (4.7).
-  void onClockStepped(uint32_t oldNow, uint32_t newNow) { s.lastSimEpoch += (newNow - oldNow); }
+  void onClockStepped(uint32_t oldNow, uint32_t newNow);  // rebase (never simulated); a step back a year frees the moments
 
   // --- context from the UI
   void setScreenOn(bool on);
@@ -198,6 +210,10 @@ class Pet {
   // leaves a wool tuft and the dino shows a fossil track: returns that souvenir (or -1).
   int greetVisitor(Visitor v);
   uint8_t souvenirCount() const;
+  // --- Forms collection (schema 14): every adult form ever raised on this board
+  bool raiseForm(Stage form);    // marks it; true if new (then giveAllFormsGift)
+  bool giveAllFormsGift();       // kAllFormsDew once ever, when all six are in (also after a seed or merge)
+  uint8_t formsRaisedCount() const;
   int8_t newSouvenir = -1;
 
   // --- Dew & Shop (M8d)
@@ -240,12 +256,19 @@ class Pet {
   uint8_t weatherSeenCount() const;  // popcount of lower 5 bits of weatherSeenMask
   uint8_t seasonSeenCount() const;   // popcount of lower 4 bits of seasonSeenMask
 
+  // --- calendar moments (exact clock only; a moment day runs 06:00 to 05:59 local time)
+  Moment moment() const;             // today's moment at lastSimEpoch (the console override wins)
+  Moment celebrateMoment();          // gives today's natural moment's gift once a year; None if nothing to give
+  void setMomentOverride(int8_t v);  // -1 = auto, 0 = none, 1..kMomentCount = Moment (runtime only, no gifts)
+  bool momentOverridden() const { return momentOverride_ >= 0; }
+
  private:
   bool screenOn_ = false;
   bool stayUp_ = false;          // woken during quiet hours: stays up until idle 20 min
   bool shownThisOccasion_[6] = {};
   int8_t seasonOverride_ = -1;
   int8_t weatherOverride_ = -1;
+  int8_t momentOverride_ = -1;
   uint32_t lastSnowBlock_ = 0xFFFFFFFFu;
   uint32_t lastRockDay_ = 0xFFFFFFFFu;
   uint32_t lastBedCalmDay_ = 0xFFFFFFFFu;
@@ -271,12 +294,27 @@ void sanitize(PetState& s);
 
 const char* needName(Need n);
 const char* stageName(Stage st);
+// The six adults in Forms-collection order; bit i of formsRaised. Append-only (persisted).
+constexpr Stage kAdultForms[rules::kAdultFormCount] = {Stage::Brightstone, Stage::Skimmer, Stage::Driftle,
+                                                       Stage::Glint, Stage::Puddingstone, Stage::Cobble};
+int adultFormIndex(Stage st);          // index into kAdultForms, or -1
+const char* formHint(int i);           // what grows kAdultForms[i] ("lots of play"); "" out of range
+uint8_t formsInJournal(const char* past);  // forms named in Journal lines ("name Form 12d"), as a mask
+const char* gameName(Game g);
+// A graduated pet's successor: a fresh PetState that keeps what belongs to the player (settings, Dew,
+// souvenirs, berries, themes, beds, seen masks, the Forms collection) and inherits the motif and trait.
+PetState graduatedState(const PetState& old, uint16_t motifHead, Trait heir);
 const char* souvenirName(int i);
 const char* themeName(uint8_t id);
 uint8_t themeCost(uint8_t id);
 const char* bedName(uint8_t id);
 uint8_t bedCost(uint8_t id);
 const char* seasonName(Season s);
+Moment momentOn(unsigned month, unsigned day);  // the moment of a local calendar date, or None
+// The moment day of a UTC epoch (local time minus 6 h, so a night belongs to the evening before).
+void momentDate(uint32_t epoch, int32_t tzOffsetSec, int& y, unsigned& m, unsigned& d);
+const char* momentName(Moment m);   // "Year's End"; "" for None
+const char* momentToast(Moment m);  // the line shown with its gift (<= 24 chars)
 const char* weatherName(Weather w);
 
 }  // namespace pet

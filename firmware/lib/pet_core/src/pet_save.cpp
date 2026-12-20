@@ -147,6 +147,11 @@ void fields(IOW& io, PetState& s, uint16_t schema) {
   }
   if (schema >= 12) io.b(s.lambBest);
   if (schema >= 13) io.h(s.ledger.lowSamples);
+  if (schema >= 14) {
+    io.b(s.formsRaised);
+    io.h(s.settings.momentYear);
+    io.b(s.settings.momentMask);
+  }
 }
 
 }  // namespace

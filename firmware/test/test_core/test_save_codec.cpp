@@ -280,7 +280,7 @@ void test_save_migrates_schema11_record_to_schema12() {
 
 void test_save_roundtrip_teen_stage() {
   TEST_ASSERT_EQUAL_UINT8(8, uint8_t(pet::Stage::Teen));
-  TEST_ASSERT_EQUAL_UINT16(13, pet::kSaveSchema);
+  TEST_ASSERT_EQUAL_UINT16(14, pet::kSaveSchema);
   pet::PetState src;
   src.stage = pet::Stage::Teen;
   src.stageLivedMin = 1234u;
@@ -316,7 +316,7 @@ void test_save_schema13_new_forms_and_schema12_record() {
   src.ledger.lowSamples = 7;
   uint8_t fullBuf[pet::kSaveMaxBytes] = {};
   size_t fullLen = pet::encodeSave(src, 45u, fullBuf, sizeof(fullBuf));
-  const size_t s12Len = fullLen - 2;
+  const size_t s12Len = fullLen - 2 - 4;  // schema 13 then 14 (4 bytes) appended later
   uint8_t s12Buf[pet::kSaveMaxBytes] = {};
   std::memcpy(s12Buf, fullBuf, s12Len - 4);
   s12Buf[4] = 12;
@@ -333,6 +333,52 @@ void test_save_schema13_new_forms_and_schema12_record() {
   TEST_ASSERT_EQUAL_UINT16(0, migrated.ledger.lowSamples);
 }
 
+// Schema 14: the Forms collection and the calendar moments' year/mask; a schema-13 record loads with them
+// empty, and sanitize puts the current adult into the collection.
+void test_save_schema14_forms_moments_and_schema13_record() {
+  pet::PetState src;
+  src.stage = pet::Stage::Glint;
+  src.adultForm = pet::Stage::Glint;
+  src.formsRaised = 0x2A;
+  src.settings.momentYear = 2026;
+  src.settings.momentMask = 0x05;
+  src.ledger.lowSamples = 3;
+  uint8_t fullBuf[pet::kSaveMaxBytes] = {};
+  size_t fullLen = pet::encodeSave(src, 9u, fullBuf, sizeof(fullBuf));
+  pet::PetState dst;
+  TEST_ASSERT_TRUE(pet::decodeSave(fullBuf, fullLen, dst, nullptr));
+  TEST_ASSERT_TRUE(th::sameState(src, dst));
+  const size_t s13Len = fullLen - 4;
+  uint8_t s13Buf[pet::kSaveMaxBytes] = {};
+  std::memcpy(s13Buf, fullBuf, s13Len - 4);
+  s13Buf[4] = 13;
+  s13Buf[5] = 0;
+  s13Buf[10] = uint8_t(s13Len);
+  s13Buf[11] = uint8_t(s13Len >> 8);
+  uint32_t crc = testCrc32(s13Buf, s13Len - 4);
+  for (int i = 0; i < 4; ++i) s13Buf[s13Len - 4 + i] = uint8_t(crc >> (8 * i));
+  pet::PetState migrated;
+  migrated.formsRaised = 0xFF;
+  migrated.settings.momentMask = 0xFF;
+  TEST_ASSERT_TRUE(pet::decodeSave(s13Buf, s13Len, migrated, nullptr));
+  TEST_ASSERT_EQUAL_UINT16(3, migrated.ledger.lowSamples);
+  TEST_ASSERT_EQUAL_UINT8(0, migrated.formsRaised);
+  TEST_ASSERT_EQUAL_UINT16(0, migrated.settings.momentYear);
+  TEST_ASSERT_EQUAL_UINT8(0, migrated.settings.momentMask);
+  pet::sanitize(migrated);
+  TEST_ASSERT_EQUAL_UINT8(1u << 3, migrated.formsRaised);  // Glint
+  migrated.formsRaised = 0xFF;
+  migrated.settings.momentMask = 0xFF;
+  pet::sanitize(migrated);
+  TEST_ASSERT_EQUAL_UINT8(0xBF, migrated.formsRaised);  // six forms + the paid flag; bit 6 dropped
+  TEST_ASSERT_EQUAL_UINT8(0x3F, migrated.settings.momentMask);
+  migrated.stage = pet::Stage::Elder;  // an Elder's adult form counts
+  migrated.adultForm = pet::Stage::Cobble;
+  migrated.formsRaised = 0;
+  pet::sanitize(migrated);
+  TEST_ASSERT_EQUAL_UINT8(1u << 5, migrated.formsRaised);
+}
+
 }  // namespace
 
 void run_save_codec_tests() {
@@ -345,4 +391,5 @@ void run_save_codec_tests() {
   RUN_TEST(test_save_migrates_schema11_record_to_schema12);
   RUN_TEST(test_save_roundtrip_teen_stage);
   RUN_TEST(test_save_schema13_new_forms_and_schema12_record);
+  RUN_TEST(test_save_schema14_forms_moments_and_schema13_record);
 }

@@ -40,6 +40,7 @@ label{display:block;font-size:13px;color:#b9b0d6;margin-top:6px}
 .w b{overflow-wrap:anywhere}.w span{color:#b9b0d6;white-space:nowrap}.s{background:#9fe0c0}
 .v{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;text-align:center;font-size:11px;color:#b9b0d6}
 .v div{background:#2c2650;border-radius:8px;padding:4px 2px}.v svg{width:100%;max-width:56px;shape-rendering:crispEdges}.v path{fill:none}
+.v.f{grid-template-columns:repeat(3,1fr)}.v.f svg{max-width:80px}
 )CSS";
 
 const char kShellTop[] PROGMEM = R"HTML(<!doctype html><html><head><meta charset=utf-8>
@@ -158,9 +159,9 @@ void sendPersonality(Out& o, const pet::Pet& p) {
   o.raw("<div class=c><h2>Personality</h2>");
   for (int i = 0; i < 5; ++i) o.bar(kLabels[i], p.s.traits[i]);
   int dom = int(p.dominant());
-  o.put("<p class=d>%s%s &middot; %s &middot; Loves %s</p></div>", dom < 5 ? "Mostly " : "A bit of everything",
-        dom < 5 ? kNames[dom] : "", p.earlyBird() ? "Early bird" : "Night owl",
-        p.favouriteFood() == pet::Food::Cracker ? "crackers" : "rain");
+  o.put("<p class=d>%s%s &middot; %s &middot; Loves %s &middot; Likes %s best</p></div>",
+        dom < 5 ? "Mostly " : "A bit of everything", dom < 5 ? kNames[dom] : "", p.earlyBird() ? "Early bird" : "Night owl",
+        p.favouriteFood() == pet::Food::Cracker ? "crackers" : "rain", pet::gameName(p.favouriteGame()));
 }
 
 int popcount(uint32_t m) {
@@ -172,7 +173,9 @@ int popcount(uint32_t m) {
 void sendRiverbank(Out& o, const pet::Pet& p) {
   const pet::PetState& s = p.s;
   o.raw("<div class=c><h2>Riverbank</h2><div class=g>");
-  o.put("<span>%s</span><span>%s</span>", pet::seasonName(p.season()), pet::weatherName(p.weather()));
+  pet::Moment mo = p.moment();  // a calendar moment's name stands in for the season's
+  o.put("<span>%s</span><span>%s</span>", mo != pet::Moment::None ? pet::momentName(mo) : pet::seasonName(p.season()),
+        pet::weatherName(p.weather()));
   o.put("<span>Dew %u</span><span>River Berry %u/%u</span>", s.dew, s.riverBerry, pet::rules::kBerryMax);
   o.put("<span>Themes %d/%d</span><span>%s</span>", popcount(s.ownedThemes), pet::rules::kThemeCount,
         pet::themeName(s.roomTheme));
@@ -191,9 +194,9 @@ void sendMemories(Out& o, const pet::Pet& p) {
   o.raw("</div></div>");
 }
 
-// One souvenir as inline SVG (no request, nothing for the CSP to load): a path per colour, each run of
+// One sprite (souvenir or form) as inline SVG (no request, nothing for the CSP to load): a path per colour, each run of
 // pixels a 1-unit-thick stroke along the row's middle ("M x y.5 h n"). Missing ones: one dim silhouette.
-void sendSouvenirSvg(Out& o, const art::Sprite& sp, bool have) {
+void sendSpriteSvg(Out& o, const art::Sprite& sp, bool have) {
   const int rowBytes = (sp.w + 1) / 2;
   auto px = [&](int x, int y) {
     uint8_t b = sp.px[y * rowBytes + x / 2];
@@ -229,11 +232,24 @@ void sendSouvenirs(Out& o, const pet::Pet& p) {
   for (int i = 0; i < pet::rules::kSouvenirCount; ++i) {
     bool have = (p.s.souvenirs >> i) & 1;
     o.raw("<div>");
-    sendSouvenirSvg(o, souvenirArt(i), have);
+    sendSpriteSvg(o, souvenirArt(i), have);
     o.put("<br>%s</div>", have ? pet::souvenirName(i) : "?");
   }
   o.raw("</div><p class=d>Pebblit brings them back from exploring; the Mystery Pebble in the Dew Shop finds one too."
         "</p></div>");
+}
+
+void sendForms(Out& o, const pet::Pet& p) {
+  o.put("<div class=c><h2>Forms %u/%d</h2><div class=\"v f\">", p.formsRaisedCount(), pet::rules::kAdultFormCount);
+  for (int i = 0; i < pet::rules::kAdultFormCount; ++i) {
+    bool have = (p.s.formsRaised >> i) & 1u;
+    o.raw("<div>");
+    sendSpriteSvg(o, *formFor(pet::kAdultForms[i]).rest, have);
+    char hint[40];
+    escapeHtml(pet::formHint(i), hint, sizeof(hint));
+    o.put("<br>%s<br>%s</div>", have ? pet::stageName(pet::kAdultForms[i]) : "?", hint);
+  }
+  o.raw("</div><p class=d>Every adult you raise stays here, across generations.</p></div>");
 }
 
 void sendJournal(Out& o, const char* past) {
@@ -359,6 +375,7 @@ void sendPortalPage(PageSink& sink, const AppContext& c, const PortalPage& pg) {
   sendRiverbank(o, *c.pet);
   sendMemories(o, *c.pet);
   sendSouvenirs(o, *c.pet);
+  sendForms(o, *c.pet);
   sendJournal(o, pg.past);
   sendWifiCard(o, pg);
   o.raw("<div class=c><h2>Backup</h2>");

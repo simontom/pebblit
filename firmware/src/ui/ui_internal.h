@@ -127,6 +127,7 @@ struct AppContext {
   bool nuzzling = false;
   uint32_t nextBlinkMs = 2000, blinkUntilMs = 0;
   uint32_t toastUntilMs = 0;
+  uint32_t nextMomentCheckMs = 0;  // calendar moments: next gift check (0 = now)
   uint32_t greetStartMs = 0, greetEndMs = 0, lastCheckInMs = 0;
   uint32_t sweatyUntil = 0, nuzzleGlowUntil = 0;
   bool sendOffAsked = false;
@@ -223,6 +224,12 @@ const char* weatherToast(pet::Weather w);
 void resetWeatherFx(AppContext& c, pet::Weather current);
 void triggerSnowPuff(AppContext& c, uint32_t now);
 void weatherStep(AppContext& c, uint32_t now);
+constexpr int kStatusFormsPage = 6;  // Status page index of the Forms collection (console `go forms`)
+// calendar moments (moments_view.cpp)
+void momentStep(AppContext& c, uint32_t now);
+bool momentNight(const AppContext& c);  // the longest night darkens the sky from 16:00
+void drawMomentBack(const AppContext& c, uint32_t now, bool night);
+void drawMomentFront(const AppContext& c, uint32_t now);
 void drawWeatherBack(uint32_t now, pet::Season season, pet::Weather weather, bool night);
 void drawWeatherFront(const AppContext& c, uint32_t now, pet::Weather weather, int bx, int by, bool petPresent);
 

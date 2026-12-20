@@ -40,7 +40,8 @@ inline bool sameCall(const Call& a, const Call& b) {
 inline bool sameSettings(const Settings& a, const Settings& b) {
   return a.clock == b.clock && a.tzOffsetSec == b.tzOffsetSec && a.quietStartMin == b.quietStartMin &&
          a.quietEndMin == b.quietEndMin && a.paused == b.paused && a.zoneHours == b.zoneHours &&
-         a.euSummer == b.euSummer && a.rotateMode == b.rotateMode;
+         a.euSummer == b.euSummer && a.rotateMode == b.rotateMode &&
+         a.momentYear == b.momentYear && a.momentMask == b.momentMask;
 }
 
 // Field-by-field comparison across all Schema 1..11 fields (struct padding makes memcmp unreliable).
@@ -68,6 +69,7 @@ inline bool sameState(const PetState& a, const PetState& b) {
             a.dewToday == b.dewToday && a.riverBerry == b.riverBerry && a.roomTheme == b.roomTheme &&
             a.ownedThemes == b.ownedThemes && a.bedStyle == b.bedStyle && a.ownedBeds == b.ownedBeds &&
             a.weatherSeenMask == b.weatherSeenMask && a.seasonSeenMask == b.seasonSeenMask &&
+            a.formsRaised == b.formsRaised &&
             sameSettings(a.settings, b.settings);
   for (int i = 0; i < 24; ++i) ok = ok && a.routine[i] == b.routine[i];
   for (int i = 0; i < 6; ++i) ok = ok && sameCall(a.calls[i], b.calls[i]);
