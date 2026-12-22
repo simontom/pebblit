@@ -590,10 +590,9 @@ struct PetState {               // serialised field by field, little-endian; nev
   3. Migrate if needed.
   4. If both are bad, offer a new Dewstone and keep the bad blob in `corrupt`.
 - **When to write:**
-  - after care actions (coalesced 10 s, or immediately before sleep);
-  - on a stage, sick or dormant change, or a logged unanswered call;
-  - on hatch, naming or a settings change;
-  - ordinary minute ticks: every 10 min (user, 2026-12-22; `save_timer.h`), and held while a game runs (at most 2 min);
+  - at once: care reactions, game results, purchases, a new souvenir, calendar gifts, Send-off; a stage, sick, dormant or wandering-off change; hatch, naming, a clock or settings change; and when the screen turns off;
+  - after 10 s: small gestures (pat, brush, toss, shake, snow puff), tilt Dew, check-ins, a visitor's hello, a logged unanswered call, a nap ended by a button, a first-seen season or weather;
+  - ordinary minute ticks: every 10 min (user, 2026-12-22; `save_timer.h`), both this and the 10 s kind are held while a game runs (at most 2 min);
   - before deep sleep if anything changed.
 - **Heartbeats** update only the RTC mirror, plus NVS when a meaningful event happened. A lost newest state restarts the pet from an older save with a rebased clock, which errs in the player's favour.
 - **Migrations:** `schemaVersion` exists from day one. The golden-blob migration tests wait until a v2 schema actually exists (parking lot until then).
