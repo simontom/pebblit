@@ -9,8 +9,8 @@ namespace pet {
 
 enum class SaveNeed : uint8_t {
   Routine,  // the minute tick: at most 10 minutes of it are lost in a power cut
-  Soon,     // small gestures (pat, brush, toss), visitors, missed calls: coalesced for 10 s
-  Now,      // care reactions, game results, purchases, settings, life events
+  Soon,     // small gestures (pat, brush, toss), a visitor's hello, missed calls: coalesced for 10 s
+  Now,      // care reactions, game results, purchases, souvenirs, settings, life events
 };
 
 class SaveTimer {

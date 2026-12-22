@@ -218,7 +218,7 @@ class Pet {
 
   // --- Dew & Shop (M8d)
   void addDew(uint8_t n);        // respects daily cap (16/day)
-  bool motionDew();              // +1 dew from carrying/tilting; false = daily cap reached, nothing earned
+  bool motionDew();              // +1 dew from carrying/tilting; false = daily cap reached, nothing counted
   bool buyBerry();               // costs 6 dew (max 9 held)
   bool buyOrSelectTheme(uint8_t id);  // select if owned, else buy & select
   bool buyOrSelectBed(uint8_t id);    // select if owned, else buy & select

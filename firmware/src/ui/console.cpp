@@ -241,8 +241,8 @@ void cmdSave(const AppContext& c, const char* arg) {
     for (size_t i = 0; i < len; ++i) Serial.printf("%02x", buf[i]);
     Serial.println();
   } else {
-    forceSave();
-    Serial.printf("saved seq %lu\n", (unsigned long)save::lastSeq());
+    if (forceSave()) Serial.printf("saved seq %lu\n", (unsigned long)save::lastSeq());
+    else Serial.println("save FAILED (will retry in 30 s)");
   }
 }
 

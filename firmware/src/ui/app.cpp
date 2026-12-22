@@ -126,10 +126,16 @@ void handle(const Ev& e, uint32_t now) {
 }
 
 // ---------------------------------------------------------------- save policy
+bool storePet(uint32_t now) {
+  const bool ok = save::store(g_ctx.pet->s);
+  if (ok) g_ctx.saveTimer.saved(now);
+  else g_ctx.saveTimer.failed(now);
+  return ok;
+}
+
 void maybeSave(uint32_t now) {
   if (!g_ctx.saveTimer.due(now, sceneTraits(g_ctx.scene).isGame)) return;
-  if (save::store(g_ctx.pet->s)) g_ctx.saveTimer.saved(now);
-  else g_ctx.saveTimer.failed(now);
+  storePet(now);
 }
 
 void syncScreenOn(AppContext& c, bool on) {
@@ -313,9 +319,9 @@ void markDirty(bool urgent) {
   g_ctx.saveTimer.mark(urgent ? pet::SaveNeed::Now : pet::SaveNeed::Soon, millis());
 }
 
-void forceSave() {
-  markDirty(true);
-  maybeSave(millis());
+bool forceSave() {
+  markDirty(true);  // stays pending if this write fails
+  return storePet(millis());
 }
 
 void showClockSet() { enterClockSet(g_ctx); }

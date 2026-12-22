@@ -97,20 +97,20 @@ static void test_roll_day_resets_daily_caps_independently_of_bond() {
   // Advance across day boundary (tick >= 1440) and trigger motionDew() without calling addBond(>0)
   P.s.tick = 1440;
   uint16_t dewBefore = P.s.dew;
-  P.motionDew();
+  TEST_ASSERT_TRUE(P.motionDew());
   TEST_ASSERT_EQUAL_UINT32(1u, P.s.bondDay);
   TEST_ASSERT_EQUAL_UINT8(0, P.s.bondToday);
   TEST_ASSERT_EQUAL_UINT8(0, P.s.nuzzleToday);
   TEST_ASSERT_EQUAL_UINT8(0, P.s.exerciseToday);
   TEST_ASSERT_EQUAL_UINT8(1, P.s.dewToday);
   TEST_ASSERT_EQUAL_UINT16(dewBefore + 1, P.s.dew);
+  P.s.tick += 1440;  // one yesterday, one today: the count looks unchanged across midnight
+  TEST_ASSERT_TRUE(P.motionDew());
 }
 
 static void test_motion_dew_reports_only_real_gains() {
-  th::freshPet(P);
-  int earned = 0;
-  for (int i = 0; i < 100; ++i) earned += P.motionDew() ? 1 : 0;
-  TEST_ASSERT_EQUAL_INT(rules::kDewDailyCap, earned);
+  freshPet(P);
+  for (int i = 0; i < rules::kDewDailyCap; ++i) TEST_ASSERT_TRUE(P.motionDew());
   TEST_ASSERT_FALSE(P.motionDew());  // capped: the UI must not save for it
 }
 

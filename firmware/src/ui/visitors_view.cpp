@@ -34,7 +34,7 @@ bool greetVisitor(AppContext& c, uint32_t now) {
   } else {
     showToast(c, sheep ? "baa! (a friendly sheep)" : "a tiny happy rumble!", now);
   }
-  markDirty();
+  markDirty(gift >= 0);  // a souvenir is kept at once, a plain hello can wait
   return true;
 }
 

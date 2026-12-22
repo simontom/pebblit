@@ -17,7 +17,7 @@ void begin(pet::Pet& p, bool havePet);
 void update(uint32_t nowMs);   // input, sim, render (~8 fps; 25 fps in the game)
 pet::Pet& thePet();
 void markDirty(bool urgent = false);
-void forceSave();
+bool forceSave();  // writes now, even while a failed write waits for its retry; false = not stored
 void showClockSet();
 void consoleLine(const char* line);  // serial developer console
 
