@@ -63,9 +63,10 @@ function makePage({ hash = '', storage = {}, fetchImpl }) {
     focus() { focused.push(this.id); }, click() { clicks.push(this); }, remove() {} });
   const keyCard = () => { els.msg = mk('msg'); els.kt = mk('kt'); els.kb = mk('kb'); };
   let html = 'KEYCARD', throwOnce = false;
+  const renders = [];
   els.m = { id: 'm', children: [],
     get innerHTML() { return html; },
-    set innerHTML(v) { if (throwOnce) { throwOnce = false; throw new Error('render'); } html = v;
+    set innerHTML(v) { if (throwOnce) { throwOnce = false; throw new Error('render'); } html = v; renders.push(v);
       delete els.note; this.children = [];
       for (const id of ['scan', 'ws', 'wp']) { if (v.includes(`id=${id}`)) els[id] = mk(id); else delete els[id]; }
       if (v === 'KEYCARD') keyCard(); else { delete els.msg; delete els.kt; delete els.kb; } },
@@ -85,7 +86,7 @@ function makePage({ hash = '', storage = {}, fetchImpl }) {
       createElement: (tag) => mk(tag), body: { appendChild() {} } } });
   vm.runInContext(SCRIPT, ctx);
   const page = {
-    els, store, clicks, replaced, location,
+    els, store, clicks, replaced, location, renders,
     msg: () => (els.msg || els.note || { textContent: '' }).textContent,
     html: () => els.m.innerHTML,
     type(text) { els.kt.value = text; docListeners.submit({ preventDefault() {}, target: { id: 'kf' } }); },
@@ -111,9 +112,11 @@ function simFetch(board, { delayMs = 0, down = false, mangle = false } = {}) {
     if (mangle && r.status === 200) r.body[3] ^= 1;
     const res = { status: r.status, text: () => Promise.resolve(dec.decode(r.body)),
       arrayBuffer: () => Promise.resolve(r.body.buffer.slice(r.body.byteOffset, r.body.byteOffset + r.body.length)) };
-    return new Promise((ok) => setTimeout(() => ok(res), delayMs));
+    const held = fn.hold;  // a promise: this answer stays out until it resolves
+    return settle(delayMs).then(() => held).then(() => res);
   };
   fn.calls = calls;
+  fn.hold = null;
   return fn;
 }
 
@@ -121,6 +124,15 @@ const settle = (ms) => new Promise((r) => setTimeout(r, ms));
 // Waits for an outcome, however slow the PC is; on a timeout the check that follows fails.
 async function until(ok, maxMs = 10000) {
   for (const end = Date.now() + maxMs; !ok() && Date.now() < end;) await settle(5);
+}
+function latch() {
+  let open;
+  const held = new Promise((r) => { open = r; });
+  return { held, open };
+}
+// A case that throws (say, the page never rendered) is one FAIL; the others still run.
+async function run(name, body) {
+  try { await body(); } catch (e) { check(`${name}: ${e}`, false); }
 }
 const journal = (p) => p.html().includes('WiFi networks');
 let passed = 0, failed = 0;
@@ -133,7 +145,7 @@ function check(name, ok, detail) {
 const KEY = '6RX7BQHRR4FHB0ZN', KEY2 = 'AMJP4KKM6023RQ8N';
 
 // 1. Typed key: lower case, spaces and dashes, O for 0 -> journal; key kept per tab.
-{
+await run('typed key', async () => {
   const board = new SimBoard(KEY), f = simFetch(board);
   const p = makePage({ fetchImpl: f });
   check('fresh shell asks for the key', p.els.kt && !p.els.kt.disabled && f.calls.length === 0);
@@ -142,26 +154,26 @@ const KEY = '6RX7BQHRR4FHB0ZN', KEY2 = 'AMJP4KKM6023RQ8N';
   check('typed key opens the journal', p.html().includes('WiFi networks'), p.html());
   check('typed key kept for reloads', p.store.pbk === '6rx7-bqhr r4fh-boz n');
   check('only POST /x is used', f.calls.every((u) => u === '/x'), f.calls);
-}
+});
 // 2. Malformed key: no request at all.
-{
+await run('malformed key', async () => {
   const board = new SimBoard(KEY), f = simFetch(board);
   const p = makePage({ fetchImpl: f });
   p.type('6RX7-BQHR');
   await until(() => p.msg().includes('16 letters'));
   check('short key refused locally', p.msg().includes('16 letters') && f.calls.length === 0, p.msg());
-}
+});
 // 3. Well-formed but wrong key: 401 -> key card again with a message, stored key dropped.
-{
+await run('wrong key', async () => {
   const board = new SimBoard(KEY), f = simFetch(board);
   const p = makePage({ fetchImpl: f });
   p.type(KEY2);
   await until(() => p.msg().includes('does not match'));
   check('wrong key -> asks again', p.els.kt && p.msg().includes('does not match'), p.msg());
   check('wrong key forgotten', !('pbk' in p.store));
-}
+});
 // 4. QR fragment: key used, removed from the address bar; a bad % escape does not stop the script.
-{
+await run('QR fragment', async () => {
   const board = new SimBoard(KEY), f = simFetch(board);
   const p = makePage({ hash: '#' + KEY, fetchImpl: f });
   await until(() => journal(p));
@@ -170,16 +182,16 @@ const KEY = '6RX7BQHRR4FHB0ZN', KEY2 = 'AMJP4KKM6023RQ8N';
   const q = makePage({ hash: '#%E0%A4', fetchImpl: simFetch(board) });
   await until(() => q.els.kt && !q.els.kt.disabled);
   check('bad fragment still shows the key card', q.els.kt && !q.els.kt.disabled);
-}
+});
 // 5. Reload: the stored key is used without asking.
-{
+await run('reload', async () => {
   const board = new SimBoard(KEY), f = simFetch(board);
   const p = makePage({ storage: { pbk: KEY, pbc: '5' }, fetchImpl: f });
   await until(() => journal(p));
   check('reload stays paired', p.html().includes('WiFi networks'));
-}
+});
 // 6. Replay guard: a stale counter (another tab went ahead) resyncs once and succeeds.
-{
+await run('replay guard', async () => {
   const board = new SimBoard(KEY); board.lastCtr = 900;
   const f = simFetch(board);
   const p = makePage({ storage: { pbk: KEY, pbc: '3' }, fetchImpl: f });
@@ -187,9 +199,9 @@ const KEY = '6RX7BQHRR4FHB0ZN', KEY2 = 'AMJP4KKM6023RQ8N';
   await settle(50);  // an extra request would show up by now
   check('409 resync then success', p.html().includes('WiFi networks') && f.calls.length === 2, f.calls.length);
   check('counter moved past the board', Number(p.store.pbc) > 900, p.store.pbc);
-}
+});
 // 7. Damaged reply, closed portal, status 2, oversize.
-{
+await run('error replies', async () => {
   const board = new SimBoard(KEY);
   const p = makePage({ storage: { pbk: KEY }, fetchImpl: simFetch(board, { mangle: true }) });
   await until(() => p.msg().includes('damaged'));
@@ -207,9 +219,9 @@ const KEY = '6RX7BQHRR4FHB0ZN', KEY2 = 'AMJP4KKM6023RQ8N';
   r.submit('/restore', [['hex', 'ab'.repeat(800)], ['confirm', 'yes']]);
   await until(() => r.msg().includes('too large'));
   check('oversize refused before sending', ok.calls.length === n && r.msg().includes('too large'), r.msg());
-}
+});
 // 8. Forms and the backup button go out sealed with their fields; the backup becomes a download.
-{
+await run('forms and backup', async () => {
   const board = new SimBoard(KEY), f = simFetch(board);
   const p = makePage({ storage: { pbk: KEY }, fetchImpl: f });
   await until(() => journal(p));
@@ -220,9 +232,9 @@ const KEY = '6RX7BQHRR4FHB0ZN', KEY2 = 'AMJP4KKM6023RQ8N';
   await until(() => p.clicks.length > 0);
   await settle(50);  // a second one would show up by now
   check('backup triggers a download', p.clicks.length === 1, p.clicks.length);
-}
+});
 // 9. A new QR scanned while a request is out: the old answer is ignored, the new key wins.
-{
+await run('key change', async () => {
   const board = new SimBoard(KEY2), f = simFetch(board, { delayMs: 40 });
   const p = makePage({ storage: { pbk: KEY }, fetchImpl: f });  // old tab: last opening's key
   await until(() => f.calls.length === 1);
@@ -230,9 +242,23 @@ const KEY = '6RX7BQHRR4FHB0ZN', KEY2 = 'AMJP4KKM6023RQ8N';
   await until(() => journal(p));
   check('new key adopted mid-request', p.html().includes('WiFi networks'), p.html());
   check('new key stored', p.store.pbk === KEY2);
-}
+});
+// 9b. The same, but the old key's answer is valid and late: it must never be shown.
+await run('late answer for the old key', async () => {
+  const oldBoard = new SimBoard(KEY), fOld = simFetch(oldBoard), fNew = simFetch(new SimBoard(KEY2));
+  oldBoard.override = (inner, nonce, tag) => oldBoard.reply(0, enc.encode('OLD PAGE'), nonce, tag);
+  const late = latch();
+  fOld.hold = late.held;
+  const p = makePage({ storage: { pbk: KEY }, fetchImpl: (...a) => (fOld.calls.length ? fNew : fOld)(...a) });
+  await until(() => fOld.calls.length === 1);
+  p.scan(KEY2);
+  late.open();
+  await until(() => journal(p));
+  check('new key page shown after the late answer', journal(p) && fNew.calls.length === 1, p.html());
+  check('late answer for the old key never shown', !p.renders.includes('OLD PAGE'), p.renders);
+});
 // 10. A render that throws does not leave the page stuck "busy".
-{
+await run('render error', async () => {
   const board = new SimBoard(KEY), f = simFetch(board);
   const p = makePage({ storage: { pbk: KEY }, fetchImpl: f });
   await until(() => journal(p));
@@ -244,10 +270,10 @@ const KEY = '6RX7BQHRR4FHB0ZN', KEY2 = 'AMJP4KKM6023RQ8N';
   await until(() => f.calls.length > n);
   await settle(50);
   check('page not stuck after a render error', f.calls.length === n + 1, [n, f.calls.length]);
-}
+});
 
 // 11. Network list: tapping a row fills the name, clears + focuses the password; an open network says so.
-{
+await run('network list', async () => {
   const board = new SimBoard(KEY), f = simFetch(board);
   board.override = (inner, nonce, tag) => (inner.startsWith('/page')
     ? board.reply(0, enc.encode('<input id=ws><input id=wp>'), nonce, tag) : null);
@@ -259,10 +285,10 @@ const KEY = '6RX7BQHRR4FHB0ZN', KEY2 = 'AMJP4KKM6023RQ8N';
   p.pick('Free', true);
   check('pick of an open network hints no password', /open network/.test(p.els.wp.placeholder), p.els.wp.placeholder);
   check('pick sends nothing', f.calls.length === 1, f.calls.length);
-}
+});
 // 12. While the board searches (#scan) the page asks again, stops once the list is there, and never
 // reloads over a half-typed form.
-{
+const scanPolling = run('scan polling', async () => {
   const board = new SimBoard(KEY), f = simFetch(board);
   let scans = 2;
   board.override = (inner, nonce, tag) => (inner.startsWith('/page')
@@ -279,9 +305,9 @@ const KEY = '6RX7BQHRR4FHB0ZN', KEY2 = 'AMJP4KKM6023RQ8N';
   q.els.ws.value = 'typing';
   await settle(3000);
   check('no reload over a half-typed form', f.calls.length === n, [n, f.calls.length]);
-}
-// 12b. A tap made while a slow poll is out is never replaced by the next poll.
-{
+});
+// 12b. A tap made while a slow poll is out is sent once the poll has been answered.
+const tapDuringPoll = run('tap during a poll', async () => {
   const board = new SimBoard(KEY), f = simFetch(board, { delayMs: 1500 });
   board.override = (inner, nonce, tag) => (inner.startsWith('/page')
     ? board.reply(0, enc.encode('<p id=scan>Looking</p><input id=ws><input id=wp>'), nonce, tag) : null);
@@ -290,7 +316,26 @@ const KEY = '6RX7BQHRR4FHB0ZN', KEY2 = 'AMJP4KKM6023RQ8N';
   p.submit('/wifi/forget', [['ssid', 'Old']]);
   await until(() => board.log.some((x) => x.startsWith('/wifi/forget')), 20000);
   check('tap during a poll still reaches the board', board.log.includes('/wifi/forget\nssid=Old'), board.log);
-}
+});
+// 12c. A tap waiting behind another request is not replaced when the poll timer fires meanwhile.
+const tapBeforePoll = run('tap waiting when a poll is due', async () => {
+  const board = new SimBoard(KEY), f = simFetch(board);
+  board.override = (inner, nonce, tag) => (inner.startsWith('/page')
+    ? board.reply(0, enc.encode('<p id=scan>Looking</p><input id=ws><input id=wp>'), nonce, tag) : null);
+  const p = makePage({ storage: { pbk: KEY }, fetchImpl: f });
+  await until(() => p.els.scan);  // from here the poll timer runs
+  const slow = latch();
+  f.hold = slow.held;
+  p.clickGet('/nope');
+  p.submit('/wifi/forget', [['ssid', 'Old']]);
+  await settle(3000);  // longer than the poll timer
+  check('nothing sent while a request is out', f.calls.length === 2, board.log);
+  f.hold = null;
+  slow.open();
+  await until(() => f.calls.length > 2);
+  check('waiting tap sent next, not a poll', board.log[2] === '/wifi/forget\nssid=Old', board.log);
+});
+await Promise.all([scanPolling, tapDuringPoll, tapBeforePoll]);  // the slow ones share the wait
 
 // 13. Optional: the real board, with the key typed by hand (lower case, grouped).
 const live = process.argv[2];
