@@ -593,7 +593,7 @@ struct PetState {               // serialised field by field, little-endian; nev
   - after care actions (coalesced 10 s, or immediately before sleep);
   - on a stage, sick or dormant change, or a logged unanswered call;
   - on hatch, naming or a settings change;
-  - at most every 5 min while awake if the state changed;
+  - ordinary minute ticks: every 10 min (user, 2026-12-22; `save_timer.h`), and held while a game runs (at most 2 min);
   - before deep sleep if anything changed.
 - **Heartbeats** update only the RTC mirror, plus NVS when a meaningful event happened. A lost newest state restarts the pet from an older save with a rebased clock, which errs in the player's favour.
 - **Migrations:** `schemaVersion` exists from day one. The golden-blob migration tests wait until a v2 schema actually exists (parking lot until then).

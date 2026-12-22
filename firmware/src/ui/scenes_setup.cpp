@@ -197,6 +197,7 @@ void applyClock(AppContext& c, bool skip) {
 void handleSettings(AppContext& c, const Ev& e, uint32_t now) {
   auto& st = c.pet->s.settings;
   if (e.k == Kind::Long && e.b == Btn::M) {
+    if (c.editing) markDirty(true);  // edits apply live, so leaving mid-edit keeps them
     c.editing = false;
     c.scene = c.pet->s.stage == Stage::Dewstone ? Scene::Hatch : Scene::Home;
     return;

@@ -79,7 +79,10 @@ bool popEvent(Ev& e) {
 void handle(const Ev& e, uint32_t now) {
   bool inGame = sceneTraits(g_ctx.scene).isGame;
   if (e.k == Kind::Down && !inGame) return;
-  if (e.k != Kind::Down) g_ctx.pet->input();
+  if (e.k != Kind::Down) {
+    if (g_ctx.pet->s.sleep == pet::Sleep::Nap) markDirty();  // input ends a nap
+    g_ctx.pet->input();
+  }
   switch (g_ctx.scene) {
     case Scene::Home:
     case Scene::WakeAsk:
@@ -124,13 +127,9 @@ void handle(const Ev& e, uint32_t now) {
 
 // ---------------------------------------------------------------- save policy
 void maybeSave(uint32_t now) {
-  bool due = g_ctx.dirty && (g_ctx.urgentSave || now - g_ctx.dirtySinceMs > 10000);
-  if (!due && now - g_ctx.lastSaveMs > 300000 && g_ctx.dirty) due = true;
-  if (!due) return;
-  if (save::store(g_ctx.pet->s)) {
-    g_ctx.dirty = g_ctx.urgentSave = false;
-    g_ctx.lastSaveMs = now;
-  }
+  if (!g_ctx.saveTimer.due(now, sceneTraits(g_ctx.scene).isGame)) return;
+  if (save::store(g_ctx.pet->s)) g_ctx.saveTimer.saved(now);
+  else g_ctx.saveTimer.failed(now);
 }
 
 void syncScreenOn(AppContext& c, bool on) {
@@ -168,12 +167,15 @@ void stepSimulation(uint32_t now) {
   Stage wasStage = g_ctx.pet->s.stage;
   uint8_t wasWMask = g_ctx.pet->s.weatherSeenMask, wasSMask = g_ctx.pet->s.seasonSeenMask;
   uint8_t wasForms = g_ctx.pet->formsRaisedCount();
+  const auto wasUnanswered = g_ctx.pet->s.ledger.unanswered;
+  const bool wasWandered = g_ctx.pet->s.wanderedOff;
   if (g_ctx.pet->advanceTo(nowEpoch())) {
-    if (g_ctx.pet->s.sick != wasSick || g_ctx.pet->s.dormant != wasDormant || g_ctx.pet->s.stage != wasStage) markDirty(true);
-    else markDirty();
-  } else if (g_ctx.pet->s.weatherSeenMask != wasWMask || g_ctx.pet->s.seasonSeenMask != wasSMask) {
-    markDirty();
+    if (g_ctx.pet->s.sick != wasSick || g_ctx.pet->s.dormant != wasDormant || g_ctx.pet->s.stage != wasStage ||
+        g_ctx.pet->s.wanderedOff != wasWandered) markDirty(true);
+    else if (g_ctx.pet->s.ledger.unanswered != wasUnanswered) markDirty();
+    else g_ctx.saveTimer.mark(pet::SaveNeed::Routine, millis());  // an ordinary minute (fresh: `now` may predate a save)
   }
+  if (g_ctx.pet->s.weatherSeenMask != wasWMask || g_ctx.pet->s.seasonSeenMask != wasSMask) markDirty();
   if (g_ctx.pet->s.stage != wasStage && wasStage != Stage::Dewstone) {  // grew up
     char t[28];
     if (wasForms < pet::rules::kAdultFormCount && g_ctx.pet->formsRaisedCount() == pet::rules::kAdultFormCount)
@@ -308,9 +310,7 @@ void sleepScreenNow(AppContext& c) {
 pet::Pet& thePet() { return *g_ctx.pet; }
 
 void markDirty(bool urgent) {
-  if (!g_ctx.dirty) g_ctx.dirtySinceMs = millis();
-  g_ctx.dirty = true;
-  g_ctx.urgentSave |= urgent;
+  g_ctx.saveTimer.mark(urgent ? pet::SaveNeed::Now : pet::SaveNeed::Soon, millis());
 }
 
 void forceSave() {

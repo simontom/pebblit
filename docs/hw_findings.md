@@ -74,6 +74,8 @@ Facts verified on this exact board. Every pin-dependent decision goes through
 - **Pet save hitch is the flash, not the CPU:** a forced `save` during Lift delays a frame by 15-86 ms at 80 MHz
   and 14-76 ms at 240 MHz (flash writes stall both cores). At 160 MHz three forced saves cost at most 13 ms, but a
   clock sync run had one 64 ms late frame: the size varies from save to save, too few samples to rank the clocks.
+  Until 2026-12-22 the UI saved ~10 s after every minute tick; now ordinary ticks are saved every 10 min and
+  wait for a running game to end, at most 2 min (`pet::SaveTimer`); urgent events are still written at once.
 - **Wi-Fi clock sync** (daily, `ntp`) during Lift: 6-7 late frames (max ~24 ms, plus the save that follows the
   sync) at 80 MHz vs 0-1 at 160 and 240 MHz. Sync still works at 80 MHz.
 - Not measured: temperature or current at any clock, and frames while the phone portal serves a page.

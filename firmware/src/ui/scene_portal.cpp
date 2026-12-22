@@ -97,8 +97,7 @@ void finishRestore(AppContext& c, uint32_t now) {
   c.bankSplashFrames = 0;
   display::setFlipped(isFlipped(c));
   resetWeatherFx(c, c.pet->weather());
-  c.dirty = c.urgentSave = false;  // portalApplyStaged() already stored it
-  c.lastSaveMs = now;
+  c.saveTimer.saved(now);  // portalApplyStaged() already stored it
   if (c.pet->s.stage == pet::Stage::Dewstone) {
     c.scene = Scene::Hatch;
     c.hatchPhase = 0;

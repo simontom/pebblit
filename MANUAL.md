@@ -243,7 +243,8 @@ editing, LEFT/RIGHT change it, MIDDLE saves. Summer time, Pause and Rotate switc
 
 ## 10. Good to know
 
-- Pebblit saves itself to flash; unplugging is safe.
+- Pebblit saves itself to flash; unplugging is safe. Important moments are saved right away, everyday changes every
+  10 minutes, so at worst about 10 minutes of getting hungry or tired are forgotten.
 - The screen turns black after 30 seconds without activity (button presses, tilting, or reactions). (The backlight of this board cannot be switched
   off, so "off" is a black screen.)
 - It only asks for the time on a brand-new board. After a reset or unplugging it carries on from the last

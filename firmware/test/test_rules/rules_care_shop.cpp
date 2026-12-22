@@ -106,6 +106,14 @@ static void test_roll_day_resets_daily_caps_independently_of_bond() {
   TEST_ASSERT_EQUAL_UINT16(dewBefore + 1, P.s.dew);
 }
 
+static void test_motion_dew_reports_only_real_gains() {
+  th::freshPet(P);
+  int earned = 0;
+  for (int i = 0; i < 100; ++i) earned += P.motionDew() ? 1 : 0;
+  TEST_ASSERT_EQUAL_INT(rules::kDewDailyCap, earned);
+  TEST_ASSERT_FALSE(P.motionDew());  // capped: the UI must not save for it
+}
+
 static void test_dew_earning_daily_cap_and_shop() {
   freshPet(P);
   // Route 1: games earn dew (+3 win, +1 loss)
@@ -429,6 +437,7 @@ void run_rules_care_shop_tests() {
   RUN_TEST(test_bond_daily_cap_15);
   RUN_TEST(test_bond_saturates_at_255);
   RUN_TEST(test_roll_day_resets_daily_caps_independently_of_bond);
+  RUN_TEST(test_motion_dew_reports_only_real_gains);
   RUN_TEST(test_dew_earning_daily_cap_and_shop);
   RUN_TEST(test_read_book);
   RUN_TEST(test_exercise_costs_and_health_cap);

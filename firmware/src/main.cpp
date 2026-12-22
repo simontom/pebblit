@@ -134,7 +134,10 @@ void setup() {
     Serial.printf("clock: kept across reset (%lu)\n", (unsigned long)rtcEpoch);
   } else {
     uint32_t fe = flashClock(), e = thePet.s.lastSimEpoch;
-    if (fe > e && havePet) e = fe + 300;  // last 10-minute mark + about half of it
+    if (fe > e && havePet) {
+      e = fe + 300;  // last 10-minute mark + about half of it
+      thePet.onClockStepped(thePet.s.lastSimEpoch, e);  // the pet resumes from its save: a guessed gap is not lived
+    }
     setEpoch(e);
     if (havePet && thePet.s.settings.clock == pet::ClockState::Known) thePet.s.settings.clock = pet::ClockState::Approx;
     Serial.printf("clock: from flash (%lu), approximate\n", (unsigned long)e);

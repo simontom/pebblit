@@ -54,7 +54,12 @@ void Pet::addDew(uint8_t n) {
   s.dew = uint16_t(next > rules::kDewMax ? rules::kDewMax : next);
 }
 
-void Pet::motionDew() { addDew(1); }
+bool Pet::motionDew() {
+  rollDay();  // before the comparison: a new day resets the count
+  const auto before = s.dewToday;
+  addDew(1);
+  return s.dewToday != before;
+}
 
 bool Pet::buyBerry() {
   if (s.dew < rules::kBerryCost || s.riverBerry >= rules::kBerryMax) return false;

@@ -84,8 +84,7 @@ void rollStep(AppContext& c, uint32_t now) {
     if (c.weather.snowDust > 0) triggerSnowPuff(c, now);
     if (now - c.lastMotionDewMs > 10000) {
       c.lastMotionDewMs = now;
-      c.pet->motionDew();
-      markDirty();
+      if (c.pet->motionDew()) markDirty();  // past the daily cap nothing changed: no flash write
     }
   }
 }
