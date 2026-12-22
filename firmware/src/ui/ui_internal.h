@@ -323,4 +323,9 @@ void handlePhonePortal(AppContext& c, const Ev& e, uint32_t now);
 // console.cpp
 void printStat(const AppContext& c);
 
+// frame_stats.cpp (console `perf`)
+void frameStatsBusy(uint32_t us);
+void frameStatsFrame(uint32_t lateMs, uint32_t drawUs, uint32_t pushUs);
+void printFrameStats(uint32_t nowMs);  // prints the window since the last call and starts a new one
+
 }  // namespace app

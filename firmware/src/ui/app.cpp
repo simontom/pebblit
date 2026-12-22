@@ -253,13 +253,24 @@ void tickFrame(uint32_t now) {
   stepGameScene(g_ctx, now);
 }
 
-void renderFrame(uint32_t now, bool tick) {
+void renderFrame(uint32_t now, bool tick, uint32_t lateMs) {
+  const uint32_t t0 = micros();
   if (tick) tickFrame(now);
   rollStep(g_ctx, now);  // time-based physics: steps on every redraw
   drawCurrentScene(now);
   if (g_ctx.scene != Scene::Hatch && !gameSuppressesSeam(g_ctx)) animateSeam(g_ctx, now);
-  display::push();
+  const uint32_t drawUs = micros() - t0;
+  frameStatsFrame(lateMs, drawUs, display::push());
 }
+
+// Adds the time app::update() takes, on every return path, to the `perf` busy share.
+struct BusyTimer {
+  uint32_t t0 = micros();
+  BusyTimer() = default;
+  BusyTimer(const BusyTimer&) = delete;
+  BusyTimer& operator=(const BusyTimer&) = delete;
+  ~BusyTimer() { frameStatsBusy(micros() - t0); }
+};
 
 }  // namespace
 
@@ -333,6 +344,7 @@ void begin(pet::Pet& p, bool havePet) {
 }
 
 void update(uint32_t now) {
+  BusyTimer busyTimer;
   pollGestures(now);
   motionStep(g_ctx, now);
   netStep(g_ctx, now);
@@ -360,6 +372,7 @@ void update(uint32_t now) {
   const uint32_t redrawMs = (tr.isGame || rolling) ? kGameFrameMs : tr.frameMs;
   const bool tick = pet::timeReached(now, g_ctx.nextTickMs);
   if (!tick && !pet::timeReached(now, g_ctx.nextFrameMs)) return;
+  const uint32_t dueMs = pet::timeReached(g_ctx.nextFrameMs, g_ctx.nextTickMs) ? g_ctx.nextTickMs : g_ctx.nextFrameMs;
   if (tick) {
     const uint32_t next = g_ctx.nextTickMs + tr.frameMs;  // a steady grid, not drifting by the redraw that saw it
     g_ctx.nextTickMs = pet::timeReached(now, next) ? now + tr.frameMs : next;
@@ -370,7 +383,7 @@ void update(uint32_t now) {
   g_ctx.nextFrameMs = now + redrawMs;
   if (pet::timeReached(g_ctx.nextFrameMs + redrawMs / 2, g_ctx.nextTickMs)) g_ctx.nextFrameMs = g_ctx.nextTickMs;
   if (!g_ctx.screenOn) return;
-  renderFrame(now, tick);
+  renderFrame(now, tick, millis() - dueMs);  // fresh clock: a stall earlier in this update counts as late
 }
 
 }  // namespace app

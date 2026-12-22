@@ -320,6 +320,8 @@ void consoleLine(const char* line) {
     cmdGo(c, line);
   } else if (!std::strcmp(cmd, "shot")) {
     cmdShot();
+  } else if (!std::strcmp(cmd, "perf")) {  // frame timing since the last `perf` (CPU clock headroom)
+    printFrameStats(millis());
   } else if (!std::strcmp(cmd, "heap")) {
     Serial.printf("free %lu, largest %lu, min %lu\n", (unsigned long)ESP.getFreeHeap(),
                   (unsigned long)heap_caps_get_largest_free_block(MALLOC_CAP_8BIT), (unsigned long)ESP.getMinFreeHeap());
@@ -365,7 +367,7 @@ void consoleLine(const char* line) {
     save::erase();
     ESP.restart();
   } else {
-    Serial.println("commands: stat | set <stat> <v> | warp <min> | heap | time <epoch> | led on|need|sick|off |"
+    Serial.println("commands: stat | set <stat> <v> | warp <min> | heap | perf | time <epoch> | led on|need|sick|off |"
                    " save [dump] | hatch | reset | visit sheep|dino|none|auto | imu | taplog on|off | wifi [<ssid> <pass>|forget <ssid|all>] | ntp | portal [open] |"
                    " weather [clear|mist|rain|storm|snow|auto] | season [spring|summer|autumn|winter|auto] | moment [<name>|none|auto|reset] | rng <seed>");
   }
