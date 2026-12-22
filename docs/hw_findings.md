@@ -45,13 +45,41 @@ Facts verified on this exact board. Every pin-dependent decision goes through
 - A reset pulsed on RTS (EN) is reported as `rst:0x1 POWERON_RESET`, esp_reset_reason = power-on, not "external": an EN-pin reset cannot be told apart from a real power-on.
 
 ## M0 measurements (2026-12-12)
-- Home scene: **8.0 fps** steady; full push 12.9 ms avg (max 12.9 ms) at 80 MHz, 12.5 ms at 240 MHz. The push is wire-bound (SPI 26.67 MHz), so Home stayed at 80 MHz then (the CPU now runs at 240 MHz, see below); no dirty-rect work needed.
+- Home scene: **8.0 fps** steady; full push 12.9 ms avg (max 12.9 ms) at 80 MHz, 12.5 ms at 240 MHz. The push is wire-bound (SPI 26.67 MHz), so Home stayed at 80 MHz then (240 MHz from 2026-12-12, 80 MHz again since 2026-12-21, see below); no dirty-rect work needed.
 - Heap with the scene running: free 300,520 B, largest block 110,580 B, min ever 270,976 B; stable over time.
 - User: no flicker; all 48 palette swatches distinguishable; buttons light the right cells.
 
 ## Display SPI clock (2026-12-12)
 - **40 MHz glitches** on this board (user saw visible corruption); 26.67 MHz (80/3) is clean. ESP32 SPI dividers are 80/n, so there is nothing in between. Push: 8.4 ms at 40 MHz (unusable), **12.5 ms at 26.67 MHz** with the CPU at 240 MHz.
-- CPU now 240 MHz by default (USB desk pet, user's choice).
+- CPU was 240 MHz by default from 2026-12-12; **80 MHz since 2026-12-21** (the board ran warm; see below).
+
+## CPU clock: 80 MHz is enough (console `perf`, 2026-12-21; 160 MHz added 2026-12-22)
+- `perf` prints the window since the last `perf`: frames and fps, draw (scene logic + framebuffer drawing) and
+  push times, frames that started >5 ms late, the busy share of `app::update()`, and its longest single call.
+- Sweep, 6-7 s per scene, same scenes at each clock (draw avg; push avg 12.8 ms at 240, 12.9 ms at 160, 13.1 ms at
+  80 with this build; the 12.5 / 12.9 ms of 2026-12-12 were the same push, measured then):
+
+| Scene | fps | draw 240 MHz | draw 160 MHz | draw 80 MHz | busy 240 / 160 / 80 |
+|---|---|---|---|---|---|
+| Home (also storm, snow) | 8 | 6.4 ms | 8.7 ms | 15.8 ms | 22 / 25 / 34 % |
+| Status, Shop | 8 | 1.4-1.8 ms | 1.8-2.2 ms | 2.9-3.7 ms | 20 / 22 / 27 % |
+| Bed, Lift, Dance | 25 | 6.7-6.9 ms | 8.9-9.4 ms | 16.2-17.3 ms | 55 / 62 / 82 % |
+| Drip, Skip, Lamb, Echo, Leaves | 25 | 4.9-5.9 ms | 6.8-8.1 ms | 12.8-15.0 ms | 51-53 / 56-59 / 72-77 % |
+| Screen off (no frames) | - | - | - | - | 4.6 / 5.6 / 10.5 % |
+| Worst frame (max draw + max push) | 25 | 20.0 ms | 22.6 ms | 30.7 ms | of the 40 ms budget |
+
+- At 80 MHz every scene holds its rate (8 / 25 fps), at most one frame per window starts 5-10 ms late (once 112 ms in
+  Lift: a pet save, see below; 240 MHz has the same). Worst game
+  frame (max draw + max push): 17.5 + 13.2 = ~31 ms of the 40 ms budget.
+- **Pet save hitch is the flash, not the CPU:** a forced `save` during Lift delays a frame by 15-86 ms at 80 MHz
+  and 14-76 ms at 240 MHz (flash writes stall both cores). At 160 MHz three forced saves cost at most 13 ms, but a
+  clock sync run had one 64 ms late frame: the size varies from save to save, too few samples to rank the clocks.
+- **Wi-Fi clock sync** (daily, `ntp`) during Lift: 6-7 late frames (max ~24 ms, plus the save that follows the
+  sync) at 80 MHz vs 0-1 at 160 and 240 MHz. Sync still works at 80 MHz.
+- Not measured: temperature or current at any clock, and frames while the phone portal serves a page.
+- If games ever need more: 160 MHz while the screen is on and 80 MHz while it is off (`setCpuFrequencyMhz`, the
+  APB stays at 80 MHz from 80 MHz up, so SPI, LEDC and UART are unaffected). The prebuilt Arduino core has
+  `CONFIG_PM_ENABLE` off, so IDF automatic frequency scaling (`esp_pm_configure`) is not available.
 
 ## Backlight - final (2026-12-12, extended 2026-12-14)
 - A minimal sketch that only blinks GPIO22 (no display init, no other pin touched) still has the backlight lit: it is powered by the board, not switched by any pin.

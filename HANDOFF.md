@@ -51,7 +51,7 @@ Other projects in the repo: `board_test/` (hardware test sketch, Adafruit lib), 
 | Thing | Fact |
 |---|---|
 | Display | ST7735, `Panel_ST7735S` in LovyanGFX 1.3.1, **BGR**, no invert, RAM 132x162 with **offset col 2 / row 1**; clear the whole RAM at init |
-| SPI | **26.67 MHz** (40 MHz glitches). Full frame push 12.5 ms. CPU 240 MHz |
+| SPI | **26.67 MHz** (40 MHz glitches). Full frame push ~13 ms (12.5-13.1 ms measured; SPI-bound). **CPU 80 MHz** (cooler; games hold 25 fps at 72-82 % busy; `perf`, docs/hw_findings.md) |
 | Backlight | **wired always-on**, not controllable (GPIO27 and 6 free pins tried). "Screen off" = paint black (a sleeping TN panel shows white) |
 | Buttons | LEFT 35, MIDDLE 34, RIGHT 39, active-low, input-only |
 | LED | GPIO22 (LEDC ch2), the only "notification" light |
