@@ -94,6 +94,7 @@ function makePage({ hash = '', storage = {}, fetchImpl }) {
     clickGet(p) { const b = mk('b'); b.attrs['data-get'] = p; docListeners.click({ preventDefault() {}, target: b }); },
     scan(h) { location.hash = '#' + h; winListeners.hashchange(); },
     failNextRender() { throwOnce = true; },
+    renderFailed: () => !throwOnce,
     pick(ssid, open) { const b = mk('b'); b.attrs['data-pick'] = ssid; if (open) b.attrs['data-open'] = '';
       docListeners.click({ preventDefault() {}, target: b }); },
     focused,
@@ -116,7 +117,12 @@ function simFetch(board, { delayMs = 0, down = false, mangle = false } = {}) {
   return fn;
 }
 
-const settle = (ms = 30) => new Promise((r) => setTimeout(r, ms));
+const settle = (ms) => new Promise((r) => setTimeout(r, ms));
+// Waits for an outcome, however slow the PC is; on a timeout the check that follows fails.
+async function until(ok, maxMs = 10000) {
+  for (const end = Date.now() + maxMs; !ok() && Date.now() < end;) await settle(5);
+}
+const journal = (p) => p.html().includes('WiFi networks');
 let passed = 0, failed = 0;
 function check(name, ok, detail) {
   if (ok) { passed++; return; }
@@ -132,7 +138,7 @@ const KEY = '6RX7BQHRR4FHB0ZN', KEY2 = 'AMJP4KKM6023RQ8N';
   const p = makePage({ fetchImpl: f });
   check('fresh shell asks for the key', p.els.kt && !p.els.kt.disabled && f.calls.length === 0);
   p.type('6rx7-bqhr r4fh-boz n');
-  await settle();
+  await until(() => journal(p));
   check('typed key opens the journal', p.html().includes('WiFi networks'), p.html());
   check('typed key kept for reloads', p.store.pbk === '6rx7-bqhr r4fh-boz n');
   check('only POST /x is used', f.calls.every((u) => u === '/x'), f.calls);
@@ -142,7 +148,7 @@ const KEY = '6RX7BQHRR4FHB0ZN', KEY2 = 'AMJP4KKM6023RQ8N';
   const board = new SimBoard(KEY), f = simFetch(board);
   const p = makePage({ fetchImpl: f });
   p.type('6RX7-BQHR');
-  await settle();
+  await until(() => p.msg().includes('16 letters'));
   check('short key refused locally', p.msg().includes('16 letters') && f.calls.length === 0, p.msg());
 }
 // 3. Well-formed but wrong key: 401 -> key card again with a message, stored key dropped.
@@ -150,7 +156,7 @@ const KEY = '6RX7BQHRR4FHB0ZN', KEY2 = 'AMJP4KKM6023RQ8N';
   const board = new SimBoard(KEY), f = simFetch(board);
   const p = makePage({ fetchImpl: f });
   p.type(KEY2);
-  await settle();
+  await until(() => p.msg().includes('does not match'));
   check('wrong key -> asks again', p.els.kt && p.msg().includes('does not match'), p.msg());
   check('wrong key forgotten', !('pbk' in p.store));
 }
@@ -158,18 +164,18 @@ const KEY = '6RX7BQHRR4FHB0ZN', KEY2 = 'AMJP4KKM6023RQ8N';
 {
   const board = new SimBoard(KEY), f = simFetch(board);
   const p = makePage({ hash: '#' + KEY, fetchImpl: f });
-  await settle();
+  await until(() => journal(p));
   check('QR fragment opens the journal', p.html().includes('WiFi networks'));
   check('fragment stripped from the URL', p.replaced[0] === '/' && p.location.hash === '');
   const q = makePage({ hash: '#%E0%A4', fetchImpl: simFetch(board) });
-  await settle();
+  await until(() => q.els.kt && !q.els.kt.disabled);
   check('bad fragment still shows the key card', q.els.kt && !q.els.kt.disabled);
 }
 // 5. Reload: the stored key is used without asking.
 {
   const board = new SimBoard(KEY), f = simFetch(board);
   const p = makePage({ storage: { pbk: KEY, pbc: '5' }, fetchImpl: f });
-  await settle();
+  await until(() => journal(p));
   check('reload stays paired', p.html().includes('WiFi networks'));
 }
 // 6. Replay guard: a stale counter (another tab went ahead) resyncs once and succeeds.
@@ -177,7 +183,8 @@ const KEY = '6RX7BQHRR4FHB0ZN', KEY2 = 'AMJP4KKM6023RQ8N';
   const board = new SimBoard(KEY); board.lastCtr = 900;
   const f = simFetch(board);
   const p = makePage({ storage: { pbk: KEY, pbc: '3' }, fetchImpl: f });
-  await settle();
+  await until(() => journal(p));
+  await settle(50);  // an extra request would show up by now
   check('409 resync then success', p.html().includes('WiFi networks') && f.calls.length === 2, f.calls.length);
   check('counter moved past the board', Number(p.store.pbc) > 900, p.store.pbc);
 }
@@ -185,41 +192,42 @@ const KEY = '6RX7BQHRR4FHB0ZN', KEY2 = 'AMJP4KKM6023RQ8N';
 {
   const board = new SimBoard(KEY);
   const p = makePage({ storage: { pbk: KEY }, fetchImpl: simFetch(board, { mangle: true }) });
-  await settle();
+  await until(() => p.msg().includes('damaged'));
   check('damaged reply reported', p.msg().includes('damaged'), p.msg());
   const q = makePage({ storage: { pbk: KEY }, fetchImpl: simFetch(board, { down: true }) });
-  await settle();
+  await until(() => q.msg().includes('closed the portal'));
   check('closed portal reported', q.msg().includes('closed the portal'), q.msg());
   const ok = simFetch(board);
   const r = makePage({ storage: { pbk: KEY }, fetchImpl: ok });
-  await settle();
+  await until(() => journal(r));
   r.clickGet('/nope');
-  await settle();
+  await until(() => r.msg().includes('could not do that'));
   check('status 2 keeps the page', r.html().includes('WiFi networks') && r.msg().includes('could not do that'), r.msg());
   const n = ok.calls.length;
   r.submit('/restore', [['hex', 'ab'.repeat(800)], ['confirm', 'yes']]);
-  await settle();
+  await until(() => r.msg().includes('too large'));
   check('oversize refused before sending', ok.calls.length === n && r.msg().includes('too large'), r.msg());
 }
 // 8. Forms and the backup button go out sealed with their fields; the backup becomes a download.
 {
   const board = new SimBoard(KEY), f = simFetch(board);
   const p = makePage({ storage: { pbk: KEY }, fetchImpl: f });
-  await settle();
+  await until(() => journal(p));
   p.submit('/wifi/add', [['ssid', 'Café Net'], ['pass', 'a&b=c d']]);
-  await settle();
+  await until(() => board.log.some((x) => x.startsWith('/wifi/add')));
   check('form fields sealed and decoded on the board', board.log.includes('/wifi/add\nssid=Caf%C3%A9+Net&pass=a%26b%3Dc+d'), board.log);
   p.clickGet('/backup');
-  await settle();
+  await until(() => p.clicks.length > 0);
+  await settle(50);  // a second one would show up by now
   check('backup triggers a download', p.clicks.length === 1, p.clicks.length);
 }
 // 9. A new QR scanned while a request is out: the old answer is ignored, the new key wins.
 {
   const board = new SimBoard(KEY2), f = simFetch(board, { delayMs: 40 });
   const p = makePage({ storage: { pbk: KEY }, fetchImpl: f });  // old tab: last opening's key
-  await settle(5);
+  await until(() => f.calls.length === 1);
   p.scan(KEY2);
-  await settle(150);
+  await until(() => journal(p));
   check('new key adopted mid-request', p.html().includes('WiFi networks'), p.html());
   check('new key stored', p.store.pbk === KEY2);
 }
@@ -227,13 +235,14 @@ const KEY = '6RX7BQHRR4FHB0ZN', KEY2 = 'AMJP4KKM6023RQ8N';
 {
   const board = new SimBoard(KEY), f = simFetch(board);
   const p = makePage({ storage: { pbk: KEY }, fetchImpl: f });
-  await settle();
+  await until(() => journal(p));
   p.failNextRender();
   p.clickGet('/page');
-  await settle();
+  await until(() => p.renderFailed());
   const n = f.calls.length;
   p.clickGet('/page');
-  await settle();
+  await until(() => f.calls.length > n);
+  await settle(50);
   check('page not stuck after a render error', f.calls.length === n + 1, [n, f.calls.length]);
 }
 
@@ -243,7 +252,7 @@ const KEY = '6RX7BQHRR4FHB0ZN', KEY2 = 'AMJP4KKM6023RQ8N';
   board.override = (inner, nonce, tag) => (inner.startsWith('/page')
     ? board.reply(0, enc.encode('<input id=ws><input id=wp>'), nonce, tag) : null);
   const p = makePage({ storage: { pbk: KEY }, fetchImpl: f });
-  await settle();
+  await until(() => p.els.wp);
   p.els.wp.value = 'old';
   p.pick('Caf\u00e9 "5G"', false);
   check('pick fills the name', p.els.ws.value === 'Caf\u00e9 "5G"' && p.els.wp.value === '' && p.focused.at(-1) === 'wp');
@@ -260,11 +269,12 @@ const KEY = '6RX7BQHRR4FHB0ZN', KEY2 = 'AMJP4KKM6023RQ8N';
     ? board.reply(0, enc.encode(scans-- > 0 ? '<p id=scan>Looking</p><input id=ws><input id=wp>' : '<h2>WiFi networks</h2>'), nonce, tag)
     : null);
   const p = makePage({ storage: { pbk: KEY }, fetchImpl: f });
-  await settle(6000);
+  await until(() => journal(p), 20000);
+  await settle(3000);  // longer than one poll: it has stopped asking
   check('scan polled until the list is there', f.calls.length === 3 && p.html().includes('WiFi networks'), f.calls.length);
   scans = 5;
   const q = makePage({ storage: { pbk: KEY }, fetchImpl: f });
-  await settle();
+  await until(() => q.els.ws);
   const n = f.calls.length;
   q.els.ws.value = 'typing';
   await settle(3000);
@@ -276,9 +286,9 @@ const KEY = '6RX7BQHRR4FHB0ZN', KEY2 = 'AMJP4KKM6023RQ8N';
   board.override = (inner, nonce, tag) => (inner.startsWith('/page')
     ? board.reply(0, enc.encode('<p id=scan>Looking</p><input id=ws><input id=wp>'), nonce, tag) : null);
   const p = makePage({ storage: { pbk: KEY }, fetchImpl: f });
-  await settle(4200);  // first answer at 1.5 s, a poll goes out at ~4 s and takes 1.5 s
+  await until(() => f.calls.length >= 2, 20000);  // the first poll is out and takes 1.5 s
   p.submit('/wifi/forget', [['ssid', 'Old']]);
-  await settle(6000);
+  await until(() => board.log.some((x) => x.startsWith('/wifi/forget')), 20000);
   check('tap during a poll still reaches the board', board.log.includes('/wifi/forget\nssid=Old'), board.log);
 }
 
@@ -290,11 +300,11 @@ if (live) {
   const p = makePage({ fetchImpl: realFetch });
   const typed = m[2].toLowerCase().match(/.{4}/g).join(' ');
   p.type(typed);
-  await settle(3000);
+  await until(() => journal(p));
   check('live board: typed key opens the journal', p.html().includes('WiFi networks'), p.html().slice(0, 120));
   const q = makePage({ fetchImpl: realFetch });
   q.type('0000 0000 0000 0000');
-  await settle(3000);
+  await until(() => q.msg().includes('does not match'));
   check('live board: wrong typed key refused', q.msg().includes('does not match'), q.msg());
 }
 
