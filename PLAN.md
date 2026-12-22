@@ -1094,6 +1094,12 @@ Nothing here starts until v1 has been in daily use for 1 week.
   - Power: from 3.3V for a single LED at low brightness is usually fine. WS2812B is specified from 3.5V, so SK6812 is the safer choice at 3.3V. From 5V/VBAT, 3.3V data can be marginal and may need a level shifter or a series diode on the supply.
   - Battery: a WS2812 draws about 0.5-1 mA even when dark. On battery, its power must be switched off in deep sleep (a small P-MOSFET on a free GPIO such as 32 or 33).
   - Code: a second `MoodLight` backend; no game-logic change.
+- **Room temperature (idea, 2026-12-22; nothing built or measured yet):**
+  - Sensor: the **MPU9250's own die sensor**, not the ESP32's. The classic ESP32's `temperatureRead()` is uncalibrated, follows the chip's own heat, and on many chips is stuck at 53.3 °C.
+  - Read: `TEMP_OUT` (0x41-0x42) follows the accel registers, so `imu::read()` can fetch 8 bytes from 0x3B instead of 6. °C = raw / 333.87 + 21. Our `PWR_MGMT_1` value (0x01) leaves the sensor on.
+  - Limits: it reads the inside of the case, so warmer than the room (ESP32, WiFi, always-on backlight); it needs an offset set against a room thermometer. No readings while the IMU sleeps (screen off).
+  - First step: a `temp` console command (raw and °C), then log idle, WiFi on, and held in a hand. The readings decide which ideas below are realistic.
+  - Ideas: basks or gets sleepy in a warm room, huddles or puffs frost breath in a cold one; a warm-hand cuddle moment (least certain: slow, and through the case); "Riverbank: 22 °C" on Status → Life; Journal firsts such as "the coldest night we shared". **Never a penalty** for a cold or hot room.
 - **Never:** microSD as a dependency; permanent death; network-required play.
 
 ---
