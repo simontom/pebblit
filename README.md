@@ -32,6 +32,12 @@ Built for the **LilyGO TTGO TS v1.4**:
 
 ## Quick Start
 
+New Windows machine: check the tools, then add `-Install` to install the missing ones (or ask Claude Code to "check and install missing everything for this repository"):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File setup.ps1
+```
+
 Requires [PlatformIO](https://platformio.org/). From the `firmware/` directory:
 
 ```sh
