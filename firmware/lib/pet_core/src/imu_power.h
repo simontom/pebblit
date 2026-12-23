@@ -1,5 +1,6 @@
-// Which sleep/wake command the IMU still owes us an answer to. Pure C++17. An unanswered I2C write may or
-// may not have taken effect, so it is repeated until acknowledged, and nothing is read meanwhile.
+// When to repeat an IMU sleep/wake command, and when its samples may be read. Pure C++17.
+// An unanswered I2C write may or may not have taken effect, so it is repeated until acknowledged,
+// and nothing is read meanwhile.
 // A failing bus can block ~50 ms per transfer, so failed commands and repeatedly failed
 // reads pause before the next try. A single failed read costs only its own sample.
 #pragma once
@@ -26,8 +27,16 @@ class ImuPower {  // starts awake with nothing owed; the driver reports its boot
 
   void sent(bool acknowledged, uint32_t nowMs) {
     if (!acknowledged) {
-      pauseMs_ = !(failing_ && asleep_) ? kRetryMs : pauseMs_ < kSleepRetryMaxMs / 2 ? pauseMs_ * 2 : kSleepRetryMaxMs;
+      if (!failing_ || !asleep_) {
+        pauseMs_ = kRetryMs;
+      } else if (pauseMs_ < kSleepRetryMaxMs / 2) {
+        pauseMs_ *= 2;
+      } else {
+        pauseMs_ = kSleepRetryMaxMs;
+      }
       retryMs_ = nowMs + pauseMs_;
+    } else {
+      failedReads_ = 0;  // the bus works again
     }
     confirmed_ = acknowledged;
     failing_ = !acknowledged;

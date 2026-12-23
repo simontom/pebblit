@@ -7,7 +7,7 @@
 namespace imu {
 bool begin();
 bool ok();
-bool readable();  // false while asleep, just woken, or pausing after repeated I2C errors
+bool readable();  // false while asleep, until a wake is acknowledged and settled, or pausing after 3 failed reads
 bool read(int16_t& xMg, int16_t& yMg, int16_t& zMg);
 // Die temperature, warmer than the room. False when not readable() or on an I2C error.
 bool readTemp(int16_t& raw, float& degC);

@@ -116,20 +116,36 @@ static void test_imu_three_failed_reads_pause_until_one_works() {
   TEST_ASSERT_TRUE(p.readable(1521));
 }
 
+static void failReads(ImuPower& p, uint32_t now) {
+  for (int i = 0; i < ImuPower::kFailedReadsMax; ++i) p.readDone(false, now);
+}
+
+static void test_imu_wake_ends_the_read_pause() {
+  ImuPower p;
+  failReads(p, 1000);
+  p.want(true);
+  p.sent(true, 1010);
+  p.want(false);
+  p.sent(true, 1020);
+  TEST_ASSERT_FALSE(p.readable(1020 + ImuPower::kSettleMs - 1u));
+  TEST_ASSERT_TRUE(p.readable(1020 + ImuPower::kSettleMs));  // the settle time, not the 250 ms pause
+  p.readDone(false, 1060);                                   // and the failures count from zero again
+  TEST_ASSERT_TRUE(p.readable(1061));
+}
+
+static void test_imu_read_pause_across_millis_wrap() {
+  const uint32_t start = 0xFFFFFFF0u;
+  ImuPower p;
+  failReads(p, start);
+  TEST_ASSERT_FALSE(p.readable(start + ImuPower::kRetryMs - 1u));
+  TEST_ASSERT_TRUE(p.readable(start + ImuPower::kRetryMs));
+}
+
 static void test_imu_stays_readable_after_weeks_awake() {
   ImuPower p;
   p.sent(true, 0);
   TEST_ASSERT_TRUE(p.readable(ImuPower::kSettleMs));
   TEST_ASSERT_TRUE(p.readable(ImuPower::kSettleMs + 0x80000000u));  // the old deadline looks like the future again
-}
-
-static void test_imu_failed_sleep_is_retried() {
-  ImuPower p;
-  p.want(true);
-  p.sent(false, 5000);
-  TEST_ASSERT_FALSE(p.due(5000 + ImuPower::kRetryMs - 1u));
-  TEST_ASSERT_TRUE(p.due(5000 + ImuPower::kRetryMs));
-  TEST_ASSERT_TRUE(p.wantsSleep());
 }
 
 // The sleep write took effect but its answer was lost: the wake must still be sent, and at once.
@@ -160,13 +176,14 @@ void run_imu_power_tests() {
   RUN_TEST(test_imu_starts_awake_and_readable);
   RUN_TEST(test_imu_wake_settles_before_reading);
   RUN_TEST(test_imu_failed_wake_retries_with_a_pause);
-  RUN_TEST(test_imu_failed_sleep_is_retried);
   RUN_TEST(test_imu_sleep_retries_slow_down_to_30_s);
   RUN_TEST(test_imu_same_wish_keeps_the_retry_pause);
   RUN_TEST(test_imu_quick_toggle_sends_the_last_wish);
   RUN_TEST(test_imu_lost_boot_wake_is_retried);
   RUN_TEST(test_imu_single_failed_reads_do_not_pause);
   RUN_TEST(test_imu_three_failed_reads_pause_until_one_works);
+  RUN_TEST(test_imu_wake_ends_the_read_pause);
+  RUN_TEST(test_imu_read_pause_across_millis_wrap);
   RUN_TEST(test_imu_stays_readable_after_weeks_awake);
   RUN_TEST(test_imu_wake_after_unanswered_sleep_is_sent);
   RUN_TEST(test_imu_power_across_millis_wrap);

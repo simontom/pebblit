@@ -10,6 +10,7 @@
 namespace imu {
 namespace {
 bool g_ok = false;
+bool g_configured = false;
 pet::ImuPower g_power;
 constexpr uint8_t AK8963 = 0x0C;
 
@@ -45,20 +46,36 @@ bool readAwake(uint8_t reg, int16_t* out, uint8_t n) {
   g_power.readDone(ok, millis());
   return ok;
 }
+bool probe() {  // WHO_AM_I; one lost answer at boot must not switch motion off until the next reset
+  for (int i = 0; i < 3; ++i) {
+    if (i) delay(10);
+    if (rd(pins::MPU_ADDR, 0x75) == 0x71) return true;
+  }
+  return false;
+}
+bool configure() {
+  delay(10);  // after the wake
+  const bool ok = wr(pins::MPU_ADDR, 0x6C, 0x07)      // gyro x/y/z standby, accel on
+                  && wr(pins::MPU_ADDR, 0x1C, 0x00)   // accel +-2 g (16384 LSB/g)
+                  && wr(pins::MPU_ADDR, 0x1D, 0x03)   // accel DLPF ~41 Hz
+                  && wr(pins::MPU_ADDR, 0x19, 19)     // sample rate 1 kHz / 20 = 50 Hz
+                  && wr(pins::MPU_ADDR, 0x37, 0x02);  // INT_PIN_CFG: I2C bypass to reach the AK8963
+  if (ok) wr(AK8963, 0x0A, 0x00);  // magnetometer power-down, also its power-on state: not worth losing motion for
+  return ok;
+}
+void sendPower() {  // a wake counts as acknowledged only once the settings are in too
+  const bool sleep = g_power.wantsSleep();
+  bool ok = wr(pins::MPU_ADDR, 0x6B, sleep ? 0x41 : 0x01);  // SLEEP bit; CLKSEL=PLL
+  if (ok && !sleep && !g_configured) ok = g_configured = configure();
+  g_power.sent(ok, millis());
+}
 }  // namespace
 
 bool begin() {
   Wire.begin(pins::I2C_SDA, pins::I2C_SCL, 400000);  // never the core's default pins
-  if (rd(pins::MPU_ADDR, 0x75) != 0x71) return g_ok = false;  // WHO_AM_I
-  g_power.sent(wr(pins::MPU_ADDR, 0x6B, 0x01), millis());  // wake, PLL clock
-  delay(10);
-  wr(pins::MPU_ADDR, 0x6C, 0x07);  // gyro x/y/z standby, accel on
-  wr(pins::MPU_ADDR, 0x1C, 0x00);  // accel +-2 g (16384 LSB/g)
-  wr(pins::MPU_ADDR, 0x1D, 0x03);  // accel DLPF ~41 Hz
-  wr(pins::MPU_ADDR, 0x19, 19);    // sample rate 1 kHz / 20 = 50 Hz
-  wr(pins::MPU_ADDR, 0x37, 0x02);  // INT_PIN_CFG: I2C bypass to reach the AK8963
-  wr(AK8963, 0x0A, 0x00);          // magnetometer power-down
-  return g_ok = true;
+  g_ok = probe();
+  if (g_ok) sendPower();
+  return g_ok;
 }
 
 bool ok() { return g_ok; }
@@ -81,9 +98,7 @@ bool readTemp(int16_t& raw, float& degC) {
 }
 
 void powerStep() {
-  if (!g_ok || !g_power.due(millis())) return;
-  const bool acknowledged = wr(pins::MPU_ADDR, 0x6B, g_power.wantsSleep() ? 0x41 : 0x01);  // SLEEP bit; CLKSEL=PLL
-  g_power.sent(acknowledged, millis());
+  if (g_ok && g_power.due(millis())) sendPower();
 }
 
 void setSleep(bool on) {

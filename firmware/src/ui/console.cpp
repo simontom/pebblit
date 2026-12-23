@@ -279,9 +279,10 @@ void consoleLine(const char* line) {
     }
   } else if (!std::strcmp(cmd, "imu")) {
     const auto& cal = c.motion.cal();
-    Serial.printf("acc mg: %d %d %d, lean %d, face-down %d, cal valid %d tilt axis %d sign %d up axis %d sign %d\n",
+    Serial.printf("acc mg: %d %d %d, lean %d, face-down %d, cal valid %d tilt axis %d sign %d up axis %d sign %d%s\n",
                   c.lastAcc[0], c.lastAcc[1], c.lastAcc[2], c.motion.lean(), c.motion.faceDown(),
-                  int(cal.valid), int(cal.tiltAxis), int(cal.tiltSign), int(cal.upAxis), int(cal.upSign));
+                  int(cal.valid), int(cal.tiltAxis), int(cal.tiltSign), int(cal.upAxis), int(cal.upSign),
+                  imu::readable() ? "" : " (NOT live: IMU asleep or not answering)");
   } else if (!std::strcmp(cmd, "temp")) {  // MPU9250 die temperature
     cmdTemp(c);
   } else if (!std::strcmp(cmd, "hatch")) {
