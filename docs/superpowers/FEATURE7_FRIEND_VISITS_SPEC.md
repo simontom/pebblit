@@ -418,7 +418,8 @@ One bad field drops the whole frame. The decoder checks:
 - seats 2-6; host seat inside the table, Here, its nonce equal to `from` and its MAC equal to the radio's source
   address; at most seats - 1 guests heard;
 - phase, course, game and every enum and colour range; motif lengths; name characters by the same rule as the save;
-- the proposer's seat inside the table, and not Empty in Offer, Countdown and Playing (0 in other phases is fine);
+- the proposer's seat inside the table. It may be Empty in any phase: a proposer can leave its own Offer, and a host
+  that proposed can be unplugged mid-game. The others keep their table, and the texts then say `a friend`;
 - `players` and every served mask name existing seats only, no seat has served itself, the seat served last is inside
   the table, a proposed game is 0-7. "Existing" means inside the table: a seat may be Empty again by now. A SEAT does
   not say how many seats its table has or which one is its own, so there only seats 0-5 are checked; the host asks
@@ -484,8 +485,9 @@ When the list is full the sender heard longest ago is replaced, never one at my 
   **new nonce**, so a seat that was given meanwhile can neither pull me in nor keep me out. A board that had its
   own leaf returns to it, with epoch + 1, instead of the list.
 - *Rank* = number of seats below mine that are Here **or Away**, not counting the old host and gone nonces.
-- **Takeover**: epoch + 1, the old host's seat and all gone seats empty, course, supper number and time left kept,
-  round number = the newest it ever saw. Every guest gets a fresh 8 s but is **unconfirmed** until its first Sit.
+- **Takeover**: epoch + 1, the old host's seat and all gone seats empty (Held during a round, see Part B), course,
+  supper number and time left kept, round number = the newest it ever saw. Every guest gets a fresh 8 s but is
+  **unconfirmed** until its first Sit.
 - Unconfirmed seats turn Away after 2.5 s and Empty after 8 s. Only confirmed Here seats count as guests heard,
   for the reward clock and for `everyoneActed()`.
 - A new host starts no supper and no offer until every Here seat was heard once, or 1 s has passed. It then raises
@@ -785,7 +787,8 @@ Tests: one seed = one round for each of the seven games, with different start ti
 jitter and stalls; seat-mixed answers differ in Leaves and Echo; every phase ending; two guests proposing at once,
 supper and Play at once, everyone declining, a lost clearing frame; a player that only watches never causes the
 cap; leaver and lost player keep their points, a returning one its share; a newcomer in a Held or old seat is no
-player; host lost 2.9, 1.0 and 0.1 s before the start and during it, by goodbye and by unplugging; a claimer one
+player; host lost 2.9, 1.0 and 0.1 s before the start and during it, by goodbye and by unplugging; no board loses the
+table when a proposer leaves during its own Offer, or a host that proposed is unplugged in Playing; a claimer one
 round behind; 4 s stall at the start; a board restarting mid-round; round number wrapping past 255; goal arithmetic;
 "no frame starts a game without a local Play!" under random frames; each round paid exactly once or not at all.
 

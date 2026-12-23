@@ -63,7 +63,7 @@ pet::TableFrame randomTable(pet::Pcg32& rng) {
   t.left10ms = uint16_t(rng.next());
   t.round = uint8_t(rng.next());
   t.game = pet::Game(rng.below(7));
-  t.proposer = t.hostSeat;
+  t.proposer = uint8_t(rng.below(t.seatCount));
   t.seed = rng.next();
   t.course = pet::Course(rng.below(7));
   t.supper = uint8_t(rng.next());
@@ -163,8 +163,6 @@ const char* badTable(const pet::TableFrame& t, const uint8_t mac[6]) {
   if (int(t.course) > 6) return "course";
   if (t.players >= (1u << t.seatCount)) return "players";
   if (t.proposer >= t.seatCount) return "proposer";
-  const bool needed = int(t.phase) >= 2 && int(t.phase) <= 4;  // Offer, Countdown, Playing
-  if (needed && t.seats[t.proposer].state == pet::SeatState::Empty) return "proposer gone";
   return badSeats(t);
 }
 

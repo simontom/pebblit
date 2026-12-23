@@ -55,6 +55,7 @@ void test_table_frame_limits() {
       {18, 1, false},    {18, 0, false},    {18, 3, true},     {18, 5, false},    {18, 255, false},   // seats
       {19, 0, true},     {19, 5, true},     {19, 6, false},    {20, 0xFF, true},  {22, 0, true},      // phase
       {23, 0x17, false}, {23, 0x1F, false}, {23, 0x10, true},  {24, 0, true},                         // game
+      {23, 0x36, true},  {23, 0x46, false}, {23, 0xF6, false},                                        // its proposer
       {28, 0, true},     {28, 6, true},     {28, 7, false},    {29, 0, true},                         // course
       {30, 0x0F, true},  {30, 0x10, false}, {30, 0x80, false}, {31, 0xFF, true}};                     // players
   checkPokes(kGoldenTable, pokes);
@@ -101,16 +102,12 @@ void test_seat_records_of_a_table() {
   TEST_ASSERT_TRUE(kindWithZeros(kGoldenTable, 39, 4) == pet::FrameKind::Bad);  // Here without a nonce
 }
 
-void test_a_proposed_game_needs_its_proposer() {
-  using pet::PartyPhase;
+// It may leave its own offer, or be the host and be unplugged mid-game: the others must not lose their table.
+void test_a_game_may_outlive_its_proposer() {
   pet::TableFrame t = goldenTable();
   t.proposer = 3;  // the empty seat
-  for (PartyPhase phase : {PartyPhase::Offer, PartyPhase::Countdown, PartyPhase::Playing}) {
-    t.phase = phase;
-    TEST_ASSERT_TRUE(sentKind(t) == pet::FrameKind::Bad);
-  }
-  for (PartyPhase phase : {PartyPhase::Gather, PartyPhase::Supper, PartyPhase::Results}) {
-    t.phase = phase;
+  for (uint8_t phase = 0; phase <= uint8_t(pet::PartyPhase::Results); ++phase) {
+    t.phase = pet::PartyPhase(phase);
     TEST_ASSERT_TRUE(sentKind(t) == pet::FrameKind::Table);
   }
 }
@@ -187,7 +184,7 @@ void run_wire_check_tests() {
   RUN_TEST(test_a_table_has_two_to_six_seats);
   RUN_TEST(test_table_comes_from_the_board_on_the_host_seat);
   RUN_TEST(test_seat_records_of_a_table);
-  RUN_TEST(test_a_proposed_game_needs_its_proposer);
+  RUN_TEST(test_a_game_may_outlive_its_proposer);
   RUN_TEST(test_nobody_sits_at_a_table_twice);
   RUN_TEST(test_a_live_fits_one_seat_and_not_another);
   RUN_TEST(test_seat_frame_length_and_header);

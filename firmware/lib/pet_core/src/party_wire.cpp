@@ -179,12 +179,6 @@ bool hostOk(const TableFrame& t, const uint8_t srcMac[6]) {
          std::memcmp(host.mac, srcMac, sizeof(host.mac)) == 0;
 }
 
-// A game on offer or running belongs to somebody; a round that is over may outlive its proposer.
-bool proposerOk(const TableFrame& t) {
-  const bool needed = t.phase >= PartyPhase::Offer && t.phase <= PartyPhase::Playing;
-  return !needed || t.seats[t.proposer].state != SeatState::Empty;
-}
-
 bool present(const SeatRecord& seat) { return seat.state == SeatState::Here || seat.state == SeatState::Away; }
 
 // One nonce, one seat. One board, one seat too, but a restarted board may still have its old one held.
@@ -225,7 +219,7 @@ bool takeTableFrame(In& in, size_t len, TableFrame& t) {
   for (uint8_t i = 0; i < t.seatCount; ++i) {
     if (!takeSeatRecord(in, i, t.seatCount, t.seats[i])) return false;
   }
-  return proposerOk(t) && seatsDiffer(t);
+  return seatsDiffer(t);
 }
 
 bool takeSeatFrame(In& in, SeatFrame& seat) {

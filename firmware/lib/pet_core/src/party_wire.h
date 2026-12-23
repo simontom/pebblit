@@ -106,7 +106,7 @@ struct TableFrame {
   uint16_t left10ms = kNoLimit;  // time left in the phase or course
   uint8_t round = 0;        // game round, skips 0
   Game game = Game::Leaves;
-  uint8_t proposer = 0;     // seat that proposed the game
+  uint8_t proposer = 0;     // seat that proposed the game; may be Empty by now
   uint32_t seed = 0;        // of the game
   Course course = Course::Hello;
   uint8_t supper = 0;       // supper number, skips 0; 0 = none yet
