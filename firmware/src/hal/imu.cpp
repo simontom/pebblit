@@ -28,6 +28,27 @@ uint8_t rd(uint8_t dev, uint8_t reg) {
   if (Wire.requestFrom(dev, uint8_t(1)) != 1) return 0xFF;
   return Wire.read();
 }
+bool awake() {
+  if (!g_ok || g_sleeping) return false;
+  if (g_wakeReadyMs != 0) {
+    if (!pet::timeReached(millis(), g_wakeReadyMs)) return false;
+    g_wakeReadyMs = 0;
+  }
+  return true;
+}
+// Burst-reads n big-endian 16-bit registers.
+bool rdWords(uint8_t reg, int16_t* out, uint8_t n) {
+  Wire.beginTransmission(pins::MPU_ADDR);
+  Wire.write(reg);
+  if (Wire.endTransmission(false) != 0) return false;
+  const uint8_t bytes = uint8_t(n * 2);
+  if (Wire.requestFrom(uint8_t(pins::MPU_ADDR), bytes) != bytes) return false;
+  for (uint8_t i = 0; i < n; ++i) {
+    const int hi = Wire.read();
+    out[i] = int16_t((hi << 8) | Wire.read());
+  }
+  return true;
+}
 }  // namespace
 
 bool begin() {
@@ -47,17 +68,8 @@ bool begin() {
 bool ok() { return g_ok; }
 
 bool read(int16_t& x, int16_t& y, int16_t& z) {
-  if (!g_ok || g_sleeping) return false;
-  if (g_wakeReadyMs != 0) {
-    if (!pet::timeReached(millis(), g_wakeReadyMs)) return false;
-    g_wakeReadyMs = 0;
-  }
-  Wire.beginTransmission(pins::MPU_ADDR);
-  Wire.write(0x3B);
-  if (Wire.endTransmission(false) != 0) return false;
-  if (Wire.requestFrom(uint8_t(pins::MPU_ADDR), uint8_t(6)) != 6) return false;
   int16_t r[3];
-  for (int16_t& v : r) v = int16_t((Wire.read() << 8) | Wire.read());
+  if (!awake() || !rdWords(0x3B, r, 3)) return false;  // ACCEL_XOUT_H..
   x = int16_t(int32_t(r[0]) * 1000 / 16384);
   y = int16_t(int32_t(r[1]) * 1000 / 16384);
   z = int16_t(int32_t(r[2]) * 1000 / 16384);
