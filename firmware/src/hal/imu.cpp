@@ -59,7 +59,10 @@ bool configure() {
                   && wr(pins::MPU_ADDR, 0x1D, 0x03)   // accel DLPF ~41 Hz
                   && wr(pins::MPU_ADDR, 0x19, 19)     // sample rate 1 kHz / 20 = 50 Hz
                   && wr(pins::MPU_ADDR, 0x37, 0x02);  // INT_PIN_CFG: I2C bypass to reach the AK8963
-  if (ok) wr(AK8963, 0x0A, 0x00);  // magnetometer power-down, also its power-on state: not worth losing motion for
+  // Magnetometer power-down: board_test leaves it measuring, and a reflash does not reset it. Three tries, then
+  // motion goes on without it.
+  for (int i = 0; ok && i < 3; ++i)
+    if (wr(AK8963, 0x0A, 0x00)) break;
   return ok;
 }
 }  // namespace
