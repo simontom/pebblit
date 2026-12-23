@@ -3,6 +3,7 @@
 // a hand-edited file): every field that indexes an array, feeds a bar or reaches HTML is clamped.
 #include <cstddef>
 
+#include "name_rules.h"
 #include "pet.h"
 
 namespace pet {
@@ -12,10 +13,6 @@ namespace {
 template <class T>
 void clampMax(T& v, T hi) {
   if (v > hi) v = hi;
-}
-
-bool nameCharOk(char ch) {
-  return (ch >= 'A' && ch <= 'Z') || (ch >= 'a' && ch <= 'z') || ch == ' ';  // device entry is A-Z
 }
 
 // Letters and spaces up to the first NUL; zero-fill after it (keeps the padding).
