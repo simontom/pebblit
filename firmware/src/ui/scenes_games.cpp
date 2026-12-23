@@ -26,7 +26,7 @@ void finishGameOutcome(AppContext& c, const pet::games::GameOutcome& out, uint32
   }
   if (!out.finished) return;
   bool newBest = c.pet->gameResult(out.won, out.game, out.score);
-  if (out.workout) { uint32_t sw = now + 60000u; c.sweatyUntil = sw ? sw : 1u; }
+  if (out.workout) { uint32_t sw = now + kSweatyMs; c.sweatyUntil = sw ? sw : 1u; }
   if (out.game == pet::Game::Drip || out.game == pet::Game::Lift) {  // timed rounds: the last press must not reach Home
     swallowHeldButtons(c);
     c.lastInputMs = now;

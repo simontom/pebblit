@@ -16,10 +16,11 @@ using pet::Weather;
 
 const art::Sprite& idleFrame(AppContext& c, uint32_t now, bool& puff) {
   puff = (now % 3200) >= 1600;
-  if (pet::timeReached(now, c.nextBlinkMs)) {
+  constexpr uint32_t kBlinkMinMs = 2500, kBlinkVaryMs = 4000;
+  if (pet::deadlineOver(now, c.nextBlinkMs, kBlinkMinMs + kBlinkVaryMs)) {
     uint32_t blinkEnd = now + 140;
     c.blinkUntilMs = blinkEnd ? blinkEnd : 1u;
-    c.nextBlinkMs = now + 2500 + esp_random() % 4000;
+    c.nextBlinkMs = now + kBlinkMinMs + esp_random() % kBlinkVaryMs;
   }
   bool blink = activeDeadline(now, c.blinkUntilMs);
   const auto& F = form(c);

@@ -173,6 +173,7 @@ void motionWake(AppContext& c, uint32_t now) {
   forgetMotion(c);
   c.rollVel = 0;  // no leftover speed from before the sleep, applied over one long frame
   c.lastRollMs = 0;
+  c.bankSplashFrames = 0;
   c.nextImuMs = now;  // a deadline from weeks ago would look like the future again
 }
 

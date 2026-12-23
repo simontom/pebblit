@@ -82,10 +82,11 @@ class MotionGestures {
   Motion update(uint32_t nowMs, int16_t x, int16_t y, int16_t z);
   int8_t lean() const { return lean_; }  // -1 left, 0 level, +1 right (debounced)
   bool tiltMoved() const { return tiltMoved_; }  // true on samples where tilt changed >= kTiltMoveMg
-  void resetAfterGap() {  // the samples stopped for a while: every half-seen gesture starts over
+  // The samples stopped for a while: every half-seen gesture starts over. Shake peaks stay: they expire by
+  // themselves (kShakeWindowMs), and until then they keep the rest of a shake from looking like a toss.
+  void resetAfterGap() {
     hasTiltAnchor_ = false;
     pendingLean_ = lean_;
-    peakCount_ = 0;
     inPeak_ = false;
     pendPeakSign_ = 0;
     tiltMoved_ = false;
@@ -133,7 +134,8 @@ class MotionGestures {
   TapState tapState_ = TapState::Idle;
   bool hasTapBase_ = false;
   int16_t tapBase_[3] = {};
-  uint32_t tapCooldownUntil_ = 0;
+  uint32_t tapCooldownUntil_ = 0;  // set with any of three lengths, checked against the longest
+  static_assert(kTapCooldownMs >= kTapHoldOffMs && kTapCooldownMs >= kTapConfirmMs, "a pat pause would end at once");
   uint32_t tapFirstMs_ = 0, lastKnockMs_ = 0;
   int32_t prevJolt_ = 0, knockPeak_ = 0;
   bool tapLoud_ = false;  // away from rest since tapLoudSinceMs_

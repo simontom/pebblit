@@ -53,13 +53,29 @@ static void test_cooldowns_end_after_a_month_without_samples() {
   }
 }
 
+// Three lost samples in the middle of a shake: its low-g half must not start to look like a toss.
+static void test_shake_across_a_short_gap_is_not_a_toss() {
+  MotionGestures g;
+  uint32_t t = 1000;
+  feed(g, t, 200, 0, 0, 1000);
+  TEST_ASSERT_EQUAL(Motion::None, feed(g, t, 60, 2200, 0, 1000));
+  TEST_ASSERT_EQUAL(Motion::None, feed(g, t, 60, 0, 0, 0));
+  t += 310;  // three failed reads and the pause after them
+  g.resetAfterGap();
+  TEST_ASSERT_EQUAL(Motion::None, feed(g, t, 140, 0, 0, 100));
+  TEST_ASSERT_EQUAL(Motion::None, feed(g, t, 60, 0, 0, 1500));
+}
+
 static void test_half_seen_shake_and_lean_do_not_survive_a_gap() {
   for (int gap = 0; gap < 2; ++gap) {
     MotionGestures g;
     uint32_t t = 1000;
     Motion got = Motion::None;
     for (int i = 0; i < 2; ++i) {  // four peaks, two on each side of the gap
-      if (gap && i) g.resetAfterGap();
+      if (gap && i) {
+        t += MotionGestures::kShakeWindowMs;
+        g.resetAfterGap();
+      }
       TEST_ASSERT_EQUAL(Motion::None, feed(g, t, 60, 2200, 0, 1000));
       got = feed(g, t, 60, 0, 0, 0);
     }
@@ -81,5 +97,6 @@ void run_motion_gap_tests() {
   RUN_TEST(test_reset_after_gap_ignores_resting_tilt_on_wake);
   RUN_TEST(test_face_down_timer_restarts_on_wake);
   RUN_TEST(test_cooldowns_end_after_a_month_without_samples);
+  RUN_TEST(test_shake_across_a_short_gap_is_not_a_toss);
   RUN_TEST(test_half_seen_shake_and_lean_do_not_survive_a_gap);
 }

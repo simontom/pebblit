@@ -192,7 +192,7 @@ void stepSimulation(uint32_t now) {
     showToast(g_ctx, t, now, 4000);
     if (!g_ctx.screenOn) wakeScreenNow(g_ctx, now, false);  // a big moment: wake the screen for it
   } else if (g_ctx.pet->newSouvenir >= 0 && g_ctx.scene == Scene::Home &&
-             !(g_ctx.toastUntilMs && !pet::timeReached(now, g_ctx.toastUntilMs))) {
+             !activeDeadline(now, g_ctx.toastUntilMs)) {
     // a find waits on Home until the toast on screen (say "grew into X!") has been read
     int sv = g_ctx.pet->takeSouvenir();
     char t[36];

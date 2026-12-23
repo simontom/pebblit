@@ -167,7 +167,6 @@ Motion MotionGestures::update(uint32_t now, int16_t x, int16_t y, int16_t z) {
   const int32_t mag = isqrt(uint32_t(int32_t(x) * x + int32_t(y) * y + int32_t(z) * z));
 
   if (lockUntil_ != 0 && deadlineOver(now, lockUntil_, kLockoutMs)) lockUntil_ = 0;
-  // kTapCooldownMs is the longest of the three lengths tapCooldownUntil_ is set with.
   if (tapCooldownUntil_ != 0 && deadlineOver(now, tapCooldownUntil_, kTapCooldownMs)) tapCooldownUntil_ = 0;
   if (tossCooldownUntil_ != 0 && deadlineOver(now, tossCooldownUntil_, kTossCooldownMs)) tossCooldownUntil_ = 0;
   if (shakeSuppressUntil_ != 0 && deadlineOver(now, shakeSuppressUntil_, kTossShakeSuppressMs)) shakeSuppressUntil_ = 0;

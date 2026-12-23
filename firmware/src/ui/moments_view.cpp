@@ -91,7 +91,7 @@ void momentStep(AppContext& c, uint32_t now) {
   if (c.nextMomentCheckMs && !pet::timeReached(now, c.nextMomentCheckMs)) return;
   c.nextMomentCheckMs = (now + 2000) ? now + 2000 : 1u;
   if (!c.screenOn || c.scene != Scene::Home || c.anim != Anim::None) return;
-  if (c.toastUntilMs && !pet::timeReached(now, c.toastUntilMs)) return;
+  if (activeDeadline(now, c.toastUntilMs)) return;
   pet::Moment mo = c.pet->celebrateMoment();
   if (mo == pet::Moment::None) return;
   showToast(c, pet::momentToast(mo), now, 3500);
