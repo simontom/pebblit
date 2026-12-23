@@ -323,6 +323,11 @@ void handlePhonePortal(AppContext& c, const Ev& e, uint32_t now);
 // console.cpp
 void printStat(const AppContext& c);
 
+// console_world.cpp (console `weather`, `season`, `moment`); n = words on the line, command included
+void cmdWeather(AppContext& c, const char* arg, int n);
+void cmdSeason(AppContext& c, const char* arg, int n);
+void cmdMoment(AppContext& c, const char* arg, int n);
+
 // frame_stats.cpp (console `perf`)
 void frameStatsBusy(uint32_t us);
 void frameStatsFrame(uint32_t lateMs, uint32_t drawUs, uint32_t pushUs);
