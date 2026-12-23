@@ -134,6 +134,8 @@ void test_a_live_fits_one_seat_and_not_another() {
   pet::PartyLive live = busyLive();  // has served seats 0 and 1
   TEST_ASSERT_TRUE(pet::liveFits(live, 2, 4));
   TEST_ASSERT_FALSE(pet::liveFits(live, 1, 4));
+  TEST_ASSERT_FALSE(pet::liveFits(live, 4, 4));  // no such seat
+  TEST_ASSERT_FALSE(pet::liveFits(live, 0xFF, 4));
   live.servedMask = 0x10;  // seat 4 exists at a table of six only
   TEST_ASSERT_FALSE(pet::liveFits(live, 2, 4));
   TEST_ASSERT_TRUE(pet::liveFits(live, 2, 6));

@@ -343,7 +343,8 @@ by copying a struct. A frame longer than expected is accepted and its tail ignor
 | 8 | 4 | `table`, random, never 0 |
 | 12 | 4 | `from`, the sender's session nonce, random per session, never 0 |
 
-Of another version only this header is read, and only a TABLE is listed, as one shared `needs the same version` entry.
+Of another version only this header is read, flags included, so its goodbye counts too. Only a TABLE is listed, as one
+shared `needs the same version` entry.
 
 ### TABLE, host to all: 32 + 36 per seat
 | Offset | Size | Field |

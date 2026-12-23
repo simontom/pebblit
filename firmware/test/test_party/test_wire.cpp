@@ -144,6 +144,10 @@ void test_a_table_of_another_version_is_only_recognised() {
   TEST_ASSERT_EQUAL_HEX32(0xA1B2C3D4u, t.head.table);
   TEST_ASSERT_EQUAL_HEX32(0x01020304u, t.head.from);
   TEST_ASSERT_TRUE(t.seats[2].state == pet::SeatState::Empty);
+  TEST_ASSERT_FALSE(t.goodbye);
+  frame[5] = 0x01;  // its host goes home
+  TEST_ASSERT_TRUE(pet::decode(frame, sizeof(frame), kHostMac, t, seat) == pet::FrameKind::OtherVersionTable);
+  TEST_ASSERT_TRUE(t.goodbye);
   TEST_ASSERT_TRUE(kindOf(frame, 16) == pet::FrameKind::OtherVersionTable);
   TEST_ASSERT_TRUE(kindOf(frame, 15) == pet::FrameKind::Bad);
   frame[3] = 0;

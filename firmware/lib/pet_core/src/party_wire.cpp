@@ -20,7 +20,6 @@ constexpr uint8_t kGameCount = uint8_t(Game::Lamb) + 1, kKnownGames = (1u << kGa
 constexpr uint8_t kMotifColourMax = 3, kMotifLenMin = 2, kMotifLenMax = 5;  // Pet::motif()
 constexpr uint8_t kLookRaindrop = 1u << 0, kLookSick = 1u << 1;
 constexpr uint8_t kActsMask = 0x0F, kPlayingMask = 0x7F;  // the other bits are free: a later version may use them
-constexpr uint8_t kNoSeat = 0xFF;
 
 constexpr uint8_t nibbles(uint8_t low, uint8_t high) { return uint8_t((low & 0x0Fu) | (high << 4)); }
 
@@ -138,7 +137,7 @@ bool takeCard(In& in, PartyCard& card) {
   return card.stage != Stage::Dewstone;  // a Dewstone cannot visit
 }
 
-// Its ranges depend on the table: see liveFits().
+// Its ranges depend on the table: see liveInRange().
 void takeLive(In& in, PartyLive& live) {
   live.gestures = in.u8();
   live.supper = in.u8();
@@ -149,6 +148,11 @@ void takeLive(In& in, PartyLive& live) {
   live.playing = in.u8() & kPlayingMask;
   live.score = in.u8();
   live.proposal = in.u8();
+}
+
+bool liveInRange(const PartyLive& live, uint8_t seats) {
+  return live.roundState() <= RoundState::Left && live.proposal <= kGameCount && live.servedSeat() < seats &&
+         (live.servedMask >> seats) == 0;
 }
 
 // `index` is its place in a table of `seats` seats.
@@ -232,15 +236,13 @@ bool takeSeatFrame(In& in, SeatFrame& seat) {
   seat.gamesRev = in.u8();
   if (!takeCard(in, seat.card)) return false;
   takeLive(in, seat.live);
-  return liveFits(seat.live, kNoSeat, kWireSeats);  // it does not say on which seat it sits
+  return liveInRange(seat.live, kWireSeats);  // it does not say on which seat it sits
 }
 
 }  // namespace
 
 bool liveFits(const PartyLive& live, uint8_t seat, uint8_t seats) {
-  if (live.roundState() > RoundState::Left || live.proposal > kGameCount) return false;
-  if (live.servedSeat() >= seats || (live.servedMask >> seats) != 0) return false;
-  return seat >= seats || ((live.servedMask >> seat) & 1u) == 0;  // nobody serves itself
+  return seat < seats && liveInRange(live, seats) && ((live.servedMask >> seat) & 1u) == 0;  // nobody serves itself
 }
 
 size_t encode(const TableFrame& frame, uint8_t* out, size_t cap) {
@@ -296,9 +298,9 @@ FrameKind decode(const uint8_t* data, size_t len, const uint8_t srcMac[6], Table
   if (type != uint8_t(FrameType::Table)) return FrameKind::Bad;
   table = {};
   table.head = head;
-  if (version != kWireVersion) return FrameKind::OtherVersionTable;
   table.goodbye = (flags & kFlagGoodbye) != 0;
   table.slowDance = (flags & kFlagSlowDance) != 0;
+  if (version != kWireVersion) return FrameKind::OtherVersionTable;  // the header, flags included, never changes
   if (len < kTableHeadLen || !takeTableFrame(in, len, table)) return FrameKind::Bad;
   return hostOk(table, srcMac) ? FrameKind::Table : FrameKind::Bad;
 }

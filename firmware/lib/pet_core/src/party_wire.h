@@ -131,15 +131,18 @@ struct SeatFrame {
 size_t encode(const TableFrame& frame, uint8_t* out, size_t cap);
 size_t encode(const SeatFrame& frame, uint8_t* out, size_t cap);
 
-// May this Live stand on seat `seat` of a table with `seats` seats? Everybody drops a table that holds one which may
-// not, so a host asks before it copies what a guest sent (whose seat may have changed since it served somebody).
+// May this Live stand on seat `seat` of a table with `seats` seats? Never on a seat that the table does not have.
+// Everybody drops a table that holds one which may not, so a host asks before it copies what a guest sent (whose
+// seat may have changed since it served somebody).
 bool liveFits(const PartyLive& live, uint8_t seat, uint8_t seats);
 
 enum class FrameKind : uint8_t { Bad, Table, Seat, OtherVersionTable };
 
 // The only way in for bytes from the air (`srcMac` = the radio's source address). One bad field drops the whole
-// frame, so what is accepted may be used as an index, an enum or text without another check. Only the frame that
-// the answer names is filled in, of another version's table only `head`; after Bad both hold leftovers.
+// frame, so what is accepted may be used as an enum, as text or as an index into kWireSeats (not kPartyMax!) places
+// without another check. Two checks stay with the caller: a table with more than kPartyMax seats counts as one of
+// another version, and a guest's Live needs liveFits(). Only the frame that the answer names is filled in, of
+// another version's table only `head`, `goodbye` and `slowDance`; after Bad both hold leftovers.
 FrameKind decode(const uint8_t* data, size_t len, const uint8_t srcMac[6], TableFrame& table, SeatFrame& seat);
 
 }  // namespace pet
