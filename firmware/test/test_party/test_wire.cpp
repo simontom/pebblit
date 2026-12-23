@@ -22,8 +22,15 @@ void test_table_frame_has_the_golden_bytes() {
   TEST_ASSERT_EQUAL_HEX8_ARRAY(kGoldenTable, out, 176);
 }
 
+// A board keeps one TableFrame, and guests' frames arrive all the time.
+void checkStillGoldenTable(const pet::TableFrame& t) {
+  uint8_t out[pet::kFrameMax] = {};  // the encoder is checked above, so equal bytes mean equal fields
+  TEST_ASSERT_EQUAL_UINT32(176u, uint32_t(pet::encode(t, out, sizeof(out))));
+  TEST_ASSERT_EQUAL_HEX8_ARRAY(kGoldenTable, out, 176);
+}
+
 void test_seat_frame_is_read_field_by_field() {
-  pet::TableFrame table;
+  pet::TableFrame table = goldenTable();
   pet::SeatFrame f;
   TEST_ASSERT_EQUAL_UINT8(uint8_t(pet::FrameKind::Seat),
                           uint8_t(pet::decode(kGoldenSeat, sizeof(kGoldenSeat), kGuestMac, table, f)));
@@ -59,12 +66,13 @@ void test_seat_frame_is_read_field_by_field() {
   TEST_ASSERT_TRUE(f.live.fedToday());
   TEST_ASSERT_EQUAL_UINT8(12, f.live.score);
   TEST_ASSERT_EQUAL_UINT8(5, f.live.proposal);
+  checkStillGoldenTable(table);
 }
 
 void test_table_frame_is_read_field_by_field() {
   pet::TableFrame t = goldenTable();  // decode() is given the same object again and again: nothing old may stay
   t.goodbye = true;
-  pet::SeatFrame seat;
+  pet::SeatFrame seat = goldenSeat();
   TEST_ASSERT_TRUE(pet::decode(kGoldenTable, sizeof(kGoldenTable), kHostMac, t, seat) == pet::FrameKind::Table);
   TEST_ASSERT_FALSE(t.goodbye);
   TEST_ASSERT_TRUE(t.slowDance);
@@ -79,9 +87,10 @@ void test_table_frame_is_read_field_by_field() {
   TEST_ASSERT_EQUAL_STRING("MOSS", t.seats[2].card.name);
   TEST_ASSERT_TRUE(t.seats[3].state == pet::SeatState::Empty);
   TEST_ASSERT_EQUAL_STRING("", t.seats[3].card.name);
-  uint8_t again[pet::kFrameMax] = {};  // the encoder is checked above, so equal bytes mean equal fields
-  TEST_ASSERT_EQUAL_UINT32(176u, uint32_t(pet::encode(t, again, sizeof(again))));
-  TEST_ASSERT_EQUAL_HEX8_ARRAY(kGoldenTable, again, 176);
+  checkStillGoldenTable(t);
+  uint8_t again[pet::kFrameMax] = {};
+  pet::encode(seat, again, sizeof(again));
+  TEST_ASSERT_EQUAL_HEX8_ARRAY(kGoldenSeat, again, 49);  // the SEAT is left alone
 }
 
 void test_table_flags() {

@@ -2,6 +2,7 @@
 // another look, so every field of every accepted frame is checked here. Ranges are written out from the spec.
 #include <unity.h>
 
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
 
@@ -150,9 +151,10 @@ const char* badSeats(const pet::TableFrame& t) {
   return nullptr;
 }
 
-const char* badTable(const pet::TableFrame& t, const uint8_t mac[6]) {
+const char* badTable(const pet::TableFrame& t, size_t len, const uint8_t mac[6]) {
   if (t.head.table == 0 || t.head.from == 0) return "header";
   if (t.seatCount < 2 || t.seatCount > 6) return "seats";
+  if (len < 32u + 36u * t.seatCount) return "table too short";
   if (t.hostSeat >= t.seatCount) return "host seat";
   const pet::SeatRecord& host = t.seats[t.hostSeat];
   if (host.state != pet::SeatState::Here || host.nonce != t.head.from) return "host";
@@ -166,7 +168,8 @@ const char* badTable(const pet::TableFrame& t, const uint8_t mac[6]) {
   return badSeats(t);
 }
 
-const char* badSeatFrame(const pet::SeatFrame& f) {
+const char* badSeatFrame(const pet::SeatFrame& f, size_t len) {
+  if (len < 49) return "seat frame too short";
   if (f.head.table == 0 || f.head.from == 0 || f.to == 0) return "header";
   if (int(f.want) < 1 || int(f.want) > 3) return "want";
   if (const char* what = badCard(f.card)) return what;
@@ -193,12 +196,37 @@ Sample goodSample(pet::Pcg32& rng) {
   return s;
 }
 
-// 1 of 8 frames is noise behind a good header; the others have up to three wrong bytes, and some a wrong length.
+struct Part {
+  uint8_t at, len;
+};
+constexpr Part kSeatParts[] = {{0, 36}, {1, 6}, {7, 4}};  // the whole record, its MAC, its nonce
+
+// What a few wrong bytes never make: a number of four zeros, a seat part that is there twice, or two that changed
+// places.
+void damageBlock(Sample& s, pet::Pcg32& rng) {
+  const bool isTable = s.bytes[4] == 1;
+  if (!isTable || rng.below(3) == 0) {
+    std::memset(s.bytes + rng.below(uint32_t(s.len) - 3), 0, 4);
+    return;
+  }
+  const Part part = kSeatParts[rng.below(3)];
+  const uint32_t seats = s.bytes[18], first = rng.below(seats), second = (first + 1 + rng.below(seats - 1)) % seats;
+  uint8_t* const a = s.bytes + 32 + 36 * first + part.at;
+  uint8_t* const b = s.bytes + 32 + 36 * second + part.at;
+  if (rng.below(2)) std::copy(a, a + part.len, b);
+  else std::swap_ranges(a, a + part.len, b);
+}
+
+// 1 of 8 frames is noise behind a good header, 2 have a damaged block, the others one to three wrong bytes. Some get
+// a wrong length: the bytes behind it stay, as in a slot of the ring, and must not make the frame a good one.
 void damage(Sample& s, pet::Pcg32& rng) {
-  if (rng.below(8) == 0) {
+  const uint32_t how = rng.below(8);
+  if (how == 0) {
     for (size_t i = 16; i < sizeof(s.bytes); ++i) s.bytes[i] = uint8_t(rng.next());
+  } else if (how <= 2) {
+    damageBlock(s, rng);
   } else {
-    const uint32_t wrong = rng.below(4);
+    const uint32_t wrong = 1 + rng.below(3);
     for (uint32_t i = 0; i < wrong; ++i) {
       uint8_t& byte = s.bytes[rng.below(uint32_t(s.len))];
       byte = rng.below(2) ? uint8_t(rng.next()) : uint8_t(byte ^ (1u << rng.below(8)));
@@ -224,8 +252,9 @@ void test_whatever_is_accepted_is_in_range() {
     const pet::FrameKind kind = pet::decode(s.bytes, s.len, s.mac, table, seat);
     ++kinds[int(kind)];
     const char* what = nullptr;
-    if (kind == pet::FrameKind::Table) what = badTable(table, s.mac);
-    if (kind == pet::FrameKind::Seat) what = badSeatFrame(seat);
+    if (kind == pet::FrameKind::Table) what = badTable(table, s.len, s.mac);
+    if (kind == pet::FrameKind::Seat) what = badSeatFrame(seat, s.len);
+    if (kind == pet::FrameKind::OtherVersionTable && s.len < 16) what = "no whole header";
     if (what) {
       char line[64];
       std::snprintf(line, sizeof(line), "frame %u: %s", unsigned(i), what);

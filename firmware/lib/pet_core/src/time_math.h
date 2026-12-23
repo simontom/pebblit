@@ -21,7 +21,8 @@ constexpr bool inTimeWindow(uint32_t now, uint32_t start, uint32_t end) {
 }
 
 // Milliseconds since `since`, and 0 when that lies after `now`: a frame is stamped by the radio's own clock
-// reading, which can be newer than the loop's.
+// reading, which can be newer than the loop's. Like timeReached() only for less than 24.8 days: an older stamp
+// counts as one after `now` and gives 0 too.
 constexpr uint32_t elapsed(uint32_t now, uint32_t since) {
   return timeReached(now, since) ? now - since : 0u;
 }

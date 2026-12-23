@@ -64,6 +64,8 @@ void test_elapsed_is_never_negative() {
   TEST_ASSERT_EQUAL_UINT32(0u, pet::elapsed(5000u, 5100u));  // stamped 100 ms ahead of the loop: not 49 days
   TEST_ASSERT_EQUAL_UINT32(0x30u, pet::elapsed(0x20u, 0xFFFFFFF0u));  // across the wrap
   TEST_ASSERT_EQUAL_UINT32(0u, pet::elapsed(0xFFFFFFF0u, 0x20u));     // ahead, across the wrap
+  TEST_ASSERT_EQUAL_UINT32(0x7FFFFFFFu, pet::elapsed(5000u + 0x7FFFFFFFu, 5000u));  // the longest it can tell
+  TEST_ASSERT_EQUAL_UINT32(0u, pet::elapsed(5000u + 0x80000001u, 5000u));           // over 24.8 days
 }
 
 }  // namespace

@@ -1,9 +1,9 @@
 // Feature 7: what decode() lets through. One bad field drops the whole frame.
 #include <unity.h>
 
+#include <cstddef>
 #include <cstdio>
 #include <cstring>
-#include <initializer_list>
 
 #include "party_suites.h"
 #include "wire_samples.h"
@@ -88,6 +88,25 @@ void test_table_comes_from_the_board_on_the_host_seat() {
   const Poke pokes[] = {{104, 2, false}, {104, 3, false}, {104, 0, false},  // the host is Away, Held, Empty
                         {110, 0x12, false}, {111, 0x05, false}, {12, 0x05, false}};  // its MAC, its nonce, `from`
   checkPokes(kGoldenTable, pokes);
+}
+
+// The host's seat number is used as an index into the seats, and up to 15 fits into its four bits.
+void test_a_host_seat_behind_the_table_is_not_looked_up() {
+  struct {
+    pet::TableFrame table;
+    pet::SeatRecord behind[10];  // seats 6-15, if somebody looked there: each would pass for the host
+  } memory;
+  static_assert(offsetof(pet::TableFrame, seats) + sizeof(memory.table.seats) == sizeof(pet::TableFrame) &&
+                    sizeof(memory) == sizeof(memory.table) + sizeof(memory.behind),
+                "nothing lies between the last seat and `behind`");
+  for (pet::SeatRecord& seat : memory.behind) seat = goldenTable().seats[2];
+  pet::SeatFrame seat;
+  uint8_t frame[sizeof(kGoldenTable)];
+  std::memcpy(frame, kGoldenTable, sizeof(frame));
+  for (uint8_t host = 4; host <= 15; ++host) {
+    frame[17] = uint8_t(0x10 | host);
+    TEST_ASSERT_TRUE(pet::decode(frame, sizeof(frame), kHostMac, memory.table, seat) == pet::FrameKind::Bad);
+  }
 }
 
 void test_seat_records_of_a_table() {
@@ -185,6 +204,7 @@ void run_wire_check_tests() {
   RUN_TEST(test_table_frame_limits);
   RUN_TEST(test_a_table_has_two_to_six_seats);
   RUN_TEST(test_table_comes_from_the_board_on_the_host_seat);
+  RUN_TEST(test_a_host_seat_behind_the_table_is_not_looked_up);
   RUN_TEST(test_seat_records_of_a_table);
   RUN_TEST(test_a_game_may_outlive_its_proposer);
   RUN_TEST(test_nobody_sits_at_a_table_twice);
