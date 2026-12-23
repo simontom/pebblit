@@ -9,6 +9,12 @@ constexpr bool timeReached(uint32_t now, uint32_t deadline) {
   return static_cast<int32_t>(now - deadline) >= 0;
 }
 
+// For a deadline set `lengthMs` ahead that is not checked all the time (screen off, no samples): also true
+// weeks later, when timeReached() would take the old deadline for a future one.
+constexpr bool deadlineOver(uint32_t now, uint32_t deadline, uint32_t lengthMs) {
+  return deadline - now - 1u > lengthMs;
+}
+
 // True when `now` lies in the half-open interval `[start, end)` modulo 2^32.
 constexpr bool inTimeWindow(uint32_t now, uint32_t start, uint32_t end) {
   return static_cast<int32_t>(now - start) >= 0 && static_cast<int32_t>(now - end) < 0;

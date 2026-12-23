@@ -46,6 +46,18 @@ void test_civil_calendar_roundtrip_and_leap_years() {
   TEST_ASSERT_EQUAL_UINT32(14u, d);
 }
 
+void test_deadline_over_also_weeks_later() {
+  const uint32_t starts[] = {1000u, 0xFFFFFFF0u};  // the second one crosses the wrap
+  for (uint32_t start : starts) {
+    const uint32_t deadline = start + 250u;
+    TEST_ASSERT_FALSE(pet::deadlineOver(start, deadline, 250));
+    TEST_ASSERT_FALSE(pet::deadlineOver(deadline - 1u, deadline, 250));
+    TEST_ASSERT_TRUE(pet::deadlineOver(deadline, deadline, 250));
+    TEST_ASSERT_TRUE(pet::deadlineOver(deadline + 0x80000001u, deadline, 250));  // timeReached() says no here
+  }
+  TEST_ASSERT_FALSE(pet::deadlineOver(0u - 250u, 1, 250));  // 0 is stored as 1 ("no deadline" is 0)
+}
+
 }  // namespace
 
 void run_time_math_tests() {
@@ -53,4 +65,5 @@ void run_time_math_tests() {
   RUN_TEST(test_time_reached_handles_uint32_wraparound);
   RUN_TEST(test_in_time_window_handles_uint32_wraparound);
   RUN_TEST(test_civil_calendar_roundtrip_and_leap_years);
+  RUN_TEST(test_deadline_over_also_weeks_later);
 }

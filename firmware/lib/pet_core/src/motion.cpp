@@ -166,10 +166,11 @@ Motion MotionGestures::update(uint32_t now, int16_t x, int16_t y, int16_t z) {
   const int up = a[cal_.upAxis] * cal_.upSign;
   const int32_t mag = isqrt(uint32_t(int32_t(x) * x + int32_t(y) * y + int32_t(z) * z));
 
-  if (lockUntil_ != 0 && pet::timeReached(now, lockUntil_)) lockUntil_ = 0;
-  if (tapCooldownUntil_ != 0 && pet::timeReached(now, tapCooldownUntil_)) tapCooldownUntil_ = 0;
-  if (tossCooldownUntil_ != 0 && pet::timeReached(now, tossCooldownUntil_)) tossCooldownUntil_ = 0;
-  if (shakeSuppressUntil_ != 0 && pet::timeReached(now, shakeSuppressUntil_)) shakeSuppressUntil_ = 0;
+  if (lockUntil_ != 0 && deadlineOver(now, lockUntil_, kLockoutMs)) lockUntil_ = 0;
+  // kTapCooldownMs is the longest of the three lengths tapCooldownUntil_ is set with.
+  if (tapCooldownUntil_ != 0 && deadlineOver(now, tapCooldownUntil_, kTapCooldownMs)) tapCooldownUntil_ = 0;
+  if (tossCooldownUntil_ != 0 && deadlineOver(now, tossCooldownUntil_, kTossCooldownMs)) tossCooldownUntil_ = 0;
+  if (shakeSuppressUntil_ != 0 && deadlineOver(now, shakeSuppressUntil_, kTossShakeSuppressMs)) shakeSuppressUntil_ = 0;
   const bool locked = lockUntil_ != 0;
 
   updateTiltAndLean(now, tilt, up);

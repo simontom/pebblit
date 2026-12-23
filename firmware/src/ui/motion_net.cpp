@@ -33,6 +33,8 @@ bool rollHeld(const AppContext& c) { return rollFree(c) && c.anim != Anim::None 
 // During a reaction it holds still where it is (a slide under the hop reads as a rushed animation),
 // except tucking into bed, which happens at the bed in the middle.
 void rollStep(AppContext& c, uint32_t now) {
+  constexpr uint32_t kSplashCoolMs = 250;
+  const bool splashReady = c.bankSplashCoolMs == 0 || pet::deadlineOver(now, c.bankSplashCoolMs, kSplashCoolMs);
   float dt = c.lastRollMs ? (now - c.lastRollMs) / 1000.0f : 0;
   c.lastRollMs = now;
   if (dt > 0.2f) dt = 0.2f;
@@ -59,20 +61,20 @@ void rollStep(AppContext& c, uint32_t now) {
   const float kEdge = 14.0f;  // stays in open water between the moss banks
   if (c.bankSplashFrames > 0) --c.bankSplashFrames;
   if (c.rollPos > kEdge) {
-    if (c.rollVel > 10.0f && (c.bankSplashCoolMs == 0 || pet::timeReached(now, c.bankSplashCoolMs))) {
+    if (c.rollVel > 10.0f && splashReady) {
       c.bankSplashFrames = 4;
       c.bankSplashSide = 1;
-      uint32_t u = now + 250;
+      uint32_t u = now + kSplashCoolMs;
       c.bankSplashCoolMs = u ? u : 1u;
     }
     c.rollPos = kEdge;
     c.rollVel = -c.rollVel * 0.25f;  // soft bump off the bank
   }
   if (c.rollPos < -kEdge) {
-    if (c.rollVel < -10.0f && (c.bankSplashCoolMs == 0 || pet::timeReached(now, c.bankSplashCoolMs))) {
+    if (c.rollVel < -10.0f && splashReady) {
       c.bankSplashFrames = 4;
       c.bankSplashSide = -1;
-      uint32_t u = now + 250;
+      uint32_t u = now + kSplashCoolMs;
       c.bankSplashCoolMs = u ? u : 1u;
     }
     c.rollPos = -kEdge;
@@ -159,7 +161,7 @@ void logTap(AppContext& c, uint32_t now) {
                 t.jolt, unsigned(t.ms), why);
 }
 
-// After a gap in the samples: lie level, and forget half-seen taps, tosses, face-down and turned-over time.
+// After a gap in the samples: lie level, and forget half-seen gestures and turned-over time.
 void forgetMotion(AppContext& c) {
   if (c.motion.cal().valid) c.lastAcc[c.motion.cal().tiltAxis] = 0;
   c.motion.resetAfterGap();
@@ -169,6 +171,8 @@ void forgetMotion(AppContext& c) {
 
 void motionWake(AppContext& c, uint32_t now) {
   forgetMotion(c);
+  c.rollVel = 0;  // no leftover speed from before the sleep, applied over one long frame
+  c.lastRollMs = 0;
   c.nextImuMs = now;  // a deadline from weeks ago would look like the future again
 }
 
