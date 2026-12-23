@@ -88,8 +88,9 @@ void drawMomentFront(const AppContext& c, uint32_t now) {
 // Every 2 s on Home: today's gift, once a year (the rules decide). Never wakes the screen, never covers
 // another toast or reaction.
 void momentStep(AppContext& c, uint32_t now) {
-  if (c.nextMomentCheckMs && !pet::timeReached(now, c.nextMomentCheckMs)) return;
-  c.nextMomentCheckMs = (now + 2000) ? now + 2000 : 1u;
+  constexpr uint32_t kCheckMs = 2000;
+  if (c.nextMomentCheckMs && !pet::deadlineOver(now, c.nextMomentCheckMs, kCheckMs)) return;
+  c.nextMomentCheckMs = (now + kCheckMs) ? now + kCheckMs : 1u;
   if (!c.screenOn || c.scene != Scene::Home || c.anim != Anim::None) return;
   if (activeDeadline(now, c.toastUntilMs)) return;
   pet::Moment mo = c.pet->celebrateMoment();

@@ -78,10 +78,15 @@ void resetWeatherFx(AppContext& c, pet::Weather current) {
   c.weather.nextLightningMs = 0;
 }
 
+// These timers are only checked with the screen on, maybe weeks late: hence deadlineOver().
+constexpr uint32_t kFirstStrikeMinMs = 5000, kFirstStrikeVaryMs = 7000;  // lightning: the first one comes sooner
+constexpr uint32_t kStrikeMinMs = 10000, kStrikeVaryMs = 8000;
+constexpr uint32_t kSnowDustMs = 8000, kSnowAfterPuffMs = 15000;  // snow settling on the pet
+
 void triggerSnowPuff(AppContext& c, uint32_t now) {
   c.weather.snowDust = 0;
   c.weather.snowPuffFrames = 8;
-  uint32_t next = now + 15000;
+  uint32_t next = now + kSnowAfterPuffMs;
   c.weather.nextSnowDustMs = next ? next : 1u;
   if (c.pet->shakeOffSnow()) {
     showToast(c, "fluffy snow puff!", now);
@@ -106,11 +111,11 @@ void weatherStep(AppContext& c, uint32_t now) {
     if (c.weather.lightningStage > 0) {
       --c.weather.lightningStage;
     } else if (c.weather.nextLightningMs == 0) {
-      uint32_t next = now + 5000 + esp_random() % 7000;
+      uint32_t next = now + kFirstStrikeMinMs + esp_random() % kFirstStrikeVaryMs;
       c.weather.nextLightningMs = next ? next : 1u;
-    } else if (pet::timeReached(now, c.weather.nextLightningMs)) {
+    } else if (pet::deadlineOver(now, c.weather.nextLightningMs, kStrikeMinMs + kStrikeVaryMs)) {
       c.weather.lightningStage = 2;
-      uint32_t next = now + 10000 + esp_random() % 8000;
+      uint32_t next = now + kStrikeMinMs + esp_random() % kStrikeVaryMs;
       c.weather.nextLightningMs = next ? next : 1u;
       if (c.screenOn && !c.pet->inQuietHours(nowEpoch()) && hal::moodLight().get() == hal::MoodPattern::Off) {
         hal::moodLight().set(hal::MoodPattern::StormPulse);
@@ -127,11 +132,11 @@ void weatherStep(AppContext& c, uint32_t now) {
     c.weather.nextSnowDustMs = 0;
   } else if (c.scene == Scene::Home && c.anim == Anim::None && c.rollX == 0) {
     if (c.weather.nextSnowDustMs == 0) {
-      uint32_t next = now + 8000;
+      uint32_t next = now + kSnowDustMs;
       c.weather.nextSnowDustMs = next ? next : 1u;
-    } else if (c.weather.snowDust < 3 && pet::timeReached(now, c.weather.nextSnowDustMs)) {
+    } else if (c.weather.snowDust < 3 && pet::deadlineOver(now, c.weather.nextSnowDustMs, kSnowAfterPuffMs)) {
       ++c.weather.snowDust;
-      uint32_t next = now + 8000;
+      uint32_t next = now + kSnowDustMs;
       c.weather.nextSnowDustMs = next ? next : 1u;
     }
   }

@@ -58,7 +58,7 @@ void showFindToast(AppContext& c, int souvenir, const char* s, uint32_t now, uin
 void showToast(AppContext& c, const char* s, uint32_t now, uint32_t ms) {
   snprintf(c.toast, sizeof(c.toast), "%s", s);
   c.toastIcon = -1;
-  uint32_t until = now + ms;
+  uint32_t until = now + (ms < kUiTimerMaxMs ? ms : kUiTimerMaxMs);
   c.toastUntilMs = until ? until : 1u;
 }
 

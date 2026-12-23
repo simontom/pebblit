@@ -33,12 +33,14 @@ constexpr uint32_t kIdleFrameMs = 125, kGameFrameMs = 40, kScreenOffMs = 30000;
 constexpr int PET_LX = 20, PET_LY = 16;
 constexpr int stagePy(int ly) { return gfx::STAGE_Y + ly * 2; }
 
-constexpr uint32_t kSweatyMs = 60000;  // after a workout; the longest timer checked by activeDeadline()
+constexpr uint32_t kUiTimerMaxMs = 60000;  // activeDeadline() takes anything further ahead for a stale timer
+constexpr uint32_t kSweatyMs = 60000;      // after a workout
+static_assert(kSweatyMs <= kUiTimerMaxMs, "the sweat would vanish at once");
 
 // Is this timer (toast, glow, blink...) still running? Also right after weeks with the screen off.
 inline bool activeDeadline(uint32_t now, uint32_t& untilMs) {
   if (!untilMs) return false;
-  if (pet::deadlineOver(now, untilMs, kSweatyMs)) {
+  if (pet::deadlineOver(now, untilMs, kUiTimerMaxMs)) {
     untilMs = 0;
     return false;
   }
