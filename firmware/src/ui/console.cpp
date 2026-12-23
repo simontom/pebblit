@@ -7,6 +7,7 @@
 #include <cstring>
 
 #include "hal/display.h"
+#include "hal/imu.h"
 #include "hal/mood_light.h"
 #include "hal/net.h"
 #include "hal/save.h"
@@ -186,6 +187,15 @@ void cmdWifi(const char* line) {
   std::memset(b, 0, sizeof(b));
 }
 
+void cmdTemp(const AppContext& c) {
+  int16_t raw = 0;
+  float degC = 0.0f;
+  if (!imu::ok()) Serial.println("temp: no IMU");
+  else if (!c.screenOn) Serial.println("temp: IMU asleep with the screen off, wake it first (btn l)");
+  else if (!imu::readTemp(raw, degC)) Serial.println("temp: read failed (I2C error, or the IMU just woke), try again");
+  else Serial.printf("temp: %.1f C, raw %d (inside the case, no offset)\n", double(degC), raw);
+}
+
 }  // namespace
 
 void printStat(const AppContext& c) {
@@ -272,6 +282,8 @@ void consoleLine(const char* line) {
     Serial.printf("acc mg: %d %d %d, lean %d, face-down %d, cal valid %d tilt axis %d sign %d up axis %d sign %d\n",
                   c.lastAcc[0], c.lastAcc[1], c.lastAcc[2], c.motion.lean(), c.motion.faceDown(),
                   int(cal.valid), int(cal.tiltAxis), int(cal.tiltSign), int(cal.upAxis), int(cal.upSign));
+  } else if (!std::strcmp(cmd, "temp")) {  // MPU9250 die temperature
+    cmdTemp(c);
   } else if (!std::strcmp(cmd, "hatch")) {
     c.pet->hatch();
     if (c.scene == Scene::Hatch) c.scene = Scene::Home;
@@ -291,7 +303,7 @@ void consoleLine(const char* line) {
     ESP.restart();
   } else {
     Serial.println("commands: stat | set <stat> <v> | warp <min> | heap | perf | time <epoch> | led on|need|sick|off |"
-                   " save [dump] | hatch | reset | visit sheep|dino|none|auto | imu | taplog on|off | wifi [<ssid> <pass>|forget <ssid|all>] | ntp | portal [open] |"
+                   " save [dump] | hatch | reset | visit sheep|dino|none|auto | imu | temp | taplog on|off | wifi [<ssid> <pass>|forget <ssid|all>] | ntp | portal [open] |"
                    " weather [clear|mist|rain|storm|snow|auto] | season [spring|summer|autumn|winter|auto] | moment [<name>|none|auto|reset] | rng <seed>");
   }
 }

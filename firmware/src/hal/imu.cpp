@@ -76,6 +76,12 @@ bool read(int16_t& x, int16_t& y, int16_t& z) {
   return true;
 }
 
+bool readTemp(int16_t& raw, float& degC) {
+  if (!awake() || !rdWords(0x41, &raw, 1)) return false;  // TEMP_OUT_H
+  degC = float(raw) / 333.87f + 21.0f;                    // datasheet sensitivity; no board offset applied
+  return true;
+}
+
 void setSleep(bool on) {
   if (!g_ok || on == g_sleeping) return;
   if (on) {

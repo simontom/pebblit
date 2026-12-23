@@ -56,7 +56,7 @@ Other projects in the repo: `board_test/` (hardware test sketch, Adafruit lib), 
 | Buttons | LEFT 35, MIDDLE 34, RIGHT 39, active-low, input-only |
 | LED | GPIO22 (LEDC ch2), the only "notification" light |
 | Speaker | **removed by the user** → no sound anywhere; GPIO25 kept INPUT_PULLDOWN |
-| IMU | MPU9250 0x68 on SDA 19 / SCL 18; accel only, gyro off, AK8963 powered down |
+| IMU | MPU9250 0x68 on SDA 19 / SCL 18; accel + die temperature (console `temp`), gyro off, AK8963 powered down |
 | SD | HSPI CS13 MOSI15 SCK14 MISO2 (unused) |
 | Flash | 4 MB, DIO mode (TFT RST is on GPIO9). Partitions `huge_app.csv` (3 MB app, no OTA); NVS at 0x9000 |
 | Pins map | `firmware/include/board_pins.h` is the single source of truth |
@@ -81,7 +81,7 @@ Other projects in the repo: `board_test/` (hardware test sketch, Adafruit lib), 
 | `src/hal/display_lgfx.cpp` | LovyanGFX panel, own framebuffer → LUT → DMA strips, direct fb text via original 5×7 font (`src/hal/font5x7.h`) |
 | `src/hal/save.*` | NVS A/B pet record, CRC32, **schema 14** (schemas 1-13 migrate; 9 = rotateMode 0/1/2, 10 = `skipBest`, 11 = `bedStyle`/`ownedBeds`/`weatherSeenMask`/`seasonSeenMask`, 12 = `lambBest`, 13 = `ledger.lowSamples` + Stage values 9 Glint / 10 Puddingstone, 14 = `formsRaised` + `settings.momentYear`/`momentMask`; older firmware rejects a newer record, so a downgrade needs a backup restore), `past` send-off lines; boot load runs `pet::sanitize()` |
 | `src/hal/net*.cpp` | `net.cpp`: state (every start is a CAS from Idle), time sync task (scan → strongest saved network → NTP, radio off), `WiFi.persistent(false)`; `net_creds.cpp`: saved networks as one NVS blob `wifiL` (migrates old `wifiS`/`wifiP`, erases the driver's copy); `net_portal.cpp`: portal link — home mode (async scan + join, mDNS `pebblit.local`) or direct mode (WPA2 AP `Pebblit-portal` + captive DNS), routes installed by the UI |
-| `src/hal/imu.*` | MPU9250 driver + `imucal` (axis mapping) in NVS |
+| `src/hal/imu.*` | MPU9250 driver (accel, die temperature) + `imucal` (axis mapping) in NVS |
 | `src/hal/display.h`, `led.cpp` + `mood_light.h`, `buttons.*`, `backlight.*` | Display interface, LED patterns behind the `MoodLight` interface, debounced buttons, backlight (no-op on this board) |
 | `src/gen/art.*` | **Generated** sprites + palette (do not edit by hand; edit `tools/gen_art.py`) |
 | `art/preview.png` | Picture of every sprite/scene; `art/PROVENANCE.txt` (all art made from scratch by Claude) |
@@ -144,7 +144,7 @@ Other projects in the repo: `board_test/` (hardware test sketch, Adafruit lib), 
 ## 6. Serial console (115200, `help`)
 `stat`, `set full|joy|clean|energy|health|bond|dew|sick|dormant|wander|stage|adultdays|bed|beds|souvenirs|forms <v>` (forms = 6-bit mask, 63 = all; stage 5 = Elder, 8 = Teen, 9 = Glint, 10 = Puddingstone), `warp <min>` (alias `ff`),
 `heap`, `perf` (frame timing since the last `perf`: fps, draw/push, late frames, busy share), `time <epoch>`, `led on|need|sick|off`, `save`, `save dump`, `hatch`, `reset` (erases the pet!),
-`imu`, `wifi` (list) / `wifi <ssid> [pass]` / `wifi forget <ssid|all>`, `ntp` (prints "busy" while the portal is open), `portal [open]` (opens WiFi & phone / prints the page URL with the pairing key: USB = physical access), `weather [clear|mist|rain|storm|snow|auto]`, `season [spring|summer|autumn|winter|auto]`, `moment [solstice|feast|yearsend|spring|midsummer|autumn|none|auto|reset]` (scene only, no gift; `reset` clears this year's gifts; the real gift: `time <epoch>` on the date), `go forms`,
+`imu`, `temp` (MPU9250 die temperature: °C and raw; inside the case, no offset; screen must be on), `wifi` (list) / `wifi <ssid> [pass]` / `wifi forget <ssid|all>`, `ntp` (prints "busy" while the portal is open), `portal [open]` (opens WiFi & phone / prints the page URL with the pairing key: USB = physical access), `weather [clear|mist|rain|storm|snow|auto]`, `season [spring|summer|autumn|winter|auto]`, `moment [solstice|feast|yearsend|spring|midsummer|autumn|none|auto|reset]` (scene only, no gift; `reset` clears this year's gifts; the real gift: `time <epoch>` on the date), `go forms`,
 **test driving:** `btn l|m|r [long|hold|repeat|release]` (virtual buttons), `go home|bed|lift|dance|drip|skip|lamb|echo|leaves|status|settings|shop`, `rng <seed>`,
 `do nuzzle|pat|brush|tea|cracker|rain|read|bed`, `visit sheep|dino|none|auto`, `taplog on|off`, `shot` (framebuffer dump). There is no real `help`: any unknown word prints the (shortened) usage line.
 
