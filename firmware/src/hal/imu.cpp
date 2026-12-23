@@ -26,7 +26,6 @@ uint8_t rd(uint8_t dev, uint8_t reg) {
   if (Wire.requestFrom(dev, uint8_t(1)) != 1) return 0xFF;
   return Wire.read();
 }
-bool awake() { return g_ok && g_power.readable(millis()); }
 // Burst-reads n big-endian 16-bit registers.
 bool rdWords(uint8_t reg, int16_t* out, uint8_t n) {
   Wire.beginTransmission(pins::MPU_ADDR);
@@ -40,12 +39,18 @@ bool rdWords(uint8_t reg, int16_t* out, uint8_t n) {
   }
   return true;
 }
+bool readAwake(uint8_t reg, int16_t* out, uint8_t n) {
+  if (!g_ok || !g_power.readable(millis())) return false;
+  if (rdWords(reg, out, n)) return true;
+  g_power.readFailed(millis());
+  return false;
+}
 }  // namespace
 
 bool begin() {
   Wire.begin(pins::I2C_SDA, pins::I2C_SCL, 400000);  // never the core's default pins
   if (rd(pins::MPU_ADDR, 0x75) != 0x71) return g_ok = false;  // WHO_AM_I
-  wr(pins::MPU_ADDR, 0x6B, 0x01);  // wake, PLL clock
+  g_power.sent(wr(pins::MPU_ADDR, 0x6B, 0x01), millis());  // wake, PLL clock
   delay(10);
   wr(pins::MPU_ADDR, 0x6C, 0x07);  // gyro x/y/z standby, accel on
   wr(pins::MPU_ADDR, 0x1C, 0x00);  // accel +-2 g (16384 LSB/g)
@@ -60,7 +65,7 @@ bool ok() { return g_ok; }
 
 bool read(int16_t& x, int16_t& y, int16_t& z) {
   int16_t r[3];
-  if (!awake() || !rdWords(0x3B, r, 3)) return false;  // ACCEL_XOUT_H..
+  if (!readAwake(0x3B, r, 3)) return false;  // ACCEL_XOUT_H..
   x = int16_t(int32_t(r[0]) * 1000 / 16384);
   y = int16_t(int32_t(r[1]) * 1000 / 16384);
   z = int16_t(int32_t(r[2]) * 1000 / 16384);
@@ -68,8 +73,8 @@ bool read(int16_t& x, int16_t& y, int16_t& z) {
 }
 
 bool readTemp(int16_t& raw, float& degC) {
-  if (!awake() || !rdWords(0x41, &raw, 1)) return false;  // TEMP_OUT_H
-  degC = float(raw) / 333.87f + 21.0f;                    // datasheet sensitivity; no board offset applied
+  if (!readAwake(0x41, &raw, 1)) return false;  // TEMP_OUT_H
+  degC = float(raw) / 333.87f + 21.0f;          // datasheet sensitivity; no board offset applied
   return true;
 }
 

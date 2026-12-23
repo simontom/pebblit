@@ -42,7 +42,69 @@ static void test_imu_failed_wake_retries_with_a_pause() {
   }
   TEST_ASSERT_EQUAL_INT(4, tries);
   p.sent(true, 2000);
+  TEST_ASSERT_FALSE(p.due(2000 + ImuPower::kRetryMs));
+  TEST_ASSERT_FALSE(p.readable(2000 + ImuPower::kSettleMs - 1u));
   TEST_ASSERT_TRUE(p.readable(2000 + ImuPower::kSettleMs));
+}
+
+static void test_imu_sleep_retries_slow_down_to_30_s() {
+  ImuPower p;
+  p.want(true);
+  const uint32_t pauses[] = {250, 500, 1000, 2000, 4000, 8000, 16000, 30000, 30000};
+  uint32_t now = 0;
+  for (uint32_t pause : pauses) {
+    p.sent(false, now);
+    TEST_ASSERT_FALSE(p.due(now + pause - 1u));
+    TEST_ASSERT_TRUE(p.due(now + pause));
+    now += pause;
+  }
+  p.want(false);  // a button press: no waiting for the slow retry, and the pauses start short again
+  TEST_ASSERT_TRUE(p.due(now));
+  p.sent(false, now);
+  TEST_ASSERT_TRUE(p.due(now + ImuPower::kRetryMs));
+}
+
+static void test_imu_same_wish_keeps_the_retry_pause() {
+  ImuPower p;
+  p.want(true);
+  p.sent(false, 100);
+  p.want(true);
+  TEST_ASSERT_FALSE(p.due(101));
+  TEST_ASSERT_TRUE(p.due(100 + ImuPower::kRetryMs));
+}
+
+static void test_imu_quick_toggle_sends_the_last_wish() {
+  ImuPower p;
+  p.want(true);
+  p.sent(true, 100);
+  p.want(false);
+  p.want(true);
+  TEST_ASSERT_TRUE(p.due(101));
+  TEST_ASSERT_TRUE(p.wantsSleep());
+  TEST_ASSERT_FALSE(p.readable(101));
+}
+
+static void test_imu_lost_boot_wake_is_retried() {
+  ImuPower p;
+  p.sent(false, 60);
+  TEST_ASSERT_FALSE(p.readable(60 + ImuPower::kSettleMs));
+  TEST_ASSERT_TRUE(p.due(60 + ImuPower::kRetryMs));
+  TEST_ASSERT_FALSE(p.wantsSleep());
+}
+
+static void test_imu_failed_read_pauses_reading() {
+  ImuPower p;
+  p.readFailed(1000);
+  TEST_ASSERT_FALSE(p.readable(1000 + ImuPower::kRetryMs - 1u));
+  TEST_ASSERT_TRUE(p.readable(1000 + ImuPower::kRetryMs));
+  TEST_ASSERT_FALSE(p.due(1000 + ImuPower::kRetryMs));  // still awake: no command owed
+}
+
+static void test_imu_stays_readable_after_weeks_awake() {
+  ImuPower p;
+  p.sent(true, 0);
+  TEST_ASSERT_TRUE(p.readable(ImuPower::kSettleMs));
+  TEST_ASSERT_TRUE(p.readable(ImuPower::kSettleMs + 0x80000000u));  // the old deadline looks like the future again
 }
 
 static void test_imu_failed_sleep_is_retried() {
@@ -83,6 +145,12 @@ void run_imu_power_tests() {
   RUN_TEST(test_imu_wake_settles_before_reading);
   RUN_TEST(test_imu_failed_wake_retries_with_a_pause);
   RUN_TEST(test_imu_failed_sleep_is_retried);
+  RUN_TEST(test_imu_sleep_retries_slow_down_to_30_s);
+  RUN_TEST(test_imu_same_wish_keeps_the_retry_pause);
+  RUN_TEST(test_imu_quick_toggle_sends_the_last_wish);
+  RUN_TEST(test_imu_lost_boot_wake_is_retried);
+  RUN_TEST(test_imu_failed_read_pauses_reading);
+  RUN_TEST(test_imu_stays_readable_after_weeks_awake);
   RUN_TEST(test_imu_wake_after_unanswered_sleep_is_sent);
   RUN_TEST(test_imu_power_across_millis_wrap);
 }

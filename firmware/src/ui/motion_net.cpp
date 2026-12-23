@@ -165,7 +165,10 @@ void motionStep(AppContext& c, uint32_t now) {
   if (!imu::ok() || !c.screenOn || !pet::timeReached(now, c.nextImuMs)) return;
   c.nextImuMs = now + 20;  // 50 Hz
   int16_t x, y, z;
-  if (!imu::read(x, y, z)) return;
+  if (!imu::read(x, y, z)) {
+    if (c.motion.cal().valid) c.lastAcc[c.motion.cal().tiltAxis] = 0;  // level: never roll on an old tilt
+    return;
+  }
   c.lastAcc[0] = x;
   c.lastAcc[1] = y;
   c.lastAcc[2] = z;
