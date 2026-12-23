@@ -378,7 +378,7 @@ later per-seat facts must use the free bits below or raise the version.
 | Offset | Size | Field |
 |---|---|---|
 | 0 | 8 | name: letters and spaces, trimmed, NUL-padded; all NUL = unnamed |
-| 8 | 1 | stage 1-10 (`pet::Stage`) |
+| 8 | 1 | stage 1-10 (`pet::Stage`); 0, a Dewstone, cannot visit and is an error |
 | 9 | 1 | look: bit 0 favourite is raindrop (else cracker), bit 1 sick; others 0, ignored |
 | 10 | 5 | motif steps: colour 0-3 in the low 4 bits, length 2-5 in the high 4 bits |
 | 15 | 1 | games it can play, one bit per `pet::Game` |
@@ -388,11 +388,11 @@ later per-seat facts must use the free bits below or raise the version.
 |---|---|---|
 | 0 | 1 | wave counter (low 4 bits), glow counter (high 4 bits) |
 | 1 | 1 | number of the supper it is eating or ate last, 0 none |
-| 2 | 1 | bits 0-1 brought (0 none, 1 cracker, 2 raindrop, 3 berry), bits 2-3 thanks (0 none, 1 splash, 2 glow, 3 hop) |
+| 2 | 1 | bits 0-1 brought (0 none, 1 cracker, 2 raindrop, 3 berry), bits 2-3 thanks (0 none, 1 splash, 2 glow, 3 hop); bits 4-7 are free: 0, ignored on receive |
 | 3 | 1 | bits 0-4 serve counter, bits 5-7 seat served last |
 | 4 | 1 | seats it has served this supper, one bit each |
 | 5 | 1 | last game round it answered; while the state below is 0: the round at which it made its proposal |
-| 6 | 1 | low 4 bits: 0 none, 1 watch, 2 ready, 3 playing, 4 done, 5 left; bit 4 new personal best; bit 5 choosing a game; bit 6 had its supper today; bit 7 is 0 |
+| 6 | 1 | low 4 bits: 0 none, 1 watch, 2 ready, 3 playing, 4 done, 5 left; bit 4 new personal best; bit 5 choosing a game; bit 6 had its supper today; bit 7 is free: 0, ignored on receive |
 | 7 | 1 | score |
 | 8 | 1 | proposed game + 1, 0 none |
 
@@ -413,13 +413,16 @@ never from the counter, so an older copy from a new host replays nothing.
 
 ### Checks before anything is used
 One bad field drops the whole frame. The decoder checks:
-- length for the type, magic, version, type, non-zero `table` and `from`;
+- length for the type, magic, version, type, non-zero `table`, `from` and `to`, and the nonce of every seat that is
+  not Empty;
 - seats 2-6; host seat inside the table, Here, its nonce equal to `from` and its MAC equal to the radio's source
   address; at most seats - 1 guests heard;
 - phase, course, game and every enum and colour range; motif lengths; name characters by the same rule as the save;
-- the proposer's seat inside the table and not Empty in Offer, Countdown and Playing (0 in other phases is fine);
+- the proposer's seat inside the table, and not Empty in Offer, Countdown and Playing (0 in other phases is fine);
 - `players` and every served mask name existing seats only, no seat has served itself, the seat served last is inside
-  the table, a proposed game is 0-7;
+  the table, a proposed game is 0-7. "Existing" means inside the table: a seat may be Empty again by now. A SEAT does
+  not say how many seats its table has or which one is its own, so there only seats 0-5 are checked; the host asks
+  `liveFits()` before it copies a guest's Live into a seat, or everybody would drop its table;
 - no MAC twice among Here and Away seats, no nonce twice among all seats that are not Empty.
 
 A stage or a game bit that this version does not know is **not** an error: it shows as Cobble, or is masked off.

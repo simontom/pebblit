@@ -20,6 +20,12 @@ constexpr bool inTimeWindow(uint32_t now, uint32_t start, uint32_t end) {
   return static_cast<int32_t>(now - start) >= 0 && static_cast<int32_t>(now - end) < 0;
 }
 
+// Milliseconds since `since`, and 0 when that lies after `now`: a frame is stamped by the radio's own clock
+// reading, which can be newer than the loop's.
+constexpr uint32_t elapsed(uint32_t now, uint32_t since) {
+  return timeReached(now, since) ? now - since : 0u;
+}
+
 // Days since 1970-01-01 for civil date (year, month 1..12, day 1..31) — Howard Hinnant's algorithm.
 constexpr int32_t daysFromCivil(int y, unsigned m, unsigned d) {
   y -= m <= 2;

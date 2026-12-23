@@ -58,6 +58,14 @@ void test_deadline_over_also_weeks_later() {
   TEST_ASSERT_FALSE(pet::deadlineOver(0u - 250u, 1, 250));  // 0 is stored as 1 ("no deadline" is 0)
 }
 
+void test_elapsed_is_never_negative() {
+  TEST_ASSERT_EQUAL_UINT32(0u, pet::elapsed(5000u, 5000u));
+  TEST_ASSERT_EQUAL_UINT32(2500u, pet::elapsed(7500u, 5000u));
+  TEST_ASSERT_EQUAL_UINT32(0u, pet::elapsed(5000u, 5100u));  // stamped 100 ms ahead of the loop: not 49 days
+  TEST_ASSERT_EQUAL_UINT32(0x30u, pet::elapsed(0x20u, 0xFFFFFFF0u));  // across the wrap
+  TEST_ASSERT_EQUAL_UINT32(0u, pet::elapsed(0xFFFFFFF0u, 0x20u));     // ahead, across the wrap
+}
+
 }  // namespace
 
 void run_time_math_tests() {
@@ -66,4 +74,5 @@ void run_time_math_tests() {
   RUN_TEST(test_in_time_window_handles_uint32_wraparound);
   RUN_TEST(test_civil_calendar_roundtrip_and_leap_years);
   RUN_TEST(test_deadline_over_also_weeks_later);
+  RUN_TEST(test_elapsed_is_never_negative);
 }
