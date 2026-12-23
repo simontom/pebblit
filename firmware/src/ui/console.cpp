@@ -191,7 +191,7 @@ void cmdTemp(const AppContext& c) {
   int16_t raw = 0;
   float degC = 0.0f;
   if (!imu::ok()) Serial.println("temp: no IMU");
-  else if (!c.screenOn) Serial.println("temp: IMU asleep with the screen off, wake it first (btn l)");
+  else if (!c.screenOn) Serial.println("temp: screen is off and the IMU sleeps with it; send btn l, then temp again");
   else if (!imu::readTemp(raw, degC)) Serial.println("temp: read failed (I2C error, or the IMU just woke), try again");
   else Serial.printf("temp: %.1f C, raw %d (inside the case, no offset)\n", double(degC), raw);
 }

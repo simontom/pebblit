@@ -53,6 +53,18 @@ Facts verified on this exact board. Every pin-dependent decision goes through
 - **40 MHz glitches** on this board (user saw visible corruption); 26.67 MHz (80/3) is clean. ESP32 SPI dividers are 80/n, so there is nothing in between. Push: 8.4 ms at 40 MHz (unusable), **12.5 ms at 26.67 MHz** with the CPU at 240 MHz.
 - CPU was 240 MHz by default from 2026-12-12; **80 MHz since 2026-12-21** (the board ran warm; see below).
 
+## Temperature inside the case (console `temp`, 2026-12-23)
+- MPU9250 die sensor, no offset applied; USB power, CPU 80 MHz. Room temperature was not measured, so the offset is unknown.
+
+| Situation | Reading | raw |
+|---|---|---|
+| Just after flashing and a reset | 37.5 °C | 5520 |
+| Screen on, idle (Settings), first ~3 min | 37.6-37.9 °C | 5536-5648 |
+| Phone portal open (home WiFi), ~30 s | 37.9-38.1 °C | 5648-5696 |
+
+- The sensor updates with the gyro in standby, and reads normally again after an IMU sleep and wake.
+- 30 s of WiFi made no clear difference; too short to rule one out. Not measured: a warm hand, a cold start, longer WiFi.
+
 ## CPU clock: 80 MHz is enough (console `perf`, 2026-12-21; 160 MHz added 2026-12-22)
 - `perf` prints the window since the last `perf`: frames and fps, draw (scene logic + framebuffer drawing) and
   push times, frames that started >5 ms late, the busy share of `app::update()`, and its longest single call.
