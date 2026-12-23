@@ -246,6 +246,7 @@ bool isFlipped(const AppContext& c);
 void rollStep(AppContext& c, uint32_t now);
 bool rollHeld(const AppContext& c);  // a reaction holds it still where it rolled to
 void motionStep(AppContext& c, uint32_t now);
+void motionWake(AppContext& c, uint32_t now);  // the screen turns on: samples start fresh
 void netStep(AppContext& c, uint32_t now);
 
 // scenes_care.cpp

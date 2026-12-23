@@ -147,7 +147,7 @@ void syncScreenOn(AppContext& c, bool on) {
 
 void wakeScreenNow(AppContext& c, uint32_t now, bool doGreet) {
   c.screenOn = true;
-  c.motion.resetTiltAnchor();
+  motionWake(c, now);
   display::sleep(false);
   imu::setSleep(false);
   c.lastInputMs = now;

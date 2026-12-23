@@ -160,16 +160,24 @@ void logTap(AppContext& c, uint32_t now) {
 }
 }  // namespace
 
+// After a gap in the samples: lie level, and forget half-seen taps and tosses.
+static void forgetMotion(AppContext& c) {
+  if (c.motion.cal().valid) c.lastAcc[c.motion.cal().tiltAxis] = 0;
+  c.motion.resetTiltAnchor();
+}
+
+void motionWake(AppContext& c, uint32_t now) {
+  forgetMotion(c);
+  c.nextImuMs = now;  // a deadline from weeks ago would look like the future again
+}
+
 void motionStep(AppContext& c, uint32_t now) {
   imu::powerStep();  // also with the screen off, when a sleep command may still be owed
   if (!imu::ok() || !c.screenOn || !pet::timeReached(now, c.nextImuMs)) return;
   c.nextImuMs = now + 20;  // 50 Hz
   int16_t x, y, z;
   if (!imu::read(x, y, z)) {
-    if (!imu::readable()) {  // a real gap, not one lost sample: lie level, and forget half-seen gestures
-      if (c.motion.cal().valid) c.lastAcc[c.motion.cal().tiltAxis] = 0;
-      c.motion.resetTiltAnchor();
-    }
+    if (!imu::readable()) forgetMotion(c);  // a real gap, not one lost sample
     return;
   }
   c.lastAcc[0] = x;
