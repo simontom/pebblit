@@ -71,7 +71,7 @@ Other projects in the repo: `board_test/` (hardware test sketch, Adafruit lib), 
 | `lib/pet_core/src/gestures.*` | Button gestures (short/long/repeat/nuzzle) from debounced levels |
 | `lib/pet_core/src/visitors.*`, `http_head.*` | Riverbank visitors by local time; HTTP request-head parser for the portal gate |
 | `lib/pet_core/src/save_timer.h` | When to write the pet to flash (`SaveTimer`: routine / soon / now, game hold, retry wait), pure + tested |
-| `lib/pet_core/src/imu_power.h` | IMU sleep/wake commands (`ImuPower`: repeat until acknowledged: every 250 ms, sleep slowing to 30 s; 35 ms settle; 250 ms pause after 3 failed reads in a row), pure + tested |
+| `lib/pet_core/src/imu_power.h` | IMU sleep/wake commands (`ImuPower`: a wake counts only once the settings are in; repeat until acknowledged: every 250 ms, sleep slowing to 30 s; 35 ms settle; 250 ms pause after 3 failed reads in a row), pure + tested |
 | `lib/pet_core/src/time_math.h`, `motion_math.h`, `pet_interfaces.h`, `pet_internal.h` | Wrap-safe ms deadlines, vector maths, IRng/clock interfaces, shared core internals |
 | `lib/pet_core/src/motion.*`, `motion_tap.cpp` | Accelerometer gestures: tilt (lean), shake, face-down (4 s), `RockDetector` (gentle 0.4–1.5 Hz rock-to-sleep + desk button fallback), `DoubleTap` (pat-pat) and `TossCatch` |
 | `lib/pet_core/src/pcg32.*` | Deterministic RNG |
