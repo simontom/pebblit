@@ -166,7 +166,10 @@ void motionStep(AppContext& c, uint32_t now) {
   c.nextImuMs = now + 20;  // 50 Hz
   int16_t x, y, z;
   if (!imu::read(x, y, z)) {
-    if (c.motion.cal().valid) c.lastAcc[c.motion.cal().tiltAxis] = 0;  // level: never roll on an old tilt
+    if (!imu::readable()) {  // a real gap, not one lost sample: lie level, and forget half-seen gestures
+      if (c.motion.cal().valid) c.lastAcc[c.motion.cal().tiltAxis] = 0;
+      c.motion.resetTiltAnchor();
+    }
     return;
   }
   c.lastAcc[0] = x;

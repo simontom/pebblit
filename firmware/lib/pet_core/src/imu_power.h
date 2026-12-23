@@ -1,6 +1,7 @@
 // Which sleep/wake command the IMU still owes us an answer to. Pure C++17. An unanswered I2C write may or
 // may not have taken effect, so it is repeated until acknowledged, and nothing is read meanwhile.
-// A failing bus can block ~50 ms per transfer, so failed commands and reads both pause before the next try.
+// A failing bus can block ~50 ms per transfer, so failed commands and repeatedly failed
+// reads pause before the next try. A single failed read costs only its own sample.
 #pragma once
 #include <cstdint>
 
@@ -12,6 +13,7 @@ class ImuPower {  // starts awake with nothing owed; the driver reports its boot
  public:
   static constexpr uint32_t kRetryMs = 250;
   static constexpr uint32_t kSleepRetryMaxMs = 30000;  // screen off: the pause doubles up to this, nobody is waiting
+  static constexpr uint8_t kFailedReadsMax = 3;        // in a row, before reads pause
   static constexpr uint32_t kSettleMs = 35;  // accel + 41 Hz DLPF settle after SLEEP -> 0
 
   void want(bool asleep) {
@@ -33,8 +35,14 @@ class ImuPower {  // starts awake with nothing owed; the driver reports its boot
     readyMs_ = nowMs + kSettleMs;
   }
 
-  void readFailed(uint32_t nowMs) {
-    settling_ = true;
+  void readDone(bool ok, uint32_t nowMs) {
+    if (ok) {
+      failedReads_ = 0;
+      return;
+    }
+    if (failedReads_ < kFailedReadsMax) ++failedReads_;
+    if (failedReads_ < kFailedReadsMax) return;
+    settling_ = true;  // stays at the limit: while the bus is dead, one try per pause
     readyMs_ = nowMs + kRetryMs;
   }
 
@@ -46,6 +54,7 @@ class ImuPower {  // starts awake with nothing owed; the driver reports its boot
 
  private:
   bool asleep_ = false, confirmed_ = true, failing_ = false, settling_ = false;
+  uint8_t failedReads_ = 0;
   uint32_t retryMs_ = 0, pauseMs_ = kRetryMs, readyMs_ = 0;
 };
 

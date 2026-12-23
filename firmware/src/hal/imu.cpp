@@ -40,10 +40,10 @@ bool rdWords(uint8_t reg, int16_t* out, uint8_t n) {
   return true;
 }
 bool readAwake(uint8_t reg, int16_t* out, uint8_t n) {
-  if (!g_ok || !g_power.readable(millis())) return false;
-  if (rdWords(reg, out, n)) return true;
-  g_power.readFailed(millis());
-  return false;
+  if (!readable()) return false;
+  const bool ok = rdWords(reg, out, n);
+  g_power.readDone(ok, millis());
+  return ok;
 }
 }  // namespace
 
@@ -62,6 +62,8 @@ bool begin() {
 }
 
 bool ok() { return g_ok; }
+
+bool readable() { return g_ok && g_power.readable(millis()); }
 
 bool read(int16_t& x, int16_t& y, int16_t& z) {
   int16_t r[3];

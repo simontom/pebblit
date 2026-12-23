@@ -92,12 +92,28 @@ static void test_imu_lost_boot_wake_is_retried() {
   TEST_ASSERT_FALSE(p.wantsSleep());
 }
 
-static void test_imu_failed_read_pauses_reading() {
+static void test_imu_single_failed_reads_do_not_pause() {
   ImuPower p;
-  p.readFailed(1000);
+  for (uint32_t now = 0; now < 1000; now += 20) {  // two of every three reads fail
+    p.readDone(now % 60 == 0, now);
+    TEST_ASSERT_TRUE(p.readable(now));
+  }
+}
+
+static void test_imu_three_failed_reads_pause_until_one_works() {
+  ImuPower p;
+  p.readDone(false, 960);
+  p.readDone(false, 980);
+  p.readDone(false, 1000);
   TEST_ASSERT_FALSE(p.readable(1000 + ImuPower::kRetryMs - 1u));
   TEST_ASSERT_TRUE(p.readable(1000 + ImuPower::kRetryMs));
   TEST_ASSERT_FALSE(p.due(1000 + ImuPower::kRetryMs));  // still awake: no command owed
+  p.readDone(false, 1250);                              // still dead: one try per pause
+  TEST_ASSERT_FALSE(p.readable(1251));
+  TEST_ASSERT_TRUE(p.readable(1250 + ImuPower::kRetryMs));
+  p.readDone(true, 1500);
+  p.readDone(false, 1520);
+  TEST_ASSERT_TRUE(p.readable(1521));
 }
 
 static void test_imu_stays_readable_after_weeks_awake() {
@@ -149,7 +165,8 @@ void run_imu_power_tests() {
   RUN_TEST(test_imu_same_wish_keeps_the_retry_pause);
   RUN_TEST(test_imu_quick_toggle_sends_the_last_wish);
   RUN_TEST(test_imu_lost_boot_wake_is_retried);
-  RUN_TEST(test_imu_failed_read_pauses_reading);
+  RUN_TEST(test_imu_single_failed_reads_do_not_pause);
+  RUN_TEST(test_imu_three_failed_reads_pause_until_one_works);
   RUN_TEST(test_imu_stays_readable_after_weeks_awake);
   RUN_TEST(test_imu_wake_after_unanswered_sleep_is_sent);
   RUN_TEST(test_imu_power_across_millis_wrap);

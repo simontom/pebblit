@@ -7,8 +7,9 @@
 namespace imu {
 bool begin();
 bool ok();
+bool readable();  // false while asleep, just woken, or pausing after repeated I2C errors
 bool read(int16_t& xMg, int16_t& yMg, int16_t& zMg);
-// Die temperature, warmer than the room. False while asleep, just woken, or up to 250 ms after an I2C error.
+// Die temperature, warmer than the room. False when not readable() or on an I2C error.
 bool readTemp(int16_t& raw, float& degC);
 void setSleep(bool on);  // MPU9250 hardware sleep (~8 uA) while screen is off
 void powerStep();        // every loop: repeats a sleep/wake command the IMU did not acknowledge
