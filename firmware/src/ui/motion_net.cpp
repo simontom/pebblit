@@ -163,6 +163,7 @@ void logTap(AppContext& c, uint32_t now) {
 void motionStep(AppContext& c, uint32_t now) {
   if (!imu::ok() || !c.screenOn || !pet::timeReached(now, c.nextImuMs)) return;
   c.nextImuMs = now + 20;  // 50 Hz
+  imu::setSleep(false);    // no-op when awake; retries a wake write that failed at screen-on
   int16_t x, y, z;
   if (!imu::read(x, y, z)) return;
   c.lastAcc[0] = x;
