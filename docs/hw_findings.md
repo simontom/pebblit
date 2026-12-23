@@ -64,10 +64,15 @@ Facts verified on this exact board. Every pin-dependent decision goes through
 | Phone portal open (home WiFi), ~30 s | 37.9-38.1 °C | 5648-5696 |
 | Later the same day, within 15 s of a flash and reset (4 flashes) | 38.9-39.4 °C | 5984-6128 |
 | **Room at 22.2 °C**, 14:32, screen just turned on, 6 readings in 50 s | 37.3-37.6 °C, average 37.5 °C | 5456-5536 |
+| Screen on for an hour (Settings), 14:43-15:43, 180 readings, nothing flashed; room not measured | 37.6-38.8 °C | 5552-5952 |
 
+- The hour in 10-minute averages: 38.2, 38.5, 38.1, 38.1, 38.2, 38.2 °C. Minutes 20-60 are level at 38.1 °C
+  (single readings 37.8-38.5 °C), so average a few minutes before using a value.
+- That level is about 0.6 °C above the 14:32 reading. If the room was still at 22.2 °C, the offset with the screen on is
+  about 15.9 °C; if the room had warmed to about 22.8 °C, 15.3 °C holds. Open until the room is measured again.
 - The sensor updates with the gyro in standby, and reads normally again after an IMU sleep and wake.
 - The 38.9-39.4 °C readings would fit a room of about 24 °C, which is plausible for that part of the day, or a board warmed by
-  flashing. The room was not measured then.
+  flashing. The room was not measured then. An hour with the screen on did not reach them.
 - 30 s of WiFi made no clear difference; too short to rule one out. Not measured: a warm hand, a cold start, longer WiFi.
 
 ## CPU clock: 80 MHz is enough (console `perf`, 2026-12-21; 160 MHz added 2026-12-22)
