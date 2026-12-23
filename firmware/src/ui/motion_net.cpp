@@ -159,10 +159,11 @@ void logTap(AppContext& c, uint32_t now) {
                 t.jolt, unsigned(t.ms), why);
 }
 
-// After a gap in the samples: lie level, and forget half-seen taps, tosses and face-down time.
+// After a gap in the samples: lie level, and forget half-seen taps, tosses, face-down and turned-over time.
 void forgetMotion(AppContext& c) {
   if (c.motion.cal().valid) c.lastAcc[c.motion.cal().tiltAxis] = 0;
   c.motion.resetAfterGap();
+  c.autoFlipSince = 0;  // auto-rotate wants its 400 ms in one piece
 }
 }  // namespace
 
