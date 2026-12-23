@@ -22,6 +22,7 @@ enum class SeatWant : uint8_t { Knock = 1, Sit, Leave };
 enum class RoundState : uint8_t { None, Watch, Ready, Playing, Done, Left };
 enum class Dish : uint8_t { None, Cracker, Raindrop, Berry };
 enum class ThankYou : uint8_t { None, Splash, Glow, Hop };
+static_assert(uint8_t(Dish::Berry) == 3 && uint8_t(ThankYou::Hop) == 3, "two bits each on the air: both are full");
 
 // Who the pet is. A default one is not ready to be sent: motif steps are 2-5 long.
 struct PartyCard {

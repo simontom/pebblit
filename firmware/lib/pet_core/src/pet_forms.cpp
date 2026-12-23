@@ -54,8 +54,8 @@ uint8_t formsInJournal(const char* past) {
 const char* gameName(Game g) {
   static const char* const kNames[] = {"Three Leaves", "Echo Glow",  "Pebble Lift",  "River Dance",
                                        "Drip Catch",   "Stone Skip", "Lamb Crossing"};
-  static_assert(sizeof(kNames) / sizeof(kNames[0]) == size_t(Game::Lamb) + 1, "a name per game");
-  return uint8_t(g) <= uint8_t(Game::Lamb) ? kNames[uint8_t(g)] : "?";
+  static_assert(sizeof(kNames) / sizeof(kNames[0]) == kGameCount, "a name per game");
+  return uint8_t(g) < kGameCount ? kNames[uint8_t(g)] : "?";
 }
 
 bool Pet::raiseForm(Stage form) {

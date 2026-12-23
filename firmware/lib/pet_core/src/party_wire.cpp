@@ -16,7 +16,8 @@ constexpr size_t kHeaderLen = 16, kTableHeadLen = 32, kSeatRecordLen = 36;
 constexpr size_t tableFrameLen(uint8_t seats) { return kTableHeadLen + seats * kSeatRecordLen; }
 static_assert(tableFrameLen(kWireSeats) <= kFrameMax, "a full table fits into one frame");
 
-constexpr uint8_t kGameCount = uint8_t(Game::Lamb) + 1, kKnownGames = (1u << kGameCount) - 1u;
+static_assert(kGameCount <= 8, "PartyCard::games has a bit per game");
+constexpr uint8_t kKnownGames = (1u << kGameCount) - 1u;
 constexpr uint8_t kMotifColourMax = 3, kMotifLenMin = 2, kMotifLenMax = 5;  // Pet::motif()
 constexpr uint8_t kLookRaindrop = 1u << 0, kLookSick = 1u << 1;
 constexpr uint8_t kActsMask = 0x0F, kPlayingMask = 0x7F;  // the other bits are free: a later version may use them

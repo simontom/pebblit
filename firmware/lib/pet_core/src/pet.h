@@ -21,8 +21,11 @@ enum class Sleep : uint8_t { Awake, Bed, Nap, Bedtime };
 enum class ClockState : uint8_t { None, Approx, Known };
 // Personality (M6). A trait is "dominant" when it is the highest and at least 60.
 enum class Trait : uint8_t { Curious, Playful, Shy, HungryHearted, Calm, None };
-enum class Food : uint8_t { Cracker, Raindrop };
-enum class Game : uint8_t { Leaves, Echo, Lift, Dance, Drip, Skip, Lamb };  // Lift/Dance = exercise; Drip/Skip/Lamb = riverbank games
+enum class Food : uint8_t { Cracker, Raindrop };  // friends get the favourite as one bit: no room for a third
+// Lift/Dance = exercise; Drip/Skip/Lamb = riverbank games. Sent to friends as a number and as a bit: append only.
+enum class Game : uint8_t { Leaves, Echo, Lift, Dance, Drip, Skip, Lamb };
+constexpr uint8_t kGameCount = 7;
+static_assert(uint8_t(Game::Lamb) + 1 == kGameCount, "kGameCount counts the games");
 enum class Season : uint8_t { Spring, Summer, Autumn, Winter };
 // Calendar moments: one-day touches on fixed local dates (saved as bit int(m)-1 of momentMask: append only)
 enum class Moment : uint8_t { None, WinterSolstice, WinterFeast, YearsEnd, SpringEquinox, Midsummer, AutumnEquinox };
