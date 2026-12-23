@@ -5,15 +5,13 @@
 #include <Wire.h>
 
 #include "board_pins.h"
-#include "time_math.h"
+#include "imu_power.h"
 
 namespace imu {
 namespace {
 bool g_ok = false;
-bool g_sleeping = false;
-uint32_t g_wakeReadyMs = 0;
+pet::ImuPower g_power;
 constexpr uint8_t AK8963 = 0x0C;
-constexpr uint32_t kWakeSettleMs = 35;  // accel + 41 Hz DLPF settle after SLEEP -> 0
 
 bool wr(uint8_t dev, uint8_t reg, uint8_t v) {
   Wire.beginTransmission(dev);
@@ -28,14 +26,7 @@ uint8_t rd(uint8_t dev, uint8_t reg) {
   if (Wire.requestFrom(dev, uint8_t(1)) != 1) return 0xFF;
   return Wire.read();
 }
-bool awake() {
-  if (!g_ok || g_sleeping) return false;
-  if (g_wakeReadyMs != 0) {
-    if (!pet::timeReached(millis(), g_wakeReadyMs)) return false;
-    g_wakeReadyMs = 0;
-  }
-  return true;
-}
+bool awake() { return g_ok && g_power.readable(millis()); }
 // Burst-reads n big-endian 16-bit registers.
 bool rdWords(uint8_t reg, int16_t* out, uint8_t n) {
   Wire.beginTransmission(pins::MPU_ADDR);
@@ -82,20 +73,16 @@ bool readTemp(int16_t& raw, float& degC) {
   return true;
 }
 
+void powerStep() {
+  if (!g_ok || !g_power.due(millis())) return;
+  const bool acknowledged = wr(pins::MPU_ADDR, 0x6B, g_power.wantsSleep() ? 0x41 : 0x01);  // SLEEP bit; CLKSEL=PLL
+  g_power.sent(acknowledged, millis());
+}
+
 void setSleep(bool on) {
-  if (!g_ok || on == g_sleeping) return;
-  if (on) {
-    if (wr(pins::MPU_ADDR, 0x6B, 0x41)) {  // SLEEP=1, keep CLKSEL=PLL
-      g_sleeping = true;
-      g_wakeReadyMs = 0;
-    }
-  } else {
-    if (wr(pins::MPU_ADDR, 0x6B, 0x01)) {  // SLEEP=0, CLKSEL=PLL
-      g_sleeping = false;
-      uint32_t ready = millis() + kWakeSettleMs;
-      g_wakeReadyMs = ready ? ready : 1u;  // 0 is sentinel for settled
-    }
-  }
+  if (!g_ok) return;
+  g_power.want(on);
+  powerStep();
 }
 
 bool loadCal(pet::ImuCal& c) {
