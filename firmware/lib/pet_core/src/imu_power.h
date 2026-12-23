@@ -10,7 +10,7 @@
 
 namespace pet {
 
-class ImuPower {  // starts awake with nothing owed; the driver reports its boot wake through sent()
+class ImuPower {  // starts owing the boot wake
  public:
   static constexpr uint32_t kRetryMs = 250;
   static constexpr uint32_t kSleepRetryMaxMs = 30000;  // screen off: the pause doubles up to this, nobody is waiting
@@ -23,9 +23,12 @@ class ImuPower {  // starts awake with nothing owed; the driver reports its boot
     confirmed_ = failing_ = false;  // sent at once, even if the previous command was failing
   }
   bool wantsSleep() const { return asleep_; }
+  bool wantsSettings() const { return !asleep_ && !configured_; }  // to be written along with this wake
+  void settingsIn() { configured_ = true; }
   bool due(uint32_t nowMs) const { return !confirmed_ && (!failing_ || timeReached(nowMs, retryMs_)); }
 
   void sent(bool acknowledged, uint32_t nowMs) {
+    if (wantsSettings()) acknowledged = false;  // awake without its settings is not done yet
     if (!acknowledged) {
       if (!failing_ || !asleep_) {
         pauseMs_ = kRetryMs;
@@ -62,7 +65,7 @@ class ImuPower {  // starts awake with nothing owed; the driver reports its boot
   }
 
  private:
-  bool asleep_ = false, confirmed_ = true, failing_ = false, settling_ = false;
+  bool asleep_ = false, configured_ = false, confirmed_ = false, failing_ = false, settling_ = false;
   uint8_t failedReads_ = 0;
   uint32_t retryMs_ = 0, pauseMs_ = kRetryMs, readyMs_ = 0;
 };

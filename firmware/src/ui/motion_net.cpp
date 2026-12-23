@@ -158,13 +158,13 @@ void logTap(AppContext& c, uint32_t now) {
   Serial.printf("tap %lu: %s jolt %d ms %u%s\n", (unsigned long)now, i < sizeof(kName) / sizeof(kName[0]) ? kName[i] : "?",
                 t.jolt, unsigned(t.ms), why);
 }
-}  // namespace
 
 // After a gap in the samples: lie level, and forget half-seen taps and tosses.
-static void forgetMotion(AppContext& c) {
+void forgetMotion(AppContext& c) {
   if (c.motion.cal().valid) c.lastAcc[c.motion.cal().tiltAxis] = 0;
   c.motion.resetTiltAnchor();
 }
+}  // namespace
 
 void motionWake(AppContext& c, uint32_t now) {
   forgetMotion(c);

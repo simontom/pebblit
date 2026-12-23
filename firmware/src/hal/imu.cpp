@@ -10,7 +10,6 @@
 namespace imu {
 namespace {
 bool g_ok = false;
-bool g_configured = false;
 pet::ImuPower g_power;
 constexpr uint8_t AK8963 = 0x0C;
 
@@ -63,18 +62,12 @@ bool configure() {
   if (ok) wr(AK8963, 0x0A, 0x00);  // magnetometer power-down, also its power-on state: not worth losing motion for
   return ok;
 }
-void sendPower() {  // a wake counts as acknowledged only once the settings are in too
-  const bool sleep = g_power.wantsSleep();
-  bool ok = wr(pins::MPU_ADDR, 0x6B, sleep ? 0x41 : 0x01);  // SLEEP bit; CLKSEL=PLL
-  if (ok && !sleep && !g_configured) ok = g_configured = configure();
-  g_power.sent(ok, millis());
-}
 }  // namespace
 
 bool begin() {
   Wire.begin(pins::I2C_SDA, pins::I2C_SCL, 400000);  // never the core's default pins
   g_ok = probe();
-  if (g_ok) sendPower();
+  powerStep();  // the boot wake and the settings
   return g_ok;
 }
 
@@ -98,7 +91,10 @@ bool readTemp(int16_t& raw, float& degC) {
 }
 
 void powerStep() {
-  if (g_ok && g_power.due(millis())) sendPower();
+  if (!g_ok || !g_power.due(millis())) return;
+  const bool ok = wr(pins::MPU_ADDR, 0x6B, g_power.wantsSleep() ? 0x41 : 0x01);  // SLEEP bit; CLKSEL=PLL
+  if (ok && g_power.wantsSettings() && configure()) g_power.settingsIn();
+  g_power.sent(ok, millis());
 }
 
 void setSleep(bool on) {
