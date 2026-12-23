@@ -174,7 +174,7 @@ class Pet {
   bool screenOn() const { return screenOn_; }
   void input();                  // any button press: resets idle, wakes a nap (groggy)
   void markShown(Need n);        // the bubble for `n` is on screen right now
-  void keepCompany(bool on);     // on while Friends is open: no bedtime, no naps, and calls do not age
+  void keepCompany(bool on);     // on while Friends is open: no bedtime, no nap, no call ages or counts as seen
   bool keepingCompany() const { return company_; }
 
   // --- actions

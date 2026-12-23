@@ -13,5 +13,6 @@ PET_TEST_MAIN {
   UNITY_BEGIN();
   run_contracts_care_tests();
   run_contracts_life_tests();
+  run_contracts_supper_tests();
   return UNITY_END();
 }

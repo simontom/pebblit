@@ -212,6 +212,19 @@ void test_a_call_does_not_age_while_it_keeps_company() {
   TEST_ASSERT_EQUAL_UINT16(1, g_pet.s.ledger.unanswered);
 }
 
+// Or a visit would be the reason that the call starts to age.
+void test_a_call_that_only_the_leaf_showed_was_not_seen() {
+  freshPet(g_pet);
+  g_pet.s.full = 10;
+  g_pet.advanceTo(kStart + kMin);
+  g_pet.setScreenOn(true);
+  g_pet.keepCompany(true);
+  g_pet.markShown(Need::Hungry);
+  g_pet.keepCompany(false);
+  g_pet.advanceTo(kStart + 3 * kHour);
+  TEST_ASSERT_EQUAL_UINT16(0, g_pet.s.ledger.unanswered);
+}
+
 // --- the stored day of the last supper
 
 constexpr uint8_t kStoredPals[6] = {1, 0, 0x78, 0x56, 0x34, 0x12};
@@ -270,6 +283,7 @@ void run_pet_rule_tests() {
   RUN_TEST(test_without_a_visit_there_is_nothing_to_stay_up_for);
   RUN_TEST(test_it_naps_only_after_the_visit_when_it_is_worn_out);
   RUN_TEST(test_a_call_does_not_age_while_it_keeps_company);
+  RUN_TEST(test_a_call_that_only_the_leaf_showed_was_not_seen);
   RUN_TEST(test_the_stamp_is_six_bytes);
   RUN_TEST(test_the_stamp_is_read_back);
   RUN_TEST(test_a_damaged_stamp_means_no_supper_yet);

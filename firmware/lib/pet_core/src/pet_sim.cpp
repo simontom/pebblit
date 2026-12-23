@@ -283,7 +283,7 @@ void Pet::keepCompany(bool on) {
 }
 
 void Pet::markShown(Need n) {
-  if (!screenOn_ || n == Need::None) return;
+  if (!screenOn_ || company_ || n == Need::None) return;  // a visit is never the reason that a call ages
   Call& c = s.calls[int(n)];
   if (!c.active) return;
   c.shown = true;
