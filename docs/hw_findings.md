@@ -54,15 +54,20 @@ Facts verified on this exact board. Every pin-dependent decision goes through
 - CPU was 240 MHz by default from 2026-12-12; **80 MHz since 2026-12-21** (the board ran warm; see below).
 
 ## Temperature inside the case (console `temp`, 2026-12-23)
-- MPU9250 die sensor, no offset applied; USB power, CPU 80 MHz. Room temperature was not measured, so the offset is unknown.
+- MPU9250 die sensor, no offset applied; USB power, CPU 80 MHz.
+- **Offset, first estimate: the case reads about 15.3 °C above the room** (37.5 °C against 22.2 °C on a room thermometer, one pair of readings).
 
 | Situation | Reading | raw |
 |---|---|---|
 | Just after flashing and a reset | 37.5 °C | 5520 |
 | Screen on, idle (Settings), first ~3 min | 37.6-37.9 °C | 5536-5648 |
 | Phone portal open (home WiFi), ~30 s | 37.9-38.1 °C | 5648-5696 |
+| Later the same day, within 15 s of a flash and reset (4 flashes) | 38.9-39.4 °C | 5984-6128 |
+| **Room at 22.2 °C**, 14:32, screen just turned on, 6 readings in 50 s | 37.3-37.6 °C, average 37.5 °C | 5456-5536 |
 
 - The sensor updates with the gyro in standby, and reads normally again after an IMU sleep and wake.
+- The 38.9-39.4 °C readings would fit a room of about 24 °C, which is plausible for that part of the day, or a board warmed by
+  flashing. The room was not measured then.
 - 30 s of WiFi made no clear difference; too short to rule one out. Not measured: a warm hand, a cold start, longer WiFi.
 
 ## CPU clock: 80 MHz is enough (console `perf`, 2026-12-21; 160 MHz added 2026-12-22)
