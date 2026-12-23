@@ -684,7 +684,8 @@ allocated per frame.
   backup is unaffected. Nothing about the feature belongs in `PetState`.
 - One new NVS blob, key `pals` in namespace `pebblit`: `{version u8 = 1, reserved u8 = 0, supperKey u32}`, 6
   bytes, through `bool save::loadPals(pet::Pals&)` and `bool save::storePals(const pet::Pals&)`. Append-only, as
-  Feature 6 asks of every NVS format. A blob that does not decode counts as "no supper yet".
+  Feature 6 asks of every NVS format: a longer blob is read and its tail ignored. A blob that does not decode
+  counts as "no supper yet".
 - `supperKey = dayKey() = (tick / 1440) ^ motifSeed`, with 0 mapped to 1. It follows the pet's own day, so
   a wrong clock changes nothing, and a new pet starts fresh.
 - Order: write the stamp, then pay, then save the pet at once. If the stamp cannot be written there is no reward
@@ -829,7 +830,7 @@ session objects are static (the loop stack is 8 KB); the million-frame and many-
 | consent | random valid frames never seat an idle board or start a game |
 | supper | every course ends at minimum, maximum and by automatic acts, for 2, 3 and 4 pets; nobody unserved; arrival in each course and each second of Serve; friends vanishing in each course down to one pet; handover in each course; a claimer one supper behind; a new friend in an old seat gets a plate; 6-7.9 s deaf over every course boundary; automatic start; second supper |
 | reward | paid once at the card, on leaving, on loss, on a table change; not under 20 s, not alone, not dormant, not when the stamp fails; once per day across a restart; Dew cap; stamp written first |
-| rules | `keepCompany()` across 19:00 in each phase and after; no nap at Energy 0; calls do not age; tea only when sick, awake and without tea; `canVisit()` for a Dewstone; `dayKey()` never 0; `elapsed()` never negative |
+| rules | `keepCompany()` across 19:00 in each phase and after; no nap at Energy 0; calls do not age; tea only when sick, not dormant and without tea; `canVisit()` for a Dewstone; `dayKey()` never 0; `elapsed()` never negative |
 | text | every string fits its place with 8-letter names; keys at most 8 characters; every string has a console command that shows it (table in the test) |
 | contracts | the existing 11 stay green unchanged; new `contract_supper`: one supper a day never causes an unanswered call, a sniffle or a dormancy the same life did not have without it (7 play styles, 40 seeds), and Dew stays within 16 a day |
 

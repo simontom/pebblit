@@ -66,6 +66,7 @@ constexpr uint8_t kFormsMask = 0x3F, kFormsGiftPaid = 0x80;  // formsRaised: six
 constexpr uint16_t kDewMax = 9999;
 constexpr uint8_t kFoodieMealFull = 60;  // a cracker eaten at Fullness >= this (not needed) nudges Foodie
 constexpr uint16_t kBedMinRestMin = 30;  // a bed rest is never shorter (cure rest, 1.5)
+constexpr uint8_t kSupperJoy = 8, kSupperBond = 2, kSupperDew = 3;  // a supper with friends (Feature 7)
 }  // namespace rules
 
 struct Settings {
@@ -153,6 +154,10 @@ struct PetState {
   Settings settings;
 };
 
+struct SupperGain {  // less than the reward when Joy is nearly full or the day's Dew is reached
+  uint8_t joy = 0, dew = 0;
+};
+
 class Pet {
  public:
   PetState s;
@@ -169,6 +174,8 @@ class Pet {
   bool screenOn() const { return screenOn_; }
   void input();                  // any button press: resets idle, wakes a nap (groggy)
   void markShown(Need n);        // the bubble for `n` is on screen right now
+  void keepCompany(bool on);     // on while Friends is open: no bedtime, no naps, and calls do not age
+  bool keepingCompany() const { return company_; }
 
   // --- actions
   Reaction feedCracker();
@@ -204,6 +211,13 @@ class Pet {
   struct MotifStep { uint8_t colour, len; };
   MotifStep motif(int i) const;
   uint16_t packMotifHead() const;  // first two steps, for the next Dewstone
+
+  // --- a visit with friends (Feature 7)
+  Reaction canVisit() const;     // a tired, hungry or sick pet is welcome; a Dewstone is Refused
+  uint32_t dayKey() const;       // names this day of this pet's life; never 0
+  uint16_t minutesToNextDay() const;  // 1 to 1440
+  SupperGain supper();           // the reward of a supper with friends; returns what it really gained
+  bool friendTea();              // tea from a friend, as mend(); false: it needs none
 
   // --- wandering off & souvenirs (M8c)
   int takeSouvenir();
@@ -268,6 +282,7 @@ class Pet {
  private:
   bool screenOn_ = false;
   bool stayUp_ = false;          // woken during quiet hours: stays up until idle 20 min
+  bool company_ = false;         // keepCompany(); like the other flags here not saved
   bool shownThisOccasion_[6] = {};
   int8_t seasonOverride_ = -1;
   int8_t weatherOverride_ = -1;

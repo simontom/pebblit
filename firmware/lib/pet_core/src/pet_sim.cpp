@@ -57,7 +57,7 @@ void Pet::tick() {
   updateSleep();
   decay();
   // Reaching Energy 0 forces the auto-nap in the same minute (2.2), not one minute later.
-  if (s.sleep == Sleep::Awake && s.energy == 0) s.sleep = Sleep::Nap;
+  if (s.sleep == Sleep::Awake && s.energy == 0 && !company_) s.sleep = Sleep::Nap;
 
   for (auto& t : s.mossTimer) {  // burr events scheduled by meals
     if (t && --t == 0) s.clean = clampAdd(s.clean, perkForm() == Stage::Cobble ? -18 : -20);  // Cobble perk
@@ -75,6 +75,7 @@ void Pet::updateSleep() {
 
   switch (s.sleep) {
     case Sleep::Awake:
+      if (company_) break;
       if (s.energy == 0 || (s.energy < 30 && s.idleMin >= 20)) {
         s.sleep = Sleep::Nap;
       } else if (quiet && (!stayUp_ || s.idleMin >= 20)) {
@@ -201,7 +202,8 @@ bool Pet::needActive(Need n) const {
 }
 
 void Pet::updateCalls() {
-  const bool ageable = s.sleep == Sleep::Awake && !inQuietHours(s.lastSimEpoch) && !s.settings.paused;
+  const bool ageable =
+      s.sleep == Sleep::Awake && !inQuietHours(s.lastSimEpoch) && !s.settings.paused && !company_;
   for (int i = 1; i < 6; ++i) {
     Need n = Need(i);
     Call& c = s.calls[i];
@@ -273,6 +275,11 @@ void Pet::input() {
     s.sleep = Sleep::Awake;
     s.groggy = true;
   }
+}
+
+void Pet::keepCompany(bool on) {
+  if (company_ && !on && inQuietHours(s.lastSimEpoch)) stayUp_ = true;  // from now on it counts as woken
+  company_ = on;
 }
 
 void Pet::markShown(Need n) {

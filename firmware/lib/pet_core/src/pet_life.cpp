@@ -210,6 +210,32 @@ bool Pet::sendOffOffered() const {
 
 void Pet::sendOffLater() { s.sendOffAskAtMin = s.stageLivedMin + rules::kSendOffRetryMin; }
 
+Reaction Pet::canVisit() const { return s.stage == Stage::Dewstone ? Reaction::Refused : detail::blocked(s); }
+
+uint32_t Pet::dayKey() const {
+  const uint32_t key = (s.tick / 1440) ^ s.motifSeed;
+  return key ? key : 1;
+}
+
+uint16_t Pet::minutesToNextDay() const { return uint16_t(1440 - s.tick % 1440); }
+
+SupperGain Pet::supper() {
+  if (s.dormant) return {};
+  const uint8_t joyBefore = s.joy;
+  const uint16_t dewBefore = s.dew;
+  s.joy = clampAdd(s.joy, rules::kSupperJoy);
+  addBond(rules::kSupperBond);
+  addDew(rules::kSupperDew);
+  nudge(Trait::Shy, -1);
+  return {uint8_t(s.joy - joyBefore), uint8_t(s.dew - dewBefore)};
+}
+
+bool Pet::friendTea() {
+  if (s.dormant || !s.sick || s.teaGiven) return false;  // on a dormant pet mend() is a gentle action
+  mend();
+  return true;
+}
+
 void Pet::noteCheckIn(uint32_t epoch) {
   if (s.settings.clock == ClockState::None) return;
   int64_t local = int64_t(epoch) + s.settings.tzOffsetSec;

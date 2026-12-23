@@ -10,6 +10,7 @@ void tearDown() {}
 
 PET_TEST_MAIN {
   UNITY_BEGIN();
+  run_pet_rule_tests();
   run_ring_tests();
   run_wire_tests();
   run_wire_check_tests();
