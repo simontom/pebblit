@@ -138,6 +138,20 @@ static void test_reset_tilt_anchor_ignores_resting_tilt_on_wake() {
   TEST_ASSERT_FALSE(g.tiltMoved());
 }
 
+// Laid face down, screen off before the 4 s were up, woken by a button later: not straight back to bed.
+static void test_face_down_timer_restarts_on_wake() {
+  MotionGestures g;
+  uint32_t t = 1000;
+  TEST_ASSERT_EQUAL(Motion::None, feed(g, t, 2000, 0, 0, -1000));
+  t += 60000;  // screen off: no samples
+  g.resetTiltAnchor();
+  TEST_ASSERT_EQUAL(Motion::None, feed(g, t, 3900, 0, 0, -1000));
+  TEST_ASSERT_EQUAL(Motion::FaceDown, feed(g, t, 200, 0, 0, -1000));
+  t += 60000;  // already in bed: waking it while still face down does not repeat the gesture
+  g.resetTiltAnchor();
+  TEST_ASSERT_EQUAL(Motion::None, feed(g, t, 5000, 0, 0, -1000));
+}
+
 static void test_shaken_costs_joy_but_never_below_30() {
   pet::Pet p;
   p.hatch();
@@ -671,6 +685,7 @@ PET_TEST_MAIN {
   RUN_TEST(test_steady_tilt_does_not_report_tilt_moved);
   RUN_TEST(test_active_tilting_reports_tilt_moved);
   RUN_TEST(test_reset_tilt_anchor_ignores_resting_tilt_on_wake);
+  RUN_TEST(test_face_down_timer_restarts_on_wake);
   RUN_TEST(test_shaken_costs_joy_but_never_below_30);
   RUN_TEST(test_rock_gentle_rhythm_reaches_sleep);
   RUN_TEST(test_rock_too_fast_and_jolt_penalize);
