@@ -448,7 +448,8 @@ gone or not). It is dropped if
 - `from` or the MAC is my own (another board's copy of my frame, or a replay);
 - the nonce is known with another MAC;
 - the nonce is **gone**: it said goodbye, or its board came back with a new nonce. A gone nonce is never seated again;
-- `seq` is not newer (`int16(seq - last) > 0`). The list outlives seats and role changes;
+- `seq` is not newer (`int16(seq - last) > 0`). The list outlives seats and role changes. A sender that was
+  silent for 10 minutes (`kSeqMemoryMs`) may start anywhere, or a friend back from a long walk would read as older;
 - it is a new nonce of a MAC whose old nonce was heard less than 2.5 s ago.
 
 When the list is full the sender heard longest ago is replaced, never one at my table.
@@ -508,7 +509,8 @@ Two people who both press Set leaf get two tables. Each sees `MOSS has a leaf to
 
 ### The list of leaves
 Up to 4 entries, keyed by table id **and** host nonce, dropped after 3 s of silence. Only TABLE frames are listed.
-When it is full, a stronger signal replaces the weakest. Order: most guests first.
+When it is full, a stronger signal replaces the weakest, but a host of my own table always finds a place, or a
+split table might never be noticed. Order: most guests first, other versions last.
 
 **Consent, tested as an invariant:** no received frame opens the radio, seats this board at a table its player
 did not choose, or starts a game its player did not accept. Automatic knocks go only to the table id the player
