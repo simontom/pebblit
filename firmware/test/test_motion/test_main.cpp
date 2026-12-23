@@ -126,11 +126,11 @@ static void test_active_tilting_reports_tilt_moved() {
   TEST_ASSERT_TRUE(g.tiltMoved());
 }
 
-static void test_reset_tilt_anchor_ignores_resting_tilt_on_wake() {
+static void test_reset_after_gap_ignores_resting_tilt_on_wake() {
   MotionGestures g;
   uint32_t t = 1000;
   g.update(t, 0, 0, 1000);
-  g.resetTiltAnchor();
+  g.resetAfterGap();
   // Board moved to a resting tilt while screen was off: first sample after wake re-anchors quietly.
   g.update(t += 20, 500, 0, 860);
   TEST_ASSERT_FALSE(g.tiltMoved());
@@ -144,11 +144,11 @@ static void test_face_down_timer_restarts_on_wake() {
   uint32_t t = 1000;
   TEST_ASSERT_EQUAL(Motion::None, feed(g, t, 2000, 0, 0, -1000));
   t += 60000;  // screen off: no samples
-  g.resetTiltAnchor();
+  g.resetAfterGap();
   TEST_ASSERT_EQUAL(Motion::None, feed(g, t, 3900, 0, 0, -1000));
   TEST_ASSERT_EQUAL(Motion::FaceDown, feed(g, t, 200, 0, 0, -1000));
   t += 60000;  // already in bed: waking it while still face down does not repeat the gesture
-  g.resetTiltAnchor();
+  g.resetAfterGap();
   TEST_ASSERT_EQUAL(Motion::None, feed(g, t, 5000, 0, 0, -1000));
 }
 
@@ -684,7 +684,7 @@ PET_TEST_MAIN {
   RUN_TEST(test_calibrated_axes);
   RUN_TEST(test_steady_tilt_does_not_report_tilt_moved);
   RUN_TEST(test_active_tilting_reports_tilt_moved);
-  RUN_TEST(test_reset_tilt_anchor_ignores_resting_tilt_on_wake);
+  RUN_TEST(test_reset_after_gap_ignores_resting_tilt_on_wake);
   RUN_TEST(test_face_down_timer_restarts_on_wake);
   RUN_TEST(test_shaken_costs_joy_but_never_below_30);
   RUN_TEST(test_rock_gentle_rhythm_reaches_sleep);

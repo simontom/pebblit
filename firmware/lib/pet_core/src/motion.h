@@ -82,7 +82,7 @@ class MotionGestures {
   Motion update(uint32_t nowMs, int16_t x, int16_t y, int16_t z);
   int8_t lean() const { return lean_; }  // -1 left, 0 level, +1 right (debounced)
   bool tiltMoved() const { return tiltMoved_; }  // true on samples where tilt changed >= kTiltMoveMg
-  void resetTiltAnchor() {  // after a gap in the samples: also restarts taps, tosses, face-down time
+  void resetAfterGap() {  // the samples stopped for a while: tilt anchor, taps, tosses, face-down time start over
     hasTiltAnchor_ = false;
     tiltMoved_ = false;
     tapState_ = TapState::Idle;

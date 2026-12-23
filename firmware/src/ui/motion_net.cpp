@@ -162,7 +162,7 @@ void logTap(AppContext& c, uint32_t now) {
 // After a gap in the samples: lie level, and forget half-seen taps, tosses and face-down time.
 void forgetMotion(AppContext& c) {
   if (c.motion.cal().valid) c.lastAcc[c.motion.cal().tiltAxis] = 0;
-  c.motion.resetTiltAnchor();
+  c.motion.resetAfterGap();
 }
 }  // namespace
 
