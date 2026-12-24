@@ -9,7 +9,7 @@
 //   }
 //   say(view.strip, pet::PartyText::AtTheLeaf, args);
 //   say(view.keys[0], pet::PartyText::KeyWave);
-//   drawPartyTable(c, view, now);
+//   drawParty(c, view, now);
 //
 // While no table is joined, the own pet is the only member. The own glow sets C_SEAM, so animateSeam() must not run
 // after it while `acts.glow` plays.
@@ -96,6 +96,9 @@ void say(char (&place)[N], pet::PartyText what, const pet::TextArgs& args = {}) 
   pet::partyText(what, args, place, N);
 }
 
+void drawParty(const AppContext& c, const PartyView& v, uint32_t now);  // whichever screen it is
 void drawPartyTable(const AppContext& c, const PartyView& v, uint32_t now);
+void drawSupper(const AppContext& c, const PartyView& v, uint32_t now);     // party_supper_view.cpp
+void drawPartyCard(const AppContext& c, const PartyView& v, uint32_t now);  // party_supper_view.cpp
 
 }  // namespace app

@@ -283,4 +283,10 @@ void drawPartyTable(const AppContext& c, const PartyView& v, uint32_t now) {
   drawPartyChrome(c, v);
 }
 
+void drawParty(const AppContext& c, const PartyView& v, uint32_t now) {
+  if (v.screen == PartyScreen::Table) drawPartyTable(c, v, now);
+  else if (v.course == pet::Course::Card) drawPartyCard(c, v, now);
+  else drawSupper(c, v, now);
+}
+
 }  // namespace app
