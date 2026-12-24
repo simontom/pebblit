@@ -263,7 +263,8 @@ the title is `one leaf, one stone`.
 
 If the day stamp cannot be stored, nothing is paid and the card shows `what a lovely evening` too; the next supper
 tries again.
-A board that missed the Card course on the air shows it for 6 s from its own knowledge.
+A board that missed the Card course on the air shows it for 6 s from its own knowledge, but not when it has lost its seat
+for good meanwhile: then the strip tells the gain, and coming back to the same leaf brings no card.
 The card says what the pet has gained, or the toast on the way home, whatever the reason to go home is. When neither
 does, the strip says it once, as news: `+8 joy from the supper`. That is so when my seat is lost and nobody gives me
 another one, when the next supper has begun already, when OK closed the card before the 20 s were full, and when the card

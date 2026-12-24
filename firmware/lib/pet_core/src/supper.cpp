@@ -81,7 +81,7 @@ void Supper::followTable() {
   table_ = table;
   party_->live().supper = 0;
   party_->live().servedMask = 0;
-  if (table != mealTable_) cardMissed_ = false;  // its card shows those who ate with me
+  cardMissed_ = false;  // also when I come back to the same table: the strip has told what that supper gave
 }
 
 // Another pet on a seat has an empty plate, whoever sat there before. Every board takes back what it served there.
