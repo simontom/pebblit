@@ -5,13 +5,10 @@
 #include <cstdint>
 
 #include "party.h"
+#include "party_page.h"
 #include "party_text.h"
 
 namespace pet {
-
-constexpr PartyText kNoText = PartyText::Count;
-
-enum class RadioState : uint8_t { Busy, StillBusy, Starting, Failed, Ready };
 
 // Asks for the radio until it is free: a sync may need a moment to give it up.
 class RadioRequest {

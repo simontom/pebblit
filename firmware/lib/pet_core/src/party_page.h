@@ -4,10 +4,11 @@
 #include <cstdint>
 
 #include "party.h"
-#include "party_life.h"
 #include "party_text.h"
 
 namespace pet {
+
+enum class RadioState : uint8_t { Busy, StillBusy, Starting, Failed, Ready };
 
 constexpr uint8_t kNoLeaf = 0xFF;
 constexpr uint32_t kListenMs = 1500;                       // before it says that nobody is there
