@@ -321,7 +321,6 @@ void handleCareScene(AppContext& c, const Ev& e, uint32_t now) {
     case Scene::WakeAsk:
       if (e.k != Kind::Short) break;
       if (e.b == Btn::M && c.wakeForFriends) {
-        c.pet->wake();
         openFriends(c, now);
         break;
       }

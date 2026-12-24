@@ -26,7 +26,8 @@ struct PartyUi {
 
   RadioAir air;
   pet::Party party{air};
-  pet::PartyCard card;  // as the friends have it
+  pet::PartyCard card;  // of my own pet, now
+  pet::PartyCard told;  // as the friends have it
 
   pet::Supper supper{party};
   pet::SupperShow show;

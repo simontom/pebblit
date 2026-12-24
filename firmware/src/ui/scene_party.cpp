@@ -16,6 +16,7 @@ PartyUi ui;
 
 // ---------------------------------------------------------------- the radio
 void askForRadio(uint32_t now) {
+  ui.drawn = false;
   ui.request = pet::RadioRequest(now);
   if (ui.radio) ui.request.got();  // the goodbye of the last visit is still going out
 }
@@ -45,16 +46,14 @@ pet::PartyIdentity newIdentity() {
 
 // Frames that my friends sent, then my own turn. Also after the way home, until the goodbye is out.
 void stepSession(AppContext& c, uint32_t now) {
-  const pet::PartyCard card = pet::cardFor(*c.pet, playableGames(c));
   if (ui.open && !ui.met) {
     ui.met = true;
-    ui.card = card;
-    ui.party.open(now, newIdentity(), card);
+    ui.party.open(now, newIdentity(), ui.card);
     ui.lobby.open(now);
-  } else if (!pet::sameCard(card, ui.card)) {  // it grew up, or a sniffle came
-    ui.card = card;
-    ui.party.setCard(card);
+  } else if (!pet::sameCard(ui.card, ui.told)) {  // it grew up, or a sniffle came
+    ui.party.setCard(ui.card);
   }
+  ui.told = ui.card;
   net::PartyFrame frame = {};
   pet::takeFrames(now, ui.party, frame, net::partyReceive);
   ui.party.step(now);
@@ -166,7 +165,10 @@ void press(AppContext& c, T key, uint32_t now) {
       if (ui.party.state() == PartyState::Joining) ui.party.cancelJoin(now);
       else goHome(c, now, pet::kNoText);
       break;
-    case T::KeyRetry: retryRadio(now); break;
+    case T::KeyRetry:
+      retryRadio(now);
+      preparePage(c, now);
+      break;
     case T::KeySetLeaf: ui.party.setLeaf(now); break;
     case T::KeyJoin: ui.party.join(now, ui.page.leaf); break;
     case T::KeyNext: ui.guard.chose(ui.lobby.next(ui.party.leaves())); break;
@@ -190,14 +192,20 @@ bool partyGlows(const AppContext& c, uint32_t now) {
 }
 
 void openFriends(AppContext& c, uint32_t now) {
+  if (c.pet->canVisit() == pet::Reaction::Asleep) {
+    c.pet->wake();
+    markDirty(true);
+  }
   const pet::Reaction welcome = c.pet->canVisit();
   if (welcome != pet::Reaction::Ok) {
     c.scene = Scene::Home;
-    react(c, welcome, Anim::None, now);
+    if (welcome == pet::Reaction::Refused) showToast(c, "let it hatch first", now);
+    else react(c, welcome, Anim::None, now);
     return;
   }
+  c.pet->keepCompany(true);  // now: the next minute may be bedtime
   ui.open = true;
-  ui.drawn = ui.met = ui.toldLate = false;
+  ui.met = ui.toldLate = false;
   ui.leaveBox.close();
   ui.card = pet::cardFor(*c.pet, playableGames(c));
   ui.lobby = pet::PartyLobby(now);
@@ -208,11 +216,13 @@ void openFriends(AppContext& c, uint32_t now) {
   save::loadPals(ui.pals);  // unreadable: "no supper yet"
   askForRadio(now);
   setScene(c, Scene::Party, now, true);
+  preparePage(c, now);  // or the first frame would show the last page of the last visit
 }
 
 void partyStep(AppContext& c, uint32_t now) {
   if (ui.open && c.scene != Scene::Party) endVisit(c, now);  // some other way out: the console, a restored backup
   if (ui.open && c.pet->s.dormant) goHome(c, now, T::Bye);
+  if (ui.open) ui.card = pet::cardFor(*c.pet, playableGames(c));
   stepRadio(c, now);
   if (ui.open) {
     preparePage(c, now);
@@ -246,6 +256,7 @@ void drawFriends(AppContext& c, uint32_t now) {
   if (ui.show.on()) addSupper(c, now);
   writeWords(now);
   drawParty(c, ui.view, now);
+  if (ui.view.screen == PartyScreen::Table) c.pet->markShown(ui.view.need);
   ui.drawn = true;
 }
 

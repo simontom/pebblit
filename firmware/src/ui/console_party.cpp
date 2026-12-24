@@ -11,11 +11,13 @@ namespace {
 
 const char* stateName(pet::PartyState state) {
   static const char* const kNames[] = {"off", "looking", "joining", "seated", "rejoining", "hosting", "parting"};
+  static_assert(sizeof(kNames) / sizeof(kNames[0]) == size_t(pet::PartyState::Parting) + 1, "one name per state");
   return kNames[int(state)];
 }
 
 void printSeats(const pet::Party& party) {
   static const char* const kSeat[] = {"empty", "here", "away", "held"};
+  static_assert(sizeof(kSeat) / sizeof(kSeat[0]) == size_t(pet::SeatState::Held) + 1, "one word per state of a seat");
   for (uint8_t i = 0; i < pet::kWireSeats; ++i) {
     const pet::SeatRecord* seat = party.seat(i);
     if (seat == nullptr) continue;
@@ -46,9 +48,10 @@ void cmdParty(AppContext& c, const char* arg, int n) {
   const uint32_t now = millis();
   if (n >= 2 && !std::strcmp(arg, "open")) {
     c.lastInputMs = now;
-    if (c.pet->asleep()) c.pet->wake();
-    openFriends(c, now);
-    Serial.println(partyOpen() ? "ok" : "refused");
+    const pet::Reaction welcome = c.pet->canVisit();
+    const bool comes = welcome == pet::Reaction::Ok || welcome == pet::Reaction::Asleep;
+    if (comes) openFriends(c, now);  // else the scene stays, say the hatching one
+    Serial.println(comes ? "ok" : "refused");
   } else if (n >= 2 && !std::strcmp(arg, "leave")) {
     if (partyOpen()) c.scene = Scene::Home;
     Serial.println("ok");
