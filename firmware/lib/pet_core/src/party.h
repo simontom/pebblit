@@ -52,6 +52,7 @@ class Party {
   void leave(uint32_t now);
 
   void setCard(const PartyCard& card);
+  void setGamesRev(uint8_t rev) { gamesRev_ = rev; }  // the rules of my games; a friend with others has no game for us
   PartyLive& live() { return live_; }
   void touch() { changed_ = true; }  // call it after a change of live(): the others hear of it at once
 
@@ -59,6 +60,10 @@ class Party {
   bool setPhase(uint32_t now, PartyPhase phase, uint32_t lengthMs);
   bool setCourse(uint32_t now, Course course, uint32_t lengthMs);  // of the supper that runs
   bool readyToStart(uint32_t now) const;
+  // As the host, a game round. The offer gets a number and a seed, the countdown its players. A player that is gone
+  // keeps its last score and its seat (Held) until the next Gather or Offer.
+  bool offerRound(uint32_t now, Game game, uint8_t proposer, uint32_t lengthMs);
+  bool startRound(uint32_t now, uint8_t players, bool slowDance, uint32_t lengthMs);
 
   // Once per loop: first all waiting frames, then step(). `rxMs` is the radio's stamp and can be later than `now`.
   void onFrame(uint32_t now, uint32_t rxMs, const uint8_t mac[6], int8_t rssi, const uint8_t* data, size_t len);
@@ -139,7 +144,7 @@ class Party {
   void giveUp(uint32_t now, PartyEventKind why);
   uint8_t mySeatAt(const TableFrame& t) const;
   static bool newerEpoch(uint8_t a, uint8_t b) { return int8_t(a - b) > 0; }  // epochs wrap: 0 follows 255
-  static bool full(const TableFrame& t);
+  bool full(const TableFrame& t) const;
 
   // party_host.cpp
   void keepTable(uint32_t table, uint8_t epoch);
@@ -149,7 +154,10 @@ class Party {
   void becomeHost();
   void onGuest(const Rx& rx, const SeatFrame& s);
   uint8_t seatNewGuest(const Rx& rx, const SeatFrame& s);
+  bool roundRuns() const { return table_.phase >= PartyPhase::Countdown; }  // Results too: its points still count
   void clearSeat(uint8_t seat);
+  void freeHeldSeats();
+  bool boardIsHere(const uint8_t mac[6]) const;
   bool alone() const;
   void hostStep(uint32_t now);
   uint8_t guestsHeard(uint32_t now) const;
@@ -162,6 +170,7 @@ class Party {
   Pcg32 rng_;
   PartyCard card_;
   PartyLive live_;
+  uint8_t gamesRev_ = 0;
 
   SenderList senders_;
   LeafList leaves_;

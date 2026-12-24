@@ -14,6 +14,8 @@ bool same(const T& a, const T& b) {
   return std::memcmp(&a, &b, sizeof(T)) == 0;
 }
 
+bool present(const SeatRecord& seat) { return seat.state == SeatState::Here || seat.state == SeatState::Away; }
+
 // Numbers of suppers and rounds count from 1 and skip 0, which means "none yet".
 uint8_t next(uint8_t number) { return number == 255 ? 1 : uint8_t(number + 1); }
 
@@ -44,13 +46,13 @@ void Party::keepTable(uint32_t table, uint8_t epoch) {
 // My host is gone and I am the first in line. Phase, course and deadline go on as they are. The others have not
 // spoken to me yet, but each gets a fresh time to do so.
 void Party::takeOver(uint32_t now) {
-  table_.seats[table_.hostSeat] = {};
+  clearSeat(table_.hostSeat);
   for (uint8_t i = 0; i < table_.seatCount; ++i) {
-    if (senders_.gone(table_.seats[i].nonce)) table_.seats[i] = {};
+    if (senders_.gone(table_.seats[i].nonce)) clearSeat(i);
     guestHeard_[i] = now;
   }
   ++table_.epoch;
-  table_.round = newest_.round;
+  if (!roundRuns()) table_.round = newest_.round;  // else the number belongs to the seed that everybody plays
   becomeHost();
   tookOver_ = true;
   tookOverAt_ = now;
@@ -101,22 +103,28 @@ bool Party::alone() const {
                        [](const SeatRecord& seat) { return seat.state != SeatState::Empty; }) == 1;
 }
 
+// Somebody is gone. The points of a player count until the results are over, and its seat waits as long.
 void Party::clearSeat(uint8_t seat) {
-  table_.seats[seat] = {};
+  if (roundRuns() && ((table_.players >> seat) & 1u) != 0) table_.seats[seat].state = SeatState::Held;
+  else table_.seats[seat] = {};
   confirmed_ &= uint8_t(~(1u << seat));
-  touch();
 }
 
-// The lowest free seat, or kNoSeat. A board that restarted gives its old seat up first: nobody sits there twice.
+// The lowest free seat, or kNoSeat. A board that restarted gives its old seat up first: nobody sits there twice. When
+// that one is Held it is only taken if there is no other, and its points are gone.
 uint8_t Party::seatNewGuest(const Rx& rx, const SeatFrame& s) {
-  uint8_t free = kNoSeat;
+  uint8_t free = kNoSeat, held = kNoSeat;
   for (uint8_t i = table_.seatCount; i-- > 0;) {
     const SeatRecord& seat = table_.seats[i];
     if (seat.state != SeatState::Empty && sameMac(seat.mac, rx.mac)) clearSeat(i);
     if (seat.state == SeatState::Empty) free = i;
+    else if (seat.state == SeatState::Held && sameMac(seat.mac, rx.mac)) held = i;
   }
+  if (free == kNoSeat) free = held;
   if (free == kNoSeat) return kNoSeat;
+  table_.players &= uint8_t(~(1u << free));
   SeatRecord& seat = table_.seats[free];
+  seat = {};
   std::memcpy(seat.mac, rx.mac, sizeof(seat.mac));
   seat.nonce = s.head.from;
   return free;
@@ -134,24 +142,34 @@ void Party::onGuest(const Rx& rx, const SeatFrame& s) {
     i = seatNewGuest(rx, s);
     if (i == kNoSeat) return;
     guestHeard_[i] = rx.at;
+  } else if (known->state == SeatState::Held && boardIsHere(rx.mac)) {
+    return;  // it restarted, and this is an old frame: nobody sits there twice
   }
   SeatRecord& seat = table_.seats[i];
   const PartyLive& live = liveFits(s.live, i, table_.seatCount) ? s.live : seat.live;
-  if (seat.state != SeatState::Here || !same(seat.card, s.card) || !same(seat.live, live)) touch();
+  PartyCard card = s.card;
+  if (s.gamesRev != gamesRev_) card.games = 0;  // its games have other rules: there is none that all of us can play
+  if (seat.state != SeatState::Here || !same(seat.card, card) || !same(seat.live, live)) touch();
   seat.state = SeatState::Here;
-  seat.card = s.card;
+  seat.card = card;
   seat.live = live;
   guestHeard_[i] = laterOf(rx.at, guestHeard_[i]);
   if (elapsed(rx.now, rx.at) < kAwayMs) confirmed_ |= uint8_t(1u << i);  // an older one waited while I was deaf
 }
 
+bool Party::boardIsHere(const uint8_t mac[6]) const {
+  return std::any_of(table_.seats, table_.seats + table_.seatCount,
+                     [mac](const SeatRecord& seat) { return present(seat) && sameMac(seat.mac, mac); });
+}
+
 void Party::hostStep(uint32_t now) {
   for (uint8_t i = 0; i < table_.seatCount; ++i) {
     SeatRecord& seat = table_.seats[i];
-    if (i == mySeat_ || seat.state == SeatState::Empty) continue;
+    if (i == mySeat_ || !present(seat)) continue;
     const uint32_t silent = elapsed(now, guestHeard_[i]);
     if (senders_.gone(seat.nonce) || silent >= kLostMs) {
       clearSeat(i);
+      touch();
     } else if (seat.state == SeatState::Here && silent >= kAwayMs) {
       seat.state = SeatState::Away;
       touch();
@@ -196,8 +214,25 @@ bool Party::setPhase(uint32_t now, PartyPhase phase, uint32_t lengthMs) {
   noteNumbers(table_.head.table, table_.round, table_.supper);
   table_.phase = phase;
   table_.course = Course::Hello;
+  if (!roundRuns()) freeHeldSeats();
   setEnd(now, phase == PartyPhase::Gather ? 0 : lengthMs);
   return true;
+}
+
+bool Party::offerRound(uint32_t now, Game game, uint8_t proposer, uint32_t lengthMs) {
+  if (!setPhase(now, PartyPhase::Offer, lengthMs)) return false;
+  table_.game = game;
+  table_.proposer = proposer;
+  table_.seed = freshNumber();
+  table_.slowDance = false;
+  return true;
+}
+
+bool Party::startRound(uint32_t now, uint8_t players, bool slowDance, uint32_t lengthMs) {
+  if (!hosting() || table_.phase != PartyPhase::Offer) return false;
+  table_.players = players;
+  table_.slowDance = slowDance;
+  return setPhase(now, PartyPhase::Countdown, lengthMs);
 }
 
 bool Party::setCourse(uint32_t now, Course course, uint32_t lengthMs) {
@@ -216,10 +251,18 @@ bool Party::readyToStart(uint32_t now) const {
   return true;
 }
 
+void Party::freeHeldSeats() {
+  table_.players = 0;
+  for (SeatRecord& seat : table_.seats) {
+    if (seat.state == SeatState::Held) seat = {};
+  }
+}
+
 // What the frame says besides the seats.
 void Party::refreshTable(uint32_t now) {
   table_.head.from = me_.nonce;
   table_.goodbye = false;
+  table_.gamesRev = gamesRev_;
   const uint32_t left = timeReached(now, deadline_) ? 0 : deadline_ - now;
   table_.left10ms = timed_ ? uint16_t(std::min<uint32_t>(left / 10, kNoLimit - 1u)) : kNoLimit;
   table_.guestsHeard = guestsHeard(now);

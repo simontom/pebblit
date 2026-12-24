@@ -187,6 +187,7 @@ SeatFrame Party::seatFrame(SeatWant want) const {
   s.want = want;
   s.epoch = host_.epoch;
   s.newestRound = newestRound(host_.table);
+  s.gamesRev = gamesRev_;
   s.card = card_;
   s.live = live_;
   return s;

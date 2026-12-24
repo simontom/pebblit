@@ -26,6 +26,7 @@ PET_TEST_MAIN {
   run_link_tests();
   run_consent_tests();
   run_phase_tests();
+  run_held_tests();
   run_news_tests();
   run_wire_tests();
   run_wire_check_tests();

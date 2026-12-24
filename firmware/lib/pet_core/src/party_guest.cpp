@@ -10,9 +10,11 @@ bool present(const SeatRecord& seat) { return seat.state == SeatState::Here || s
 
 }  // namespace
 
-bool Party::full(const TableFrame& t) {
-  return std::none_of(t.seats, t.seats + t.seatCount,
-                      [](const SeatRecord& seat) { return seat.state == SeatState::Empty; });
+// No seat for me. One that is Held for my board is free: I was lost, or restarted, in the middle of a round.
+bool Party::full(const TableFrame& t) const {
+  return std::none_of(t.seats, t.seats + t.seatCount, [this](const SeatRecord& seat) {
+    return seat.state == SeatState::Empty || (seat.state == SeatState::Held && sameMac(seat.mac, me_.mac));
+  });
 }
 
 bool Party::join(uint32_t now, uint8_t listIndex) {
@@ -110,7 +112,7 @@ void Party::onTableAsGuest(const Rx& rx, const TableFrame& t) {
   if (t.goodbye) {
     host_.gone = true;
     host_.goneSince = rx.now;
-    table_.seats[table_.hostSeat] = {};
+    clearSeat(table_.hostSeat);
   }
 }
 
