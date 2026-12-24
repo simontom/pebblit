@@ -259,6 +259,11 @@ void test_news_carry_the_form_of_the_pet() {
   TEST_ASSERT_TRUE(b.party.pollEvent(event));
   TEST_ASSERT_EQUAL_STRING("", event.name);
   TEST_ASSERT_TRUE(event.stage == Stage::Elder);
+  s.card.stage = Stage::Skimmer;
+  b.hear(9, s);
+  b.run(10);
+  TEST_ASSERT_TRUE(b.party.pollEvent(event));
+  TEST_ASSERT_TRUE(event.kind == PartyEventKind::Grew && event.stage == Stage::Skimmer);  // what it is now
 }
 
 void test_only_the_newest_eight_wait() {

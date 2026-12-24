@@ -112,6 +112,7 @@ void test_the_look_course_counts_the_kinds_of_dishes() {
 void test_each_game_counts_in_its_own_unit() {
   const char* const kUnits[] = {"leaves", "glows", "lifts", "steps", "drips", "skips", "crossings"};
   for (uint8_t g = 0; g < kGameCount; ++g) TEST_ASSERT_EQUAL_STRING(kUnits[g], unitName(Game(g)));
+  TEST_ASSERT_EQUAL_STRING("", unitName(Game(kGameCount)));  // of a firmware with more games
 }
 
 }  // namespace

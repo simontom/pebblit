@@ -34,6 +34,28 @@ void test_presses_wait_until_new_labels_have_been_read() {
   }
 }
 
+void test_each_of_the_three_labels_is_watched() {
+  const PartyPage others[] = {withKeys(T::KeyWave, T::KeySetLeaf, kNoText),
+                              withKeys(T::KeyBack, T::KeyJoin, kNoText),
+                              withKeys(T::KeyBack, T::KeySetLeaf, T::KeyNext)};
+  for (const PartyPage& other : others) {
+    KeyGuard guard;
+    guard.follow(1000, withKeys(T::KeyBack, T::KeySetLeaf, kNoText));
+    TEST_ASSERT_TRUE(guard.follow(2000, other));
+  }
+}
+
+// Somebody can sit at the leaf for weeks and wave now and then.
+void test_labels_that_have_been_read_stay_open() {
+  KeyGuard guard;
+  const PartyPage page = withKeys(T::KeyWave, kNoText, T::KeyGlow);
+  const uint32_t later = 1000 + 0x80000001u;  // 24.9 days: the clock takes the change for one of the future
+  guard.follow(1000, page);
+  guard.follow(1400, page);
+  guard.follow(later, page);
+  TEST_ASSERT_TRUE(guard.open(later));
+}
+
 void test_a_guard_that_has_seen_no_page_is_closed() {
   KeyGuard guard;
   TEST_ASSERT_FALSE(guard.open(5000));
@@ -53,6 +75,16 @@ void test_a_press_that_began_too_early_does_not_count() {
   TEST_ASSERT_TRUE(guard.takes(1700, Button::Mid, false));  // the console sends only the release
 }
 
+// The end of a press can get lost, and the console sends no beginning. The next press counts all the same.
+void test_only_the_press_that_was_too_early_is_lost() {
+  KeyGuard guard;
+  guard.follow(1000, withKeys(T::KeyBack, T::KeyJoin, T::KeyNext));
+  TEST_ASSERT_FALSE(guard.takes(1250, Button::Mid, true));
+  TEST_ASSERT_FALSE(guard.takes(1300, Button::Left, false));
+  TEST_ASSERT_TRUE(guard.takes(1500, Button::Mid, true));
+  TEST_ASSERT_TRUE(guard.takes(1600, Button::Left, false));
+}
+
 // The buttons that are down at a change are let go of, so no release of theirs comes any more.
 void test_a_change_forgets_the_presses_before_it() {
   KeyGuard guard;
@@ -64,7 +96,8 @@ void test_a_change_forgets_the_presses_before_it() {
 
 struct Player : Bench {
   // Runs until the board wants to go home, for at most `ms`. Returns when that was.
-  uint32_t waitsFor(uint32_t ms, uint8_t neighbour = 0, const TableFrame* says = nullptr) {
+  template <class Frame = TableFrame>
+  uint32_t waitsFor(uint32_t ms, uint8_t neighbour = 0, const Frame* says = nullptr) {
     const uint32_t start = now;
     while (now - start < ms) {
       if (says && (now - start) % 500 == 0) hear(neighbour, *says);
@@ -93,12 +126,14 @@ void test_a_press_starts_the_minute_again() {
 }
 
 void test_the_minute_begins_when_the_board_can_listen() {
-  Player p;
-  p.radio = RadioState::Busy;
-  p.waitsFor(25000);
-  p.radio = RadioState::Ready;
-  TEST_ASSERT_UINT32_WITHIN(200, 60000, p.waitsFor(100000));
-  TEST_ASSERT_TRUE(p.words == T::CalmRiver);
+  for (const RadioState before : {RadioState::Busy, RadioState::Starting}) {
+    Player p;
+    p.radio = before;
+    p.waitsFor(25000);
+    p.radio = RadioState::Ready;
+    TEST_ASSERT_UINT32_WITHIN(200, 60000, p.waitsFor(100000));
+    TEST_ASSERT_TRUE(p.words == T::CalmRiver);
+  }
 }
 
 void checkWithoutRadio(RadioState radio, T words) {
@@ -118,6 +153,14 @@ void test_a_listed_leaf_gives_five_minutes() {
   Player p;
   const TableFrame fern = tableOf({kFern});
   TEST_ASSERT_UINT32_WITHIN(200, 300000, p.waitsFor(400000, kFern, &fern));
+  TEST_ASSERT_TRUE(p.words == T::DriftsOn);
+}
+
+// Only a guest of some leaf is in range. Its host may be heard any moment.
+void test_a_guest_in_range_gives_five_minutes_too() {
+  Player p;
+  const SeatFrame pip = seatOf(kPip, SeatWant::Sit, nonceOf(kFern));
+  TEST_ASSERT_UINT32_WITHIN(200, 300000, p.waitsFor(400000, kPip, &pip));
   TEST_ASSERT_TRUE(p.words == T::DriftsOn);
 }
 
@@ -184,6 +227,7 @@ void test_growing_up_waits_for_the_way_home_and_its_goodbye() {
 
 void test_growing_up_is_not_shown_over_a_deep_sleep() {
   expectHomeNews(HomeNews::None, kDormant, true, false);
+  expectHomeNews(HomeNews::Find, kDormant, true, true);  // a find does not wait for that
 }
 
 void test_a_find_waits_for_home() {
@@ -196,14 +240,18 @@ void test_a_find_waits_for_home() {
 void run_table_life_tests() {
   UnitySetTestFile(__FILE__);
   RUN_TEST(test_presses_wait_until_new_labels_have_been_read);
+  RUN_TEST(test_each_of_the_three_labels_is_watched);
+  RUN_TEST(test_labels_that_have_been_read_stay_open);
   RUN_TEST(test_a_guard_that_has_seen_no_page_is_closed);
   RUN_TEST(test_a_press_that_began_too_early_does_not_count);
+  RUN_TEST(test_only_the_press_that_was_too_early_is_lost);
   RUN_TEST(test_a_change_forgets_the_presses_before_it);
   RUN_TEST(test_nobody_heard_for_a_minute_means_a_calm_river);
   RUN_TEST(test_a_press_starts_the_minute_again);
   RUN_TEST(test_the_minute_begins_when_the_board_can_listen);
   RUN_TEST(test_a_board_without_radio_goes_home_and_says_why);
   RUN_TEST(test_a_listed_leaf_gives_five_minutes);
+  RUN_TEST(test_a_guest_in_range_gives_five_minutes_too);
   RUN_TEST(test_a_host_waits_three_minutes_for_the_first_guest);
   RUN_TEST(test_the_three_minutes_begin_when_the_leaf_is_set);
   RUN_TEST(test_a_guest_that_does_nothing_drifts_home_after_five_minutes);

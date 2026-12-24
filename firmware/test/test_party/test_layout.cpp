@@ -125,10 +125,28 @@ void test_a_glide_takes_400_ms_and_never_jumps() {
   checkPoint(0, 0, glide.offset(1462));
   int last = 80;
   for (uint32_t now = 1062; now <= 1500; now += 10) {
+    glide.to(now, {40, 48});  // every frame, as the scene does it
     const int left = glide.offset(now).x;
     TEST_ASSERT_TRUE(left <= last && last - left <= 4);
     last = left;
   }
+}
+
+// The leaf goes straight up when a third pet comes.
+void test_a_glide_can_go_in_one_direction_only() {
+  Glide up, aside;
+  up.to(1000, {80, 96});
+  up.to(1100, {80, 53});
+  aside.to(1000, {80, 96});
+  aside.to(1100, {90, 96});
+  checkPoint(0, 43, up.offset(1100));
+  checkPoint(-10, 0, aside.offset(1100));
+}
+
+void test_the_first_place_is_taken_at_once_when_the_clock_has_just_begun() {
+  Glide glide;
+  glide.to(100, {120, 90});
+  checkPoint(0, 0, glide.offset(100));
 }
 
 void test_a_new_goal_on_the_way_starts_from_where_it_is() {
@@ -222,6 +240,8 @@ void run_layout_tests() {
   RUN_TEST(test_the_need_icon_is_beside_the_own_pet_and_covers_nothing);
   RUN_TEST(test_a_table_of_any_size_stays_on_the_screen);
   RUN_TEST(test_a_glide_takes_400_ms_and_never_jumps);
+  RUN_TEST(test_a_glide_can_go_in_one_direction_only);
+  RUN_TEST(test_the_first_place_is_taken_at_once_when_the_clock_has_just_begun);
   RUN_TEST(test_a_new_goal_on_the_way_starts_from_where_it_is);
   RUN_TEST(test_a_glide_across_the_clock_wrap);
   RUN_TEST(test_what_was_not_drawn_for_a_while_does_not_glide);

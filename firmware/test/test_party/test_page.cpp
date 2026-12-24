@@ -40,12 +40,6 @@ struct Player : Bench {
     TEST_ASSERT_FALSE(guard.open(now + 399));
     TEST_ASSERT_TRUE(guard.open(now + 400));
   }
-  void hearOtherVersion() {
-    uint8_t bytes[kFrameMax];
-    const size_t len = encode(tableOf({6}), bytes, sizeof(bytes));
-    bytes[3] = kWireVersion + 1;
-    party.onFrame(now, now, Mac(6).bytes, -50, bytes, len);
-  }
 
   PartyLobby lobby{now};
   KeyGuard guard;
@@ -79,11 +73,28 @@ void test_it_listens_before_it_says_that_nobody_is_there() {
   p.expectPage(kNo, T::NoLeafYet, T::SetOne, T::KeyBack, T::KeySetLeaf, kNo);
 }
 
-void test_a_guest_nearby_means_a_leaf_is_near() {
+// The radio may have been busy for a while. And what the player chose at the last visit is over.
+void test_a_visit_begins_with_listening_and_the_first_leaf() {
   Player p;
   p.run(2000);
-  p.hear(kPip, seatOf(kPip, SeatWant::Sit, nonceOf(kFern)));
-  p.expectPage(kNo, T::LeafNear, T::OneMoment, T::KeyBack, T::KeySetLeaf, kNo);
+  p.lobby.open(p.now);
+  p.run(1490);
+  p.expectPage(kNo, T::Listening, kNo, T::KeyBack, T::KeySetLeaf, kNo);
+  p.hear(kFern, tableNumber(1, {kFern, kPip}));
+  p.hear(kOlga, tableNumber(2, {kOlga}));
+  p.lobby.next(p.party.leaves());
+  TEST_ASSERT_EQUAL_STRING("OLGA", p.page().name);
+  p.lobby.open(p.now);
+  TEST_ASSERT_EQUAL_STRING("FERN", p.page().name);
+}
+
+void test_a_guest_nearby_means_a_leaf_is_near() {
+  for (const uint32_t listened : {0u, 2000u}) {
+    Player p;
+    p.run(listened);
+    p.hear(kPip, seatOf(kPip, SeatWant::Sit, nonceOf(kFern)));
+    p.expectPage(kNo, T::LeafNear, T::OneMoment, T::KeyBack, T::KeySetLeaf, kNo);
+  }
 }
 
 void test_a_leaf_with_room_can_be_joined() {
@@ -129,8 +140,23 @@ void test_a_leaf_that_is_gone_makes_room_for_the_first_one() {
   p.hear(kOlga, tableNumber(2, {kOlga}));
   p.lobby.next(p.party.leaves());
   TEST_ASSERT_EQUAL_STRING("OLGA", p.page().name);
-  p.hear(kOlga, goodbye(tableNumber(2, {kOlga})));
+  for (int i = 0; i < 30; ++i) {  // she is silent for 3 s
+    p.hear(kFern, tableNumber(1, {kFern, kPip}));
+    p.run(100);
+  }
   TEST_ASSERT_EQUAL_STRING("FERN", p.page().name);
+  p.hear(kOlga, tableNumber(2, {kOlga}));  // the player looks at FERN now
+  TEST_ASSERT_EQUAL_STRING("FERN", p.page().name);
+}
+
+// A table that fell apart has a host in each half. The choice is one of them, not just the table.
+void test_the_player_stays_on_one_of_two_hosts_of_a_table() {
+  Player p;
+  p.hear(kFern, tableNumber(1, {kFern, 5}));
+  p.hear(kOlga, tableNumber(1, {kOlga}));
+  TEST_ASSERT_EQUAL_STRING("FERN", p.page().name);
+  p.lobby.next(p.party.leaves());
+  TEST_ASSERT_EQUAL_STRING("OLGA", p.page().name);
 }
 
 void test_a_board_with_another_version_can_only_be_passed() {
@@ -192,6 +218,18 @@ void test_a_lonely_host_is_shown_another_leaf_with_room() {
   TEST_ASSERT_TRUE(p.party.join(p.now, page.leaf));
 }
 
+// The first speaks another version. OLGA keeps the other half of my own table, and that heals by itself.
+void test_a_lonely_host_is_not_shown_a_leaf_that_it_cannot_join() {
+  Player p;
+  p.host();
+  p.hearOtherVersion();
+  p.expectPage(T::LeafIsSet, T::HowToJoin, kNo, T::KeyWave, T::KeyHome, kNo);
+  p.hear(kOlga, tableNumber(p.party.table().head.table, {kOlga}));
+  TEST_ASSERT_TRUE(p.party.hosting());
+  TEST_ASSERT_EQUAL_UINT8(2, p.party.leaves().size());
+  p.expectPage(T::LeafIsSet, T::HowToJoin, kNo, T::KeyWave, T::KeyHome, kNo);
+}
+
 // The 400 ms are for what other boards do. The player's own Next needs none.
 void test_next_can_be_pressed_quickly() {
   Player p;
@@ -206,6 +244,14 @@ void test_next_can_be_pressed_quickly() {
   p.expectNewMeaning("FERN");
   p.guard.chose(p.lobby.next(p.party.leaves()));  // "or set your own leaf": other labels, so it waits
   TEST_ASSERT_TRUE(p.guard.follow(p.now, p.page()));
+}
+
+void test_a_lonely_host_is_shown_the_first_leaf_of_the_list() {
+  Player p;
+  p.host();
+  p.hear(kFern, tableNumber(1, {kFern}));
+  p.hear(kPip, tableNumber(2, {kPip, kOlga}));  // most guests
+  TEST_ASSERT_EQUAL_STRING("PIP", p.page().name);
 }
 
 void test_a_lonely_host_keeps_the_leaf_that_it_looks_at() {
@@ -225,6 +271,10 @@ void test_a_host_with_friends_can_start_the_supper() {
   p.host({kFern, kPip});
   p.expectPage(T::AtTheLeaf, kNo, kNo, T::KeyWave, T::KeySupper, T::KeyGlow);
   TEST_ASSERT_EQUAL_UINT8(3, p.page().n);
+  for (int second = 0; second < 8; ++second) {  // only a guest is told how to go home
+    TEST_ASSERT_TRUE(p.page().strip == T::AtTheLeaf);
+    p.run(1000);
+  }
 }
 
 void test_there_is_no_supper_while_the_only_friend_is_in_the_mist() {
@@ -272,6 +322,11 @@ void test_a_pet_that_lost_its_seat_is_still_at_the_leaf() {
   TEST_ASSERT_TRUE(atLeaf(g.party));
   g.expectPage(T::AtTheLeaf, kNo, kNo, T::KeyWave, kNo, T::KeyGlow);
   TEST_ASSERT_EQUAL_UINT8(3, g.page().n);  // the two that the host names, and mine
+
+  Guest h;  // only FERN is left there. That is a table of one, but not mine
+  h.sitWithFern(tableOf({kFern, kMe}));
+  h.hear(kFern, tableOf({kFern}));
+  h.expectPage(T::AtTheLeaf, kNo, kNo, T::KeyWave, kNo, T::KeyGlow);
 }
 
 void test_leaving_is_asked_only_at_the_leaf() {
@@ -292,6 +347,20 @@ void test_the_question_stays_while_the_pet_knocks_again() {
   TEST_ASSERT_TRUE(p.keys[0] == T::KeyStay && p.keys[1] == T::KeyHome && p.keys[2] == T::KeyStay);
   g.box.close();
   TEST_ASSERT_TRUE(g.covered().keys[0] == T::KeyWave);
+}
+
+// Under the box no key means a leaf, so a leaf that comes or goes there takes no key from the player.
+void test_the_question_is_about_no_other_leaf() {
+  Guest g;
+  g.host();
+  g.hear(kPip, tableNumber(2, {kPip}));
+  TEST_ASSERT_TRUE(g.page().strip == T::OtherLeaf);
+  TEST_ASSERT_TRUE(g.box.ask(g.party));
+  TEST_ASSERT_EQUAL_UINT8(kNoLeaf, g.covered().leaf);
+  TEST_ASSERT_TRUE(g.guard.follow(g.now, g.covered()));
+  g.hear(kPip, goodbye(tableNumber(2, {kPip})));
+  TEST_ASSERT_TRUE(g.page().strip == T::LeafIsSet);
+  TEST_ASSERT_FALSE(g.guard.follow(g.now, g.covered()));
 }
 
 // Everybody is gone and the pet looks for a leaf again: a question from before does not come back at the next one.
@@ -319,6 +388,10 @@ void test_a_visit_that_waits_for_the_goodbye_listens() {
   TEST_ASSERT_FALSE(atLeaf(p.party));
   p.run(300);
   p.expectPage(kNo, T::Listening, kNo, T::KeyBack, T::KeySetLeaf, kNo);
+  p.party.leave(p.now);
+  p.run(300);
+  TEST_ASSERT_TRUE(p.party.state() == PartyState::Off);
+  p.expectPage(kNo, T::Listening, kNo, T::KeyBack, kNo, kNo);
 }
 
 }  // namespace
@@ -327,11 +400,13 @@ void run_page_tests() {
   UnitySetTestFile(__FILE__);
   RUN_TEST(test_the_radio_is_not_ready_yet);
   RUN_TEST(test_it_listens_before_it_says_that_nobody_is_there);
+  RUN_TEST(test_a_visit_begins_with_listening_and_the_first_leaf);
   RUN_TEST(test_a_guest_nearby_means_a_leaf_is_near);
   RUN_TEST(test_a_leaf_with_room_can_be_joined);
   RUN_TEST(test_a_full_leaf_offers_only_the_next_one);
   RUN_TEST(test_the_player_stays_on_a_leaf_when_the_list_is_sorted_anew);
   RUN_TEST(test_a_leaf_that_is_gone_makes_room_for_the_first_one);
+  RUN_TEST(test_the_player_stays_on_one_of_two_hosts_of_a_table);
   RUN_TEST(test_a_board_with_another_version_can_only_be_passed);
   RUN_TEST(test_the_first_leaf_of_the_list_is_shown_first);
   RUN_TEST(test_after_an_empty_list_the_next_leaf_is_shown);
@@ -339,6 +414,8 @@ void run_page_tests() {
   RUN_TEST(test_next_can_be_pressed_quickly);
   RUN_TEST(test_a_host_waits_for_friends_at_its_leaf);
   RUN_TEST(test_a_lonely_host_is_shown_another_leaf_with_room);
+  RUN_TEST(test_a_lonely_host_is_shown_the_first_leaf_of_the_list);
+  RUN_TEST(test_a_lonely_host_is_not_shown_a_leaf_that_it_cannot_join);
   RUN_TEST(test_a_lonely_host_keeps_the_leaf_that_it_looks_at);
   RUN_TEST(test_a_host_with_friends_can_start_the_supper);
   RUN_TEST(test_there_is_no_supper_while_the_only_friend_is_in_the_mist);
@@ -346,6 +423,7 @@ void run_page_tests() {
   RUN_TEST(test_a_pet_that_lost_its_seat_is_still_at_the_leaf);
   RUN_TEST(test_leaving_is_asked_only_at_the_leaf);
   RUN_TEST(test_the_question_stays_while_the_pet_knocks_again);
+  RUN_TEST(test_the_question_is_about_no_other_leaf);
   RUN_TEST(test_the_question_goes_with_the_leaf);
   RUN_TEST(test_a_visit_that_waits_for_the_goodbye_listens);
 }

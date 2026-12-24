@@ -45,6 +45,38 @@ void test_news_are_read_one_after_the_other() {
   r.expectLine("PIP joins the leaf!");
 }
 
+void test_the_news_name_the_friend() {
+  Reader r;
+  r.host({kFern});
+  r.step(10);
+  r.step(2590);
+  r.expectLine("mist hides FERN");
+  SeatFrame s = seatOf(kFern, SeatWant::Sit, kMyNonce, r.party.table().head.table);
+  s.card.stage = Stage::Elder;
+  r.hear(kFern, s);
+  r.step(2510);
+  r.expectLine("FERN is back!");
+  r.step(2510);
+  r.expectLine("FERN grew up!");
+  r.run(4000);
+  r.step(10);  // in the mist again, and then lost
+  r.step(2510);
+  r.expectLine("lost sight of FERN");
+  TEST_ASSERT_FALSE(r.news.aboutMyKnock());
+}
+
+void test_the_news_name_the_new_host() {
+  Reader r;
+  const TableFrame before = tableOf({kFern, kPip, kMe});
+  r.sitWithFern(before);
+  r.hear(kFern, goodbye(before));
+  r.hear(kPip, tableOf({kPip, kMe}, 1, 2));
+  r.step(10);
+  r.expectLine("FERN waves goodbye");
+  r.step(2510);
+  r.expectLine("PIP keeps the leaf");
+}
+
 void test_news_of_my_own_pet_take_their_turn() {
   Reader r;
   r.news.say(T::StayingUp);
@@ -53,6 +85,25 @@ void test_news_of_my_own_pet_take_their_turn() {
   TEST_ASSERT_FALSE(r.news.aboutMyKnock());
   r.step(2510);
   TEST_ASSERT_FALSE(r.news.showing());
+}
+
+void test_news_of_a_friend_wait_behind_those_of_my_own_pet() {
+  Reader r;
+  r.host({kFern});
+  r.news.say(T::StayingUp);
+  r.step(10);
+  r.expectLine("staying up for friends");
+  r.step(2510);
+  r.expectLine("FERN joins the leaf!");
+}
+
+void test_after_the_end_of_a_knock_other_news_are_in_the_strip_again() {
+  Reader r;
+  r.knockInVain();
+  r.news.say(T::StayingUp);
+  r.step(2010);
+  r.expectLine("staying up for friends");
+  TEST_ASSERT_FALSE(r.news.aboutMyKnock());
 }
 
 void test_a_knock_that_came_to_nothing_is_told_in_the_box() {
@@ -65,6 +116,28 @@ void test_a_knock_that_came_to_nothing_is_told_in_the_box() {
   TEST_ASSERT_TRUE(r.news.showing());
   r.step(110);
   TEST_ASSERT_FALSE(r.news.showing());
+}
+
+void test_a_seat_that_was_not_found_again_is_told_in_the_box() {
+  Reader r;
+  r.sitWithFern(tableOf({kFern, kMe}));
+  for (int i = 0; i < 100 && r.party.state() != PartyState::Looking; ++i) {
+    r.hear(kFern, tableOf({kFern}));
+    r.step(100);
+  }
+  r.expectLine("lost sight of FERN");
+  TEST_ASSERT_TRUE(r.news.aboutMyKnock());
+}
+
+void test_the_new_host_reads_so_in_the_strip() {
+  Reader r;
+  r.sitWithFern(tableOf({kFern, kMe}));
+  r.hear(kFern, goodbye(tableOf({kFern, kMe})));
+  r.step(200);
+  r.expectLine("FERN waves goodbye");
+  r.step(2510);
+  r.expectLine("you keep the leaf now");
+  TEST_ASSERT_FALSE(r.news.aboutMyKnock());
 }
 
 TableFrame leafOfPip() {
@@ -94,6 +167,42 @@ void test_the_end_of_a_knock_is_not_told_over_another_leaf() {
   r.step(200);
   TEST_ASSERT_TRUE(r.party.state() == PartyState::Looking);
   TEST_ASSERT_FALSE(r.news.showing());
+}
+
+// The page says "reaching PIP...", and that is what counts now.
+void test_the_end_of_a_knock_is_not_told_during_the_next_one() {
+  Reader r;
+  r.joinFern(tableOf({kFern}));
+  r.run(kJoinMs);
+  r.hear(kPip, leafOfPip());
+  TEST_ASSERT_TRUE(r.party.join(r.now, 0));
+  r.step(10);
+  TEST_ASSERT_TRUE(r.party.state() == PartyState::Joining);
+  TEST_ASSERT_FALSE(r.news.showing());
+}
+
+void test_the_end_of_a_knock_never_hides_a_leaf_from_another_time() {
+  Reader r;
+  r.knockInVain();
+  r.hear(kFern, goodbye(tableOf({kFern})));
+  r.hearOtherVersion();
+  r.step(10);
+  TEST_ASSERT_TRUE(r.lobby.page(r.now, RadioState::Ready, r.party).line1 == T::OtherTime);
+  TEST_ASSERT_FALSE(r.news.showing());
+}
+
+// I am alone again, and the page offers me the leaf of PIP. That is no reason to forget the goodbye.
+void test_other_news_stay_over_another_leaf() {
+  Reader r;
+  r.host({kFern});
+  r.step(10);
+  r.guest(kFern, SeatWant::Leave);
+  r.run(2500);
+  r.hear(kPip, leafOfPip());
+  r.step(10);
+  TEST_ASSERT_TRUE(r.lobby.page(r.now, RadioState::Ready, r.party).strip == T::OtherLeaf);
+  r.expectLine("FERN waves goodbye");
+  TEST_ASSERT_FALSE(r.news.aboutMyKnock());
 }
 
 void test_the_end_of_a_knock_goes_when_a_key_acts() {
@@ -138,10 +247,19 @@ void test_a_friend_without_a_name_is_told_by_its_form() {
 void run_news_line_tests() {
   UnitySetTestFile(__FILE__);
   RUN_TEST(test_news_are_read_one_after_the_other);
+  RUN_TEST(test_the_news_name_the_friend);
+  RUN_TEST(test_the_news_name_the_new_host);
   RUN_TEST(test_news_of_my_own_pet_take_their_turn);
+  RUN_TEST(test_news_of_a_friend_wait_behind_those_of_my_own_pet);
+  RUN_TEST(test_after_the_end_of_a_knock_other_news_are_in_the_strip_again);
   RUN_TEST(test_a_knock_that_came_to_nothing_is_told_in_the_box);
+  RUN_TEST(test_a_seat_that_was_not_found_again_is_told_in_the_box);
+  RUN_TEST(test_the_new_host_reads_so_in_the_strip);
   RUN_TEST(test_the_end_of_a_knock_never_hides_another_leaf);
   RUN_TEST(test_the_end_of_a_knock_is_not_told_over_another_leaf);
+  RUN_TEST(test_the_end_of_a_knock_is_not_told_during_the_next_one);
+  RUN_TEST(test_the_end_of_a_knock_never_hides_a_leaf_from_another_time);
+  RUN_TEST(test_other_news_stay_over_another_leaf);
   RUN_TEST(test_the_end_of_a_knock_goes_when_a_key_acts);
   RUN_TEST(test_other_news_stay_when_a_key_acts);
   RUN_TEST(test_a_full_leaf_is_not_told_twice);

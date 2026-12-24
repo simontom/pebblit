@@ -125,6 +125,14 @@ struct Bench : IPartyAir {
     party.onFrame(now, rxMs, Mac(board).bytes, rssi, bytes, len);
   }
 
+  // A leaf whose board speaks another version of the protocol.
+  void hearOtherVersion() {
+    uint8_t bytes[kFrameMax];
+    const size_t len = encode(tableOf({6}), bytes, sizeof(bytes));
+    bytes[3] = kWireVersion + 1;
+    party.onFrame(now, now, Mac(6).bytes, -50, bytes, len);
+  }
+
   // What the player sees on that seat; an empty record when nobody is there.
   SeatRecord at(uint8_t index) const {
     const SeatRecord* record = party.seat(index);
