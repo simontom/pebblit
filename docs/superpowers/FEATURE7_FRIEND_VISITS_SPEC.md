@@ -219,7 +219,7 @@ Nobody can hold it up: **7 s without a press and the pet acts by itself**.
 | Hello | `a supper for 4!` | Wave / - / Glow | 4 s | all pets hop once |
 | Bring | `what will you bring?` | Cracker / Drop / Berry | 6-12 s | a bubble with each friend's favourite replaces its name plate; each pick lands on the leaf |
 | Look | `a bit of everything!` (3 kinds), `two kinds of treat!`, `great minds pick alike!` | Wave / - / Glow | 2.5 s | the full leaf |
-| Serve | `serve your friends!` | `<` / Serve / `>` (two pets: - / Serve / -) | 6-12 s with two pets, +4 / +6 s per further pet | `PIP feeds MOSS!`, the friend chews, its plate fills |
+| Serve | `serve your friends!` | `<` / Serve / `>` (one friend to serve: - / Serve / -) | 6-12 s with two pets that eat, +4 / +6 s per further one | `PIP feeds MOSS!`, the friend chews, its plate fills |
 | Thanks | `how to say thank you?` | Splash / Glow / Hop | 4-10 s | each pet does its pick |
 | Finale | `thank you, river!` | - / - / - | 8 s | six lights rise in the pets' colours |
 | Card | see below | - / OK / - | 6 s | |

@@ -23,6 +23,12 @@ bool servable(const Party& party, const Supper& supper, uint8_t seat) {
   return record != nullptr && seat != party.mySeat() && record->state == SeatState::Here && supper.eats(seat);
 }
 
+uint8_t friendsToServe(const Party& party, const Supper& supper) {
+  uint8_t friends = 0;
+  for (uint8_t i = 0; i < kPartyMax; ++i) friends += servable(party, supper, i);
+  return friends;
+}
+
 bool isFavourite(const PartyCard& card, Dish dish) {
   return dish == (card.favourite == Food::Raindrop ? Dish::Raindrop : Dish::Cracker);
 }
@@ -91,7 +97,7 @@ void SupperShow::followCourse(uint32_t now, const Party& party, const Supper& su
   said_[0] = said_[1] = Line();
   uint32_t end = now;
   party.deadline(end);
-  lengthMs_ = std::max(courseTime(course, party.hereCount()).maxMs, elapsed(end, now));
+  lengthMs_ = std::max(courseTime(course, supper.eaters()).maxMs, elapsed(end, now));
   if (course == Course::Hello) {
     for (SupperActs& acts : acts_) acts.hopAt = now;
   }
@@ -208,7 +214,7 @@ PartyPage SupperShow::page(Party& party, const Supper& supper) const {
       break;
     case Course::Serve:
       if (picked_ == kNoSeat) break;
-      if (party.hereCount() > 2) setKeys(page, T::KeyLeft, T::KeyServe, T::KeyRight);
+      if (friendsToServe(party, supper) > 1) setKeys(page, T::KeyLeft, T::KeyServe, T::KeyRight);
       else setKeys(page, kNoText, T::KeyServe, kNoText);
       break;
     case Course::Thanks:

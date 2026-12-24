@@ -122,6 +122,18 @@ void test_whoever_came_too_late_watches() {
   t.expectPage(T::Thanks, T::KeyWave, kNoText, T::KeyGlow);
 }
 
+// FERN and I eat, and PIP only watches. The host gives Serve the time of two pets, and I can serve one.
+void test_whoever_watches_is_nobody_to_serve_and_takes_no_time() {
+  Theatre t;
+  t.watches[kPip] = true;
+  t.begin({kFern, kPip});
+  t.reach(Course::Serve);
+  TEST_ASSERT_EQUAL_UINT8(3, t.show.page(t.party, t.supper).n);
+  TEST_ASSERT_UINT16_WITHIN(5, 1000, t.show.timeLeft(t.now, t.party));
+  t.expectPage(T::Serve, kNoText, T::KeyServe, kNoText);
+  TEST_ASSERT_EQUAL_UINT8(1, t.show.picked());
+}
+
 void test_the_choice_goes_round_the_table() {
   Theatre t;
   t.begin({kFern, kPip, kOlga});
@@ -419,6 +431,7 @@ void run_supper_show_tests() {
   RUN_TEST(test_the_leaf_shows_how_many_kinds_were_brought);
   RUN_TEST(test_with_one_friend_there_is_nobody_to_choose);
   RUN_TEST(test_whoever_came_too_late_watches);
+  RUN_TEST(test_whoever_watches_is_nobody_to_serve_and_takes_no_time);
   RUN_TEST(test_the_choice_goes_round_the_table);
   RUN_TEST(test_after_a_serve_the_choice_jumps_to_a_hungry_friend);
   RUN_TEST(test_the_choice_leaves_a_friend_that_goes);
