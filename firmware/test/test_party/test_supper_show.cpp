@@ -170,6 +170,21 @@ void test_a_serve_is_told_and_then_how_it_tastes() {
   TEST_ASSERT_FALSE(t.show.telling(t.now));
 }
 
+// On my own screen a pet without a name is `Pebblit`, as on Home. To the others it is `a friend`.
+void test_my_pet_without_a_name_is_no_stranger() {
+  Theatre t;
+  t.begin({kFern, kPip});
+  PartyCard unnamed = cardOf(kMe);
+  unnamed.name[0] = '\0';
+  unnamed.stage = Stage::Brightstone;  // its form is too long for a name
+  t.party.setCard(unnamed);
+  t.reach(Course::Serve);
+  t.serves(kFern, 0, Dish::Berry);
+  t.expectLine("FERN feeds Pebblit!");
+  t.go(1000);
+  t.expectLine("Pebblit: ooh, a berry!");
+}
+
 void test_a_berry_sparkles() {
   Theatre t;
   t.begin({kFern, kPip});
@@ -297,6 +312,7 @@ void run_supper_show_tests() {
   RUN_TEST(test_after_a_serve_the_choice_jumps_to_a_hungry_friend);
   RUN_TEST(test_the_choice_leaves_a_friend_that_goes);
   RUN_TEST(test_a_serve_is_told_and_then_how_it_tastes);
+  RUN_TEST(test_my_pet_without_a_name_is_no_stranger);
   RUN_TEST(test_a_berry_sparkles);
   RUN_TEST(test_a_dish_that_is_no_favourite_gets_no_second_line);
   RUN_TEST(test_the_newest_serve_is_told);
