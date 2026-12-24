@@ -113,7 +113,7 @@ void addPets(uint32_t now) {
     member.own = i == ui.party.mySeat();
     member.mist = ui.moves.mist(now, i);
     addGestures(member, i, now);
-    if (ui.show.on()) addPlate(member, member.own ? ui.party.live() : seat->live, now);
+    if (ui.show.on()) addPlate(member, now);
   }
 }
 

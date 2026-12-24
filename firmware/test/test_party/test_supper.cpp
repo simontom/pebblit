@@ -139,6 +139,21 @@ void test_who_sits_down_before_serve_eats_along() {
   }
 }
 
+// PIP brought a berry to supper 1. He is in the mist when supper 2 begins, and his seat still says so.
+void test_the_dish_of_the_last_supper_is_no_dish_of_this_one() {
+  Dinner d;
+  TableFrame t = supperOf(tableOf({kFern, kMe, kPip}), Course::Bring);
+  t.supper = t.seats[0].live.supper = 2;
+  t.seats[2].live.setBrought(Dish::Berry);
+  t.seats[2].state = SeatState::Away;
+  d.visit(t);
+  TEST_ASSERT_TRUE(d.supper.broughtBy(0) == Dish::Cracker);
+  TEST_ASSERT_TRUE(d.supper.broughtBy(1) == Dish::None);
+  TEST_ASSERT_TRUE(d.supper.bring(d.now, Dish::Raindrop));
+  TEST_ASSERT_TRUE(d.supper.broughtBy(1) == Dish::Raindrop);  // at once, before the host has said it
+  for (uint8_t seat : {uint8_t(2), uint8_t(3), kNoSeat}) TEST_ASSERT_TRUE(d.supper.broughtBy(seat) == Dish::None);
+}
+
 // Numbers belong to a table: my plate of one leaf is nothing at another.
 void test_what_i_ate_elsewhere_does_not_count_here() {
   Dinner d;
@@ -251,6 +266,7 @@ void run_supper_tests() {
   RUN_TEST(test_when_everybody_has_acted_a_course_is_over);
   RUN_TEST(test_my_pet_acts_by_itself);
   RUN_TEST(test_who_sits_down_before_serve_eats_along);
+  RUN_TEST(test_the_dish_of_the_last_supper_is_no_dish_of_this_one);
   RUN_TEST(test_what_i_ate_elsewhere_does_not_count_here);
   RUN_TEST(test_without_a_seat_nobody_eats);
   RUN_TEST(test_nobody_eats_an_older_supper_again);

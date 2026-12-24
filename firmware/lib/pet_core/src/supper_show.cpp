@@ -39,12 +39,9 @@ T tasteOf(const PartyCard& guest, Dish dish) {
   return isFavourite(guest, dish) ? T::FavouriteDish : kNoText;
 }
 
-uint8_t kindsBrought(Party& party, const Supper& supper) {
+uint8_t kindsBrought(const Supper& supper) {
   uint8_t dishes = 0;
-  for (uint8_t i = 0; i < kPartyMax; ++i) {
-    const SeatRecord* const record = party.seat(i);
-    if (record != nullptr && supper.eats(i)) dishes |= bit(uint8_t(liveOf(party, i, *record).brought()));
-  }
+  for (uint8_t i = 0; i < kPartyMax; ++i) dishes |= bit(uint8_t(supper.broughtBy(i)));
   uint8_t kinds = 0;
   for (const Dish dish : {Dish::Cracker, Dish::Raindrop, Dish::Berry}) kinds += (dishes & bit(uint8_t(dish))) != 0;
   return kinds;
@@ -204,7 +201,7 @@ void SupperShow::keepPick(const Party& party, const Supper& supper) {
 PartyPage SupperShow::page(Party& party, const Supper& supper) const {
   PartyPage page;
   if (!on_) return page;
-  page.strip = stripOf(course_, kindsBrought(party, supper));
+  page.strip = stripOf(course_, kindsBrought(supper));
   page.n = party.hereCount();
   setKeys(page, T::KeyWave, kNoText, T::KeyGlow);
   const bool eating = supper.eating();

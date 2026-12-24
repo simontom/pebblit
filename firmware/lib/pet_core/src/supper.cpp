@@ -156,6 +156,8 @@ void Supper::noteServes() {
   }
 }
 
+Dish Supper::broughtBy(uint8_t seat) const { return eats(seat) ? liveOf(seat).brought() : Dish::None; }
+
 bool Supper::served(uint8_t seat) const { return eats(seat) && plates_[seat].dish != Dish::None; }
 
 bool Supper::hungry(uint8_t seat) const {

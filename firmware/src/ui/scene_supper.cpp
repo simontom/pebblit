@@ -59,10 +59,10 @@ uint32_t glowStart(uint8_t seat) {
   return pet::timeReached(greeted, thanked) ? greeted : thanked;
 }
 
-void addPlate(PartyMember& member, const pet::PartyLive& live, uint32_t now) {
+void addPlate(PartyMember& member, uint32_t now) {
   PartyUi& ui = partyUi();
   const pet::SupperActs& acts = ui.show.of(member.seat);
-  member.brought = live.brought();
+  member.brought = ui.supper.broughtBy(member.seat);
   member.plate = ui.supper.plateOf(member.seat, member.tea);
   member.watching = !ui.supper.eats(member.seat);
   member.highlighted = member.seat == ui.show.picked();
