@@ -97,6 +97,17 @@ void test_news_of_a_friend_wait_behind_those_of_my_own_pet() {
   r.expectLine("FERN joins the leaf!");
 }
 
+void test_news_of_my_own_pet_wait_until_those_of_a_friend_have_been_read() {
+  Reader r;
+  r.host({kFern});
+  r.step(10);
+  r.news.say(T::StayingUp);
+  r.step(2490);
+  r.expectLine("FERN joins the leaf!");
+  r.step(10);
+  r.expectLine("staying up for friends");
+}
+
 void test_after_the_end_of_a_knock_other_news_are_in_the_strip_again() {
   Reader r;
   r.knockInVain();
@@ -251,6 +262,7 @@ void run_news_line_tests() {
   RUN_TEST(test_the_news_name_the_new_host);
   RUN_TEST(test_news_of_my_own_pet_take_their_turn);
   RUN_TEST(test_news_of_a_friend_wait_behind_those_of_my_own_pet);
+  RUN_TEST(test_news_of_my_own_pet_wait_until_those_of_a_friend_have_been_read);
   RUN_TEST(test_after_the_end_of_a_knock_other_news_are_in_the_strip_again);
   RUN_TEST(test_a_knock_that_came_to_nothing_is_told_in_the_box);
   RUN_TEST(test_a_seat_that_was_not_found_again_is_told_in_the_box);

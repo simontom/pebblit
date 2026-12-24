@@ -100,6 +100,24 @@ void test_my_pet_moves_without_a_seat() {
   TEST_ASSERT_EQUAL_UINT32(waved, w.moves.of(w.party.mySeat()).waveAt);
 }
 
+// The last one of a full table counts like the others.
+void test_the_fourth_pet_waves_glows_and_fades() {
+  Watcher w;
+  TableFrame t = tableOf({kFern, kMe, kPip, kOlga});
+  w.sitWithFern(t);
+  w.step(10);
+  t.seats[3].live.setWave(1);
+  t.seats[3].live.setGlow(1);
+  w.hear(kFern, t);
+  w.step(10);
+  TEST_ASSERT_EQUAL_UINT32(w.now, w.moves.of(3).waveAt);
+  TEST_ASSERT_EQUAL_UINT32(w.now, w.moves.of(3).glowAt);
+  t.seats[3].state = SeatState::Away;
+  w.hear(kFern, t);
+  w.step(10);
+  TEST_ASSERT_EQUAL_UINT8(1, w.moves.mist(w.now, 3));
+}
+
 void test_my_own_wave_shows_at_once() {
   Watcher w;
   w.host();
@@ -122,6 +140,25 @@ void test_a_new_pet_on_an_old_seat_starts_afresh() {
   w.guest(kPip, SeatWant::Knock);
   w.step(10);
   TEST_ASSERT_EQUAL_UINT32(0, w.moves.of(1).waveAt);
+}
+
+// PIP went home and OLGA sat down, and I missed the frames in between.
+void test_a_new_pet_does_not_go_on_with_the_moves_of_the_last_one() {
+  Watcher w;
+  TableFrame t = tableOf({kFern, kMe, kPip});
+  w.sitWithFern(t);
+  w.step(10);
+  t.seats[2].live.setWave(1);
+  t.seats[2].live.setGlow(1);
+  w.hear(kFern, t);
+  w.step(10);
+  TEST_ASSERT_EQUAL_UINT32(w.now, w.moves.of(2).waveAt);
+  TEST_ASSERT_EQUAL_UINT32(w.now, w.moves.of(2).glowAt);
+  t.seats[2] = recordOf(kOlga);
+  w.hear(kFern, t);
+  w.step(10);
+  TEST_ASSERT_EQUAL_UINT32(0, w.moves.of(2).waveAt);
+  TEST_ASSERT_EQUAL_UINT32(0, w.moves.of(2).glowAt);
 }
 
 // Her board restarted, and in the very frame that empties her old seat she gets it back.
@@ -156,6 +193,25 @@ void test_my_pet_does_not_wave_by_itself_at_the_next_visit() {
   w.party.setLeaf(w.now);
   w.step(10);
   TEST_ASSERT_EQUAL_UINT32(0, w.moves.of(w.party.mySeat()).waveAt);
+}
+
+// It left its own leaf for that of FERN. The counts go on within a visit, but nobody pressed anything.
+void test_my_pet_does_not_wave_by_itself_at_the_next_leaf() {
+  Watcher w;
+  w.host();
+  for (uint8_t count = 1; count <= 3; ++count) {
+    w.party.live().setWave(count);
+    w.party.live().setGlow(count);
+    w.step(10);
+  }
+  w.hear(kFern, tableOf({kFern}));
+  TEST_ASSERT_TRUE(w.party.join(w.now, 0));
+  w.step(10);
+  w.hear(kFern, tableOf({kFern, kMe}));
+  w.step(10);
+  TEST_ASSERT_TRUE(w.party.state() == PartyState::Seated);
+  TEST_ASSERT_EQUAL_UINT32(0, w.moves.of(w.party.mySeat()).waveAt);
+  TEST_ASSERT_EQUAL_UINT32(0, w.moves.of(w.party.mySeat()).glowAt);
 }
 
 // A stamp of 0 means "not yet", but the clock comes by there every 49.7 days.
@@ -304,10 +360,13 @@ void run_moves_tests() {
   RUN_TEST(test_an_older_count_replays_nothing);
   RUN_TEST(test_a_friend_out_of_the_mist_waves_again);
   RUN_TEST(test_my_pet_moves_without_a_seat);
+  RUN_TEST(test_the_fourth_pet_waves_glows_and_fades);
   RUN_TEST(test_my_own_wave_shows_at_once);
   RUN_TEST(test_a_new_pet_on_an_old_seat_starts_afresh);
+  RUN_TEST(test_a_new_pet_does_not_go_on_with_the_moves_of_the_last_one);
   RUN_TEST(test_a_board_that_restarted_does_not_wave_by_itself);
   RUN_TEST(test_my_pet_does_not_wave_by_itself_at_the_next_visit);
+  RUN_TEST(test_my_pet_does_not_wave_by_itself_at_the_next_leaf);
   RUN_TEST(test_what_begins_at_time_0_is_seen_too);
   RUN_TEST(test_the_mist_grows_thicker_until_the_friend_is_let_go);
   RUN_TEST(test_my_pet_fades_too_while_my_host_does_not_hear_me);

@@ -127,8 +127,10 @@ struct Bench : IPartyAir {
 
   // A leaf whose board speaks another version of the protocol.
   void hearOtherVersion() {
+    TableFrame t = tableOf({6});
+    t.head.seq = ++seqOf[6];
     uint8_t bytes[kFrameMax];
-    const size_t len = encode(tableOf({6}), bytes, sizeof(bytes));
+    const size_t len = encode(t, bytes, sizeof(bytes));
     bytes[3] = kWireVersion + 1;
     party.onFrame(now, now, Mac(6).bytes, -50, bytes, len);
   }

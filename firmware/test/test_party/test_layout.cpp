@@ -152,9 +152,9 @@ void test_the_first_place_is_taken_at_once_when_the_clock_has_just_begun() {
 void test_a_new_goal_on_the_way_starts_from_where_it_is() {
   Glide glide;
   glide.to(1000, {0, 0});
-  glide.to(1062, {100, 0});
-  glide.to(1262, {0, 50});  // half way
-  checkPoint(50, -50, glide.offset(1262));
+  glide.to(1062, {100, 40});
+  glide.to(1262, {0, 50});  // half way, at (50, 20)
+  checkPoint(50, -30, glide.offset(1262));
   checkPoint(0, 0, glide.offset(1662));
 }
 

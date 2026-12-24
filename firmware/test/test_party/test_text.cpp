@@ -3,8 +3,11 @@
 #include <cstring>
 
 #include "../pet_test_helpers.h"
+#include "party_page.h"
 #include "party_suites.h"
 #include "party_text.h"
+#include "supper_bench.h"
+#include "supper_show.h"
 
 namespace {
 
@@ -51,6 +54,53 @@ void test_names_and_numbers_go_where_they_belong() {
   TEST_ASSERT_EQUAL_STRING("MOSS: Lamb Crossing?", say(PartyText::Invitation, {"MOSS", "Lamb Crossing", 0, 0}));
   TEST_ASSERT_EQUAL_STRING("together 31 skips", say(PartyText::Together, {"skips", "", 31, 0}));
   TEST_ASSERT_EQUAL_STRING("Set leaf", say(PartyText::KeySetLeaf));
+}
+
+void test_the_pages_around_a_leaf_fill_in_their_values() {
+  bench::Bench b;
+  PartyLobby lobby(b.now);
+  const auto read = [&](PartyText PartyPage::*line) {
+    const PartyPage page = lobby.page(b.now, RadioState::Ready, b.party);
+    return say(page.*line, page.args());
+  };
+  b.hear(bench::kFern, bench::tableOf({bench::kFern, bench::kPip}));
+  TEST_ASSERT_EQUAL_STRING("FERN set a leaf", read(&PartyPage::line1));
+  TEST_ASSERT_EQUAL_STRING("2 of 4 here", read(&PartyPage::line2));
+  b.host();
+  TEST_ASSERT_EQUAL_STRING("FERN has a leaf too", read(&PartyPage::strip));
+  TEST_ASSERT_EQUAL_STRING("2 of 4 here", read(&PartyPage::line1));
+  b.guest(bench::kOlga, SeatWant::Knock);
+  b.run(10);
+  TEST_ASSERT_EQUAL_STRING("2 at the leaf", read(&PartyPage::strip));
+  b.guest(bench::kOlga, SeatWant::Leave);
+  b.run(10);
+  TEST_ASSERT_TRUE(b.party.join(b.now, 0));
+  TEST_ASSERT_EQUAL_STRING("reaching FERN...", read(&PartyPage::line1));
+}
+
+void test_the_pages_of_a_supper_fill_in_their_values() {
+  bench::Dinner d;
+  SupperShow show;
+  const auto strip = [&] {
+    show.step(d.now, d.party, d.supper);
+    const PartyPage page = show.page(d.party, d.supper);
+    return say(page.strip, page.args());
+  };
+  d.invite({bench::kFern, bench::kPip});
+  TEST_ASSERT_TRUE(d.supper.start(d.now));
+  TEST_ASSERT_EQUAL_STRING("a supper for 3!", strip());
+  d.reach(Course::Card);
+  TEST_ASSERT_EQUAL_STRING("one leaf, 3 stones", strip());
+}
+
+// Or the player could not tell what happens, or what a key does.
+void test_no_two_texts_say_the_same() {
+  const TextArgs args{"MOSS", "PIP", 3, 4};
+  for (unsigned i = 0; i < kPartyTexts; ++i) {
+    char line[40];
+    partyText(PartyText(i), args, line, sizeof(line));
+    for (unsigned k = 0; k < i; ++k) TEST_ASSERT_TRUE_MESSAGE(std::strcmp(line, say(PartyText(k), args)) != 0, line);
+  }
 }
 
 void test_a_short_buffer_cuts_the_text() {
@@ -121,6 +171,9 @@ void run_text_tests() {
   UnitySetTestFile(__FILE__);
   RUN_TEST(test_every_text_fits_its_place);
   RUN_TEST(test_names_and_numbers_go_where_they_belong);
+  RUN_TEST(test_the_pages_around_a_leaf_fill_in_their_values);
+  RUN_TEST(test_the_pages_of_a_supper_fill_in_their_values);
+  RUN_TEST(test_no_two_texts_say_the_same);
   RUN_TEST(test_a_short_buffer_cuts_the_text);
   RUN_TEST(test_a_friend_without_a_name_goes_by_its_form);
   RUN_TEST(test_the_gain_line_leaves_out_what_is_0);

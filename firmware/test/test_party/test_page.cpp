@@ -128,6 +128,8 @@ void test_the_player_stays_on_a_leaf_when_the_list_is_sorted_anew() {
   p.lobby.next(p.party.leaves());
   TEST_ASSERT_EQUAL_STRING("OLGA", p.page().name);
   p.hear(kOlga, tableNumber(2, {kOlga, 5, 6}));  // now OLGA is the first
+  TEST_ASSERT_EQUAL_STRING("OLGA", p.page().name);
+  p.hear(kOlga, tableNumber(2, {kOlga}));  // and now FERN is again
   const PartyPage page = p.page();
   TEST_ASSERT_EQUAL_STRING("OLGA", page.name);
   TEST_ASSERT_TRUE(p.party.join(p.now, page.leaf));
@@ -176,17 +178,20 @@ void test_the_first_leaf_of_the_list_is_shown_first() {
   TEST_ASSERT_EQUAL_STRING("PIP", p.page().name);
 }
 
-void test_after_an_empty_list_the_next_leaf_is_shown() {
-  Player p;
-  p.run(1600);
-  p.hear(kFern, tableNumber(1, {kFern}));
-  p.lobby.next(p.party.leaves());
-  p.expectPage(kNo, T::OrOwnLeaf, kNo, T::KeyBack, T::KeySetLeaf, T::KeyNext);
-  p.hear(kFern, goodbye(tableNumber(1, {kFern})));
-  p.expectPage(kNo, T::NoLeafYet, T::SetOne, T::KeyBack, T::KeySetLeaf, kNo);
-  p.hear(kPip, tableNumber(2, {kPip}));
-  p.expectPage(kNo, T::SetByFriend, T::HereOf, T::KeyBack, T::KeyJoin, T::KeyNext);
-  TEST_ASSERT_EQUAL_STRING("PIP", p.page().name);
+// The player had pressed Next, for OLGA or for an own leaf, before everybody fell silent.
+void test_after_an_empty_list_the_first_leaf_is_shown() {
+  for (const int presses : {1, 2}) {
+    Player p;
+    p.hear(kFern, tableNumber(1, {kFern, kPip}));
+    p.hear(kOlga, tableNumber(2, {kOlga}));
+    for (int i = 0; i < presses; ++i) p.lobby.next(p.party.leaves());
+    TEST_ASSERT_TRUE(p.page().line1 == (presses == 1 ? T::SetByFriend : T::OrOwnLeaf));
+    p.run(3100);  // both are silent
+    p.expectPage(kNo, T::NoLeafYet, T::SetOne, T::KeyBack, T::KeySetLeaf, kNo);
+    p.hear(kFern, tableNumber(1, {kFern, kPip}));
+    p.hear(kOlga, tableNumber(2, {kOlga}));
+    TEST_ASSERT_EQUAL_STRING("FERN", p.page().name);
+  }
 }
 
 void test_join_does_not_change_its_leaf_under_the_finger() {
@@ -322,11 +327,13 @@ void test_a_pet_that_lost_its_seat_is_still_at_the_leaf() {
   TEST_ASSERT_TRUE(atLeaf(g.party));
   g.expectPage(T::AtTheLeaf, kNo, kNo, T::KeyWave, kNo, T::KeyGlow);
   TEST_ASSERT_EQUAL_UINT8(3, g.page().n);  // the two that the host names, and mine
+}
 
-  Guest h;  // only FERN is left there. That is a table of one, but not mine
-  h.sitWithFern(tableOf({kFern, kMe}));
-  h.hear(kFern, tableOf({kFern}));
-  h.expectPage(T::AtTheLeaf, kNo, kNo, T::KeyWave, kNo, T::KeyGlow);
+void test_a_pet_that_lost_its_seat_next_to_one_friend_is_no_host() {
+  Guest g;
+  g.sitWithFern(tableOf({kFern, kMe}));
+  g.hear(kFern, tableOf({kFern}));  // a table of one, but not mine
+  g.expectPage(T::AtTheLeaf, kNo, kNo, T::KeyWave, kNo, T::KeyGlow);
 }
 
 void test_leaving_is_asked_only_at_the_leaf() {
@@ -409,7 +416,7 @@ void run_page_tests() {
   RUN_TEST(test_the_player_stays_on_one_of_two_hosts_of_a_table);
   RUN_TEST(test_a_board_with_another_version_can_only_be_passed);
   RUN_TEST(test_the_first_leaf_of_the_list_is_shown_first);
-  RUN_TEST(test_after_an_empty_list_the_next_leaf_is_shown);
+  RUN_TEST(test_after_an_empty_list_the_first_leaf_is_shown);
   RUN_TEST(test_join_does_not_change_its_leaf_under_the_finger);
   RUN_TEST(test_next_can_be_pressed_quickly);
   RUN_TEST(test_a_host_waits_for_friends_at_its_leaf);
@@ -421,6 +428,7 @@ void run_page_tests() {
   RUN_TEST(test_there_is_no_supper_while_the_only_friend_is_in_the_mist);
   RUN_TEST(test_a_guest_is_told_now_and_then_how_to_go_home);
   RUN_TEST(test_a_pet_that_lost_its_seat_is_still_at_the_leaf);
+  RUN_TEST(test_a_pet_that_lost_its_seat_next_to_one_friend_is_no_host);
   RUN_TEST(test_leaving_is_asked_only_at_the_leaf);
   RUN_TEST(test_the_question_stays_while_the_pet_knocks_again);
   RUN_TEST(test_the_question_is_about_no_other_leaf);

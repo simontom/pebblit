@@ -75,13 +75,15 @@ void test_a_press_that_began_too_early_does_not_count() {
   TEST_ASSERT_TRUE(guard.takes(1700, Button::Mid, false));  // the console sends only the release
 }
 
-// The end of a press can get lost, and the console sends no beginning. The next press counts all the same.
+// The end of a press can get lost, and the console sends no beginning. The next press counts all the same, also for
+// MIDDLE, which acts when it ends.
 void test_only_the_press_that_was_too_early_is_lost() {
   KeyGuard guard;
   guard.follow(1000, withKeys(T::KeyBack, T::KeyJoin, T::KeyNext));
   TEST_ASSERT_FALSE(guard.takes(1250, Button::Mid, true));
   TEST_ASSERT_FALSE(guard.takes(1300, Button::Left, false));
   TEST_ASSERT_TRUE(guard.takes(1500, Button::Mid, true));
+  TEST_ASSERT_TRUE(guard.takes(1600, Button::Mid, false));
   TEST_ASSERT_TRUE(guard.takes(1600, Button::Left, false));
 }
 
@@ -96,11 +98,12 @@ void test_a_change_forgets_the_presses_before_it() {
 
 struct Player : Bench {
   // Runs until the board wants to go home, for at most `ms`. Returns when that was.
-  template <class Frame = TableFrame>
-  uint32_t waitsFor(uint32_t ms, uint8_t neighbour = 0, const Frame* says = nullptr) {
+  uint32_t waitsFor(uint32_t ms) { return waitsFor(ms, [] {}); }
+  template <class Neighbour>
+  uint32_t waitsFor(uint32_t ms, Neighbour speaks) {  // twice a second
     const uint32_t start = now;
     while (now - start < ms) {
-      if (says && (now - start) % 500 == 0) hear(neighbour, *says);
+      if ((now - start) % 500 == 0) speaks();
       run(100, 100);
       words = patience.step(now, radio, party);
       if (words != kNoText) break;
@@ -151,8 +154,14 @@ void test_a_board_without_radio_goes_home_and_says_why() {
 
 void test_a_listed_leaf_gives_five_minutes() {
   Player p;
-  const TableFrame fern = tableOf({kFern});
-  TEST_ASSERT_UINT32_WITHIN(200, 300000, p.waitsFor(400000, kFern, &fern));
+  TEST_ASSERT_UINT32_WITHIN(200, 300000, p.waitsFor(400000, [&p] { p.hear(kFern, tableOf({kFern})); }));
+  TEST_ASSERT_TRUE(p.words == T::DriftsOn);
+}
+
+// Its page is on the screen, and tells the player what to do about it.
+void test_a_leaf_from_another_time_gives_five_minutes_too() {
+  Player p;
+  TEST_ASSERT_UINT32_WITHIN(200, 300000, p.waitsFor(400000, [&p] { p.hearOtherVersion(); }));
   TEST_ASSERT_TRUE(p.words == T::DriftsOn);
 }
 
@@ -160,7 +169,7 @@ void test_a_listed_leaf_gives_five_minutes() {
 void test_a_guest_in_range_gives_five_minutes_too() {
   Player p;
   const SeatFrame pip = seatOf(kPip, SeatWant::Sit, nonceOf(kFern));
-  TEST_ASSERT_UINT32_WITHIN(200, 300000, p.waitsFor(400000, kPip, &pip));
+  TEST_ASSERT_UINT32_WITHIN(200, 300000, p.waitsFor(400000, [&] { p.hear(kPip, pip); }));
   TEST_ASSERT_TRUE(p.words == T::DriftsOn);
 }
 
@@ -189,7 +198,7 @@ void test_a_guest_that_does_nothing_drifts_home_after_five_minutes() {
   Player p;
   const TableFrame ours = tableOf({kFern, kMe});
   p.sitWithFern(ours);
-  TEST_ASSERT_UINT32_WITHIN(200, 300000, p.waitsFor(400000, kFern, &ours));
+  TEST_ASSERT_UINT32_WITHIN(200, 300000, p.waitsFor(400000, [&] { p.hear(kFern, ours); }));
   TEST_ASSERT_TRUE(p.words == T::DriftsOn);
 }
 
@@ -251,6 +260,7 @@ void run_table_life_tests() {
   RUN_TEST(test_the_minute_begins_when_the_board_can_listen);
   RUN_TEST(test_a_board_without_radio_goes_home_and_says_why);
   RUN_TEST(test_a_listed_leaf_gives_five_minutes);
+  RUN_TEST(test_a_leaf_from_another_time_gives_five_minutes_too);
   RUN_TEST(test_a_guest_in_range_gives_five_minutes_too);
   RUN_TEST(test_a_host_waits_three_minutes_for_the_first_guest);
   RUN_TEST(test_the_three_minutes_begin_when_the_leaf_is_set);

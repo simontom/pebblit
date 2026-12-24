@@ -79,6 +79,23 @@ void test_a_guest_hears_the_same_from_the_table() {
   b.expectNoNews();
 }
 
+// His board restarted, or he has another seat now: he is still the same friend.
+void test_a_friend_that_restarts_or_moves_is_no_news() {
+  const TableFrame before = tableOf({kFern, kMe, kPip});
+  TableFrame restarted = before, moved = before;
+  restarted.seats[2].nonce = 0x3FF;
+  moved.seats[3] = before.seats[2];
+  moved.seats[2] = {};
+  for (const TableFrame* after : {&restarted, &moved}) {
+    Bench b;
+    b.sitWithFern(before);
+    b.run(10);
+    b.hear(kFern, *after);
+    b.run(10);
+    b.expectNoNews();
+  }
+}
+
 void test_who_keeps_the_leaf_now() {
   const TableFrame t = tableOf({kFern, kPip, kMe});
   Bench b;
@@ -321,6 +338,7 @@ void run_news_tests() {
   UnitySetTestFile(__FILE__);
   RUN_TEST(test_a_host_hears_who_comes_and_goes);
   RUN_TEST(test_a_guest_hears_the_same_from_the_table);
+  RUN_TEST(test_a_friend_that_restarts_or_moves_is_no_news);
   RUN_TEST(test_who_keeps_the_leaf_now);
   RUN_TEST(test_two_halves_of_a_table_meet);
   RUN_TEST(test_a_host_that_goes_to_the_other_half_does_not_wave);
