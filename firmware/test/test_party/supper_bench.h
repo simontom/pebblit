@@ -90,4 +90,18 @@ struct Dinner : Bench {
   }
 };
 
+// The table of FERN in the middle of its supper 1. All but me have joined it, with a cracker.
+inline TableFrame supperOf(TableFrame t, Course course) {
+  t.phase = PartyPhase::Supper;
+  t.course = course;
+  t.supper = 1;
+  t.left10ms = 1000;
+  for (SeatRecord& record : t.seats) {
+    if (record.state == SeatState::Empty || record.nonce == kMyNonce) continue;
+    record.live.supper = 1;
+    record.live.setBrought(Dish::Cracker);
+  }
+  return t;
+}
+
 }  // namespace bench

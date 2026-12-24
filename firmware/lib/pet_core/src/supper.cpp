@@ -74,16 +74,14 @@ bool Supper::eats(uint8_t seat) const {
   return t.phase == PartyPhase::Supper && party_->seat(seat) != nullptr && liveOf(seat).supper == t.supper;
 }
 
-// Numbers of suppers belong to a table: what I ate at another one means nothing here.
+// Numbers of suppers and seats belong to a table: what I ate or served at another one means nothing here. This has to
+// be gone before I sit down, because the host does not listen to a pet that says it has served its own seat.
 void Supper::followTable() {
   const uint32_t table = atTable() ? party_->table().head.table : 0;
   if (table == table_) return;
   table_ = table;
-  PartyLive& mine = party_->live();
-  mine.supper = 0;
-  mine.servedMask = 0;
-  std::fill(std::begin(nonce_), std::end(nonce_), 0u);
-  heard_ = 0;
+  party_->live().supper = 0;
+  party_->live().servedMask = 0;
 }
 
 // Another pet on a seat has an empty plate, whoever sat there before. Every board takes back what it served there.
@@ -130,7 +128,6 @@ void Supper::joinSupper(uint32_t now) {
   mine.servedMask = 0;
   party_->touch();
   serveAgainAt_ = now;
-  cardMissed_ = false;
   if (mealTable_ == table_ && !newer(mine.supper, meal_)) return;  // I was here before: it goes on
   mealTable_ = table_;
   meal_ = mine.supper;
@@ -361,7 +358,7 @@ void Supper::hostStep(uint32_t now) {
 }
 
 void Supper::skip(uint32_t now) {
-  if (party_->hosting() && party_->table().phase == PartyPhase::Supper) nextCourse(now);
+  if (party_->table().phase == PartyPhase::Supper) nextCourse(now);  // only the host can
   else start(now);
 }
 

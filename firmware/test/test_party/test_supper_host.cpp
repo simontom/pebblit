@@ -23,6 +23,7 @@ uint32_t bringWith(uint32_t pipComesAt, uint32_t pipActsAt) {
   d.go(pipComesAt);
   d.sit(kPip);
   while (d.in(Course::Bring)) {
+    TEST_ASSERT_TRUE_MESSAGE(d.now - begun < 90000, "the course never ends");
     if (d.now - begun == pipActsAt) d.liveOf(kPip).setBrought(Dish::Berry);
     d.go(10);
   }
@@ -60,6 +61,13 @@ void test_a_late_guest_does_not_make_serve_longer() {
   d.supper.serve(d.now, 1);
   d.liveOf(kFern).servedMask = 1;
   TEST_ASSERT_EQUAL_UINT32(6000, d.lasts(Course::Serve));
+
+  Dinner idle;  // OLGA is here when Serve begins, but her pet does not eat, and FERN's never serves
+  idle.watches[kOlga] = true;
+  idle.invite({kFern, kOlga});
+  idle.supper.start(idle.now);
+  idle.reach(Course::Serve);
+  TEST_ASSERT_EQUAL_UINT32(12000, idle.lasts(Course::Serve));
 }
 
 // One eager friend has fed everybody. PIP has nobody left to serve, and nobody waits for him.
@@ -147,7 +155,11 @@ uint32_t startsAfter(Dinner& d, uint32_t limitMs, Each each) {
   d.host();
   d.go(30000 - d.now % 200);
   d.sit(kFern);
-  while (d.party.hereCount() < 2) d.go(10);
+  const uint32_t sat = d.now;
+  while (d.party.hereCount() < 2) {
+    TEST_ASSERT_TRUE_MESSAGE(d.now - sat < 1000, "she never sits down");
+    d.go(10);
+  }
   const uint32_t came = d.now;
   while (d.party.table().phase == PartyPhase::Gather && d.now - came < limitMs) {
     if ((d.now - came) % 100 == 0) each(d.now - came);

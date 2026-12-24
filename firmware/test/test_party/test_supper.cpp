@@ -1,4 +1,4 @@
-// Feature 7: the courses of the leaf supper, on the board of the host. How long each takes, and who starts it.
+// Feature 7: the courses of the leaf supper on the board of the host: how long each takes, who starts it, who eats.
 #include <unity.h>
 
 #include "party_suites.h"
@@ -106,6 +106,106 @@ void test_my_pet_acts_by_itself() {
   }
 }
 
+// --- who eats
+
+void test_who_sits_down_before_serve_eats_along() {
+  for (Course course : {Course::Hello, Course::Bring, Course::Look, Course::Serve, Course::Thanks, Course::Finale,
+                        Course::Card}) {
+    const bool inTime = course < Course::Serve;
+    Dinner d;
+    d.visit(supperOf(tableOf({kFern, kMe, kPip}), course));
+    TEST_ASSERT_EQUAL(inTime, d.supper.eating());
+    TEST_ASSERT_EQUAL(inTime, d.supper.eats(1));
+    TEST_ASSERT_TRUE(d.supper.eats(0));
+    TEST_ASSERT_FALSE(d.supper.eats(3));
+    TEST_ASSERT_FALSE(d.supper.eats(kNoSeat));
+    TEST_ASSERT_EQUAL_UINT8(inTime ? 1 : 0, d.party.live().supper);
+    if (course == Course::Look) TEST_ASSERT_TRUE(d.party.live().brought() == Dish::Cracker);  // comes with something
+    d.fernSays(Course::Serve, 18000);
+    TEST_ASSERT_EQUAL(inTime, d.supper.serve(d.now, 0));
+
+    d.fern.supper = 2;  // the next one is for everybody
+    d.fernSays(Course::Hello, 4000);
+    TEST_ASSERT_TRUE(d.supper.eating());
+    TEST_ASSERT_EQUAL_UINT8(2, d.party.live().supper);
+    TEST_ASSERT_EQUAL_HEX8(0, d.party.live().servedMask);
+    TEST_ASSERT_TRUE(d.party.live().brought() == Dish::None);
+    TEST_ASSERT_TRUE(d.party.live().thanks() == ThankYou::None);
+    TEST_ASSERT_FALSE(d.supper.eats(0));  // she says it with her next frame
+  }
+}
+
+// Numbers belong to a table: my plate of one leaf is nothing at another.
+void test_what_i_ate_elsewhere_does_not_count_here() {
+  Dinner d;
+  d.visit(supperOf(tableOf({kFern, kMe}), Course::Look));
+  TEST_ASSERT_TRUE(d.supper.eating());
+  d.fern = supperOf(tableOf({kFern, kPip, 6, 7}), Course::Look);  // full without me
+  d.fernSays(Course::Look, 1000);
+  TEST_ASSERT_TRUE(d.party.state() == PartyState::Looking);
+  TEST_ASSERT_FALSE(d.supper.eating());
+  TEST_ASSERT_EQUAL_UINT8(0, d.party.live().supper);
+  d.visiting = false;
+  d.go(3100);
+  TableFrame t = supperOf(tableOf({kOlga}), Course::Serve);
+  t.head.table = kTable + 1;
+  d.hear(kOlga, t);
+  TEST_ASSERT_TRUE(d.party.join(d.now, 0));
+  d.go(100);
+  t.seats[1] = recordOf(kMe);
+  t.seats[1].nonce = d.seat.head.from;
+  d.hear(kOlga, t);
+  d.go(10);
+  TEST_ASSERT_TRUE(d.party.state() == PartyState::Seated);
+  TEST_ASSERT_FALSE(d.supper.eating());
+}
+
+// My seat is gone, and a supper begins while I ask for another one.
+void test_without_a_seat_nobody_eats() {
+  Dinner d;
+  d.visit(tableOf({kFern, kMe, kPip}));
+  d.fern.seats[1] = {};
+  d.fern.supper = 1;
+  d.fernSays(Course::Hello, 4000);
+  d.go(1000);
+  TEST_ASSERT_TRUE(d.party.state() == PartyState::Rejoining);
+  TEST_ASSERT_FALSE(d.supper.eating());
+  d.fern.seats[1] = recordOf(kMe);
+  d.fern.seats[1].nonce = d.seat.head.from;
+  d.fernSays(Course::Serve, 12000);
+  TEST_ASSERT_TRUE(d.party.state() == PartyState::Seated);
+  TEST_ASSERT_FALSE(d.supper.eating());
+}
+
+// A new host that is behind may count its suppers from an older number.
+void test_nobody_eats_an_older_supper_again() {
+  Dinner d;
+  d.visit(supperOf(tableOf({kFern, kMe, kPip}), Course::Hello));
+  d.fern.supper = 2;
+  d.fernSays(Course::Hello, 4000);
+  TEST_ASSERT_TRUE(d.supper.eating());
+  d.fern.supper = 1;
+  d.fernSays(Course::Bring, 12000);
+  TEST_ASSERT_FALSE(d.supper.eating());
+  TEST_ASSERT_EQUAL_UINT8(2, d.party.live().supper);
+  d.fern.supper = 3;
+  d.fernSays(Course::Bring, 12000);
+  TEST_ASSERT_TRUE(d.supper.eating());
+}
+
+// The host has to know it when the next supper is due, so it is told at once and not only with the next beacon.
+void test_that_my_pet_has_eaten_today_is_told_at_once() {
+  Dinner d;
+  d.visit(tableOf({kFern, kMe}));
+  for (int i = 0; d.sentAt != d.now; ++i) {
+    TEST_ASSERT_TRUE(i < 100);
+    d.go(10);
+  }
+  d.supper.setFedToday(true);
+  d.go(70);
+  TEST_ASSERT_TRUE(d.seat.live.fedToday());
+}
+
 }  // namespace
 
 void run_supper_tests() {
@@ -115,4 +215,9 @@ void run_supper_tests() {
   RUN_TEST(test_a_table_that_does_nothing_gets_the_longest_time);
   RUN_TEST(test_when_everybody_has_acted_a_course_is_over);
   RUN_TEST(test_my_pet_acts_by_itself);
+  RUN_TEST(test_who_sits_down_before_serve_eats_along);
+  RUN_TEST(test_what_i_ate_elsewhere_does_not_count_here);
+  RUN_TEST(test_without_a_seat_nobody_eats);
+  RUN_TEST(test_nobody_eats_an_older_supper_again);
+  RUN_TEST(test_that_my_pet_has_eaten_today_is_told_at_once);
 }

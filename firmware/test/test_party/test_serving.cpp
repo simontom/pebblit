@@ -8,20 +8,6 @@ namespace {
 
 using namespace bench;
 
-// The table of FERN in the middle of its supper 1. All but me have joined it, with a cracker.
-TableFrame supperOf(TableFrame t, Course course) {
-  t.phase = PartyPhase::Supper;
-  t.course = course;
-  t.supper = 1;
-  t.left10ms = 1000;
-  for (SeatRecord& record : t.seats) {
-    if (record.state == SeatState::Empty || record.nonce == kMyNonce) continue;
-    record.live.supper = 1;
-    record.live.setBrought(Dish::Cracker);
-  }
-  return t;
-}
-
 constexpr uint8_t bit(uint8_t seat) { return uint8_t(1u << seat); }
 
 void expectPlate(const Dinner& d, uint8_t seat, Dish dish, bool withTea = false) {
@@ -87,6 +73,36 @@ void test_one_serve_in_900_ms_and_never_myself() {
   TEST_ASSERT_EQUAL_UINT8(3, mine.serves());
   TEST_ASSERT_EQUAL_UINT8(1, mine.servedSeat());
   TEST_ASSERT_EQUAL_HEX8(bit(1) | bit(3), mine.servedMask);
+}
+
+void test_who_only_watches_presses_in_vain() {
+  Dinner d;
+  d.visit(supperOf(tableOf({kFern, kMe}), Course::Bring));
+  TEST_ASSERT_TRUE(d.supper.bring(d.now, Dish::Berry));
+  d.fern.supper = d.fern.seats[0].live.supper = 2;  // I heard nothing of the beginning of this one
+  d.fernSays(Course::Serve, 12000);
+  TEST_ASSERT_FALSE(d.supper.serve(d.now, 0));
+  d.fernSays(Course::Thanks, 10000);
+  TEST_ASSERT_FALSE(d.supper.thank(d.now, ThankYou::Hop));
+  TEST_ASSERT_TRUE(d.party.live().thanks() == ThankYou::None);
+
+  Dinner standing;  // without a seat
+  standing.visit(tableOf({kFern, kMe, kPip}));
+  standing.fern = supperOf(tableOf({kFern, kPip}), Course::Bring);
+  standing.fernSays(Course::Bring, 12000);
+  TEST_ASSERT_TRUE(standing.party.state() == PartyState::Rejoining);
+  TEST_ASSERT_FALSE(standing.supper.bring(standing.now, Dish::Berry));
+}
+
+// I missed Look, and press Serve before the next step has brought my dish.
+void test_nobody_serves_an_empty_dish() {
+  Dinner d;
+  d.visit(supperOf(tableOf({kFern, kMe}), Course::Bring));
+  d.fern.course = Course::Serve;
+  d.hear(kFern, d.fern);
+  TEST_ASSERT_FALSE(d.supper.serve(d.now, 0));
+  d.go(10);
+  TEST_ASSERT_TRUE(d.supper.serve(d.now, 0));
 }
 
 void test_the_highlight_goes_round_the_table() {
@@ -238,6 +254,15 @@ void test_a_sick_pet_gets_tea() {
   d.fern.seats[2].live.servedMask = bit(1);
   d.fernSays(Course::Serve, 15000);
   TEST_ASSERT_FALSE(d.supper.takeTea());  // one cup per supper, whoever brings it
+
+  d.fern.supper = 2;
+  for (SeatRecord& record : d.fern.seats) record.live = {};
+  for (uint8_t seat : {0, 2}) d.fern.seats[seat].live.supper = 2;
+  d.fernSays(Course::Look, 2500);
+  d.fern.seats[0].live.setBrought(Dish::Berry);
+  d.fern.seats[0].live.servedMask = bit(1);
+  d.fernSays(Course::Serve, 18000);
+  TEST_ASSERT_TRUE(d.supper.takeTea());  // and one at the next supper
 }
 
 // PIP leaves and OLGA gets his seat. She has her supper from another table of the same leaf.
@@ -283,33 +308,29 @@ void test_i_never_sit_on_a_seat_that_i_served() {
   TEST_ASSERT_TRUE(liveFits(d.party.live(), 2, kPartyMax));
 }
 
-// --- who eats
-
-void test_who_sits_down_before_serve_eats_along() {
-  for (Course course : {Course::Hello, Course::Bring, Course::Look, Course::Serve, Course::Thanks, Course::Finale,
-                        Course::Card}) {
-    const bool inTime = course < Course::Serve;
-    Dinner d;
-    d.visit(supperOf(tableOf({kFern, kMe, kPip}), course));
-    TEST_ASSERT_EQUAL(inTime, d.supper.eating());
-    TEST_ASSERT_EQUAL(inTime, d.supper.eats(1));
-    TEST_ASSERT_TRUE(d.supper.eats(0));
-    TEST_ASSERT_FALSE(d.supper.eats(3));
-    TEST_ASSERT_FALSE(d.supper.eats(kNoSeat));
-    TEST_ASSERT_EQUAL_UINT8(inTime ? 1 : 0, d.party.live().supper);
-    if (course == Course::Look) TEST_ASSERT_TRUE(d.party.live().brought() == Dish::Cracker);  // comes with something
-    d.fernSays(Course::Serve, 18000);
-    TEST_ASSERT_EQUAL(inTime, d.supper.serve(d.now, 0));
-
-    d.fern.supper = 2;  // the next one is for everybody
-    d.fernSays(Course::Hello, 4000);
-    TEST_ASSERT_TRUE(d.supper.eating());
-    TEST_ASSERT_EQUAL_UINT8(2, d.party.live().supper);
-    TEST_ASSERT_EQUAL_HEX8(0, d.party.live().servedMask);
-    TEST_ASSERT_TRUE(d.party.live().brought() == Dish::None);
-    TEST_ASSERT_TRUE(d.party.live().thanks() == ThankYou::None);
-    TEST_ASSERT_FALSE(d.supper.eats(0));  // she says it with her next frame
-  }
+// The same at another table, and there already in my first word.
+void test_what_i_served_elsewhere_does_not_count_here() {
+  Dinner d;
+  d.visit(supperOf(tableOf({kFern, kMe, kPip}), Course::Look));
+  d.fernSays(Course::Serve, 18000);
+  TEST_ASSERT_TRUE(d.supper.serve(d.now, 2));
+  d.fern = tableOf({kFern, kPip, 6, 7});  // full without me
+  d.go(200);
+  TEST_ASSERT_TRUE(d.party.state() == PartyState::Looking);
+  d.visiting = false;
+  d.go(3100);
+  TableFrame t = tableOf({kOlga, kPip});
+  t.head.table = kTable + 1;
+  d.hear(kOlga, t);
+  TEST_ASSERT_TRUE(d.party.join(d.now, 0));
+  d.go(80);
+  t.seats[2] = recordOf(kMe);
+  t.seats[2].nonce = d.seat.head.from;
+  d.hear(kOlga, t);
+  d.go(10);
+  TEST_ASSERT_EQUAL_UINT8(2, d.party.mySeat());
+  TEST_ASSERT_TRUE(d.sentAt == d.now && d.seat.want == SeatWant::Sit);
+  TEST_ASSERT_EQUAL_HEX8(0, d.seat.live.servedMask);
 }
 
 void test_a_new_supper_starts_with_empty_plates() {
@@ -325,31 +346,14 @@ void test_a_new_supper_starts_with_empty_plates() {
   d.fern.seats[0].live.servedMask = 0;
   d.fernSays(Course::Serve, 18000);
   expectPlate(d, 2, Dish::None);
-}
 
-// Numbers belong to a table: my plate of one leaf is nothing at another.
-void test_what_i_ate_elsewhere_does_not_count_here() {
-  Dinner d;
-  d.visit(supperOf(tableOf({kFern, kMe}), Course::Look));
-  TEST_ASSERT_TRUE(d.supper.eating());
-  d.fern = supperOf(tableOf({kFern, kPip, 6, 7}), Course::Look);  // full without me
-  d.fernSays(Course::Look, 1000);
-  TEST_ASSERT_TRUE(d.party.state() == PartyState::Looking);
-  TEST_ASSERT_FALSE(d.supper.eating());
-  TEST_ASSERT_EQUAL_UINT8(0, d.party.live().supper);
-  d.visiting = false;
-  d.go(3100);
-  TableFrame t = supperOf(tableOf({kOlga}), Course::Serve);
-  t.head.table = kTable + 1;
-  d.hear(kOlga, t);
-  TEST_ASSERT_TRUE(d.party.join(d.now, 0));
-  d.go(100);
-  t.seats[1] = recordOf(kMe);
-  t.seats[1].nonce = d.seat.head.from;
-  d.hear(kOlga, t);
-  d.go(10);
-  TEST_ASSERT_TRUE(d.party.state() == PartyState::Seated);
-  TEST_ASSERT_FALSE(d.supper.eating());
+  d.fern.seats[0].live.servedMask = bit(2);
+  d.fernSays(Course::Serve, 17000);
+  expectPlate(d, 2, Dish::Raindrop);
+  d.fern.supper = 3;  // I heard nothing in between, and she serves the same seat again
+  for (SeatRecord& record : d.fern.seats) record.live.supper = 3;
+  d.fernSays(Course::Serve, 17000);
+  expectPlate(d, 2, Dish::Raindrop);
 }
 
 }  // namespace
@@ -358,6 +362,8 @@ void run_supper_serving_tests() {
   UnitySetTestFile(__FILE__);
   RUN_TEST(test_one_dish_and_one_thank_you);
   RUN_TEST(test_one_serve_in_900_ms_and_never_myself);
+  RUN_TEST(test_who_only_watches_presses_in_vain);
+  RUN_TEST(test_nobody_serves_an_empty_dish);
   RUN_TEST(test_the_highlight_goes_round_the_table);
   RUN_TEST(test_after_7_s_the_pet_acts_as_it_likes);
   RUN_TEST(test_every_press_gives_me_7_s_more);
@@ -366,7 +372,6 @@ void run_supper_serving_tests() {
   RUN_TEST(test_a_sick_pet_gets_tea);
   RUN_TEST(test_a_new_friend_on_an_old_seat_gets_its_own_plate);
   RUN_TEST(test_i_never_sit_on_a_seat_that_i_served);
-  RUN_TEST(test_who_sits_down_before_serve_eats_along);
+  RUN_TEST(test_what_i_served_elsewhere_does_not_count_here);
   RUN_TEST(test_a_new_supper_starts_with_empty_plates);
-  RUN_TEST(test_what_i_ate_elsewhere_does_not_count_here);
 }

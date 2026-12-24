@@ -51,7 +51,21 @@ struct AtFerns : Counted {
     visit(t);
     TEST_ASSERT_EQUAL_INT(0, settled(ms));
   }
+  // I went to the list. Now I join this table, where seat 1 is free, and sit down there.
+  void comeTo(const TableFrame& t) {
+    fern = t;
+    fern.seats[1] = {};
+    go(4000);
+    TEST_ASSERT_TRUE(party.join(now, 0));
+    go(100);
+    fern.seats[1] = recordOf(kMe);
+    fern.seats[1].nonce = seat.head.from;
+    go(100);
+    TEST_ASSERT_TRUE(party.state() == PartyState::Seated);
+  }
 };
+
+const TableFrame kFullWithoutMe = tableOf({kFern, kPip, 6, 7});
 
 // --- when it counts
 
@@ -59,6 +73,7 @@ void test_a_supper_counts_once_at_its_card() {
   Begun d;
   int times = 0;
   while (!d.in(Course::Card)) {
+    TEST_ASSERT_TRUE_MESSAGE(d.now < 200000, "the supper never ends");
     TEST_ASSERT_EQUAL_INT(0, times);
     times = d.settled(10);
   }
@@ -92,15 +107,16 @@ void test_time_without_a_friend_does_not_count() {
   TEST_ASSERT_TRUE(alone.party.table().phase == PartyPhase::Gather);
 }
 
+// Afterwards the radio hands over what FERN has said meanwhile, so she is heard in the very first step.
 void test_my_own_standstill_does_not_count() {
-  Begun d;
-  d.settled(10000);
-  d.now += 6000;
-  TEST_ASSERT_EQUAL_INT(0, d.settledBy(9900));
-  Begun more;
-  more.settled(10000);
-  more.now += 6000;
-  TEST_ASSERT_EQUAL_INT(1, more.settledBy(10200));
+  Begun d, more;
+  for (Begun* it : {&d, &more}) {
+    it->settled(9800);
+    it->go(390 - it->now % 200);  // the next step is one in which she speaks
+    it->now += 6000;
+  }
+  TEST_ASSERT_EQUAL_INT(0, d.settledBy(9700));
+  TEST_ASSERT_EQUAL_INT(1, more.settledBy(10300));
 }
 
 void test_a_lost_host_settles_too() {
@@ -114,9 +130,15 @@ void test_a_lost_host_settles_too() {
 
 void test_another_table_or_supper_settles_too() {
   AtFerns full(21000);  // somebody else has my seat
-  full.fern = tableOf({kFern, kPip, 6, 7});
+  TableFrame other = full.fern;
+  full.fern = kFullWithoutMe;
   TEST_ASSERT_EQUAL_INT(1, full.settled(1000));
   TEST_ASSERT_TRUE(full.party.state() == PartyState::Looking);
+  other.head.table = kTable + 1;  // the first supper of another table is a new one
+  full.comeTo(other);
+  TEST_ASSERT_EQUAL_INT(0, full.settled(19000));
+  full.fern.course = Course::Card;
+  TEST_ASSERT_EQUAL_INT(1, full.settled(2000));
 
   AtFerns next(21000);  // I heard nothing between two suppers
   next.fern.supper = 2;
@@ -145,22 +167,16 @@ void test_the_same_supper_never_counts_twice() {
   d.fern.course = Course::Card;
   TEST_ASSERT_EQUAL_INT(0, d.settled(1000));
 
-  const TableFrame with = d.fern;  // not even when I go to the list and join again
-  d.fern = tableOf({kFern, kPip, 6, 7});
+  TableFrame again = d.fern;  // not even when I go to the list and join again
+  again.course = Course::Look;
+  d.fern = kFullWithoutMe;
   TEST_ASSERT_EQUAL_INT(0, d.settled(1000));
-  d.fern = with;
-  d.fern.course = Course::Look;
-  d.fern.seats[1] = {};
-  d.settled(4000);
-  TEST_ASSERT_TRUE(d.party.join(d.now, 0));
-  d.settled(100);
-  d.fern.seats[1] = recordOf(kMe);
-  d.fern.seats[1].nonce = d.seat.head.from;
+  d.comeTo(again);
   TEST_ASSERT_EQUAL_INT(0, d.settled(30000));
   TEST_ASSERT_TRUE(d.supper.eating());
   d.fern.supper = 2;
   d.fern.course = Course::Hello;
-  d.settled(21000);
+  TEST_ASSERT_EQUAL_INT(0, d.settled(21000));
   d.fern.course = Course::Card;
   TEST_ASSERT_EQUAL_INT(1, d.settled(1000));
 }
@@ -218,6 +234,14 @@ void test_a_board_that_missed_the_card_shows_it_for_6_s() {
   home.party.leave(home.now);
   TEST_ASSERT_EQUAL_INT(1, home.settled(10));
   TEST_ASSERT_FALSE(home.supper.cardUp());
+
+  AtFerns away(21000);  // also while it is up
+  away.fern.phase = PartyPhase::Gather;
+  away.untilItCounts();
+  TEST_ASSERT_TRUE(away.supper.cardUp());
+  away.party.leave(away.now);
+  away.go(10);
+  TEST_ASSERT_FALSE(away.supper.cardUp());
 }
 
 // --- what it gives
