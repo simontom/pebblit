@@ -17,6 +17,7 @@
 #include <cstdint>
 
 #include "party_text.h"
+#include "round_show.h"
 #include "party_wire.h"
 #include "time_math.h"
 #include "ui_internal.h"
@@ -55,7 +56,7 @@ struct PartyMember {
   PartyActs acts;
 };
 
-enum class PartyScreen : uint8_t { Table, Supper };
+enum class PartyScreen : uint8_t { Table, Supper, Round };
 
 struct PartyView {
   PartyScreen screen = PartyScreen::Table;
@@ -69,6 +70,12 @@ struct PartyView {
   char box[2][pet::kBoxChars + 1] = {};     // over any screen; both "" = no box
   char keys[3][pet::kKeyChars + 1] = {};
   char cardLine[pet::kBoxChars + 1] = "";
+  // Round: the card of a game together. Its rows name seats of members.
+  pet::Game game = pet::Game::Leaves;
+  pet::RoundRow rows[pet::kPartyMax];
+  uint8_t rowCount = 0;
+  uint16_t total = 0, goal = 0;
+  char together[pet::kBoxChars + 1] = "";  // cardLine holds the verdict
 
   void clear() { *this = PartyView(); }
   // One more pet, in the order of the table. A full table gives its last place again.
@@ -100,5 +107,6 @@ void drawParty(const AppContext& c, const PartyView& v, uint32_t now);  // which
 void drawPartyTable(const AppContext& c, const PartyView& v, uint32_t now);
 void drawSupper(const AppContext& c, const PartyView& v, uint32_t now);     // party_supper_view.cpp
 void drawPartyCard(const AppContext& c, const PartyView& v, uint32_t now);  // party_supper_view.cpp
+void drawRoundCard(const AppContext& c, const PartyView& v, uint32_t now);  // party_round_view.cpp
 
 }  // namespace app

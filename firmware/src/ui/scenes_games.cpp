@@ -19,14 +19,6 @@ constexpr Scene kGameScenes[] = {Scene::Leaves, Scene::Echo, Scene::Lift, Scene:
                                  Scene::Drip,   Scene::Skip, Scene::Lamb};
 static_assert(sizeof(kGameScenes) / sizeof(kGameScenes[0]) == pet::kGameCount, "one scene per pet::Game");
 
-// The game is counted, once, and paid. True: a new best.
-bool payGame(AppContext& c, const pet::games::GameOutcome& out, uint32_t now) {
-  const bool newBest = c.pet->gameResult(out.won, out.game, out.score);
-  if (out.workout) { uint32_t sw = now + kSweatyMs; c.sweatyUntil = sw ? sw : 1u; }
-  markDirty(true);
-  return newBest;
-}
-
 void showSoloResult(AppContext& c, const pet::games::GameOutcome& out, bool newBest, uint32_t now) {
   if (out.game == pet::Game::Drip || out.game == pet::Game::Lift) {  // timed rounds: the last press must not reach Home
     swallowHeldButtons(c);
@@ -40,6 +32,7 @@ void showSoloResult(AppContext& c, const pet::games::GameOutcome& out, bool newB
 }
 
 void finishGameOutcome(AppContext& c, const pet::games::GameOutcome& out, uint32_t now) {
+  if ((out.aborted || out.finished) && partyGameRuns(c)) return partyGameEnded(c, out, now);
   if (out.aborted) return setScene(c, Scene::Home, now, true);
   if (out.finished) showSoloResult(c, out, payGame(c, out, now), now);
 }
@@ -141,6 +134,16 @@ void dripStep(AppContext& c, uint32_t now) {
 
 }  // namespace
 
+// The only place that pays for a game: once for each that was finished.
+bool payGame(AppContext& c, const pet::games::GameOutcome& out, uint32_t now) {
+  const bool newBest = c.pet->gameResult(out.won, out.game, out.score);
+  if (out.workout) { uint32_t sw = now + kSweatyMs; c.sweatyUntil = sw ? sw : 1u; }
+  markDirty(true);
+  return newBest;
+}
+
+Scene gameSceneOf(pet::Game game) { return kGameScenes[int(game)]; }
+
 uint8_t playableGames(const AppContext& c) {
   constexpr uint8_t kAll = (1u << pet::kGameCount) - 1;
   return c.pet->s.stage == Stage::Pebbling ? uint8_t(kAll & ~(1u << int(pet::Game::Echo))) : kAll;
@@ -205,7 +208,7 @@ void startGame(AppContext& c, pet::Game game, uint32_t startMs, bool slowDance) 
     case pet::Game::Skip: c.skip.start(startMs, c.gameRng); break;
     case pet::Game::Lamb: c.lamb.start(startMs, c.gameRng); break;
   }
-  c.scene = kGameScenes[int(game)];
+  c.scene = gameSceneOf(game);
 }
 
 void startSoloGame(AppContext& c, pet::Game game, uint32_t now) {
@@ -252,6 +255,7 @@ void handleGameScene(AppContext& c, const Ev& e, uint32_t now) {
   }
   pet::games::PressKind pk;
   if (!toGamePress(e.k, pk)) return;
+  if (partyGameRuns(c) && !partyGamePress(now)) return;
   pet::Button btn = pet::Button(uint8_t(e.b));
   switch (c.scene) {
     case Scene::Leaves: c.leaves.onButton(btn, pk, now); break;

@@ -303,6 +303,10 @@ void swallowHeldButtons(AppContext& c) {
   c.midDown = false;
 }
 
+void reseedGames(AppContext& c) {
+  c.gameRng.seed_((uint64_t(esp_random()) << 32) | esp_random(), (uint64_t(esp_random()) << 32) | esp_random());
+}
+
 void useLeftHold() { gestures.useHold(); }
 
 void setScene(AppContext& c, Scene next, uint32_t nowMs, bool swallowHeld) {
@@ -342,7 +346,7 @@ void showClockSet() { enterClockSet(g_ctx); }
 
 void begin(pet::Pet& p, bool havePet) {
   g_ctx.pet = &p;
-  g_ctx.gameRng.seed_((uint64_t(esp_random()) << 32) | esp_random(), (uint64_t(esp_random()) << 32) | esp_random());
+  reseedGames(g_ctx);
   display::setFlipped(isFlipped(g_ctx));
   bool imuOk = imu::begin();
   pet::ImuCal cal;

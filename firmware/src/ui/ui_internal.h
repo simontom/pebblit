@@ -210,6 +210,7 @@ struct StageOverride {
 AppContext& ctx();
 void setScene(AppContext& c, Scene next, uint32_t nowMs, bool swallowHeld = false);
 void swallowHeldButtons(AppContext& c);
+void reseedGames(AppContext& c);  // luck that nobody can know
 void useLeftHold();  // the scene used this LEFT hold: its release is not a tap as well
 void pushEvent(Btn b, Kind k);
 void sleepScreenNow(AppContext& c);
@@ -290,6 +291,7 @@ void handleBed(AppContext& c, const Ev& e, uint32_t now);
 
 // scenes_games.cpp & scenes_games_river.cpp
 void openPlay(AppContext& c, uint32_t now);
+Scene gameSceneOf(pet::Game game);
 void startSoloGame(AppContext& c, pet::Game game, uint32_t now);
 void startGame(AppContext& c, pet::Game game, uint32_t startMs, bool slowDance);  // startMs: now, or a bit earlier
 void stepGameScene(AppContext& c, uint32_t now);
@@ -297,6 +299,7 @@ void drawGameScene(AppContext& c, uint32_t now);
 void handleGameScene(AppContext& c, const Ev& e, uint32_t now);
 bool gameSuppressesSeam(const AppContext& c);
 uint8_t playableGames(const AppContext& c);  // one bit per pet::Game
+bool payGame(AppContext& c, const pet::games::GameOutcome& out, uint32_t now);  // true: a new best
 int listGames(uint8_t games, pet::Game (&list)[pet::kGameCount]);  // those of the mask, in order
 void drawGameList(const pet::Game* list, int n, int marked);
 void drawLeaves(AppContext& c, uint32_t now);
@@ -304,6 +307,12 @@ void drawEcho(AppContext& c);
 void drawDrip(AppContext& c, uint32_t now);
 void drawSkip(AppContext& c, uint32_t now);
 void drawLamb(AppContext& c, uint32_t now);  // scene_lamb.cpp
+
+// party_games.cpp: a game that the friends around the leaf play at the same time
+bool partyGameRuns(const AppContext& c);
+bool partyGamePress(uint32_t now);  // false: that press was meant for the screen before the game
+void partyGameEnded(AppContext& c, const pet::games::GameOutcome& out, uint32_t now);
+void drawGameChips();  // party_round_view.cpp: the strip of such a game
 
 // scenes_status.cpp
 void enterStatus(AppContext& c);

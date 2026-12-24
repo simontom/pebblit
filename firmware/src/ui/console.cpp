@@ -83,6 +83,10 @@ void cmdGo(AppContext& c, const char* line) {
   std::sscanf(line, "%*s %11s", where);
   uint32_t now = millis();
   c.lastInputMs = now;
+  if (partyGameRuns(c)) {
+    Serial.println("not in a game with friends");
+    return;
+  }
   pet::Game game;
   if (pet::gameByKey(where, game)) startSoloGame(c, game, now);
   else if (!std::strcmp(where, "status")) enterStatus(c);

@@ -2,6 +2,8 @@
 // shown when is decided by the pure code in party_page and party_life; party_view draws it.
 #include <Arduino.h>
 
+#include <algorithm>
+
 #include "hal/save.h"
 #include "party_ui.h"
 #include "ui_internal.h"
@@ -50,6 +52,7 @@ void stepSession(AppContext& c, uint32_t now) {
     ui.met = true;
     ui.card = card;
     ui.party.open(now, newIdentity(), card);
+    ui.party.setGamesRev(pet::games::kGamesRev);
     ui.lobby.open(now);
   } else if (!pet::sameCard(card, ui.card)) {  // it grew up, or a sniffle came
     ui.card = card;
@@ -58,6 +61,7 @@ void stepSession(AppContext& c, uint32_t now) {
   net::PartyFrame frame = {};
   while (net::partyReceive(frame)) ui.party.onFrame(now, frame.rxMs, frame.mac, frame.rssi, frame.data, frame.len);
   ui.party.step(now);
+  stepRound(c, now);
   stepSupper(c, now);
   ui.moves.step(now, ui.party);
 }
@@ -77,6 +81,7 @@ void stepRadio(AppContext& c, uint32_t now) {
 
 // ---------------------------------------------------------------- leaving
 pet::SupperGain endVisit(AppContext& c, uint32_t now) {
+  dropPartyGame(c);
   ui.open = false;
   ui.party.leave(now);
   return stepSupper(c, now);
@@ -104,6 +109,7 @@ void askLeavePage(pet::PartyPage& page) {
 
 void preparePage(AppContext& c, uint32_t now) {
   if (ui.show.on()) ui.page = ui.show.page(ui.party, ui.supper);
+  else if (ui.roundShow.on()) ui.page = ui.roundShow.page(now, ui.party, ui.round);
   else ui.page = ui.lobby.page(now, radioState(now), ui.party);
   if (!atLeaf()) ui.askLeave = false;
   if (ui.askLeave) askLeavePage(ui.page);
@@ -112,6 +118,8 @@ void preparePage(AppContext& c, uint32_t now) {
     ui.toldLate = true;
     ui.news.say(T::StayingUp);
   }
+  const T notice = ui.roundShow.takeNotice();
+  if (notice != pet::kNoText) ui.news.say(notice);
   ui.news.step(now, ui.party);
 }
 
@@ -123,6 +131,7 @@ void addPets(uint32_t now) {
   for (uint8_t i = 0; i < pet::kPartyMax; ++i) {
     const pet::SeatRecord* seat = ui.party.seat(i);
     if (seat == nullptr) continue;
+    if (seat->state == pet::SeatState::Held && !ui.roundShow.cardUp()) continue;  // only its points are still here
     PartyMember& member = ui.view.add(i, seat->card);
     const pet::SeatMoves& moves = ui.moves.of(i);
     member.own = i == ui.party.mySeat();
@@ -169,6 +178,7 @@ void glow() {
 
 void press(AppContext& c, T key, uint32_t now) {
   if (pressSupper(key, now)) return;
+  if (ui.roundShow.press(now, key, ui.party, ui.round, c.pet->canPlay() == pet::Reaction::Ok)) return;
   switch (key) {
     case T::KeyBack:
       if (ui.party.state() == PartyState::Joining) ui.party.cancelJoin(now);
@@ -192,6 +202,13 @@ PartyUi& partyUi() { return ui; }
 
 bool partyOpen() { return ui.open; }
 
+void showLeaf(AppContext& c, uint32_t now) {
+  setScene(c, Scene::Party, now, true);
+  ui.guard = pet::KeyGuard();
+  ui.roundShow.step(now, ui.party, ui.round);
+  preparePage(c, now);
+}
+
 bool partyGlows(const AppContext& c, uint32_t now) {
   return c.scene == Scene::Party && atLeaf() &&
          pet::motifAt(ui.card.motif, msSince(now, glowStart(ui.party.mySeat()))).on;
@@ -204,6 +221,8 @@ void openFriends(AppContext& c, uint32_t now) {
     react(c, welcome, Anim::None, now);
     return;
   }
+  dropPartyGame(c);
+  ui.roundShow = pet::RoundShow();
   ui.open = true;
   ui.drawn = ui.met = ui.askLeave = ui.toldLate = false;
   ui.card = pet::cardFor(*c.pet, playableGames(c));
@@ -218,13 +237,18 @@ void openFriends(AppContext& c, uint32_t now) {
 }
 
 void partyStep(AppContext& c, uint32_t now) {
-  if (ui.open && c.scene != Scene::Party) endVisit(c, now);  // some other way out: the console, a restored backup
+  if (ui.game.running && !partyGameRuns(c)) dropPartyGame(c);
+  if (ui.open && c.scene != Scene::Party && !partyGameRuns(c)) endVisit(c, now);  // the console, a restored backup
   if (ui.open && c.pet->s.dormant) goHome(c, now, T::Bye);
   stepRadio(c, now);
   if (ui.open) {
-    preparePage(c, now);
     const T home = ui.patience.step(now, ui.party);
-    if (home != pet::kNoText) goHome(c, now, home);
+    if (partyGameRuns(c)) {
+      ui.patience.pressed(now);
+    } else {
+      preparePage(c, now);
+      if (home != pet::kNoText) goHome(c, now, home);
+    }
   }
   c.pet->keepCompany(ui.open);
 }
@@ -234,7 +258,8 @@ void handleParty(AppContext& c, const Ev& e, uint32_t now) {
   ui.supper.pressed(now);
   if (!ui.guard.open(now)) return;
   if (e.b == Btn::M && e.k == Kind::Long) {
-    if (atLeaf()) ui.askLeave = true;
+    if (ui.roundShow.listOpen()) ui.roundShow.closeList(ui.round);
+    else if (atLeaf()) ui.askLeave = true;
     else goHome(c, now, pet::kNoText);
     return;
   }
@@ -250,7 +275,13 @@ void drawFriends(AppContext& c, uint32_t now) {
   addPets(now);
   if (ui.show.on()) addSupper(c, now);
   writeWords(now);
+  if (!ui.show.on() && ui.roundShow.cardUp()) addRound(ui.view, now);
   drawParty(c, ui.view, now);
+  if (ui.roundShow.listOpen()) {
+    pet::Game list[pet::kGameCount];
+    const int n = listGames(ui.roundShow.games(), list);
+    drawGameList(list, n, int(std::find(list, list + n, ui.roundShow.marked()) - list));
+  }
   ui.drawn = true;
 }
 

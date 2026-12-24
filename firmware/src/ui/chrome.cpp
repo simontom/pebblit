@@ -167,6 +167,7 @@ void softKeys(const AppContext& c, const char* l, const char* m, const char* r) 
 }
 
 void statusStrip(const AppContext& c) {
+  if (partyGameRuns(c)) return drawGameChips();
   gfx::fillRect(0, 0, display::W, 12, C_STRIP);
   char clk[8];
   auto cs = c.pet->s.settings.clock;

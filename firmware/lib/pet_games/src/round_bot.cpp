@@ -1,5 +1,7 @@
 #include "round_bot.h"
 
+#include "points.h"
+
 #include "time_math.h"
 
 namespace pet::games {
@@ -88,14 +90,7 @@ bool RoundBot::step(uint32_t now) {
 }
 
 uint8_t RoundBot::score() const {
-  return uint8_t(std::visit(PerGame{[](const LeavesGame& g) { return g.wins(); },
-                                    [](const EchoGame& g) { return g.best(); },
-                                    [](const LiftGame& g) { return g.lifted(); },
-                                    [](const DanceGame& g) { return g.hits(); },
-                                    [](const DripGame& g) { return g.caught(); },
-                                    [](const SkipGame& g) { return g.totalSkips(); },
-                                    [](const LambGame& g) { return g.crossings(); }},
-                            game_));
+  return std::visit([](const auto& g) { return pointsOf(g); }, game_);
 }
 
 // --- playing
