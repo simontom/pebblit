@@ -721,7 +721,7 @@ All refuse politely when they make no sense. `tools/drive.py` keeps working unch
 | `party open` / `set` / `join` / `supper` / `leave` | as the menu item and the keys; `open` wakes the screen |
 | `party skip` | ends the current course or timer |
 | `party friend <n> back` / `leave` / `mute <s>` | that friend returns / leaves / goes silent: mist, then lost, then back |
-| `party friend <n> sick` / `grow` / `stage <1-10>` / `name <letters or ->` | changes its card (`-` = unnamed). Its form only: a virtual Pebbling still offers Echo Glow, a real one does not |
+| `party friend <n> sick` / `grow` / `stage <1-10>` / `name <letters or ->` | changes its card (`-` = unnamed). A virtual Pebbling takes Echo Glow off the list, as a real one does |
 | `party friend <n> old` / `rules` | it speaks another wire version / has other game rules |
 | `party table full` / `two` / `four` | extra leaves that only beacon, to see the list and `the leaf is full` |
 | `party radio busy` / `fail` / `ok` | the next start behaves as if the radio were taken / broken |
@@ -1044,8 +1044,6 @@ On bare ESP32-S3 boards on one desk; all figures and how they were taken are in 
 - Two boards can show different dishes on the same plate after a lost frame.
 - A celebration of growing up that waits for Home is lost in a power cut. The form, the dew and the souvenir are saved.
 - When the day stamp cannot be stored, the card says `what a lovely evening` and nothing is paid.
-- A virtual friend that is made a Pebbling (`party friend <n> stage 1`) does not take Echo Glow off the list, as a real
-  Pebbling does: the console changes its form and not its games.
 - Anyone in range may sit down, and forged frames can do what "Threats and residual risks" lists. Besides the name, form, glow
   and scores named there, the frames also tell the favourite food, the Sniffles, and what the pet does at the leaf.
 

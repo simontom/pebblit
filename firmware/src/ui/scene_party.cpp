@@ -216,7 +216,7 @@ void openFriends(AppContext& c, uint32_t now) {
   ui.open = true;
   ui.met = ui.toldLate = false;
   ui.leaveBox.close();
-  ui.card = pet::cardFor(*c.pet, playableGames(c));
+  ui.card = pet::cardFor(*c.pet, pet::gamesFor(c.pet->s.stage));
   ui.lobby = pet::PartyLobby(now);
   ui.patience = pet::PartyPatience(now);
   ui.guard = pet::KeyGuard();
@@ -232,7 +232,7 @@ void partyStep(AppContext& c, uint32_t now) {
   if (ui.game.running && !partyGameRuns(c)) dropPartyGame(c);
   if (ui.open && c.scene != Scene::Party && !partyGameRuns(c)) endVisit(c, now);  // the console, a restored backup
   if (ui.open && c.pet->s.dormant) goHome(c, now, T::Bye);
-  if (ui.open) ui.card = pet::cardFor(*c.pet, playableGames(c));
+  if (ui.open) ui.card = pet::cardFor(*c.pet, pet::gamesFor(c.pet->s.stage));
   stepRadio(c, now);
   if (ui.open) {
     if (partyGameRuns(c)) ui.patience.pressed(now);

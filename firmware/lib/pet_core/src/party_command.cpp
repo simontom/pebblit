@@ -223,7 +223,7 @@ const char* runForFriend(uint32_t now, const PartyCommand& command, const PartyD
 }  // namespace
 
 const char* const kPartyUsage =
-    "party open|set|join|supper|skip|leave|stat|hostgone | sim off|<1-3> [loss %|air] | table full|two|four |"
+    "party open|set|join|supper|skip|leave|stat|hostgone | sim off|<1-3> [loss %] [air] | table full|two|four |"
     " offer <game>|yes|no | skill <n> <0-100> |"
     " radio busy|fail|ok | stamp clear | pay on|off |"
     " friend <n> back|leave|mute <s>|sick|grow|stage <1-10>|name <letters or ->|old|rules|offer <game>|play|watch";

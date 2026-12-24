@@ -130,7 +130,7 @@ with bare boards as the friends; **none of it has been done yet on a Pebblit wit
 67. **Tea:** `set sick 1` before a supper → "tea for ..." and a cup on its plate; afterwards Menu > Bed and `warp 40` → cured.
     `party friend 2 sick` → FERN gets the tea.
 68. **Games:** Play → a list of 7 games (Up / Play / Down). `set stage 1` (the own pet is a Pebbling) → 6 games, without Echo
-    Glow; then `set stage` back to the number it had. A virtual friend with `stage 1` does not change the list. Lamb
+    Glow; then `set stage` back to the number it had. `party friend 2 stage 1` does the same for a virtual friend. Lamb
     Crossing → "asking friends...", "Lamb Crossing in 3", the game with all points and the goal at the top, then a card with
     "together N crossings" and Again / Leaf. `stat` before and after: Joy +8 (won: +15), Bond +2, Dew +1 (won: +3), Energy
     -10, as when it is played alone; its favourite game gives 5 more Joy, and a Skimmer gets 1 more Dew. `party friend 1

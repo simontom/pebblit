@@ -54,11 +54,13 @@ void expectSim(const char* line, uint8_t friends, uint8_t loss, bool air) {
   TEST_ASSERT_TRUE_MESSAGE(air == c.air, line);
 }
 
-void test_sim_takes_a_loss_or_the_real_radio() {
+void test_sim_takes_a_loss_and_the_real_radio() {
   expectSim("party sim 1", 1, 0, false);
   expectSim("party sim 3 30", 3, 30, false);
   expectSim("party sim 2 air", 2, 0, true);
   expectSim("party  sim 2  5 ", 2, 5, false);
+  expectSim("party sim 3 30 air", 3, 30, true);
+  TEST_ASSERT_NOT_NULL(std::strstr(kPartyUsage, "sim off|<1-3> [loss %] [air]"));
 }
 
 void test_table_says_how_many_leaves() {
@@ -239,6 +241,17 @@ void test_a_friend_grows_until_it_is_an_elder() {
   TEST_ASSERT_TRUE(fern.card().stage == Stage::Child);
 }
 
+void test_a_friend_that_is_a_pebbling_has_no_echo_glow() {
+  Board& b = fresh(2);
+  Console c(b);
+  const auto playsEcho = [&b] { return ((b.crowd.who(2)->card().games >> int(Game::Echo)) & 1u) != 0; };
+  TEST_ASSERT_TRUE(playsEcho());
+  c.ok("party friend 2 stage 1");
+  TEST_ASSERT_FALSE(playsEcho());
+  c.ok("party friend 2 grow");
+  TEST_ASSERT_TRUE(playsEcho());
+}
+
 void test_a_friend_from_another_time_and_back() {
   Board& b = fresh(1);
   Console c(b);
@@ -386,7 +399,7 @@ void test_the_board_does_the_rest_itself() {
 void run_command_tests() {
   UnitySetTestFile(__FILE__);
   RUN_TEST(test_every_command_of_the_spec_is_known);
-  RUN_TEST(test_sim_takes_a_loss_or_the_real_radio);
+  RUN_TEST(test_sim_takes_a_loss_and_the_real_radio);
   RUN_TEST(test_table_says_how_many_leaves);
   RUN_TEST(test_what_a_friend_can_be_told);
   RUN_TEST(test_the_games_have_their_short_names);
@@ -402,6 +415,7 @@ void run_command_tests() {
   RUN_TEST(test_a_friend_goes_and_comes);
   RUN_TEST(test_a_friend_gets_another_card);
   RUN_TEST(test_a_friend_grows_until_it_is_an_elder);
+  RUN_TEST(test_a_friend_that_is_a_pebbling_has_no_echo_glow);
   RUN_TEST(test_a_friend_from_another_time_and_back);
   RUN_TEST(test_a_friend_with_other_rules_and_back);
   RUN_TEST(test_extra_leaves_and_a_host_that_is_gone);

@@ -144,11 +144,6 @@ bool payGame(AppContext& c, const pet::games::GameOutcome& out, uint32_t now) {
 
 Scene gameSceneOf(pet::Game game) { return kGameScenes[int(game)]; }
 
-uint8_t playableGames(const AppContext& c) {
-  constexpr uint8_t kAll = (1u << pet::kGameCount) - 1;
-  return c.pet->s.stage == Stage::Pebbling ? uint8_t(kAll & ~(1u << int(pet::Game::Echo))) : kAll;
-}
-
 int listGames(uint8_t games, pet::Game (&list)[pet::kGameCount]) {
   int n = 0;
   for (uint8_t i = 0; i < pet::kGameCount; ++i)
@@ -172,7 +167,7 @@ namespace {
 void drawPlayPick(AppContext& c, uint32_t now) {
   drawStage(c, now);
   pet::Game list[pet::kGameCount];
-  const int n = listGames(playableGames(c), list);
+  const int n = listGames(pet::gamesFor(c.pet->s.stage), list);
   drawGameList(list, n, c.playIdx);
   statusStrip(c);
   softKeys(c, "Up", "Play", "Down");
@@ -247,7 +242,7 @@ void handleGameScene(AppContext& c, const Ev& e, uint32_t now) {
     if (e.k != Kind::Short && e.k != Kind::Long) return;
     if (e.b == Btn::M && e.k == Kind::Long) { c.scene = Scene::Home; return; }
     pet::Game list[pet::kGameCount];
-    const int n = listGames(playableGames(c), list);
+    const int n = listGames(pet::gamesFor(c.pet->s.stage), list);
     if (e.b == Btn::L) c.playIdx = (c.playIdx + n - 1) % n;
     else if (e.b == Btn::R) c.playIdx = (c.playIdx + 1) % n;
     else startSoloGame(c, list[c.playIdx], now);

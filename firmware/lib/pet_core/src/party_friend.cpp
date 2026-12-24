@@ -14,7 +14,6 @@ constexpr size_t kVersionAt = 3, kTypeAt = 4, kTableRulesAt = 31, kSeatRulesAt =
 constexpr uint8_t kTypeTable = 1;
 constexpr uint8_t kOtherVersion = kWireVersion + 1;
 
-constexpr uint8_t kAllGames = (1u << kGameCount) - 1u;
 constexpr uint64_t kScriptStream = 0x5C1D;  // its own luck, not that of its session
 
 }  // namespace
@@ -37,7 +36,7 @@ PartyCard friendCard(uint8_t which) {
   card.stage = who.stage;
   card.favourite = who.favourite;
   std::copy(std::begin(who.motif), std::end(who.motif), card.motif);
-  card.games = kAllGames;
+  card.games = gamesFor(who.stage);
   return card;
 }
 
@@ -70,6 +69,7 @@ void PartyFriend::setCard(const PartyCard& card) {
 
 void PartyFriend::setStage(Stage stage) {
   card_.stage = stage;
+  card_.games = gamesFor(stage);
   party_.setCard(card_);
 }
 

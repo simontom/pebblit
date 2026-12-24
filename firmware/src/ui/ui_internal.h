@@ -301,7 +301,6 @@ void stepGameScene(AppContext& c, uint32_t now);
 void drawGameScene(AppContext& c, uint32_t now);
 void handleGameScene(AppContext& c, const Ev& e, uint32_t now);
 bool gameSuppressesSeam(const AppContext& c);
-uint8_t playableGames(const AppContext& c);  // one bit per pet::Game
 bool payGame(AppContext& c, const pet::games::GameOutcome& out, uint32_t now);  // true: a new best
 int listGames(uint8_t games, pet::Game (&list)[pet::kGameCount]);  // those of the mask, in order
 void drawGameList(const pet::Game* list, int n, int marked);
