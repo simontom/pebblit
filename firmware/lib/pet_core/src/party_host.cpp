@@ -21,10 +21,12 @@ uint8_t next(uint8_t number) { return number == 255 ? 1 : uint8_t(number + 1); }
 
 }  // namespace
 
-// The one I had before, if any: a friend may still knock there.
-void Party::setLeaf(uint32_t) {
+// The one I had before, if any: a friend may still knock there. But not when somebody else keeps it: once I took it
+// over from friends, and with me it would have two hosts.
+void Party::setLeaf(uint32_t now) {
   if (state_ != PartyState::Looking) return;
-  if (own_.table != 0) keepTable(own_.table, uint8_t(own_.epoch + 1));
+  const bool free = leaves_.otherHost(now, own_.table, me_.nonce) == nullptr;
+  if (own_.table != 0 && free) keepTable(own_.table, uint8_t(own_.epoch + 1));
   else keepTable(freshNumber(), 1);
 }
 
@@ -59,7 +61,8 @@ void Party::takeOver(uint32_t now) {
 }
 
 void Party::becomeHost() {
-  own_ = {table_.head.table, table_.epoch};
+  own_.table = table_.head.table;
+  own_.epoch = table_.epoch;
   confirmed_ = 0;
   tookOver_ = false;
   table_.hostSeat = mySeat_;
@@ -70,8 +73,8 @@ void Party::becomeHost() {
 
 // More guests heard, then the newer epoch, then the lower nonce. Two equal ones never meet: a frame with my own nonce
 // is dropped.
-bool Party::outranks(uint32_t now, const TableFrame& t) const {
-  const uint8_t heard = guestsHeard(now);
+bool Party::outranks(const TableFrame& t) const {
+  const uint8_t heard = guestsHeard();
   if (t.guestsHeard != heard) return t.guestsHeard > heard;
   if (newerEpoch(t.epoch, table_.epoch) || newerEpoch(table_.epoch, t.epoch)) return newerEpoch(t.epoch, table_.epoch);
   return t.head.from < me_.nonce;
@@ -87,15 +90,13 @@ void Party::onRival(const Rx& rx, const TableFrame& t) {
   if (tookOver_ && elapsed(rx.now, tookOverAt_) < kAwayMs) return;  // my guests are on their way to me
   if (seat == kNoSeat && full(t)) return;
   const Leaf* rival = leaves_.find(t.head.table, t.head.from);
-  if (rival == nullptr || elapsed(rx.at, rival->since) < kRivalMs || !outranks(rx.now, t)) return;
+  if (rival == nullptr || elapsed(rx.at, rival->since) < kRivalMs || !outranks(t)) return;
   if (seat != kNoSeat) return sitDown(rx, t, seat);
-  if (guestsHeard(rx.now) > 0) {
+  if (guestsHeard() > 0) {
     sayGoodbye(rx.now);  // so my guests follow at once
     me_.nonce = freshNumber();
   }
   stand(rx, t);
-  news_.begin(t);  // my guests come along: they neither left nor join
-  news_.tell(PartyEventKind::NewHost, host_.card);
 }
 
 bool Party::alone() const {
@@ -107,7 +108,6 @@ bool Party::alone() const {
 void Party::clearSeat(uint8_t seat) {
   if (roundRuns() && ((table_.players >> seat) & 1u) != 0) table_.seats[seat].state = SeatState::Held;
   else table_.seats[seat] = {};
-  confirmed_ &= uint8_t(~(1u << seat));
 }
 
 // The lowest free seat, or kNoSeat. A board that restarted gives its old seat up first: nobody sits there twice. When
@@ -183,10 +183,10 @@ bool Party::confirmed(uint8_t seat) const {
   return seat == mySeat_ || ((confirmed_ >> seat) & 1u) != 0;
 }
 
-uint8_t Party::guestsHeard(uint32_t now) const {
+uint8_t Party::guestsHeard() const {
   uint8_t heard = 0;
   for (uint8_t i = 0; i < table_.seatCount; ++i) {
-    if (i != mySeat_ && confirmed(i) && elapsed(now, guestHeard_[i]) < kAwayMs) ++heard;
+    if (i != mySeat_ && confirmed(i)) ++heard;
   }
   return heard;
 }
@@ -244,7 +244,7 @@ bool Party::setCourse(uint32_t now, Course course, uint32_t lengthMs) {
 
 bool Party::readyToStart(uint32_t now) const {
   if (!hosting()) return false;
-  if (!tookOver_ || elapsed(now, tookOverAt_) >= kConfirmMs) return true;
+  if (elapsed(now, tookOverAt_) >= kConfirmMs) return true;
   for (uint8_t i = 0; i < table_.seatCount; ++i) {
     if (table_.seats[i].state == SeatState::Here && !confirmed(i)) return false;
   }
@@ -265,7 +265,7 @@ void Party::refreshTable(uint32_t now) {
   table_.gamesRev = gamesRev_;
   const uint32_t left = timeReached(now, deadline_) ? 0 : deadline_ - now;
   table_.left10ms = timed_ ? uint16_t(std::min<uint32_t>(left / 10, kNoLimit - 1u)) : kNoLimit;
-  table_.guestsHeard = guestsHeard(now);
+  table_.guestsHeard = guestsHeard();
 }
 
 }  // namespace pet

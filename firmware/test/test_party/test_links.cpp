@@ -15,11 +15,14 @@ using world::World;
 
 constexpr uint32_t without(uint32_t mask, uint8_t board) { return mask & ~(1u << board); }
 
-void report(const char* what, world::Times& times) {
+// Half of all runs must be this fast. A goodbye that is lost or never sent costs 8 s.
+void report(const char* what, world::Times& times, uint32_t medianMs) {
   char line[96];
   std::snprintf(line, sizeof(line), "%s: %lu / %lu ms", what, (unsigned long)times.median(),
                 (unsigned long)times.worst());
   TEST_MESSAGE(line);
+  if (world::kLongRuns < 40) return;  // the middle of two runs on the board says nothing
+  TEST_ASSERT_LESS_OR_EQUAL_UINT32_MESSAGE(medianMs, times.median(), what);
 }
 
 // --- somebody goes
@@ -34,7 +37,7 @@ void test_a_guest_goes_and_never_haunts_the_leaf() {
     w.expectStaysWhole(without(everybody(4), guest), 3000, "a ghost");
     TEST_ASSERT_EQUAL_UINT32_MESSAGE(0, w.takeovers, w.label("takeovers"));
   });
-  report("guest goes", times);
+  report("guest goes", times, 1000);
 }
 
 void test_a_guest_is_cut_off_and_comes_back() {
@@ -52,8 +55,8 @@ void test_a_guest_is_cut_off_and_comes_back() {
     w.expectStaysWhole(everybody(4), 3000, "not for long");
     TEST_ASSERT_TRUE_MESSAGE(w.takeovers <= 1, w.label("takeovers"));
   });
-  report("guest cut", gone);
-  report("guest back", back);
+  report("guest cut", gone, 9000);
+  report("guest back", back, 2000);
 }
 
 void test_a_guest_restarts() {
@@ -68,7 +71,7 @@ void test_a_guest_restarts() {
     times.add(w.expectWhole(everybody(4), 12000, "not seated again"));
     TEST_ASSERT_EQUAL_UINT32_MESSAGE(0, w.takeovers, w.label("takeovers"));
   });
-  report("guest restarts", times);
+  report("guest restarts", times, 4000);
 }
 
 void test_the_host_goes_and_one_guest_keeps_the_leaf() {
@@ -80,7 +83,7 @@ void test_the_host_goes_and_one_guest_keeps_the_leaf() {
     w.expectStaysWhole(without(everybody(4), 0), 3000, "a ghost or a second host");
     TEST_ASSERT_EQUAL_UINT32_MESSAGE(1, w.takeovers, w.label("takeovers"));
   });
-  report("host goes", times);
+  report("host goes", times, 1000);
 }
 
 void test_the_host_is_unplugged() {
@@ -95,7 +98,7 @@ void test_the_host_is_unplugged() {
     twice += w.takeovers == 2;
   });
   TEST_ASSERT_LESS_OR_EQUAL_UINT32(1, twice);
-  report("host unplugged", times);
+  report("host unplugged", times, 9000);
   char line[64];
   std::snprintf(line, sizeof(line), "two took over: %lu", (unsigned long)twice);
   TEST_MESSAGE(line);
@@ -113,7 +116,7 @@ void test_the_host_comes_back_as_a_guest() {
     times.add(w.expectWhole(everybody(4), 12000, "not seated again"));
     TEST_ASSERT_EQUAL_UINT32_MESSAGE(1, w.takeovers, w.label("takeovers"));
   });
-  report("host back as a guest", times);
+  report("host back as a guest", times, 1500);
 }
 
 // The host does not hear the first in line, so its table shows that pet in the mist. It still comes first, and the
@@ -134,7 +137,7 @@ void test_the_host_goes_while_the_first_in_line_is_in_the_mist() {
     w.expectStaysWhole(without(everybody(4), 0), 3000, "a second host");
     TEST_ASSERT_EQUAL_UINT32_MESSAGE(1, w.takeovers, w.label("takeovers"));
   });
-  report("host goes, first in mist", times);
+  report("host goes, first in mist", times, 1500);
 }
 
 void test_two_losses_in_a_row() {
@@ -153,7 +156,7 @@ void test_two_losses_in_a_row() {
     w.expectStaysWhole(left, 3000, "not for long");
     TEST_ASSERT_TRUE_MESSAGE(world::takeoversFit(w.takeovers, run % 2 == 0 ? 2 : 1, loss), w.label("takeovers"));
   });
-  report("two losses", times);
+  report("two losses", times, 17000);
 }
 
 void test_everybody_but_one_is_gone() {
@@ -169,7 +172,7 @@ void test_everybody_but_one_is_gone() {
     times.add(w.expectWhole(1u << last, 20000, "the last one has no leaf"));
     w.expectStaysWhole(1u << last, 3000, "not for long");
   });
-  report("all but one gone", times);
+  report("all but one gone", times, 17000);
 }
 
 // --- one direction is lost
@@ -189,7 +192,7 @@ void test_a_guest_is_deaf_to_the_host() {
     times.add(w.expectWhole(everybody(4), 40000, "still two tables"));
     TEST_ASSERT_EQUAL_UINT32_MESSAGE(1, w.takeovers, w.label("takeovers"));
   });
-  report("deaf guest back", times);
+  report("deaf guest back", times, 2000);
 }
 
 // It hears nobody at all. Its guests lose their seats, though they hear it well: they go back to the list.
@@ -296,7 +299,7 @@ void test_ten_seconds_of_standing_still_heal() {
     w.expectStaysWhole(everybody(4), 3000, "not for long");
     TEST_ASSERT_EQUAL_UINT32_MESSAGE(who == 0 ? 1 : 0, w.takeovers, w.label("takeovers"));
   });
-  report("10 s stall", times);
+  report("10 s stall", times, 1500);
 }
 
 void test_replayed_frames_move_nobody() {
@@ -376,7 +379,7 @@ void test_the_host_is_cut_off_and_comes_back() {
     TEST_ASSERT_TRUE_MESSAGE(w.party[host].hosting(), w.label("the friends had to move"));
     TEST_ASSERT_TRUE_MESSAGE(world::takeoversFit(w.takeovers, 1, loss), w.label("takeovers"));
   });
-  report("host cut and back", times);
+  report("host cut and back", times, 2000);
 }
 
 }  // namespace

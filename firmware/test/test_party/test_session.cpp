@@ -95,6 +95,7 @@ void test_join_knocks_at_the_host_until_it_gives_me_a_seat() {
   TEST_ASSERT_NULL(b.party.seat(0));  // not my table yet
   const uint32_t knocks = b.sent;
   b.hear(kFern, tableOf({kFern, kPip}));  // she has not heard me yet
+  TEST_ASSERT_NULL(b.party.seat(0));
   b.run(1000);
   TEST_ASSERT_TRUE(b.party.state() == PartyState::Joining);
   TEST_ASSERT_UINT32_WITHIN(1, knocks + 5, b.sent);
@@ -236,6 +237,9 @@ void test_back_while_knocking() {
   c.party.cancelJoin(c.now);
   c.run(200);
   TEST_ASSERT_TRUE(c.party.state() == PartyState::Seated);
+  c.hear(kFern, tableOf({kFern}));  // and when she lets me go I still want to sit there
+  c.party.cancelJoin(c.now);
+  TEST_ASSERT_TRUE(c.party.state() == PartyState::Rejoining);
   TEST_ASSERT_EQUAL_UINT32(0, c.leaves);
 }
 
@@ -382,6 +386,10 @@ void test_a_leaf_set_again_is_the_old_one() {
   b.host();  // a friend who still knocks there finds me
   TEST_ASSERT_EQUAL_UINT32(mine.head.table, b.table.head.table);
   TEST_ASSERT_EQUAL_UINT8(mine.epoch + 1, b.table.epoch);
+
+  b.guest(kPip, SeatWant::Leave);  // and at a table the key does nothing
+  b.party.setLeaf(b.now);
+  TEST_ASSERT_EQUAL_UINT8(mine.epoch + 1, b.party.table().epoch);
 }
 
 // She goes home when my five seconds are nearly over. The table stays, so I may knock at its next host for as long.

@@ -133,6 +133,23 @@ void test_tables_of_other_versions_share_the_last_entry() {
   TEST_ASSERT_TRUE(l.list.at(3)->otherVersion);
 }
 
+// The player reads the list while the table changes: the host has a new name, somebody is in the mist.
+void test_a_listed_leaf_is_always_the_newest() {
+  Leaves l;
+  pet::TableFrame t = leafOf(7, 70, 2);
+  l.hear(t);
+  std::snprintf(t.seats[0].card.name, sizeof(t.seats[0].card.name), "MOSSY");
+  t.seats[1].state = pet::SeatState::Away;
+  t.epoch = 9;
+  l.hear(t);
+  const pet::Leaf* leaf = l.list.at(0);
+  TEST_ASSERT_EQUAL_UINT8(1, l.list.size());
+  TEST_ASSERT_EQUAL_STRING("MOSSY", leaf->card.name);
+  TEST_ASSERT_EQUAL_UINT8(9, leaf->epoch);
+  TEST_ASSERT_EQUAL_UINT8(2, leaf->here);
+  TEST_ASSERT_FALSE(leaf->full);
+}
+
 }  // namespace
 
 void run_leaf_tests() {
@@ -144,4 +161,5 @@ void run_leaf_tests() {
   RUN_TEST(test_a_host_of_my_table_is_never_pushed_out);
   RUN_TEST(test_the_other_host_of_a_table_must_be_audible);
   RUN_TEST(test_tables_of_other_versions_share_the_last_entry);
+  RUN_TEST(test_a_listed_leaf_is_always_the_newest);
 }
