@@ -7,6 +7,7 @@
 
 #include "party_bench.h"
 #include "party_crowd.h"
+#include "party_round.h"
 #include "supper.h"
 
 namespace crowd {
@@ -14,6 +15,7 @@ namespace crowd {
 using namespace pet;
 
 constexpr uint32_t kLoopMs = 20;
+constexpr uint8_t kMyGames = 0x7F;  // all seven
 
 struct Board {
   explicit Board(uint8_t friends, uint8_t lossPercent = 0, uint32_t seed = 1) : crowd(friends, lossPercent, seed) {
@@ -22,7 +24,9 @@ struct Board {
   void visit() {
     ++visits;
     crowd.open(now, bench::Mac(bench::kMe).bytes);
-    player.open(now, bench::Bench::identity(bench::kMyNonce + visits), bench::cardOf(bench::kMe));
+    PartyCard card = bench::cardOf(bench::kMe);
+    card.games = kMyGames;
+    player.open(now, bench::Bench::identity(bench::kMyNonce + visits), card);
   }
   void tick() {
     now += kLoopMs;
@@ -34,6 +38,7 @@ struct Board {
       player.onFrame(now, f.rxMs, f.mac, f.rssi, f.data, f.len);
     }
     player.step(now);
+    round.step(now);
     supper.step(now);
   }
   void run(uint32_t ms) {
@@ -76,6 +81,7 @@ struct Board {
   AirFrame last = {};
   PartyCrowd crowd;
   Party player{crowd.air()};
+  PartyRound round{player};
   Supper supper{player};
 };
 

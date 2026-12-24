@@ -5,6 +5,8 @@
 #include <cstring>
 #include <new>
 
+#include "pet_games.h"
+
 namespace app {
 
 bool PartyRadio::start() {
@@ -27,15 +29,15 @@ pet::RadioState PartyRadio::poll(uint32_t now) {
 
 void PartyRadio::send(const uint8_t* data, size_t len) {
   if (usesRadio()) net::partySend(data, len);
-  if (crowd_ == nullptr) return;
+  if (company_ == nullptr) return;
   ++counters_.sent;
-  crowd_->air().send(data, len);
+  company_->crowd.air().send(data, len);
 }
 
 bool PartyRadio::receive(uint32_t now, net::PartyFrame& out) {
   if (usesRadio() && net::partyReceive(out)) return true;
   pet::AirFrame frame;
-  if (crowd_ == nullptr || !crowd_->receive(now, frame)) return false;
+  if (company_ == nullptr || !company_->crowd.receive(now, frame)) return false;
   static_assert(sizeof(frame.data) <= sizeof(out.data));
   std::memcpy(out.mac, frame.mac, sizeof(out.mac));
   std::memcpy(out.data, frame.data, frame.len);
@@ -52,21 +54,25 @@ void PartyRadio::stop() {
 }
 
 void PartyRadio::comeOut(uint32_t now) {
-  if (crowd_ == nullptr) return;
+  if (company_ == nullptr) return;
   uint8_t mac[6];
   net::partyMac(mac);
-  crowd_->open(now, mac);
+  company_->crowd.open(now, mac);
 }
 
 void PartyRadio::step(uint32_t now) {
-  if (crowd_ != nullptr) crowd_->step(now);
+  if (company_ == nullptr) return;
+  company_->crowd.step(now);
+  company_->hands.step(now, company_->crowd);
 }
 
 bool PartyRadio::invite(uint8_t friends, uint8_t lossPercent, bool alsoRadio) {
-  crowd_.reset();  // there is no room for two
-  crowd_.reset(new (std::nothrow) pet::PartyCrowd(friends, lossPercent, esp_random()));
+  company_.reset();  // there is no room for two
+  company_.reset(new (std::nothrow) Company(friends, lossPercent, esp_random()));
   alsoRadio_ = alsoRadio;
-  return crowd_ != nullptr;
+  if (company_ == nullptr) return false;
+  company_->crowd.setGamesRev(pet::games::kGamesRev);
+  return true;
 }
 
 }  // namespace app

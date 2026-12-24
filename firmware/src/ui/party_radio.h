@@ -3,6 +3,7 @@
 #pragma once
 #include <memory>
 
+#include "crowd_player.h"
 #include "hal/net.h"
 #include "party.h"
 #include "party_crowd.h"
@@ -26,11 +27,11 @@ class PartyRadio final : public pet::IPartyAir {
   // --- the console, only while it is off
   enum class Pretend : uint8_t { Nothing, Taken, Broken };
   bool invite(uint8_t friends, uint8_t lossPercent, bool alsoRadio);  // false: no memory. Until sendHome()
-  void sendHome() { crowd_.reset(); }
+  void sendHome() { company_.reset(); }
   void pretend(Pretend what) { pretend_ = what; }  // from the next start on
 
-  pet::PartyCrowd* crowd() const { return crowd_.get(); }  // nullptr: no virtual friends
-  bool usesRadio() const { return crowd_ == nullptr || alsoRadio_; }
+  pet::PartyCrowd* crowd() const { return company_ ? &company_->crowd : nullptr; }  // nullptr: no virtual friends
+  bool usesRadio() const { return company_ == nullptr || alsoRadio_; }
   Pretend pretended() const { return pretend_; }
   struct Counters {
     uint32_t sent = 0, heard = 0;
@@ -38,7 +39,12 @@ class PartyRadio final : public pet::IPartyAir {
   Counters counters() const { return counters_; }  // of the virtual friends, since the last start
 
  private:
-  std::unique_ptr<pet::PartyCrowd> crowd_;
+  struct Company {
+    Company(uint8_t friends, uint8_t lossPercent, uint32_t seed) : crowd(friends, lossPercent, seed) {}
+    pet::PartyCrowd crowd;
+    pet::games::CrowdPlayer hands;
+  };
+  std::unique_ptr<Company> company_;
   bool alsoRadio_ = false;
   Pretend pretend_ = Pretend::Nothing;
 

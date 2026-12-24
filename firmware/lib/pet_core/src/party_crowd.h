@@ -33,6 +33,7 @@ class PartyCrowd {
   uint8_t lossPercent() const { return lossPercent_; }
   uint32_t dropped() const { return air_.overrun(); }  // frames lost for lack of memory: there should be none
   PartyFriend* who(uint8_t number);                   // 1 to size(); nullptr: there is none
+  void setGamesRev(uint8_t rev) { gamesRev_ = rev; }  // the rules of the games on this board, from the next visit on
 
   void setLeaves(uint8_t count, bool full);  // until the next visit. Only the player hears them
   PartyFriend* hostOf(const Party& player);  // the friend whose leaf the player sits at or sees; nullptr: none
@@ -45,12 +46,15 @@ class PartyCrowd {
   struct Look {
     PartyCard card;
     bool oldVersion = false, otherRules = false;
+    bool playsAlong = true;
+    uint8_t skill = 50;
   };
   PartyFriend& renew(uint8_t index, const Look& look);
   PartyFriend* friendWith(const uint8_t mac[6]);
   void beacon(uint32_t now, uint8_t leaf, AirFrame& out);
 
   uint8_t size_, lossPercent_;
+  uint8_t gamesRev_ = 0;
   Pcg32 rng_;
   AirPacket packets_[kPackets] = {};
   FakeAir air_;

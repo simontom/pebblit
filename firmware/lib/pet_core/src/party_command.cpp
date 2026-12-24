@@ -53,12 +53,14 @@ constexpr Form kForms[] = {
     {"stat", "", V::Stat},           {"open", "", V::Open},           {"leave", "", V::Leave},
     {"set", "", V::SetLeaf},         {"join", "", V::Join},           {"supper", "", V::Supper},
     {"skip", "", V::Skip},           {"hostgone", "", V::HostGone},   {"sim", "off", V::SimOff},
+    {"yes", "", V::Yes},             {"no", "", V::No},
     {"radio", "ok", V::RadioOk},     {"radio", "busy", V::RadioBusy}, {"radio", "fail", V::RadioFail},
     {"stamp", "clear", V::StampClear}, {"pay", "on", V::PayOn},       {"pay", "off", V::PayOff},
 };
 constexpr Form kFriendForms[] = {
     {"back", "", V::FriendBack}, {"leave", "", V::FriendLeave}, {"sick", "", V::FriendSick},
     {"grow", "", V::FriendGrow}, {"old", "", V::FriendOld},     {"rules", "", V::FriendRules},
+    {"play", "", V::FriendPlay}, {"watch", "", V::FriendWatch},
 };
 
 // The words from `from` on are this form, and no more.
@@ -92,6 +94,18 @@ void readTable(const Words& words, PartyCommand& c) {
   if (c.value > 0) c.verb = V::Table;
 }
 
+void readOffer(const Words& words, PartyCommand& c) {
+  if (words.count == 3 && gameByKey(words.word[2], c.game)) c.verb = V::Offer;
+}
+
+// party skill <n> <0-100>
+void readSkill(const Words& words, PartyCommand& c) {
+  uint32_t who = 0;
+  if (words.count != 4 || !readNumber(words.word[2], 1, kCrowdMax, who)) return;
+  c.who = uint8_t(who);
+  if (readNumber(words.word[3], 0, 100, c.value)) c.verb = V::FriendSkill;
+}
+
 // party friend <n> <what> [value]
 void readFriend(const Words& words, PartyCommand& c) {
   uint32_t who = 0;
@@ -102,6 +116,7 @@ void readFriend(const Words& words, PartyCommand& c) {
     if (words.is(3, "mute") && readNumber(value, 1, kMuteMaxS, c.value)) c.verb = V::FriendMute;
     if (words.is(3, "stage") && readNumber(value, 1, kStageMax, c.value)) c.verb = V::FriendStage;
     if (words.is(3, "name") && readName(value, c.name)) c.verb = V::FriendName;
+    if (words.is(3, "offer") && gameByKey(value, c.game)) c.verb = V::FriendOffer;
   } else {
     c.verb = findForm(kFriendForms, words, 3);
   }
@@ -111,6 +126,7 @@ void readFriend(const Words& words, PartyCommand& c) {
 
 constexpr const char* kOk = "ok";
 constexpr const char* kNotOpen = "party: Friends is not open yet (party open)";
+constexpr const char* kTired = "party: your pet is too tired to play";
 
 bool visiting(const Party& party) { return party.state() != PartyState::Off && party.state() != PartyState::Parting; }
 
@@ -139,20 +155,35 @@ const char* skip(uint32_t now, const PartyDesk& desk) {
   return skipped ? kOk : "party: there is nothing to skip";
 }
 
-const char* runForPlayer(uint32_t now, V verb, const PartyDesk& desk) {
+const char* offer(uint32_t now, Game game, const PartyDesk& desk) {
+  if (!desk.fit) return kTired;
+  return desk.round.propose(now, game) ? kOk : "party: nobody can play that with you now";
+}
+
+const char* answer(bool play, const PartyDesk& desk) {
+  if (!desk.round.asked()) return "party: no friend asks you for a game";
+  if (play && !desk.fit) return kTired;
+  desk.round.answer(play);
+  return kOk;
+}
+
+const char* runForPlayer(uint32_t now, const PartyCommand& command, const PartyDesk& desk) {
   if (!visiting(desk.player)) return kNotOpen;
-  switch (verb) {
+  switch (command.verb) {
     case V::SetLeaf:
       if (desk.player.state() != PartyState::Looking) return "party: you are at a leaf already, or on the way to one";
       desk.player.setLeaf(now);
       return kOk;
     case V::Join: return join(now, desk);
     case V::Supper: return desk.supper.start(now) ? kOk : "party: only the host can start it, with a friend here";
+    case V::Offer: return offer(now, command.game, desk);
+    case V::Yes: return answer(true, desk);
+    case V::No: return answer(false, desk);
     default: return skip(now, desk);
   }
 }
 
-const char* setCard(const PartyCommand& command, PartyFriend& f) {
+const char* change(const PartyCommand& command, PartyFriend& f) {
   const Stage stage = f.card().stage;
   switch (command.verb) {
     case V::FriendSick: f.setSick(!f.card().sick); break;
@@ -160,6 +191,9 @@ const char* setCard(const PartyCommand& command, PartyFriend& f) {
     case V::FriendName: f.setName(command.name); break;
     case V::FriendOld: f.setOldVersion(!f.oldVersion()); break;
     case V::FriendRules: f.setOtherRules(!f.otherRules()); break;
+    case V::FriendPlay: f.setPlaysAlong(true); break;
+    case V::FriendWatch: f.setPlaysAlong(false); break;
+    case V::FriendSkill: f.setSkill(uint8_t(command.value)); break;
     default:
       if (stage == Stage::Elder) return "party: an Elder is as old as it gets";
       f.setStage(nextStage(stage));
@@ -170,7 +204,7 @@ const char* setCard(const PartyCommand& command, PartyFriend& f) {
 const char* runForFriend(uint32_t now, const PartyCommand& command, const PartyDesk& desk) {
   PartyFriend* const f = desk.crowd->who(command.who);
   if (f == nullptr) return "party: there is no such friend";
-  if (command.verb > V::FriendMute) return setCard(command, *f);
+  if (command.verb > V::FriendMute) return change(command, *f);
   if (!visiting(desk.player)) return kNotOpen;
   if (command.verb == V::FriendBack) {
     if (visiting(f->party())) return "party: it is here already";
@@ -178,6 +212,9 @@ const char* runForFriend(uint32_t now, const PartyCommand& command, const PartyD
     return kOk;
   }
   if (!visiting(f->party())) return "party: it is at home";
+  if (command.verb == V::FriendOffer) {
+    return f->round().propose(now, command.game) ? kOk : "party: it cannot ask for that now";
+  }
   if (command.verb == V::FriendLeave) f->leave(now);
   else f->mute(now, command.value * 1000);
   return kOk;
@@ -187,8 +224,11 @@ const char* runForFriend(uint32_t now, const PartyCommand& command, const PartyD
 
 const char* const kPartyUsage =
     "party open|set|join|supper|skip|leave|stat|hostgone | sim off|<1-3> [loss %|air] | table full|two|four |"
+    " offer <game>|yes|no | skill <n> <0-100> |"
     " radio busy|fail|ok | stamp clear | pay on|off |"
-    " friend <n> back|leave|mute <s>|sick|grow|stage <1-10>|name <letters or ->|old|rules";
+    " friend <n> back|leave|mute <s>|sick|grow|stage <1-10>|name <letters or ->|old|rules|offer <game>|play|watch";
+
+bool standsForKey(PartyVerb verb) { return verb >= V::SetLeaf && verb <= V::No; }
 
 PartyCommand readPartyCommand(const char* line) {
   const Words words(line);
@@ -197,14 +237,16 @@ PartyCommand readPartyCommand(const char* line) {
   else if (words.is(1, "table")) readTable(words, command);
   else if (words.is(1, "friend")) readFriend(words, command);
   else if (words.is(1, "sim") && !words.is(2, "off")) readSim(words, command);
-  else command.verb = findForm(kForms, words, 1);  // Part B: offer <game>, yes, no, skill <n> <0-100>
+  else if (words.is(1, "skill")) readSkill(words, command);
+  else if (words.is(1, "offer")) readOffer(words, command);
+  else command.verb = findForm(kForms, words, 1);
   return command;
 }
 
 const char* runPartyCommand(uint32_t now, const PartyCommand& command, const PartyDesk& desk) {
   const V verb = command.verb;
-  if (verb >= V::SetLeaf && verb <= V::Skip) return runForPlayer(now, verb, desk);
-  const bool friends = verb >= V::FriendBack && verb <= V::FriendRules;
+  if (verb >= V::SetLeaf && verb <= V::Skip) return runForPlayer(now, command, desk);
+  const bool friends = verb >= V::FriendBack && verb <= V::FriendSkill;
   if (!friends && verb != V::Table && verb != V::HostGone) return nullptr;
   if (desk.crowd == nullptr) return "party: there are no virtual friends (party sim 2)";
   if (friends) return runForFriend(now, command, desk);

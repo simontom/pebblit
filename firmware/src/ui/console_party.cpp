@@ -48,6 +48,22 @@ void printSeats(const pet::Party& party) {
   }
 }
 
+// The round on the table, with every player.
+void printRound(const PartyUi& ui, uint32_t now) {
+  static const char* const kPlays[] = {"no answer", "watches", "ready", "plays", "done", "left"};
+  static_assert(sizeof(kPlays) / sizeof(kPlays[0]) == size_t(pet::RoundState::Left) + 1, "one word per state");
+  const pet::TableFrame& t = ui.party.table();
+  if (t.phase < pet::PartyPhase::Offer) return;
+  Serial.printf("  round %d: %s, %d s left, %d of %d points\n", t.round, pet::gameName(t.game),
+                ui.round.secondsLeft(now), ui.round.total(), ui.round.goal());
+  for (uint8_t i = 0; i < pet::kPartyMax; ++i) {
+    const pet::RoundSeat seat = ui.round.of(i);
+    if (ui.party.seat(i) == nullptr) continue;
+    Serial.printf("    seat %d: %s, %s, %d%s\n", i, seat.plays ? "player" : "no player", kPlays[int(seat.state)],
+                  seat.score, seat.best ? ", its best" : "");
+  }
+}
+
 void printCounters(const PartyUi& ui) {
   const net::PartyStats radio = net::partyStats();
   Serial.printf("  sent %lu refused %lu received %lu dropped %lu foreign %lu | heap %lu largest %lu\n",
@@ -68,6 +84,7 @@ void printParty(const AppContext& c) {
                 phaseName(party.table()), party.leaves().size());
   printMode(ui);
   printSeats(party);
+  printRound(ui, millis());
   printCounters(ui);
   pet::Pals stored;
   save::loadPals(stored);
@@ -80,7 +97,7 @@ const char* open(AppContext& c, uint32_t now) {
   if (partyOpen()) return "party: Friends is open already";
   c.lastInputMs = now;
   const pet::Reaction welcome = c.pet->canVisit();
-  if (welcome != pet::Reaction::Ok && welcome != pet::Reaction::Asleep) return "refused";  // say the hatching scene stays
+  if (welcome != pet::Reaction::Ok && welcome != pet::Reaction::Asleep) return "refused";  // the hatching scene stays
   openFriends(c, now);
   return partyOpen() ? "ok" : "refused";
 }
@@ -118,18 +135,16 @@ const char* runOnBoard(AppContext& c, const pet::PartyCommand& command, uint32_t
   }
 }
 
-bool standsForKey(PartyVerb verb) {
-  return verb >= PartyVerb::SetLeaf && verb <= PartyVerb::Supper;
-}
-
 }  // namespace
 
 void cmdParty(AppContext& c, const char* line) {
   const uint32_t now = millis();
   PartyUi& ui = partyUi();
   const pet::PartyCommand command = pet::readPartyCommand(line);
-  const char* answer = pet::runPartyCommand(now, command, {ui.party, ui.supper, ui.radio.crowd(), ui.page.leaf});
-  if (standsForKey(command.verb)) {
+  const pet::PartyDesk desk = {ui.party, ui.supper, ui.round, ui.radio.crowd(), ui.page.leaf,
+                               c.pet->canPlay() == pet::Reaction::Ok};
+  const char* answer = pet::runPartyCommand(now, command, desk);
+  if (pet::standsForKey(command.verb)) {
     c.lastInputMs = now;
     touchParty(now);
   }

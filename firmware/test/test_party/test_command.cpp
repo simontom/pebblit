@@ -40,6 +40,10 @@ void test_every_command_of_the_spec_is_known() {
   expectVerb("party friend 1 grow", V::FriendGrow);
   expectVerb("party friend 1 old", V::FriendOld);
   expectVerb("party friend 1 rules", V::FriendRules);
+  expectVerb("party yes", V::Yes);
+  expectVerb("party no", V::No);
+  expectVerb("party friend 1 play", V::FriendPlay);
+  expectVerb("party friend 1 watch", V::FriendWatch);
 }
 
 void expectSim(const char* line, uint8_t friends, uint8_t loss, bool air) {
@@ -80,13 +84,24 @@ void test_what_a_friend_can_be_told() {
   TEST_ASSERT_EQUAL_STRING("", nameless.name);
 }
 
+void test_the_games_have_their_short_names() {
+  const PartyCommand mine = readPartyCommand("party offer lamb");
+  TEST_ASSERT_TRUE(mine.verb == V::Offer && mine.game == Game::Lamb);
+  const PartyCommand its = readPartyCommand("party friend 2 offer leaves");
+  TEST_ASSERT_TRUE(its.verb == V::FriendOffer && its.who == 2 && its.game == Game::Leaves);
+  const PartyCommand skill = readPartyCommand("party skill 3 80");
+  TEST_ASSERT_TRUE(skill.verb == V::FriendSkill && skill.who == 3 && skill.value == 80);
+}
+
 void test_a_slip_is_no_command() {
   for (const char* line :
        {"party opne", "party sim", "party sim 0", "party sim 4", "party sim 2 101", "party sim 2 x", "party sim 2 -5",
         "party sim 1x", "party table", "party table three", "party radio", "party pay", "party stamp", "party friend",
         "party friend 1", "party friend 0 back", "party friend 4 back", "party friend 1 mute", "party friend 1 mute 0",
         "party friend 1 stage 0", "party friend 1 stage 11", "party friend 1 name", "party friend 1 name R2",
-        "party friend 1 sick 5", "party friend 1 jump", "party open now", "party friend 1 mute 99999999999"}) {
+        "party friend 1 sick 5", "party friend 1 jump", "party open now", "party friend 1 mute 99999999999",
+        "party offer", "party offer chess", "party offer lamb now", "party yes 1", "party skill 1", "party skill 1 101",
+        "party skill 0 50", "party skill 4 50", "party friend 1 offer", "party friend 1 offer chess"}) {
     expectVerb(line, V::Unknown);
   }
 }
@@ -96,7 +111,7 @@ void test_a_slip_is_no_command() {
 struct Console {
   explicit Console(Board& board) : b(&board) {}
   const char* say(const char* line, uint8_t leaf = kNoLeaf) {
-    return runPartyCommand(b->now, readPartyCommand(line), {b->player, b->supper, &b->crowd, leaf});
+    return runPartyCommand(b->now, readPartyCommand(line), {b->player, b->supper, b->round, &b->crowd, leaf, fit});
   }
   void ok(const char* line) { TEST_ASSERT_EQUAL_STRING_MESSAGE("ok", say(line), line); }
   // One line, and nothing happens.
@@ -106,6 +121,7 @@ struct Console {
     TEST_ASSERT_TRUE_MESSAGE(std::strncmp(answer, "party: ", 7) == 0 && !std::strchr(answer, '\n'), line);
   }
   Board* b;
+  bool fit = true;  // my pet can play
 };
 
 void test_set_and_supper_and_skip() {
@@ -246,6 +262,84 @@ void test_a_friend_with_other_rules_and_back() {
   TEST_ASSERT_EQUAL_UINT8(ours, b.player.table().gamesRev);
 }
 
+// At my leaf, with that many friends that have heard who is here.
+Board& hostWith(uint8_t friends) {
+  Board& b = fresh(friends);
+  b.player.setLeaf(b.now);
+  b.untilHere(uint8_t(friends + 1));
+  b.run(300);
+  return b;
+}
+void untilPhase(Board& b, PartyPhase phase) {
+  b.until(20000, [&b, phase] { return b.player.table().phase == phase; });
+}
+
+void test_i_ask_for_a_game() {
+  Board& b = hostWith(2);
+  Console c(b);
+  c.refused("party yes");  // nobody has asked me
+  c.refused("party no");
+  c.ok("party offer lift");
+  untilPhase(b, PartyPhase::Countdown);
+  TEST_ASSERT_TRUE(b.player.table().game == Game::Lift);
+  TEST_ASSERT_EQUAL_UINT8(7, b.player.table().players);
+  c.refused("party offer drip");
+}
+
+void test_a_friend_asks_me() {
+  for (bool yes : {true, false}) {
+    Board& b = hostWith(1);
+    Console c(b);
+    c.ok("party friend 1 offer skip");
+    c.refused("party friend 1 offer skip");  // it has asked already
+    untilPhase(b, PartyPhase::Offer);
+    TEST_ASSERT_TRUE(b.player.table().game == Game::Skip);
+    c.ok(yes ? "party yes" : "party no");
+    c.refused(yes ? "party yes" : "party no");
+    TEST_ASSERT_TRUE(b.round.of(b.player.mySeat()).state == (yes ? RoundState::Ready : RoundState::Watch));
+  }
+}
+
+void test_a_tired_pet_does_not_play() {
+  Board& b = hostWith(1);
+  Console c(b);
+  c.fit = false;
+  c.refused("party offer lift");
+  TEST_ASSERT_FALSE(b.round.asking());
+  c.ok("party friend 1 offer skip");
+  untilPhase(b, PartyPhase::Offer);
+  c.refused("party yes");
+  TEST_ASSERT_TRUE(b.round.asked());
+  c.ok("party no");
+}
+
+void test_a_friend_that_only_watches_and_back() {
+  Board& b = hostWith(2);
+  Console c(b);
+  for (bool plays : {false, true}) {
+    c.ok(plays ? "party friend 2 play" : "party friend 2 watch");
+    c.ok("party offer lift");
+    untilPhase(b, PartyPhase::Countdown);
+    int players = 0;
+    for (uint8_t i = 0; i < kPartyMax; ++i) players += b.round.of(i).plays;
+    TEST_ASSERT_EQUAL_INT(plays ? 3 : 2, players);
+    for (uint8_t n : {1, 2}) b.crowd.who(n)->round().report(0, RoundState::Done, false);
+    b.round.report(0, RoundState::Done, false);
+    untilPhase(b, PartyPhase::Gather);
+  }
+}
+
+void test_a_friend_plays_as_well_as_it_is_told() {
+  Board& b = fresh(2);
+  Console c(b);
+  TEST_ASSERT_TRUE(b.crowd.who(1)->skill() != b.crowd.who(2)->skill());  // or they would play alike
+  c.ok("party skill 2 85");  // also before they come
+  TEST_ASSERT_EQUAL_UINT8(85, b.crowd.who(2)->skill());
+  Board& one = fresh(1);
+  Console d(one);
+  d.refused("party skill 2 85");
+}
+
 void test_extra_leaves_and_a_host_that_is_gone() {
   Board& b = fresh(1);
   Console c(b);
@@ -268,10 +362,11 @@ void test_without_friends_or_a_visit_it_says_so() {
   TEST_ASSERT_NOT_NULL(std::strstr(c.say("party set"), "not open"));  // also while the goodbye goes out
   b.run(300);
   for (const char* line : {"party set", "party join", "party supper", "party skip", "party table two",
-                           "party hostgone", "party friend 1 back", "party friend 1 leave", "party friend 1 mute 5"}) {
+                           "party hostgone", "party friend 1 back", "party friend 1 leave", "party friend 1 mute 5",
+                           "party offer lift", "party yes", "party no", "party friend 1 offer lift"}) {
     c.refused(line);
   }
-  const PartyDesk alone = {b.player, b.supper, nullptr, kNoLeaf};
+  const PartyDesk alone = {b.player, b.supper, b.round, nullptr, kNoLeaf, true};
   for (const char* line : {"party table two", "party hostgone", "party friend 1 back", "party friend 1 sick"}) {
     TEST_ASSERT_NOT_NULL_MESSAGE(std::strstr(runPartyCommand(b.now, readPartyCommand(line), alone), "party sim"), line);
   }
@@ -294,7 +389,13 @@ void run_command_tests() {
   RUN_TEST(test_sim_takes_a_loss_or_the_real_radio);
   RUN_TEST(test_table_says_how_many_leaves);
   RUN_TEST(test_what_a_friend_can_be_told);
+  RUN_TEST(test_the_games_have_their_short_names);
   RUN_TEST(test_a_slip_is_no_command);
+  RUN_TEST(test_i_ask_for_a_game);
+  RUN_TEST(test_a_friend_asks_me);
+  RUN_TEST(test_a_tired_pet_does_not_play);
+  RUN_TEST(test_a_friend_that_only_watches_and_back);
+  RUN_TEST(test_a_friend_plays_as_well_as_it_is_told);
   RUN_TEST(test_set_and_supper_and_skip);
   RUN_TEST(test_join_takes_the_leaf_on_the_screen);
   RUN_TEST(test_skip_at_the_leaf_of_a_friend);

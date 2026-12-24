@@ -90,6 +90,8 @@ void test_what_stays_for_the_next_visit() {
   Board& b = fresh(2);
   b.crowd.who(1)->setOtherRules(true);
   b.crowd.who(2)->setOldVersion(true);
+  b.crowd.who(1)->setSkill(91);
+  b.crowd.who(2)->setPlaysAlong(false);
   b.crowd.who(1)->mute(b.now, 600000);
   b.crowd.who(2)->leave(b.now);
   b.player.leave(b.now);
@@ -97,9 +99,24 @@ void test_what_stays_for_the_next_visit() {
   b.visit();
   TEST_ASSERT_TRUE(b.crowd.who(1)->otherRules());
   TEST_ASSERT_TRUE(b.crowd.who(2)->oldVersion());
+  TEST_ASSERT_EQUAL_UINT8(91, b.crowd.who(1)->skill());
+  TEST_ASSERT_FALSE(b.crowd.who(2)->playsAlong());
   b.crowd.who(2)->setOldVersion(false);
   b.player.setLeaf(b.now);
   b.untilHere(3);
+}
+
+// The rules of the games are known to the board alone: the friends get theirs from it.
+void test_the_friends_play_by_the_rules_of_the_board() {
+  Board& b = fresh(2);
+  b.crowd.setGamesRev(9);
+  b.player.setGamesRev(9);
+  b.player.leave(b.now);
+  b.run(300);
+  b.visit();
+  b.player.setLeaf(b.now);
+  b.untilHere(3);
+  TEST_ASSERT_EQUAL_UINT8(crowd::kMyGames, b.round.commonGames());
 }
 
 // --- the host falls silent
@@ -231,6 +248,7 @@ void run_crowd_tests() {
   RUN_TEST(test_a_whole_supper_with_three_friends);
   RUN_TEST(test_every_visit_starts_afresh);
   RUN_TEST(test_what_stays_for_the_next_visit);
+  RUN_TEST(test_the_friends_play_by_the_rules_of_the_board);
   RUN_TEST(test_the_host_i_sit_with_falls_silent);
   RUN_TEST(test_a_second_time_it_is_the_new_host);
   RUN_TEST(test_the_host_of_a_leaf_that_i_only_see_falls_silent);

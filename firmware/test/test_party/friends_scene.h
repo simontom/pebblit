@@ -83,6 +83,7 @@ class FriendsScene {
       while (crowd_->receive(now_, f)) player_.onFrame(now_, f.rxMs, f.mac, f.rssi, f.data, f.len);
     }
     player_.step(now_);
+    round_.step(now_);
     stepSupper();
   }
   SupperGain stepSupper() {
@@ -168,9 +169,9 @@ class FriendsScene {
   void party(const char* line) {
     const PartyCommand command = readPartyCommand(line);
     TEST_ASSERT_TRUE_MESSAGE(command.verb != PartyVerb::Unknown, line);
-    if (command.verb >= PartyVerb::SetLeaf && command.verb <= PartyVerb::Supper) pressed();
+    if (standsForKey(command.verb)) pressed();
     const char* answer =
-        runPartyCommand(now_, command, {player_, supper_, crowd_ ? &*crowd_ : nullptr, page_.leaf});
+        runPartyCommand(now_, command, {player_, supper_, round_, crowd_ ? &*crowd_ : nullptr, page_.leaf, true});
     if (answer != nullptr) return TEST_ASSERT_EQUAL_STRING_MESSAGE("ok", answer, line);
     switch (command.verb) {
       case PartyVerb::Sim: crowd_.emplace(uint8_t(command.value), command.lossPercent, seed_); break;
@@ -225,6 +226,7 @@ class FriendsScene {
   std::optional<PartyCrowd> crowd_;
   Air air_{crowd_};
   Party player_{air_};
+  PartyRound round_{player_};
   Supper supper_{player_};
   SupperShow show_;
   SupperPay pay_;

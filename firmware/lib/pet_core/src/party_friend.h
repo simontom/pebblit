@@ -45,6 +45,7 @@ class PartyFriend final : private IPartyAir {
 
   void setGamesRev(uint8_t rev) { party_.setGamesRev(rev); }  // of the games that round() will be played with
   void setPlaysAlong(bool on) { playsAlong_ = on; }           // its answer to an invitation
+  void setSkill(uint8_t skill) { skill_ = skill; }            // 0-100, for whoever plays its games
 
   // Whoever drives the friend plays its games with this, and asks the others for one with propose().
   PartyRound& round() { return round_; }
@@ -53,6 +54,8 @@ class PartyFriend final : private IPartyAir {
   const PartyCard& card() const { return card_; }
   bool oldVersion() const { return oldVersion_; }
   bool otherRules() const { return otherRules_; }
+  bool playsAlong() const { return playsAlong_; }
+  uint8_t skill() const { return skill_; }
 
  private:
   // It thinks again whenever this changes.
@@ -86,6 +89,7 @@ class PartyFriend final : private IPartyAir {
   uint32_t mutedUntil_ = 0;
   bool setsLeaf_ = false, oldVersion_ = false, otherRules_ = false;
   bool playsAlong_ = true;
+  uint8_t skill_ = 50;
 };
 
 }  // namespace pet

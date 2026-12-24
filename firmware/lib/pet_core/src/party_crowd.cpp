@@ -9,6 +9,7 @@ namespace {
 struct Mac {
   uint8_t bytes[6];
 };
+constexpr uint8_t kSkill[kCrowdMax] = {60, 40, 75};  // different, or they would play alike
 constexpr Mac macOf(uint8_t who) { return {{2, 'P', 'b', 'G', 0, who}}; }  // 2: no maker's address
 
 // A leaf that only beacons. Its pets are nobody that the player meets: they never answer.
@@ -42,7 +43,7 @@ PartyCrowd::PartyCrowd(uint8_t friends, uint8_t lossPercent, uint32_t seed)
   AirQuality quality;
   quality.lossPercent = lossPercent_;
   air_.setQuality(quality);
-  for (uint8_t i = 0; i < size_; ++i) renew(i, {friendCard(i)});
+  for (uint8_t i = 0; i < size_; ++i) renew(i, {friendCard(i), false, false, true, kSkill[i]});
   for (uint8_t nobody = uint8_t(size_ + 1); nobody < kAirBoards; ++nobody) {
     for (uint8_t from = 0; from <= size_; ++from) air_.cut(from, nobody, true);  // who never listens keeps the packets
   }
@@ -54,6 +55,9 @@ PartyFriend& PartyCrowd::renew(uint8_t index, const Look& look) {
   f.setCard(look.card);
   f.setOldVersion(look.oldVersion);
   f.setOtherRules(look.otherRules);
+  f.setPlaysAlong(look.playsAlong);
+  f.setSkill(look.skill);
+  f.setGamesRev(gamesRev_);
   f.setsLeaf(index == 0);
   return f;
 }
@@ -73,7 +77,8 @@ void PartyCrowd::open(uint32_t now, const uint8_t playerMac[6]) {
     id.nonce = rng_.next() | 1u;  // never 0
     id.seed = rng_.next();
     air_.setBoard(uint8_t(i + 1), id.mac);
-    const Look look = {friends_[i]->card(), friends_[i]->oldVersion(), friends_[i]->otherRules()};
+    const PartyFriend& f = *friends_[i];
+    const Look look = {f.card(), f.oldVersion(), f.otherRules(), f.playsAlong(), f.skill()};
     renew(i, look).open(now, id, look.card);
   }
 }

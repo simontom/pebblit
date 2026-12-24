@@ -190,10 +190,10 @@ The top strip becomes one centred line with a 2 px time bar under it (y 10-11).
 |---|---|---|
 | host, alone | `your leaf is set`, box: `friends: Menu > Friends` | Wave / Home / - |
 | host, alone, another leaf has room | `MOSS has a leaf too`, box: `2 of 4 here`; it stays the same leaf while that has room | Wave / Join / - |
-| host, friends here | `3 at the leaf` | Wave / Supper / Glow |
-| guest | `3 at the leaf`, every few seconds `hold MIDDLE: home` | Wave / - / Glow |
+| host, friends here | `3 at the leaf` | Wave / Supper / Play |
+| guest | `3 at the leaf`, every few seconds `hold MIDDLE: home` | Wave / Glow / Play |
 
-With Part B built, RIGHT becomes **Play** for everybody and guests find Glow on MIDDLE.
+While my pet has no seat, or nobody else is here, RIGHT is Glow and MIDDLE of a guest is empty: there is no game then.
 
 - **Wave**: the pet rocks and sends a ripple over the water (`splash0/1`). No limbs, per the art rules.
 - **Glow**: the pet plays its own five-step glow motif. Its colours are shown only while the motif plays.
@@ -723,8 +723,10 @@ All refuse politely when they make no sense. `tools/drive.py` keeps working unch
 | `party radio busy` / `fail` / `ok` | the next start behaves as if the radio were taken / broken |
 | `party hostgone` | the current host falls silent, to watch the handover |
 | `party stamp clear`, `party pay off` / `on` | supper allowed again today / no reward and no stamp while testing |
-| `party stat` | mode, seat, epoch, phase, members with RSSI and loss %, frame counters, free and largest heap block, minutes until the pet's next day |
-| `party offer <game>`, `yes`, `no`, `party skill <n> <0-100>` | Part B |
+| `party stat` | mode, seat, epoch, phase, members with RSSI and loss %, the round with every player's points, frame counters, free and largest heap block, minutes until the pet's next day |
+| `party offer <game>` / `yes` / `no` | asks for a game as the list does / answers the invitation of a friend. The names: `leaves`, `echo`, `lift`, `dance`, `drip`, `skip`, `lamb` |
+| `party friend <n> offer <game>` / `play` / `watch` | that friend asks for a game / says Play! or Watch to the next invitations |
+| `party skill <n> <0-100>` | how well that friend plays. At first 60, 40 and 75: with the same skill two friends would play alike |
 
 **The virtual friend is not a mock-up.** Each one is a full `pet::Party` with its own card and a small script
 (waits 1-3 s, then presses keys), connected through `FakeAir`. If the player sets no leaf within 3 s, the first
