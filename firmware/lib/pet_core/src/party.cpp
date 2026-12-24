@@ -17,8 +17,7 @@ void Party::start(uint32_t now) {
   me_ = next_;
   rng_ = Pcg32(me_.seed);
   senders_ = {};
-  leaves_ = {};
-  guestNear_ = false;
+  forgetLeaves();
   forgetTable();
   own_ = {};
   newest_ = {};
@@ -36,9 +35,15 @@ void Party::forgetTable() {
   timed_ = false;
 }
 
+void Party::forgetLeaves() {
+  leaves_ = {};
+  guestNear_ = false;
+}
+
 void Party::leave(uint32_t now) {
   openAgain_ = false;
   if (state_ == PartyState::Off || state_ == PartyState::Parting) return;
+  news_.clear();
   if (speaking()) sayGoodbye(now);
   partingSince_ = now;
   state_ = PartyState::Parting;
@@ -137,6 +142,7 @@ void Party::step(uint32_t now) {
   sendWhenDue(now);
   if (state_ == PartyState::Parting && farewell_.done() && elapsed(now, partingSince_) >= kPartMs) {
     state_ = PartyState::Off;
+    forgetLeaves();
     forgetTable();
     if (openAgain_) start(now);
   }

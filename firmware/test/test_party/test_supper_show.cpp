@@ -185,6 +185,37 @@ void test_my_pet_without_a_name_is_no_stranger() {
   t.expectLine("Pebblit: ooh, a berry!");
 }
 
+// A new host knows only what it heard last, until the friend itself has spoken to it.
+void test_an_older_copy_serves_and_thanks_nobody_again() {
+  Theatre t;
+  t.begin({kFern, kPip});
+  t.reach(Course::Serve);
+  t.go(500);
+  const SeatFrame before = t.friends[kFern];
+  t.serves(kFern, 0, Dish::Berry);
+  const uint32_t served = t.show.of(0).chewAt;
+  TEST_ASSERT_EQUAL_UINT32(t.now, served);
+  const SeatFrame after = t.friends[kFern];
+  for (const SeatFrame& copy : {before, after}) {
+    t.hear(kFern, copy);
+    t.go(10);
+  }
+  TEST_ASSERT_EQUAL_UINT32(served, t.show.of(0).chewAt);
+
+  t.reach(Course::Thanks);
+  const SeatFrame quiet = t.friends[kFern];
+  t.liveOf(kFern).setThanks(ThankYou::Splash);
+  t.hear(kFern, t.friends[kFern]);
+  t.go(10);
+  const uint32_t thanked = t.show.of(1).splashAt;
+  TEST_ASSERT_EQUAL_UINT32(t.now, thanked);
+  for (const SeatFrame& copy : {quiet, t.friends[kFern]}) {
+    t.hear(kFern, copy);
+    t.go(10);
+  }
+  TEST_ASSERT_EQUAL_UINT32(thanked, t.show.of(1).splashAt);
+}
+
 void test_a_berry_sparkles() {
   Theatre t;
   t.begin({kFern, kPip});
@@ -313,6 +344,7 @@ void run_supper_show_tests() {
   RUN_TEST(test_the_choice_leaves_a_friend_that_goes);
   RUN_TEST(test_a_serve_is_told_and_then_how_it_tastes);
   RUN_TEST(test_my_pet_without_a_name_is_no_stranger);
+  RUN_TEST(test_an_older_copy_serves_and_thanks_nobody_again);
   RUN_TEST(test_a_berry_sparkles);
   RUN_TEST(test_a_dish_that_is_no_favourite_gets_no_second_line);
   RUN_TEST(test_the_newest_serve_is_told);

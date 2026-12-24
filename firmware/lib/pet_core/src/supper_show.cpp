@@ -8,11 +8,11 @@ namespace {
 
 using T = PartyText;
 
+constexpr uint8_t kServeCounts = 32;  // the counter of serves starts again after so many
+
 constexpr uint8_t bit(uint8_t seat) { return uint8_t(1u << seat); }
 
-bool atTable(const Party& party) {
-  return party.mySeat() != kNoSeat && party.state() > PartyState::Joining && party.state() < PartyState::Parting;
-}
+bool atTable(const Party& party) { return atLeaf(party) && party.mySeat() != kNoSeat; }
 
 const PartyLive& liveOf(Party& party, uint8_t seat, const SeatRecord& record) {
   return seat == party.mySeat() ? party.live() : record.live;  // mine is newer than the host's word
@@ -114,26 +114,24 @@ void SupperShow::followPet(uint32_t now, Party& party, const Supper& supper, uin
   const PartyLive& live = liveOf(party, seat, *record);
   if (seen.nonce != record->nonce) fed_ &= uint8_t(~bit(seat));  // another pet, with an empty plate
   if (seen.nonce != record->nonce || seen.supper != live.supper) {
-    seen = {record->nonce, live.supper, live.servedMask, live.serves(), live.thanks()};
+    seen = {record->nonce, live.supper, live.servedMask, HeardCount(live.serves()), live.thanks()};
     fed_ |= live.servedMask;  // before I looked
     return;
   }
   const uint8_t first = uint8_t(live.servedMask & ~seen.servedMask);
-  const uint8_t again = live.serves() == seen.serves ? uint8_t(0) : bit(live.servedSeat());
+  const uint8_t again = seen.serves.goesUp(live.serves(), kServeCounts) ? bit(live.servedSeat()) : uint8_t(0);
   for (uint8_t guest = 0; guest < kPartyMax; ++guest) {
     if (((first | again) & bit(guest)) == 0) continue;
     const bool mine = seat == party.mySeat() || guest == party.mySeat();
     showServe(now, party, seat, guest, live.brought(), mine || (first & bit(guest)) != 0);
   }
   fed_ |= first;
-  if (live.thanks() != seen.thanks) {
-    if (live.thanks() == ThankYou::Splash) acts_[seat].splashAt = now;
-    if (live.thanks() == ThankYou::Glow) acts_[seat].glowAt = now;
-    if (live.thanks() == ThankYou::Hop) acts_[seat].hopAt = now;
-  }
-  seen.servedMask = live.servedMask;
-  seen.serves = live.serves();
+  seen.servedMask |= live.servedMask;
+  if (seen.thanks != ThankYou::None) return;
   seen.thanks = live.thanks();
+  if (seen.thanks == ThankYou::Splash) acts_[seat].splashAt = now;
+  if (seen.thanks == ThankYou::Glow) acts_[seat].glowAt = now;
+  if (seen.thanks == ThankYou::Hop) acts_[seat].hopAt = now;
 }
 
 void SupperShow::showServe(uint32_t now, const Party& party, uint8_t server, uint8_t guest, Dish dish, bool tell) {
@@ -183,7 +181,7 @@ void SupperShow::keepPick(const Party& party, const Supper& supper) {
     picked_ = kNoSeat;
     return;
   }
-  const uint8_t serves = seen_[party.mySeat() % kPartyMax].serves;
+  const uint8_t serves = seen_[party.mySeat() % kPartyMax].serves.last();
   const bool served = serves != myServes_;
   myServes_ = serves;
   if (picked_ != kNoSeat && !served && servable(party, supper, picked_)) return;

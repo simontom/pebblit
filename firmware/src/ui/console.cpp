@@ -36,7 +36,7 @@ void cmdSet(AppContext& c, const char* arg, long v) {
       s.adultForm = s.stage;
       c.pet->raiseForm(s.stage);
     }
-    startAnim(c, Anim::Evolve);
+    noteGrowth(c, false);
   } else if (!std::strcmp(arg, "adultdays")) {
     s.stageLivedMin = uint32_t(val) * 1440;
     c.sendOffAsked = false;

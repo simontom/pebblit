@@ -17,12 +17,12 @@ struct PartyUi {
   bool open = false;       // from the menu item until the way home
   bool drawn = false;      // the scene has been on the screen: the start of the radio may hold the loop up
   bool met = false;        // the session of this visit runs
-  bool askLeave = false;   // the box "leave the leaf?"
   bool toldLate = false;   // "staying up for friends" was said
 
   PartyRadio radio;  // mine from its start until the goodbye is out, a moment after the way home
   pet::Party party{radio};
-  pet::PartyCard card;  // as the friends have it
+  pet::PartyCard card;  // of my own pet, now
+  pet::PartyCard told;  // as the friends have it
 
   pet::Supper supper{party};
   pet::SupperShow show;
@@ -33,6 +33,7 @@ struct PartyUi {
   pet::RadioRequest request;
   pet::PartyLobby lobby;
   pet::PartyPatience patience;
+  pet::LeaveBox leaveBox;
   pet::KeyGuard guard;
   pet::NewsLine news;
   pet::PartyMoves moves;
@@ -49,6 +50,6 @@ pet::SupperGain stepSupper(AppContext& c, uint32_t now);
 void addSupper(const AppContext& c, uint32_t now);  // its part of the view, apart from the pets
 void addPlate(PartyMember& member, const pet::PartyLive& live, uint32_t now);  // what one pet brought, has and does
 bool pressSupper(pet::PartyText key, uint32_t now);  // false: no key of the supper
-uint32_t glowStart(uint8_t seat);                     // of the newest glow of a pet, 0: none
+uint32_t glowStart(uint8_t seat);  // of the newest glow of a pet, 0: none; kNoSeat: mine while it has no seat
 
 }  // namespace app

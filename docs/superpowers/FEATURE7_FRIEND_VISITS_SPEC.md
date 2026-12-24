@@ -165,7 +165,9 @@ most 8 letters, else as `a friend`. Every strip line fits 26 characters and ever
 
 ### Finding a leaf
 The own pet stands on its riverbank; two text lines sit in a full-width box at y 14-42 above it. Party screens
-never draw toasts: a short message takes line 1 of this box for 2 s.
+never draw toasts. How a knock ended (`no answer from MOSS`, `the leaf is full`, `lost sight of MOSS`) takes line 1 of
+this box for 2 s; line 2 stays. It goes away at once, or is not shown at all, when the page is about another leaf than
+the one I knocked at, and when a key acts: no key ever means something that the screen does not name.
 
 | Situation | Line 1 / line 2 | Keys | Notes |
 |---|---|---|---|
@@ -175,7 +177,7 @@ never draw toasts: a short message takes line 1 of this box for 2 s.
 | first 1.5 s | `listening...` | Back / Set leaf / - | drawn before the radio is started |
 | nothing heard | `no leaf out yet` / `set one, friends can join` | Back / Set leaf / - | 60 s without a press: Home with the toast `a calm river today` |
 | only a guest is heard | `a leaf is near...` / `one moment` | Back / Set leaf / - | its host will be heard soon |
-| a table is near | `MOSS set a leaf` / `3 of 4 here` | Back / Join / Next | Next walks through up to 4 tables, most guests first, then the next row |
+| a table is near | `MOSS set a leaf` / `3 of 4 here` | Back / Join / Next | the first of up to 4 tables, most guests first, until Next is pressed; Next walks through them, then the next row, and stays on the table it chose |
 | last entry of the list | `or set your own leaf` | Back / Set leaf / Next | |
 | it is full | `MOSS set a leaf` / `the leaf is full` | Back / - / Next | |
 | other version | `a leaf from another time` / `needs the same version` | Back / - / Next | update the older board |
@@ -187,7 +189,7 @@ The top strip becomes one centred line with a 2 px time bar under it (y 10-11).
 | Situation | Strip | Keys |
 |---|---|---|
 | host, alone | `your leaf is set`, box: `friends: Menu > Friends` | Wave / Home / - |
-| host, alone, another leaf has room | `MOSS has a leaf too`, box: `2 of 4 here` | Wave / Join / - |
+| host, alone, another leaf has room | `MOSS has a leaf too`, box: `2 of 4 here`; it stays the same leaf while that has room | Wave / Join / - |
 | host, friends here | `3 at the leaf` | Wave / Supper / Glow |
 | guest | `3 at the leaf`, every few seconds `hold MIDDLE: home` | Wave / - / Glow |
 
@@ -238,8 +240,9 @@ Rules of the table:
   only if the pet is sick, not dormant and has had no tea yet, and at most once per supper. It still needs its rest.
 - The dishes are pictures. No pantry stock is used and Fullness does not change, so the supper replaces no meal.
 - After a pick the side keys become Wave / Glow until the course ends.
-- **Whenever a key label changes for any reason, presses are ignored for 400 ms and held buttons are swallowed.**
-  One rule in `scene_party.cpp`, so another board's action never changes what a finger is about to do.
+- **Whenever a key label changes for any reason, or Join comes to mean another leaf, presses are ignored for 400 ms and
+  held buttons are swallowed.** A press that begins in that time does not count when it ends later either. One rule
+  (`KeyGuard` in `party_life.h`), so another board's action never changes what a finger is about to do.
 - Whoever sits down **before Serve starts** eats along. Later arrivals watch and get the next supper.
 - Light *i* of the finale takes motif step `(i / n) % 5` of member `i % n`, ringed in that seat's colour.
 - **Fewer than two pets Here for 8 s** ends the supper: what was earned is settled, and the table is back in Gather.
@@ -276,7 +279,9 @@ A board that missed the Card course on the air shows it for 6 s from its own kno
 - Afterwards it counts as woken, so it goes to bed after the usual 20 idle minutes, and naps on Home if it is worn
   out.
 - A pet that grows up at the leaf changes form for everyone at once. The growing-up animation and its message wait
-  and play on Home.
+  and play on Home, after the goodbye toast has been read and before the message of a find; in deep sleep they wait
+  until the pet has been revived. A power cut before that loses this celebration (accepted): the new form, the dew
+  and the souvenir are saved when they come.
 - A pet that falls into deep sleep at the leaf (Health 0) goes Home with a normal goodbye. No reward, and no tea
   from a friend can count as gentle care.
 

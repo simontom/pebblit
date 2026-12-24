@@ -3,10 +3,13 @@
 #include <algorithm>
 #include <cstring>
 
+#include "party_page.h"
+
 namespace pet {
 namespace {
 
 constexpr uint32_t kMistStepMs = 1800;  // three steps between kAwayMs and kLostMs
+constexpr uint32_t kMe = 1;             // any nonce: on every seat I am the same pet
 
 uint32_t stamp(uint32_t now) { return now ? now : 1u; }  // 0 means never
 
@@ -31,7 +34,26 @@ bool sameCard(const PartyCard& a, const PartyCard& b) {
          a.games == b.games && std::equal(a.motif, a.motif + kMotifSteps, b.motif, sameStep);
 }
 
+bool HeardCount::goesUp(uint8_t count, uint8_t counts) {
+  const uint8_t steps = uint8_t(count - last_) % counts;
+  last_ = count;
+  if (steps == 0 || steps >= counts / 2 || count == newest_) return false;
+  newest_ = count;
+  return true;
+}
+
+void PartyMoves::follow(uint32_t now, Seat& seat, uint32_t nonce, const PartyLive& live) {
+  if (seat.nonce != nonce) {
+    seat = {nonce, HeardCount(live.wave()), HeardCount(live.glow()), {}};
+    return;
+  }
+  if (seat.wave.goesUp(live.wave(), kGestureCounts)) seat.moves.waveAt = stamp(now);
+  if (seat.glow.goesUp(live.glow(), kGestureCounts)) seat.moves.glowAt = stamp(now);
+}
+
 void PartyMoves::step(uint32_t now, Party& party) {
+  if (atLeaf(party)) follow(now, own_, kMe, party.live());
+  else own_ = {};
   for (uint8_t i = 0; i < kWireSeats; ++i) {
     Seat& seat = seats_[i];
     const SeatRecord* record = party.seat(i);
@@ -39,18 +61,15 @@ void PartyMoves::step(uint32_t now, Party& party) {
       seat = {};
       continue;
     }
-    const PartyLive& live = i == party.mySeat() ? party.live() : record->live;  // mine is newer than the host's word
-    if (seat.nonce != record->nonce) {
-      seat = {};
+    const uint32_t awayAt = seat.nonce == record->nonce ? seat.moves.awayAt : 0;
+    if (i == party.mySeat()) {  // what I press is newer than the host's word
+      seat = own_;
       seat.nonce = record->nonce;
     } else {
-      if (live.wave() != seat.wave) seat.moves.waveAt = stamp(now);
-      if (live.glow() != seat.glow) seat.moves.glowAt = stamp(now);
+      follow(now, seat, record->nonce, record->live);
     }
-    seat.wave = live.wave();
-    seat.glow = live.glow();
     if (record->state != SeatState::Away) seat.moves.awayAt = 0;
-    else if (seat.moves.awayAt == 0) seat.moves.awayAt = stamp(now);
+    else seat.moves.awayAt = awayAt ? awayAt : stamp(now);
   }
 }
 

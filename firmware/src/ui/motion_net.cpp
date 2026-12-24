@@ -259,7 +259,7 @@ void netStep(AppContext& c, uint32_t now) {
     Serial.println("ntp: failed");
     if (c.syncRequested) showToast(c, "WiFi sync failed", now, 2500);
     c.syncRequested = false;
-  } else if (st == net::State::Idle && net::haveCreds() &&
+  } else if (st == net::State::Idle && !partyOpen() && net::haveCreds() &&
              (net::syncOwed() || pet::resyncDue(now, net::lastSyncMs(), net::lastTryMs()))) {
     net::startSync();  // daily resync keeps the RTC drift small; failures back off to hourly; a party made it wait
   }

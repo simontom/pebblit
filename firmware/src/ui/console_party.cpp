@@ -15,6 +15,7 @@ using pet::PartyVerb;
 // --- party stat
 const char* stateName(pet::PartyState state) {
   static const char* const kNames[] = {"off", "looking", "joining", "seated", "rejoining", "hosting", "parting"};
+  static_assert(sizeof(kNames) / sizeof(kNames[0]) == size_t(pet::PartyState::Parting) + 1, "one name per state");
   return kNames[int(state)];
 }
 
@@ -34,6 +35,7 @@ void printMode(const PartyUi& ui) {
 
 void printSeats(const pet::Party& party) {
   static const char* const kSeat[] = {"empty", "here", "away", "held"};
+  static_assert(sizeof(kSeat) / sizeof(kSeat[0]) == size_t(pet::SeatState::Held) + 1, "one word per state of a seat");
   for (uint8_t i = 0; i < pet::kWireSeats; ++i) {
     const pet::SeatRecord* seat = party.seat(i);
     if (seat == nullptr) continue;
@@ -77,7 +79,8 @@ void printParty(const AppContext& c) {
 const char* open(AppContext& c, uint32_t now) {
   if (partyOpen()) return "party: Friends is open already";
   c.lastInputMs = now;
-  if (c.pet->asleep()) c.pet->wake();
+  const pet::Reaction welcome = c.pet->canVisit();
+  if (welcome != pet::Reaction::Ok && welcome != pet::Reaction::Asleep) return "refused";  // say the hatching scene stays
   openFriends(c, now);
   return partyOpen() ? "ok" : "refused";
 }

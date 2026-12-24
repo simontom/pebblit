@@ -84,6 +84,41 @@ void test_a_leaf_that_said_goodbye_is_not_listed_again() {
   TEST_ASSERT_EQUAL_UINT8(0, b.party.leaves().size());
 }
 
+void test_a_flood_of_frames_does_not_hold_the_loop_up() {
+  struct Frame {
+    uint8_t mac[6], data[kFrameMax];
+    uint32_t rxMs;
+    size_t len;
+    int8_t rssi;
+  };
+  Bench b;
+  int taken = 0;
+  const auto flood = [&](Frame& frame) {
+    TableFrame t = tableOf({kFern});
+    t.head.seq = uint16_t(++taken);
+    std::memcpy(frame.mac, Mac(kFern).bytes, sizeof(frame.mac));
+    frame.rxMs = b.now;
+    frame.len = encode(t, frame.data, sizeof(frame.data));
+    return taken < 1000;
+  };
+  Frame frame = {};
+  takeFrames(b.now, b.party, frame, flood);
+  TEST_ASSERT_EQUAL_INT(16, taken);
+  TEST_ASSERT_EQUAL_UINT8(1, b.party.leaves().size());
+}
+
+// The next visit may be weeks later: nothing of the last one is near any more.
+void test_after_the_visit_no_leaf_is_near() {
+  Bench b;
+  b.hear(kFern, tableOf({kFern}));
+  b.hear(kPip, seatOf(kPip, SeatWant::Sit, nonceOf(kFern)));
+  b.party.leave(b.now);
+  b.run(300);
+  TEST_ASSERT_TRUE(b.party.state() == PartyState::Off);
+  TEST_ASSERT_FALSE(b.party.leafNear(b.now + 0x80000001u));
+  TEST_ASSERT_EQUAL_UINT8(0, b.party.leaves().size());
+}
+
 // On the list, after the visit and while I knock there is no seat of mine, and no course that ends.
 void test_without_a_table_there_is_no_seat_and_no_end() {
   TableFrame t = tableOf({kFern, kMe});
@@ -125,5 +160,7 @@ void run_looking_tests() {
   RUN_TEST(test_a_silent_leaf_leaves_the_list);
   RUN_TEST(test_a_guest_tells_that_a_leaf_is_near);
   RUN_TEST(test_a_leaf_that_said_goodbye_is_not_listed_again);
+  RUN_TEST(test_a_flood_of_frames_does_not_hold_the_loop_up);
+  RUN_TEST(test_after_the_visit_no_leaf_is_near);
   RUN_TEST(test_without_a_table_there_is_no_seat_and_no_end);
 }

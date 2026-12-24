@@ -303,6 +303,13 @@ void test_a_new_host_does_not_know_everybody_yet() {
   }
 }
 
+void test_the_next_visit_does_not_begin_with_old_news() {
+  Bench b;
+  b.host({kFern});
+  b.party.leave(b.now);  // "FERN joins the leaf!" was still waiting
+  b.expectNoNews();
+}
+
 }  // namespace
 
 void run_news_tests() {
@@ -319,4 +326,5 @@ void run_news_tests() {
   RUN_TEST(test_news_carry_the_form_of_the_pet);
   RUN_TEST(test_only_the_newest_eight_wait);
   RUN_TEST(test_a_new_host_does_not_know_everybody_yet);
+  RUN_TEST(test_the_next_visit_does_not_begin_with_old_news);
 }

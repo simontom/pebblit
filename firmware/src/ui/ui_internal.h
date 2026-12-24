@@ -211,6 +211,7 @@ AppContext& ctx();
 void setScene(AppContext& c, Scene next, uint32_t nowMs, bool swallowHeld = false);
 void swallowHeldButtons(AppContext& c);
 void useLeftHold();  // the scene used this LEFT hold: its release is not a tap as well
+void noteGrowth(AppContext& c, bool allForms);  // it has grown up: shown as soon as the player can see it
 void pushEvent(Btn b, Kind k);
 void sleepScreenNow(AppContext& c);
 

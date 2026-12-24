@@ -9,6 +9,7 @@
 
 #include "../pet_test_helpers.h"
 #include "party_command.h"
+#include "party_life.h"
 #include "party_moves.h"
 #include "party_page.h"
 #include "supper_pay.h"
@@ -61,7 +62,7 @@ class FriendsScene {
     if (!open_) return;
     preparePage();
     read();
-    const T home = patience_.step(now_, player_);
+    const T home = patience_.step(now_, radioState(), player_);
     if (home != kNoText) goHome(home);
   }
   RadioState radioState() const {
@@ -109,33 +110,27 @@ class FriendsScene {
   }
 
   // --- the screen
-  bool atLeaf() const { return player_.mySeat() != kNoSeat && player_.state() > PartyState::Joining; }
   void preparePage() {
     page_ = show_.on() ? show_.page(player_, supper_) : lobby_.page(now_, radioState(), player_);
-    if (!atLeaf()) askLeave_ = false;
-    if (askLeave_) {
-      page_.line1 = T::LeaveAsk;
-      page_.keys[0] = page_.keys[2] = T::KeyStay;
-      page_.keys[1] = T::KeyHome;
-    }
-    guard_.follow(now_, page_.keys);
-    if (!toldLate_ && atLeaf() && pet_.inQuietHours(epoch_)) {
+    leaveBox_.cover(page_, player_);
+    guard_.follow(now_, page_);
+    if (!toldLate_ && atLeaf(player_) && pet_.inQuietHours(epoch_)) {
       toldLate_ = true;
       news_.say(T::StayingUp);
     }
-    news_.step(now_, player_);
+    news_.step(now_, player_, page_);
   }
   void read() {
     for (T key : page_.keys) note(key);
     const bool telling = show_.on() && show_.telling(now_);
     const bool newsInBox = news_.showing() && news_.aboutMyKnock();
-    if (askLeave_ || newsInBox || !(news_.showing() || telling)) note(page_.strip);
-    if (askLeave_ || !newsInBox) {
+    if (leaveBox_.open() || newsInBox || !(news_.showing() || telling)) note(page_.strip);
+    if (leaveBox_.open() || !newsInBox) {
       note(page_.line1);
       note(page_.line2);
     }
     if (show_.on() && show_.course() == Course::Card) readCard();
-    if (askLeave_) return;
+    if (leaveBox_.open()) return;
     char line[40] = "";
     if (news_.showing()) news_.text(line, sizeof(line));
     else if (telling) show_.text(now_, line, sizeof(line));
@@ -200,8 +195,7 @@ class FriendsScene {
     pressed();
     while (!guard_.open(now_)) tick();  // new labels
     if (std::strcmp(which, "m long") == 0) {
-      TEST_ASSERT_TRUE_MESSAGE(atLeaf(), which);
-      askLeave_ = true;
+      TEST_ASSERT_TRUE_MESSAGE(leaveBox_.ask(player_), which);
       return;
     }
     const T key = page_.keys[*which == 'l' ? 0 : *which == 'm' ? 1 : 2];
@@ -209,8 +203,9 @@ class FriendsScene {
     press(key);
   }
   void press(T key) {
+    news_.keyActs();
     switch (key) {
-      case T::KeyNext: lobby_.next(player_.leaves()); break;
+      case T::KeyNext: guard_.chose(lobby_.next(player_.leaves())); break;
       case T::KeyHome: goHome(T::Bye); break;
       case T::KeySupper: supper_.start(now_); break;
       case T::KeyCracker: supper_.bring(now_, Dish::Cracker); break;
@@ -237,10 +232,11 @@ class FriendsScene {
   PartyLobby lobby_;
   PartyPatience patience_;
   KeyGuard guard_;
+  LeaveBox leaveBox_;
   NewsLine news_;
   PartyPage page_;
   PartyVerb radio_ = PartyVerb::RadioOk;
-  bool open_ = false, got_ = false, met_ = false, askLeave_ = false, toldLate_ = false, paying_ = true;
+  bool open_ = false, got_ = false, met_ = false, toldLate_ = false, paying_ = true;
   bool shown_[kPartyTexts] = {};
 };
 
