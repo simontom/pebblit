@@ -57,8 +57,12 @@ struct AtFerns : Counted {
 
 void test_a_supper_counts_once_at_its_card() {
   Begun d;
-  while (!d.in(Course::Card)) TEST_ASSERT_EQUAL_INT(0, d.settled(10));
-  TEST_ASSERT_EQUAL_INT(1, d.settled(100));
+  int times = 0;
+  while (!d.in(Course::Card)) {
+    TEST_ASSERT_EQUAL_INT(0, times);
+    times = d.settled(10);
+  }
+  TEST_ASSERT_EQUAL_INT(1, times);  // at once: the first picture of the card says what the pet got
   TEST_ASSERT_EQUAL_INT(0, d.settled(20000));
   d.party.leave(d.now);
   TEST_ASSERT_EQUAL_INT(0, d.settled(1000));
