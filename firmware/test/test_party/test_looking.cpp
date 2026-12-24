@@ -84,6 +84,38 @@ void test_a_leaf_that_said_goodbye_is_not_listed_again() {
   TEST_ASSERT_EQUAL_UINT8(0, b.party.leaves().size());
 }
 
+// On the list, after the visit and while I knock there is no seat of mine, and no course that ends.
+void test_without_a_table_there_is_no_seat_and_no_end() {
+  TableFrame t = tableOf({kFern, kMe});
+  t.phase = PartyPhase::Supper;
+  t.left10ms = 6000;
+  uint32_t end = 0;
+  Bench b;
+  b.sitWithFern(t);
+  TEST_ASSERT_TRUE(b.party.deadline(end));
+  t.seats[1] = recordOf(kPip);
+  t.seats[2] = recordOf(kOlga);
+  t.seats[3] = recordOf(9);
+  b.hear(kFern, t);  // full without me
+  TEST_ASSERT_TRUE(b.party.state() == PartyState::Looking);
+  TEST_ASSERT_EQUAL_UINT8(kNoSeat, b.party.mySeat());
+  TEST_ASSERT_FALSE(b.party.deadline(end));
+
+  Bench c;
+  c.host();
+  TEST_ASSERT_TRUE(c.party.setPhase(c.now, PartyPhase::Supper, 60000));
+  c.party.leave(c.now);
+  c.run(300);
+  TEST_ASSERT_TRUE(c.party.state() == PartyState::Off);
+  TEST_ASSERT_FALSE(c.party.deadline(end));
+
+  Bench d;
+  d.host();
+  TEST_ASSERT_TRUE(d.party.setPhase(d.now, PartyPhase::Supper, 60000));
+  d.joinFern(tableOf({kFern}));
+  TEST_ASSERT_FALSE(d.party.deadline(end));
+}
+
 }  // namespace
 
 void run_looking_tests() {
@@ -93,4 +125,5 @@ void run_looking_tests() {
   RUN_TEST(test_a_silent_leaf_leaves_the_list);
   RUN_TEST(test_a_guest_tells_that_a_leaf_is_near);
   RUN_TEST(test_a_leaf_that_said_goodbye_is_not_listed_again);
+  RUN_TEST(test_without_a_table_there_is_no_seat_and_no_end);
 }

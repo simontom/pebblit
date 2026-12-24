@@ -27,6 +27,7 @@ void test_everybody_finds_a_seat() {
         TEST_ASSERT_TRUE_MESSAGE(took != world::kNever, w.label("not seated"));
         times.add(took);
       }
+      if (world::kRuns < 100) continue;  // the middle of two runs on the board says nothing
       TEST_ASSERT_LESS_OR_EQUAL_UINT32(limit.medianMs, times.median());
     }
   }
@@ -136,6 +137,23 @@ void test_leave_and_come_back_at_once() {
   });
 }
 
+// My pet grew, or has another name: the others see it at once.
+void test_a_new_card_is_shown_to_everybody() {
+  PartyCard card = bench::cardOf(bench::kMe);
+  std::snprintf(card.name, sizeof(card.name), "NEW");
+  bench::Bench host;
+  host.host({bench::kPip});
+  host.party.setCard(card);
+  host.run(70);
+  TEST_ASSERT_EQUAL_STRING("NEW", host.table.seats[0].card.name);
+  bench::Bench guest;
+  guest.sitWithFern(bench::tableOf({bench::kFern, bench::kMe}));
+  guest.run(100);
+  guest.party.setCard(card);
+  guest.run(70);
+  TEST_ASSERT_EQUAL_STRING("NEW", guest.seat.card.name);
+}
+
 }  // namespace
 
 void run_seating_tests() {
@@ -148,4 +166,5 @@ void run_seating_tests() {
   RUN_TEST(test_a_third_joins_one_of_two_leaves);
   RUN_TEST(test_join_while_the_host_goes_home);
   RUN_TEST(test_leave_and_come_back_at_once);
+  RUN_TEST(test_a_new_card_is_shown_to_everybody);
 }

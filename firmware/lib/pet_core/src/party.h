@@ -15,14 +15,13 @@ namespace pet {
 
 constexpr uint32_t kSendMs = 200, kSendJitterMs = 40, kSendGapMs = 60;  // beacon, up to that much later, shortest gap
 constexpr uint32_t kQuietMs = 5000;  // my host is silent for longer: a new one may take its place
-constexpr uint32_t kLostMs = 8000;   // silent for longer: let go
 constexpr uint32_t kJoinMs = 5000;  // give up knocking
 constexpr uint32_t kRingMs = 1000;  // hosts that knock at each other's leaf: one goes back to its own
 constexpr uint32_t kClaimMs = 100, kClaimGapMs = 1500;  // after the host's goodbye, and more for each pet before me
 constexpr uint32_t kRivalMs = 150;  // a second host of my table counts when it was heard twice, that far apart
 constexpr uint32_t kConfirmMs = 1000;  // a new host waits that long for its guests before it starts something
 constexpr uint32_t kStallMs = 500;  // a longer gap between two calls is my own deafness, nobody else's silence
-constexpr uint32_t kPartMs = 250;  // from leave() until the radio may stop
+constexpr uint32_t kPartMs = 250;  // from leave() until the radio may stop, if all goodbyes are out
 constexpr uint8_t kGoodbyes = 3, kNoSeat = 0xFF;
 
 // Where a session sends its frames: the radio of the board, or a simulated one.
@@ -82,12 +81,13 @@ class Party {
 
  private:
   // A goodbye goes out three times, because nobody answers it. The frame is kept as it was when I left: by the time
-  // it goes out I may have a new nonce and another table.
+  // it goes out I may have a new nonce and another table. Both can be on their way: a host that goes to another one
+  // of its table may leave that one at once.
   struct Farewell {
-    uint8_t left = 0;
-    bool toGuests = false;  // I kept the table; else my host is told
+    uint8_t toGuests = 0, toHost = 0;  // how often each is still to be sent
     TableFrame table;
     SeatFrame seat;
+    bool done() const { return toGuests == 0 && toHost == 0; }
   };
 
   // The host that I knock at or sit with.
@@ -113,6 +113,7 @@ class Party {
   // party.cpp
   bool speaking() const { return state_ > PartyState::Looking && state_ < PartyState::Parting; }
   void start(uint32_t now);
+  void forgetTable();
   void wake(uint32_t now);
   uint32_t freshNumber();
   void sendWhenDue(uint32_t now);
@@ -146,14 +147,15 @@ class Party {
   // party_host.cpp
   void keepTable(uint32_t table, uint8_t epoch);
   void takeOver(uint32_t now);
-  bool outranks(uint32_t now, const TableFrame& t) const;
+  bool outranks(const TableFrame& t) const;
   void onRival(const Rx& rx, const TableFrame& t);
   void becomeHost();
   void onGuest(const Rx& rx, const SeatFrame& s);
   uint8_t seatNewGuest(const Rx& rx, const SeatFrame& s);
+  bool boardIsHere(const uint8_t mac[6]) const;
   void clearSeat(uint8_t seat);
   void hostStep(uint32_t now);
-  uint8_t guestsHeard(uint32_t now) const;
+  uint8_t guestsHeard() const;
   void setEnd(uint32_t now, uint32_t lengthMs);
   void refreshMySeat();
   void refreshTable(uint32_t now);
@@ -181,6 +183,7 @@ class Party {
   struct OwnLeaf {
     uint32_t table = 0;
     uint8_t epoch = 0;
+    Numbers numbers;  // while newest_ is about another one
   };
   OwnLeaf own_;
   bool ownLeafWaits_ = false;    // I knock from there and go back to it when nobody answers
