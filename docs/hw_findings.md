@@ -150,11 +150,14 @@ of the last two are `party sim 3` on the same board, without the radio.
 |---|---|---|---|---|
 | Pebble Lift, three boards | 25.0 | 15.4 ms | 13.3 ms | 84.7 % |
 | River Dance, three boards | 25.0 | 16.3 ms | 13.3 ms | 86.1 % |
-| Lamb Crossing, three virtual friends | 25.0 | 13.0 ms | 13.3 ms | 84.2 % |
+| Lamb Crossing, three virtual friends (one of them watched) | 25.0 | 13.0 ms | 13.3 ms | 84.2 % |
 | Echo Glow, a window that includes the result card | 17.8 | 6.8 ms | 13.2 ms | 69.6 % |
 
-- The limits of the feature, at least 24 fps and at most 90 % busy, are met here, so the 160 MHz that the spec held in reserve
-  are not used. The row of Echo Glow is no slow game: the leaf scene with the card draws 16 frames a second by design.
+- The spec asks for at least 24 fps and at most 90 % busy in Lift and Dance. Both games stay within that here, but with three
+  boards. The spec wants it with `party sim 3 air`, four pets and the radio at the same time, and that was not measured.
+  The CPU stays at 80 MHz; the step up to 160 MHz, which the spec allows if games are too slow, was not built.
+- The lower rate for Echo Glow does not mean that the game is slow: the window includes the result card, and the leaf scene
+  draws 16 frames a second by design.
 - Free heap at the leaf: 209 KB with the radio on and two real friends, unchanged over 6 games; 240 KB with three virtual
   friends and no radio.
 - Size of the `ttgo` build with all of it: RAM 94680 bytes (28.9 %), flash 1389231 bytes (44.2 %).
