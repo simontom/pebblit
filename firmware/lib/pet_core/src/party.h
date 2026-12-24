@@ -23,6 +23,10 @@ constexpr uint32_t kConfirmMs = 1000;  // a new host waits that long for its gue
 constexpr uint32_t kStallMs = 500;  // a longer gap between two calls is my own deafness, nobody else's silence
 constexpr uint32_t kPartMs = 250;  // from leave() until the radio may stop, if all goodbyes are out
 constexpr uint8_t kGoodbyes = 3, kNoSeat = 0xFF;
+// A round or supper number counts when it is at most that far ahead. My host may be further, because I can come back
+// after a long evening. From anybody else it is a broken number, and after it all that the others know would look newer.
+constexpr uint8_t kNumbersAhead = 16, kHostAhead = 127;
+constexpr uint8_t kFramesPerLoop = 16;
 
 // Where a session sends its frames: the radio of the board, or a simulated one.
 class IPartyAir {
@@ -77,6 +81,7 @@ class Party {
   uint8_t mySeat() const { return mySeat_; }    // kNoSeat: not at a table
   uint8_t gamesRev() const { return gamesRev_; }
   const PartyCard& hostCard() const { return host_.card; }  // of whom I knock at, or sit with
+  LeafKey hostKey() const { return {host_.table, host_.nonce}; }
   bool alone() const;  // as the host: every other seat is empty
   uint8_t hereCount() const;                    // pets at the leaf, mine included
   // Friends whose own frames I heard just now: a host counts its guests, a guest only its host.
@@ -123,6 +128,7 @@ class Party {
   bool speaking() const { return state_ > PartyState::Looking && state_ < PartyState::Parting; }
   void start(uint32_t now);
   void forgetTable();
+  void forgetLeaves();
   void wake(uint32_t now);
   uint32_t freshNumber();
   void sendWhenDue(uint32_t now);
@@ -130,7 +136,7 @@ class Party {
   template <class Frame>
   void send(Frame& frame);
   SeatFrame seatFrame(SeatWant want) const;
-  void noteNumbers(uint32_t table, uint8_t round, uint8_t supper);
+  void noteNumbers(uint32_t table, uint8_t round, uint8_t supper, uint8_t ahead = kNumbersAhead);
   uint8_t newestRound(uint32_t table) const { return newest_.table == table ? newest_.round : uint8_t(0); }
 
   // party_guest.cpp
@@ -219,5 +225,14 @@ class Party {
   uint32_t lastSent_ = 0, nextSend_ = 0;
   bool changed_ = false;
 };
+
+// Gives a session the frames that wait. `receive(frame)` is false when there is none. A sender that floods the channel
+// must not hold the loop up, so the rest waits for the next one.
+template <class Frame, class Receive>
+void takeFrames(uint32_t now, Party& party, Frame& frame, Receive receive) {
+  for (uint8_t i = 0; i < kFramesPerLoop && receive(frame); ++i) {
+    party.onFrame(now, frame.rxMs, frame.mac, frame.rssi, frame.data, frame.len);
+  }
+}
 
 }  // namespace pet

@@ -23,6 +23,7 @@ uint32_t bringWith(uint32_t pipComesAt, uint32_t pipActsAt) {
   d.go(pipComesAt);
   d.sit(kPip);
   while (d.in(Course::Bring)) {
+    TEST_ASSERT_TRUE_MESSAGE(d.now - begun < 90000, "the course never ends");
     if (d.now - begun == pipActsAt) d.liveOf(kPip).setBrought(Dish::Berry);
     d.go(10);
   }
@@ -60,6 +61,13 @@ void test_a_late_guest_does_not_make_serve_longer() {
   d.supper.serve(d.now, 1);
   d.liveOf(kFern).servedMask = 1;
   TEST_ASSERT_EQUAL_UINT32(6000, d.lasts(Course::Serve));
+
+  Dinner idle;  // OLGA is here when Serve begins, but her pet does not eat, and FERN's never serves
+  idle.watches[kOlga] = true;
+  idle.invite({kFern, kOlga});
+  idle.supper.start(idle.now);
+  idle.reach(Course::Serve);
+  TEST_ASSERT_EQUAL_UINT32(12000, idle.lasts(Course::Serve));
 }
 
 // One eager friend has fed everybody. PIP has nobody left to serve, and nobody waits for him.
@@ -85,7 +93,7 @@ void takeOverIn(Dinner& d, Course course, uint32_t intoCourse, uint32_t leftMs) 
   d.visit(t);
   d.fernSays(course, intoCourse + leftMs);
   d.go(intoCourse - 10);
-  d.fern.left10ms = uint16_t(leftMs / 10);
+  d.fern.left10ms = left10(leftMs);
   d.hear(kFern, goodbye(d.fern));
   d.visiting = false;
   d.friends[kPip] = seatOf(kPip, SeatWant::Sit);
@@ -102,15 +110,29 @@ void test_a_new_host_goes_on_in_the_same_course() {
   // It waits for PIP, who has been heard for 4 s when the shortest time is over.
   TEST_ASSERT_UINT32_WITHIN(20, 10900, d.lasts(Course::Bring));
   TEST_ASSERT_EQUAL_UINT8(1, d.party.table().supper);
+}
 
-  Dinner late;  // here he has not: only I count
-  takeOverIn(late, Course::Bring, 4000, 8000);
-  late.supper.bring(late.now, Dish::Berry);
-  TEST_ASSERT_UINT32_WITHIN(20, 1900, late.lasts(Course::Bring));
+// PIP was heard for less than 4 s when the shortest time is over: only I count.
+void test_a_new_host_does_not_wait_for_a_new_guest() {
+  Dinner d;
+  takeOverIn(d, Course::Bring, 4000, 8000);
+  d.supper.bring(d.now, Dish::Berry);
+  TEST_ASSERT_UINT32_WITHIN(20, 1900, d.lasts(Course::Bring));
+}
 
-  Dinner over;  // the time ran out while nobody kept the table
-  takeOverIn(over, Course::Look, 2450, 50);
-  TEST_ASSERT_TRUE(over.in(Course::Serve));
+void test_the_time_of_a_course_runs_out_while_nobody_keeps_the_table() {
+  Dinner d;
+  takeOverIn(d, Course::Look, 2450, 50);
+  TEST_ASSERT_TRUE(d.in(Course::Serve));
+}
+
+// The old host has sent no end, and PIP talks but never picks a dish.
+void test_a_course_without_an_end_has_one_under_a_new_host() {
+  Dinner d;
+  takeOverIn(d, Course::Bring, 1000, kNoEndMs);
+  uint32_t end = 0;
+  TEST_ASSERT_FALSE(d.party.deadline(end));
+  TEST_ASSERT_UINT32_WITHIN(20, 10900, d.lasts(Course::Bring));
 }
 
 // --- too few
@@ -147,7 +169,11 @@ uint32_t startsAfter(Dinner& d, uint32_t limitMs, Each each) {
   d.host();
   d.go(30000 - d.now % 200);
   d.sit(kFern);
-  while (d.party.hereCount() < 2) d.go(10);
+  const uint32_t sat = d.now;
+  while (d.party.hereCount() < 2) {
+    TEST_ASSERT_TRUE_MESSAGE(d.now - sat < 1000, "she never sits down");
+    d.go(10);
+  }
   const uint32_t came = d.now;
   while (d.party.table().phase == PartyPhase::Gather && d.now - came < limitMs) {
     if ((d.now - came) % 100 == 0) each(d.now - came);
@@ -184,19 +210,47 @@ void test_no_supper_starts_when_everybody_had_one_today() {
   TEST_ASSERT_TRUE(d.in(Course::Hello));
 }
 
+// Only PIP has had no supper today, and he falls into the mist before the 60 s are over.
+void test_who_is_in_the_mist_does_not_ask_for_a_supper() {
+  Dinner d;
+  d.supper.setFedToday(true);
+  TEST_ASSERT_EQUAL_UINT32(75000, startsAfter(d, 75000, [&d](uint32_t ms) {
+                             d.liveOf(kFern).setFedToday(true);
+                             if (ms == 100) d.sit(kPip);
+                             if (ms == 57000) d.friends[kPip].want = SeatWant::Knock;
+                             if (ms == 62000) TEST_ASSERT_TRUE(d.party.seat(2)->state == SeatState::Away);
+                           }));
+}
+
 void test_a_supper_waits_for_one_that_chooses_a_game() {
   Dinner d;  // Play pressed after 10 s: 60 s more, and 20 s because the list is still open
   TEST_ASSERT_UINT32_WITHIN(200, 90000, startsAfter(d, 190000, [&d](uint32_t ms) {
                               if (ms == 10000) d.liveOf(kFern).setChoosing(true);
                             }));
-  Dinner done;  // closed before
-  TEST_ASSERT_UINT32_WITHIN(200, 75000, startsAfter(done, 190000, [&done](uint32_t ms) {
-                              if (ms == 10000) done.party.live().setChoosing(true);
-                              if (ms == 75000) done.party.live().setChoosing(false);
+}
+
+// She vanishes for 4 s while her list is open.
+void test_out_of_the_mist_comes_no_new_press() {
+  Dinner d;
+  TEST_ASSERT_UINT32_WITHIN(200, 90000, startsAfter(d, 190000, [&d](uint32_t ms) {
+                              if (ms == 10000) d.liveOf(kFern).setChoosing(true);
+                              if (ms == 60000) d.friends[kFern].want = SeatWant::Knock;
+                              if (ms == 64000) d.friends[kFern].want = SeatWant::Sit;
                             }));
-  Dinner busy;  // still in the last game
-  TEST_ASSERT_UINT32_WITHIN(200, 100000, startsAfter(busy, 190000, [&busy](uint32_t ms) {
-                              busy.liveOf(kFern).setRoundState(ms < 100000 ? RoundState::Playing : RoundState::Done);
+}
+
+void test_a_closed_list_delays_no_supper() {
+  Dinner d;
+  TEST_ASSERT_UINT32_WITHIN(200, 75000, startsAfter(d, 190000, [&d](uint32_t ms) {
+                              if (ms == 10000) d.party.live().setChoosing(true);
+                              if (ms == 75000) d.party.live().setChoosing(false);
+                            }));
+}
+
+void test_a_supper_waits_for_one_in_the_last_game() {
+  Dinner d;
+  TEST_ASSERT_UINT32_WITHIN(200, 100000, startsAfter(d, 190000, [&d](uint32_t ms) {
+                              d.liveOf(kFern).setRoundState(ms < 100000 ? RoundState::Playing : RoundState::Done);
                             }));
 }
 
@@ -253,10 +307,17 @@ void run_supper_host_tests() {
   RUN_TEST(test_a_late_guest_does_not_make_serve_longer);
   RUN_TEST(test_serve_is_over_when_nobody_is_left_to_serve);
   RUN_TEST(test_a_new_host_goes_on_in_the_same_course);
+  RUN_TEST(test_a_new_host_does_not_wait_for_a_new_guest);
+  RUN_TEST(test_the_time_of_a_course_runs_out_while_nobody_keeps_the_table);
+  RUN_TEST(test_a_course_without_an_end_has_one_under_a_new_host);
   RUN_TEST(test_a_supper_ends_when_fewer_than_two_are_here_for_8_s);
   RUN_TEST(test_a_supper_starts_60_s_after_the_last_guest_came);
   RUN_TEST(test_no_supper_starts_when_everybody_had_one_today);
+  RUN_TEST(test_who_is_in_the_mist_does_not_ask_for_a_supper);
   RUN_TEST(test_a_supper_waits_for_one_that_chooses_a_game);
+  RUN_TEST(test_out_of_the_mist_comes_no_new_press);
+  RUN_TEST(test_a_closed_list_delays_no_supper);
+  RUN_TEST(test_a_supper_waits_for_one_in_the_last_game);
   RUN_TEST(test_a_new_host_starts_the_60_s_again);
   RUN_TEST(test_skip_ends_the_course);
 }

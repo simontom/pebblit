@@ -18,23 +18,18 @@ PartyUi ui;
 
 // ---------------------------------------------------------------- the radio
 void askForRadio(uint32_t now) {
+  ui.drawn = false;
   ui.request = pet::RadioRequest(now);
-  if (ui.radio) ui.request.got();  // the goodbye of the last visit is still going out
+  if (ui.radio.on()) ui.request.got();  // the goodbye of the last visit is still going out
 }
 
 void retryRadio(uint32_t now) {
-  if (ui.radio) net::stopParty();  // its start has failed
-  ui.radio = false;
+  ui.radio.stop();  // its start has failed
   askForRadio(now);
 }
 
 pet::RadioState radioState(uint32_t now) {
-  if (!ui.radio) return ui.request.state();
-  switch (net::pollParty(now)) {
-    case net::PartyLink::Ready: return pet::RadioState::Ready;
-    case net::PartyLink::Failed: return pet::RadioState::Failed;
-    default: return pet::RadioState::Starting;
-  }
+  return ui.radio.on() ? ui.radio.poll(now) : ui.request.state();
 }
 
 pet::PartyIdentity newIdentity() {
@@ -47,19 +42,19 @@ pet::PartyIdentity newIdentity() {
 
 // Frames that my friends sent, then my own turn. Also after the way home, until the goodbye is out.
 void stepSession(AppContext& c, uint32_t now) {
-  const pet::PartyCard card = pet::cardFor(*c.pet, playableGames(c));
   if (ui.open && !ui.met) {
     ui.met = true;
-    ui.card = card;
-    ui.party.open(now, newIdentity(), card);
+    ui.radio.comeOut(now);
+    ui.party.open(now, newIdentity(), ui.card);
     ui.party.setGamesRev(pet::games::kGamesRev);
     ui.lobby.open(now);
-  } else if (!pet::sameCard(card, ui.card)) {  // it grew up, or a sniffle came
-    ui.card = card;
-    ui.party.setCard(card);
+  } else if (!pet::sameCard(ui.card, ui.told)) {  // it grew up, or a sniffle came
+    ui.party.setCard(ui.card);
   }
+  ui.told = ui.card;
+  ui.radio.step(now);
   net::PartyFrame frame = {};
-  while (net::partyReceive(frame)) ui.party.onFrame(now, frame.rxMs, frame.mac, frame.rssi, frame.data, frame.len);
+  pet::takeFrames(now, ui.party, frame, [now](net::PartyFrame& next) { return ui.radio.receive(now, next); });
   ui.party.step(now);
   stepRound(c, now);
   stepSupper(c, now);
@@ -67,16 +62,10 @@ void stepSession(AppContext& c, uint32_t now) {
 }
 
 void stepRadio(AppContext& c, uint32_t now) {
-  if (ui.open && !ui.radio && ui.drawn && ui.request.ask(now) && net::startParty()) {
-    ui.radio = true;
-    ui.request.got();
-  }
-  if (!ui.radio) return;
+  if (ui.open && !ui.radio.on() && ui.drawn && ui.request.ask(now) && ui.radio.start()) ui.request.got();
+  if (!ui.radio.on()) return;
   if (radioState(now) == pet::RadioState::Ready) stepSession(c, now);
-  if (!ui.open && ui.party.state() == PartyState::Off) {
-    net::stopParty();
-    ui.radio = false;
-  }
+  if (!ui.open && ui.party.state() == PartyState::Off) ui.radio.stop();
 }
 
 // ---------------------------------------------------------------- leaving
@@ -98,46 +87,41 @@ void goHome(AppContext& c, uint32_t now, T words) {
 }
 
 // ---------------------------------------------------------------- what the screen says
-bool atLeaf() { return ui.party.mySeat() != pet::kNoSeat && ui.party.state() > PartyState::Joining; }
-
-void askLeavePage(pet::PartyPage& page) {
-  page.line1 = T::LeaveAsk;
-  page.line2 = pet::kNoText;
-  page.keys[0] = page.keys[2] = T::KeyStay;
-  page.keys[1] = T::KeyHome;
-}
-
 void preparePage(AppContext& c, uint32_t now) {
   if (ui.show.on()) ui.page = ui.show.page(ui.party, ui.supper);
   else if (ui.roundShow.on()) ui.page = ui.roundShow.page(now, ui.party, ui.round);
   else ui.page = ui.lobby.page(now, radioState(now), ui.party);
-  if (!atLeaf()) ui.askLeave = false;
-  if (ui.askLeave) askLeavePage(ui.page);
-  if (ui.guard.follow(now, ui.page.keys)) swallowHeldButtons(c);
-  if (!ui.toldLate && atLeaf() && c.pet->inQuietHours(nowEpoch())) {
+  ui.leaveBox.cover(ui.page, ui.party);
+  if (ui.guard.follow(now, ui.page)) swallowHeldButtons(c);
+  if (!ui.toldLate && atLeaf(ui.party) && c.pet->inQuietHours(nowEpoch())) {
     ui.toldLate = true;
     ui.news.say(T::StayingUp);
   }
   const T notice = ui.roundShow.takeNotice();
   if (notice != pet::kNoText) ui.news.say(notice);
-  ui.news.step(now, ui.party);
+  ui.news.step(now, ui.party, ui.page);
+}
+
+void addGestures(PartyMember& member, uint8_t seat, uint32_t now) {
+  member.acts.wave = msSince(now, ui.moves.of(seat).waveAt);
+  member.acts.glow = msSince(now, glowStart(seat));
 }
 
 void addPets(uint32_t now) {
-  if (!atLeaf()) {
-    ui.view.add(0, ui.card).own = true;
-    return;
+  const bool friends = atLeaf(ui.party);
+  if (!friends || ui.party.mySeat() == pet::kNoSeat) {
+    PartyMember& own = ui.view.add(0, ui.card);
+    own.own = true;
+    addGestures(own, pet::kNoSeat, now);
   }
-  for (uint8_t i = 0; i < pet::kPartyMax; ++i) {
+  for (uint8_t i = 0; friends && i < pet::kPartyMax; ++i) {
     const pet::SeatRecord* seat = ui.party.seat(i);
     if (seat == nullptr) continue;
     if (seat->state == pet::SeatState::Held && !ui.roundShow.cardUp()) continue;  // only its points are still here
     PartyMember& member = ui.view.add(i, seat->card);
-    const pet::SeatMoves& moves = ui.moves.of(i);
     member.own = i == ui.party.mySeat();
     member.mist = ui.moves.mist(now, i);
-    member.acts.wave = msSince(now, moves.waveAt);
-    member.acts.glow = msSince(now, glowStart(i));
+    addGestures(member, i, now);
     if (ui.show.on()) addPlate(member, member.own ? ui.party.live() : seat->live, now);
   }
 }
@@ -150,17 +134,13 @@ void writeWords(uint32_t now) {
   if (page.line2 != pet::kNoText) say(ui.view.box[1], page.line2, page.args());
   for (int i = 0; i < 3; ++i)
     if (keys[i] != pet::kNoText) say(ui.view.keys[i], keys[i]);
-  if (ui.askLeave) return;
+  if (ui.leaveBox.open()) return;
   if (!ui.news.showing()) {
     if (ui.show.on() && ui.show.telling(now)) ui.show.text(now, ui.view.strip, sizeof(ui.view.strip));
     return;
   }
-  if (ui.news.aboutMyKnock()) {
-    ui.news.text(ui.view.box[0], sizeof(ui.view.box[0]));
-    ui.view.box[1][0] = '\0';
-  } else {
-    ui.news.text(ui.view.strip, sizeof(ui.view.strip));
-  }
+  if (ui.news.aboutMyKnock()) ui.news.text(ui.view.box[0], sizeof(ui.view.box[0]));
+  else ui.news.text(ui.view.strip, sizeof(ui.view.strip));
 }
 
 // ---------------------------------------------------------------- keys
@@ -177,6 +157,7 @@ void glow() {
 }
 
 void press(AppContext& c, T key, uint32_t now) {
+  if (key != pet::kNoText) ui.news.keyActs();
   if (pressSupper(key, now)) return;
   if (ui.roundShow.press(now, key, ui.party, ui.round, c.pet->canPlay() == pet::Reaction::Ok)) return;
   switch (key) {
@@ -184,12 +165,15 @@ void press(AppContext& c, T key, uint32_t now) {
       if (ui.party.state() == PartyState::Joining) ui.party.cancelJoin(now);
       else goHome(c, now, pet::kNoText);
       break;
-    case T::KeyRetry: retryRadio(now); break;
+    case T::KeyRetry:
+      retryRadio(now);
+      preparePage(c, now);
+      break;
     case T::KeySetLeaf: ui.party.setLeaf(now); break;
     case T::KeyJoin: ui.party.join(now, ui.page.leaf); break;
-    case T::KeyNext: ui.lobby.next(ui.party.leaves()); break;
+    case T::KeyNext: ui.guard.chose(ui.lobby.next(ui.party.leaves())); break;
     case T::KeyHome: goHome(c, now, T::Bye); break;
-    case T::KeyStay: ui.askLeave = false; break;
+    case T::KeyStay: ui.leaveBox.close(); break;
     case T::KeyWave: wave(); break;
     case T::KeyGlow: glow(); break;
     default: break;
@@ -210,21 +194,28 @@ void showLeaf(AppContext& c, uint32_t now) {
 }
 
 bool partyGlows(const AppContext& c, uint32_t now) {
-  return c.scene == Scene::Party && atLeaf() &&
+  return c.scene == Scene::Party && atLeaf(ui.party) &&
          pet::motifAt(ui.card.motif, msSince(now, glowStart(ui.party.mySeat()))).on;
 }
 
 void openFriends(AppContext& c, uint32_t now) {
+  if (c.pet->canVisit() == pet::Reaction::Asleep) {
+    c.pet->wake();
+    markDirty(true);
+  }
   const pet::Reaction welcome = c.pet->canVisit();
   if (welcome != pet::Reaction::Ok) {
     c.scene = Scene::Home;
-    react(c, welcome, Anim::None, now);
+    if (welcome == pet::Reaction::Refused) showToast(c, "let it hatch first", now);
+    else react(c, welcome, Anim::None, now);
     return;
   }
   dropPartyGame(c);
   ui.roundShow = pet::RoundShow();
+  c.pet->keepCompany(true);  // now: the next minute may be bedtime
   ui.open = true;
-  ui.drawn = ui.met = ui.askLeave = ui.toldLate = false;
+  ui.met = ui.toldLate = false;
+  ui.leaveBox.close();
   ui.card = pet::cardFor(*c.pet, playableGames(c));
   ui.lobby = pet::PartyLobby(now);
   ui.patience = pet::PartyPatience(now);
@@ -234,33 +225,38 @@ void openFriends(AppContext& c, uint32_t now) {
   save::loadPals(ui.pals);  // unreadable: "no supper yet"
   askForRadio(now);
   setScene(c, Scene::Party, now, true);
+  preparePage(c, now);  // or the first frame would show the last page of the last visit
 }
 
 void partyStep(AppContext& c, uint32_t now) {
   if (ui.game.running && !partyGameRuns(c)) dropPartyGame(c);
   if (ui.open && c.scene != Scene::Party && !partyGameRuns(c)) endVisit(c, now);  // the console, a restored backup
   if (ui.open && c.pet->s.dormant) goHome(c, now, T::Bye);
+  if (ui.open) ui.card = pet::cardFor(*c.pet, playableGames(c));
   stepRadio(c, now);
   if (ui.open) {
-    const T home = ui.patience.step(now, ui.party);
-    if (partyGameRuns(c)) {
-      ui.patience.pressed(now);
-    } else {
-      preparePage(c, now);
-      if (home != pet::kNoText) goHome(c, now, home);
-    }
+    if (partyGameRuns(c)) ui.patience.pressed(now);
+    else preparePage(c, now);
+    const T home = ui.patience.step(now, radioState(now), ui.party);
+    if (home != pet::kNoText && !partyGameRuns(c)) goHome(c, now, home);
   }
   c.pet->keepCompany(ui.open);
 }
 
-void handleParty(AppContext& c, const Ev& e, uint32_t now) {
+void touchParty(uint32_t now) {
   ui.patience.pressed(now);
   ui.supper.pressed(now);
-  if (!ui.guard.open(now)) return;
+}
+
+void handleParty(AppContext& c, const Ev& e, uint32_t now) {
+  touchParty(now);
+  if (!ui.guard.takes(now, pet::Button(uint8_t(e.b)), e.k == Kind::Down)) {
+    c.midDown = false;  // holding on fills no bar
+    return;
+  }
   if (e.b == Btn::M && e.k == Kind::Long) {
     if (ui.roundShow.listOpen()) ui.roundShow.closeList(ui.round);
-    else if (atLeaf()) ui.askLeave = true;
-    else goHome(c, now, pet::kNoText);
+    else if (!ui.leaveBox.ask(ui.party)) goHome(c, now, pet::kNoText);
     return;
   }
   // The side keys act at once. MIDDLE waits for the release, because holding it means leaving.
@@ -269,7 +265,7 @@ void handleParty(AppContext& c, const Ev& e, uint32_t now) {
 
 void drawFriends(AppContext& c, uint32_t now) {
   ui.view.clear();
-  ui.view.leafOut = atLeaf();
+  ui.view.leafOut = atLeaf(ui.party);
   ui.view.need = c.pet->topNeed();
   ui.view.wornOut = c.pet->s.energy == 0;
   addPets(now);
@@ -282,6 +278,7 @@ void drawFriends(AppContext& c, uint32_t now) {
     const int n = listGames(ui.roundShow.games(), list);
     drawGameList(list, n, int(std::find(list, list + n, ui.roundShow.marked()) - list));
   }
+  if (ui.view.screen == PartyScreen::Table) c.pet->markShown(ui.view.need);
   ui.drawn = true;
 }
 

@@ -51,9 +51,17 @@ class SenderList {
 constexpr uint8_t kLeavesMax = 4;
 constexpr uint32_t kLobbyExpiryMs = 3000;  // a leaf is listed for that long after its last frame
 
+// Which leaf: a table can have two hosts for a while. 0, 0: none.
+struct LeafKey {
+  uint32_t table = 0, host = 0;
+  bool operator==(const LeafKey& other) const { return table == other.table && host == other.host; }
+  bool operator!=(const LeafKey& other) const { return !(*this == other); }
+};
+
 // A table near by, as its host last described it.
 struct Leaf {
-  uint32_t table = 0, host = 0;  // together the key: a table can have two hosts for a while
+  uint32_t table = 0, host = 0;
+  LeafKey key() const { return {table, host}; }
   uint8_t mac[6] = {};           // of the host
   PartyCard card;                // of the host
   uint8_t epoch = 0;

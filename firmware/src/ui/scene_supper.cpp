@@ -19,6 +19,8 @@ T textOf(pet::CardLine line) {
   }
 }
 
+bool keepNoStamp(const pet::Pals&) { return false; }  // and without the stamp there is no reward
+
 void writeCard(const AppContext& c, uint32_t now) {
   PartyUi& ui = partyUi();
   const pet::CardLine line = ui.supper.cardLine(ui.pay.fedBefore, ui.pay.gain);
@@ -42,7 +44,7 @@ pet::SupperGain stepSupper(AppContext& c, uint32_t now) {
   if (ui.supper.takeTea() && c.pet->friendTea()) markDirty();
   pet::SupperGain gain;
   if (ui.supper.takeSettlement()) {
-    ui.pay = pet::paySupper(*c.pet, ui.pals, save::storePals);
+    ui.pay = pet::paySupper(*c.pet, ui.pals, ui.pays ? save::storePals : keepNoStamp);
     gain = ui.pay.gain;
     if (ui.pay.paid) forceSave();  // the stamp is stored already: a power cut from here on costs at most the reward
   }
@@ -51,7 +53,8 @@ pet::SupperGain stepSupper(AppContext& c, uint32_t now) {
 }
 
 uint32_t glowStart(uint8_t seat) {
-  const uint32_t greeted = partyUi().moves.of(seat).glowAt, thanked = partyUi().show.of(seat).glowAt;
+  const uint32_t greeted = partyUi().moves.of(seat).glowAt;
+  const uint32_t thanked = seat == pet::kNoSeat ? 0 : partyUi().show.of(seat).glowAt;
   if (greeted == 0 || thanked == 0) return greeted | thanked;
   return pet::timeReached(greeted, thanked) ? greeted : thanked;
 }

@@ -11,6 +11,7 @@
 #include "hal/mood_light.h"
 #include "hal/net.h"
 #include "hal/save.h"
+#include "party_life.h"
 
 namespace app {
 
@@ -169,13 +170,30 @@ void drainEvents(uint32_t now) {
   }
 }
 
-// Growing up is a big moment: it wakes the screen. With friends around it waits until the pet is home again.
+// Growing up is a big moment: it wakes the screen.
 void showGrownUp(uint32_t now) {
-  if (!g_ctx.grewUp[0] || partyOpen()) return;
   startAnim(g_ctx, Anim::Evolve);
   showToast(g_ctx, g_ctx.grewUp, now, 4000);
   g_ctx.grewUp[0] = '\0';
   if (!g_ctx.screenOn) wakeScreenNow(g_ctx, now, false);
+}
+
+void showFind(uint32_t now) {
+  int sv = g_ctx.pet->takeSouvenir();
+  char t[36];
+  snprintf(t, sizeof(t), "found: %s!", pet::souvenirName(sv));
+  showFindToast(g_ctx, sv, t, now, 3500);
+}
+
+void showHomeNews(uint32_t now) {
+  if (g_ctx.pet->s.stage == Stage::Dewstone) g_ctx.grewUp[0] = '\0';  // that was the pet before this one
+  const pet::HomeView view = {activeDeadline(now, g_ctx.toastUntilMs), partyOpen(), g_ctx.pet->s.dormant,
+                              g_ctx.scene == Scene::Home};
+  switch (pet::nextHomeNews(view, g_ctx.grewUp[0] != '\0', g_ctx.pet->newSouvenir >= 0)) {
+    case pet::HomeNews::Growth: showGrownUp(now); break;
+    case pet::HomeNews::Find: showFind(now); break;
+    default: break;
+  }
 }
 
 void stepSimulation(uint32_t now) {
@@ -193,21 +211,11 @@ void stepSimulation(uint32_t now) {
     else g_ctx.saveTimer.mark(pet::SaveNeed::Routine, millis());  // an ordinary minute (fresh: `now` may predate a save)
   }
   if (g_ctx.pet->s.weatherSeenMask != wasWMask || g_ctx.pet->s.seasonSeenMask != wasSMask) markDirty();
-  if (g_ctx.pet->s.stage != wasStage && wasStage != Stage::Dewstone) {  // grew up
-    auto& t = g_ctx.grewUp;
-    if (wasForms < pet::rules::kAdultFormCount && g_ctx.pet->formsRaisedCount() == pet::rules::kAdultFormCount)
-      snprintf(t, sizeof(t), "%s! 6/6 +%u dew", pet::stageName(g_ctx.pet->s.stage), unsigned(pet::rules::kAllFormsDew));
-    else
-      snprintf(t, sizeof(t), "grew into %s!", pet::stageName(g_ctx.pet->s.stage));
-  } else if (g_ctx.pet->newSouvenir >= 0 && g_ctx.scene == Scene::Home &&
-             !activeDeadline(now, g_ctx.toastUntilMs)) {
-    // a find waits on Home until the toast on screen (say "grew into X!") has been read
-    int sv = g_ctx.pet->takeSouvenir();
-    char t[36];
-    snprintf(t, sizeof(t), "found: %s!", pet::souvenirName(sv));
-    showFindToast(g_ctx, sv, t, now, 3500);
+  if (g_ctx.pet->s.stage != wasStage && wasStage != Stage::Dewstone) {
+    noteGrowth(g_ctx, wasForms < pet::rules::kAdultFormCount &&
+                          g_ctx.pet->formsRaisedCount() == pet::rules::kAdultFormCount);
   }
-  showGrownUp(now);
+  showHomeNews(now);
 }
 
 void drawCurrentScene(uint32_t now) {
@@ -308,6 +316,12 @@ void reseedGames(AppContext& c) {
 }
 
 void useLeftHold() { gestures.useHold(); }
+
+void noteGrowth(AppContext& c, bool allForms) {
+  const char* const form = pet::stageName(c.pet->s.stage);
+  if (allForms) snprintf(c.grewUp, sizeof(c.grewUp), "%s! 6/6 +%u dew", form, unsigned(pet::rules::kAllFormsDew));
+  else snprintf(c.grewUp, sizeof(c.grewUp), "grew into %s!", form);
+}
 
 void setScene(AppContext& c, Scene next, uint32_t nowMs, bool swallowHeld) {
   c.scene = next;

@@ -37,7 +37,7 @@ void startMine(AppContext& c, uint32_t now) {
     ui.news.say(pet::PartyText::TooSleepy);
     return;
   }
-  ui.askLeave = false;
+  ui.leaveBox.close();
   swallowHeldButtons(c);  // a held MIDDLE would leave the game at once
   c.gameRng = pet::games::roundRng(pet::games::seatSeed(game, seed, ui.party.mySeat()));
   ui.game = {true, game, now};
@@ -103,7 +103,7 @@ void addRound(PartyView& view, uint32_t now) {
   const pet::PartyPage page = ui.roundShow.page(now, ui.party, ui.round);
   if (page.line1 != pet::kNoText) say(view.together, page.line1, page.args());
   if (page.line2 != pet::kNoText) say(view.cardLine, page.line2, page.args());
-  if (!ui.askLeave) view.box[0][0] = view.box[1][0] = '\0';
+  if (!ui.leaveBox.open()) view.box[0][0] = view.box[1][0] = '\0';
 }
 
 }  // namespace app

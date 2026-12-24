@@ -278,11 +278,17 @@ void test_a_new_host_does_not_rename_the_round_that_runs() {
   t.left10ms = 8000;
   t.players = 7;
   t.round = 3;
-  b.sitWithFern(t);
-  TableFrame other = tableOf({kPip}, 2);  // PIP kept the table for a moment
-  other.round = 5;
-  b.hear(kPip, other);
-  b.run(3500);
+  TableFrame before = tableOf({kPip, kMe});  // I come from the half of the table that PIP has kept
+  before.round = 5;
+  b.hear(kPip, before);
+  TEST_ASSERT_TRUE(b.party.join(b.now, 0));
+  b.hear(kPip, before);
+  TEST_ASSERT_TRUE(b.party.state() == PartyState::Seated);
+  b.hear(kPip, goodbye(before));
+  t.epoch = uint8_t(before.epoch + 1);
+  b.hear(kFern, t);
+  TEST_ASSERT_EQUAL_UINT8(3, b.party.table().round);
+  b.run(1000);
   b.hear(kFern, goodbye(t));
   b.run(100);
   TEST_ASSERT_TRUE(b.party.hosting());

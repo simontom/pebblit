@@ -2,20 +2,23 @@
 
 For whoever goes on with this on another computer. The rules are in [the spec](FEATURE7_FRIEND_VISITS_SPEC.md), the
 tasks T1-T10 in [the plan](plans/2026-12-23-friend-visits.md). This file says what is done, what is not, and what was
-found on the way. Last update: 2026-12-24, 17:45.
+found on the way. Last update: 2026-12-24, 19:20.
 
-**The supper works, the games together do not yet.** On `feature/friend-visits-b` friends find each other, sit down,
-eat the leaf supper and are paid. The complete firmware played it with two other boards over ESP-NOW, on a board without
-a display. The Pebblit itself runs an older state: the menu item and the table, without the supper.
+**The supper works, and so do the first games together.** On `feature/friend-visits-games` three boards have played
+Pebble Lift, Stone Skip and Drip Catch over ESP-NOW: the list, the invitation, the countdown, everybody's points while
+playing, the card with what all have together, Again, and each pet paid once by its own board. The other four games are
+tested on the PC, but were not played on boards yet. The Pebblit itself runs an older state: the menu item and the
+table, without the supper and the games.
 
 ## Go on from here
 1. `git clone`, then `powershell -ExecutionPolicy Bypass -File setup.ps1` (checks), with `-Install` (installs).
-2. `git switch feature/friend-visits-b`: the most complete branch. The others below are parts that are being built.
+2. `git switch feature/friend-visits-games` to play, `feature/friend-visits-b` to go on with the integration (see below).
 3. `powershell -ExecutionPolicy Bypass -File firmware/tools/gate.ps1` must end with `GATE GREEN`.
 4. Tell Claude: "Continue Feature 7 from docs/superpowers/FEATURE7_PROGRESS.md".
 
 **To see it:** flash the Pebblit (`pio run -d firmware -e ttgo -t upload`) and open Menu, Friends. A second board as the
-friend: flash `peer_test/` on any ESP32-S3 and send it `friend 1`, or `friend 1 leaf` to let it set the leaf. Without any
+friend: flash `peer_test/` on any ESP32-S3 and send it `friend 1`, or `friend 1 leaf` to let it set the leaf. It plays along
+(`skill 0-100`, `offer skip`, `play`, `watch`). With one board alone, on `-b`: `party sim 2` in the console. Without any
 Pebblit: `headless/` runs the whole firmware on a bare ESP32-S3, and `headless/party.py` presses the keys and saves the
 screens.
 
@@ -25,13 +28,12 @@ holds the saved WiFi passwords and this repository is public. Copy it by hand be
 ## Branches
 | Branch | Holds |
 |---|---|
-| `feature/friend-visits` | the target: T1 and the finished session T2 with the fixes of its review |
-| `feature/friend-visits-b` | the integration: T1-T6, bench, headless build, docs. To be merged into the target |
-| `feature/friend-visits-fixes` | being built: the findings on the Friends scene (SC, W), then into `-b` |
-| `feature/friend-visits-supper` | being built: the findings on the supper (SL), then into `-b` |
-| `feature/friend-visits-bot` | T8: `RoundBot`, `PartyRound`. Being built: `RoundShow`, `RoundPlayer`, the pure half of T9 |
-| `feature/friend-visits-games` | T9: the solo games split into parts (done), the screen of the games together (next) |
-| `feature/friend-visits-sim` | being built: T7, virtual friends for the console |
+| `feature/friend-visits` | the target: T1 and the finished session T2. Other sessions of the owner work there too |
+| `feature/friend-visits-b` | the integration: T1-T7 without the last fixes. To be merged into the target |
+| `feature/friend-visits-fixes` | done: the findings on the Friends scene (SC, W). **Next: merge into `-b`**, four files conflict |
+| `feature/friend-visits-bot` | done: T8, `RoundShow`, `RoundPlayer`, and the fixes R-1 to R-15. Then into `-games` |
+| `feature/friend-visits-games` | T9: the games on the screen, played on three boards. Then into `-b` |
+| `feature/friend-visits-supper`, `-sim` | done, merged into `-b` |
 | `feature/friend-visits-radio`, `-view` | T5 and T6, merged into `-b` |
 | `wip/...` | snapshots of files that were not committed yet: **not reviewed, may not build**. Useful only if the branch of the same name does not hold that work yet |
 
@@ -39,19 +41,19 @@ holds the saved WiFi passwords and this repository is public. Copy it by hand be
 | Task | State |
 |---|---|
 | T1 wire format, frame ring, `elapsed()` | done, reviewed, fixed |
-| T2 session: seats, handover, stalls, news | done, reviewed, fixed. A second review of the fixes is running |
+| T2 session: seats, handover, stalls, news | done, reviewed twice, fixed |
 | T3 pet rules, `contract_supper` | done, reviewed twice, fixed |
-| T4 supper, texts, `PartyFriend` | done and reviewed, the findings are being fixed |
+| T4 supper, texts, `PartyFriend` | done, reviewed, fixed. A few small findings of the second review are open (S below) |
 | T5 radio, sync that gives way, `pals` stamp, `peer_test/` | done, reviewed, fixed, measured between boards |
-| T6 dinner on the screen | done and reviewed, the findings are being fixed |
-| T7 console, virtual friends, manual, checks on the board | world bible and originality text done, virtual friends being built, manual not started |
-| T8 rounds of the shared games | done, the review is running |
-| T9 games on the screen | first commit (no change in play) done, the rest is being built |
+| T6 dinner on the screen | done, reviewed, fixed on `-fixes` |
+| T7 console, virtual friends, manual, checks on the board | virtual friends done (`party sim`); the manual has a draft of its chapter "Friends"; cost and frame time not measured |
+| T8 rounds of the shared games | done, reviewed, fixed |
+| T9 games on the screen | works on three boards. Missing: console commands for games, virtual friends that play, four games on boards, frame time |
 | T10 docs, "As built" | not started |
 | Last review of the whole branch | not started |
 
-Order from here: merge `-fixes`, `-supper`, `-bot`, `-games`, `-sim` into `-b`, each with a green gate; finish T9 and try
-it on the boards; T7 manual; T10; the last review; `-b` into the target.
+Order from here: `-fixes` into `-b`, `-bot` into `-games`, `-games` into `-b`, each with a green gate; the open S
+findings; the rest of T9 and T7; T10; the last review; `-b` into the target.
 
 ## Boards
 - The Pebblit runs 735a495 since 2026-12-24, 08:13. Its start was not watched, and it needs one more flash.
@@ -63,6 +65,39 @@ it on the boards; T7 manual; T10; the last review; `-b` into the target.
 
 ## Review findings
 Every finding is listed, nits included. The owner decides about the open ones.
+
+**Second review, 35 findings: the rounds (R) and what the fixes changed (S)**
+| Severity | No. | Finding | State |
+|---|---|---|---|
+| important | R-1 | A friend that finished out of range lost its points when it came back | fixed |
+| important | R-2 | With two friends, the one that came back ended the round of the one that still played | fixed, and rule 6 of the spec changed |
+| minor | R-3 | After a split table healed, one host was no player any more | fixed |
+| minor | R-4 | A new host may cancel a round that others already play (bad link, host unplugged in the countdown) | **stated in the spec as a known limit**: they play to the end and are paid, but see no common card |
+| nit | R-5 | A newcomer on the seat of the friend that asked looked like the one who asked | fixed |
+| nit | R-6 | Again did not check that somebody else is free | fixed, and the key is hidden then |
+| nit | R-7 | The spec did not know the 0.5 s rule and the timers of Part B | fixed |
+| nit | R-8 to R-12 | Five rules without a test: two must be ready, Pebbling on any seat, a late Again, who counts for the goal, the times | tests added |
+| nit | R-13 | Three test loops without a limit | fixed |
+| nit | R-14, R-15 | Two comments, one wrong, one in the wrong place | fixed |
+| important | S-1 | `peer_test/` did not compile | fixed |
+| minor | S-2 | A guest that comes late reads "the river serves PIP" in its own words | open |
+| minor | S-3 | An older copy of the table thanked and served again | fixed on `-fixes` |
+| minor | S-4 | 31 of 39 changes of `supper_show.cpp` are not noticed by any test | open |
+| nit | S-5 | The card of the last supper may show at the next visit | open |
+| nit | S-6 | The Supper key does nothing right after OK on the card | open |
+| nit | S-7 | The card first says "what a lovely evening", then what was really reached | open |
+| nit | S-8 | "one leaf, 1 stones" | open |
+| nit | S-9 | Paid, but not told, when the seat is lost just then | open |
+| nit | S-10 | The time bar also shows while only watching | open |
+| nit | S-11 | `<` and `>` are shown when they do nothing | open |
+| nit | S-12 | A dish is shown for a pet that does not eat | open |
+| nit | S-13 | A raw time of 0 where `stamp()` belongs | open |
+| nit | S-14 | A new pet on a seat inherits the movement of the one before | open |
+| nit | S-15 to S-19 | Small things of `peer_test/` and its scripts | fixed |
+| nit | S-20 | Spec and code differ on the seat of a board that restarted | open |
+
+**First review of supper, scene and wiring, 49 findings (SL, SC, W, listed below):** all are fixed by now, on `-b` and
+`-fixes`, but for these: SL-2 (more seeds not tried), SL-11 (large stack frames in tests), SC-18 (tests), W-14.
 
 **Design:** 78 findings (23 major, 36 minor, 19 nits), in the spec under "Review amendments". 77 applied, 1 in part.
 

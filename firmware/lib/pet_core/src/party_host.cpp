@@ -102,7 +102,9 @@ void Party::onRival(const Rx& rx, const TableFrame& t) {
   if (tookOver_ && elapsed(rx.now, tookOverAt_) < kAwayMs) return;  // my guests are on their way to me
   if (seat == kNoSeat && fullFor(me_.mac, t)) return;
   const Leaf* rival = leaves_.find(t.head.table, t.head.from);
-  if (rival == nullptr || elapsed(rx.at, rival->since) < kRivalMs || !outranks(t)) return;
+  if (rival == nullptr || elapsed(rx.at, rival->since) < kRivalMs) return;
+  noteNumbers(t.head.table, t.round, t.supper);  // its guests will soon be mine, or I am one of them
+  if (!outranks(t)) return;
   if (seat != kNoSeat) return sitDown(rx, t, seat);
   if (guestsHeard() > 0) {
     sayGoodbye(rx.now);  // so my guests follow at once

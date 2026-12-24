@@ -48,29 +48,64 @@ RadioState RadioRequest::state() const {
   return gaveUp_ ? RadioState::StillBusy : RadioState::Busy;
 }
 
-bool KeyGuard::follow(uint32_t now, const PartyText (&keys)[3]) {
-  if (elapsed(now, changedAt_) >= kSettleMs) open_ = true;
-  if (std::memcmp(keys, keys_, sizeof(keys_)) == 0) return false;
-  std::memcpy(keys_, keys, sizeof(keys_));
+bool KeyGuard::follow(uint32_t now, const PartyPage& page) {
+  open_ = open(now);
+  if (following_ && page.key == leaf_ && std::memcmp(page.keys, keys_, sizeof(keys_)) == 0) return false;
+  following_ = true;
+  leaf_ = page.key;
+  std::memcpy(keys_, page.keys, sizeof(keys_));
   changedAt_ = now;
   open_ = false;
+  early_ = 0;
   return true;
 }
 
-bool KeyGuard::open(uint32_t now) const { return open_ || elapsed(now, changedAt_) >= kSettleMs; }
+bool KeyGuard::open(uint32_t now) const {
+  return following_ && (open_ || elapsed(now, changedAt_) >= kSettleMs);
+}
 
-PartyText PartyPatience::step(uint32_t now, const Party& party) {
+bool KeyGuard::takes(uint32_t now, Button button, bool down) {
+  const uint8_t bit = uint8_t(1u << unsigned(button));
+  const bool early = !down && (early_ & bit) != 0;
+  early_ = uint8_t(early_ & ~bit);
+  if (open(now)) return !early;
+  if (down) early_ = uint8_t(early_ | bit);
+  return false;
+}
+
+PartyText PartyPatience::step(uint32_t now, RadioState radio, const Party& party) {
+  const bool deaf = radio != RadioState::Ready;
   const bool looking = party.state() <= PartyState::Looking;
   const bool company = looking ? party.leaves().size() > 0 || party.leafNear(now) : !party.hosting() || !party.alone();
-  if (company) companyAt_ = now;
+  if (company || deaf || party.hosting() != hosting_) companyAt_ = now;
+  hosting_ = party.hosting();
   if (elapsed(now, pressedAt_) >= kDriftMs) return PartyText::DriftsOn;
+  if (deaf && elapsed(now, pressedAt_) >= kNobodyMs) {
+    return radio == RadioState::Failed ? PartyText::RadioFailed : PartyText::WifiStillBusy;
+  }
   const uint32_t aloneMs = elapsed(now, companyAt_);
   if (looking) return aloneMs >= kNobodyMs && elapsed(now, pressedAt_) >= kNobodyMs ? PartyText::CalmRiver : kNoText;
   return aloneMs >= kNoGuestMs ? PartyText::CalmRiver : kNoText;
 }
 
-void NewsLine::step(uint32_t now, Party& party) {
-  if (showing() && elapsed(now, since_) < (knock_ ? kKnockNewsMs : kNewsMs)) return;
+HomeNews nextHomeNews(const HomeView& view, bool grew, bool found) {
+  if (view.reading) return HomeNews::None;
+  if (grew && !view.visiting && !view.dormant) return HomeNews::Growth;
+  return found && view.onHome ? HomeNews::Find : HomeNews::None;
+}
+
+void NewsLine::step(uint32_t now, Party& party, const PartyPage& page) {
+  if (!showing() || elapsed(now, since_) >= (knock_ ? kKnockNewsMs : kNewsMs)) takeNext(now, party);
+  const bool aboutLeaf = page.leaf != kNoLeaf || page.key != LeafKey{};
+  const bool saidThere = page.line2 == what_;  // "the leaf is full"
+  if (knock_ && ((aboutLeaf && page.key != leaf_) || saidThere)) what_ = kNoText;
+}
+
+void NewsLine::keyActs() {
+  if (knock_) what_ = kNoText;
+}
+
+void NewsLine::takeNext(uint32_t now, Party& party) {
   since_ = now;
   what_ = own_;
   own_ = kNoText;
@@ -80,6 +115,7 @@ void NewsLine::step(uint32_t now, Party& party) {
   what_ = wordsFor(event.kind);
   nameOf(event, name_);
   knock_ = event.kind >= PartyEventKind::LeafFull;
+  leaf_ = event.leaf;
 }
 
 void NewsLine::text(char* out, size_t cap) const { partyText(what_, {name_, "", 0, 0}, out, cap); }

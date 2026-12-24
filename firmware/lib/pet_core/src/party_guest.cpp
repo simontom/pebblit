@@ -59,7 +59,7 @@ void Party::giveUp(uint32_t now) {
 }
 
 void Party::giveUp(uint32_t now, PartyEventKind why) {
-  news_.tell(why, host_.card);
+  news_.tell(why, host_.card, hostKey());
   giveUp(now);
 }
 
@@ -108,6 +108,7 @@ void Party::stand(const Rx& rx, const TableFrame& t) {
   const bool knocking = state_ == PartyState::Joining || state_ == PartyState::Rejoining;
   const bool again = knocking && t.head.from == host_.nonce;
   host_ = linkTo(rx, t);
+  noteNumbers(t.head.table, t.round, t.supper, kHostAhead);
   if (!again) knockAt(rx.now, host_, state_ == PartyState::Joining ? PartyState::Joining : PartyState::Rejoining);
   if (fullFor(me_.mac, t) && !t.goodbye) return giveUp(rx.now, PartyEventKind::LeafFull);
   if (state_ == PartyState::Joining) return;
@@ -118,6 +119,7 @@ void Party::stand(const Rx& rx, const TableFrame& t) {
 // Takes over what the host says about its table, now and with every newer frame.
 void Party::sitDown(const Rx& rx, const TableFrame& t, uint8_t seat) {
   takeDeadline(rx, t);
+  noteNumbers(t.head.table, t.round, t.supper, kHostAhead);
   if (state_ != PartyState::Seated || t.head.from != host_.nonce) touch();  // this host waits for my first Sit
   if (state_ == PartyState::Joining) news_.begin(t);
   state_ = PartyState::Seated;

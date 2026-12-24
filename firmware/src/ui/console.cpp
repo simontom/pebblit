@@ -36,7 +36,7 @@ void cmdSet(AppContext& c, const char* arg, long v) {
       s.adultForm = s.stage;
       c.pet->raiseForm(s.stage);
     }
-    startAnim(c, Anim::Evolve);
+    noteGrowth(c, false);
   } else if (!std::strcmp(arg, "adultdays")) {
     s.stageLivedMin = uint32_t(val) * 1440;
     c.sendOffAsked = false;
@@ -296,7 +296,7 @@ void consoleLine(const char* line) {
   } else if (!std::strcmp(cmd, "moment")) {
     cmdMoment(c, arg, n);
   } else if (!std::strcmp(cmd, "party")) {
-    cmdParty(c, arg, n);
+    cmdParty(c, line);
   } else if (!std::strcmp(cmd, "rng") && n >= 2) {
     uint64_t seed = std::strtoull(arg, nullptr, 0);
     c.gameRng.seed_(seed, 0xda3e39cb94b95bdbULL);
@@ -307,7 +307,7 @@ void consoleLine(const char* line) {
   } else {
     Serial.println("commands: stat | set <stat> <v> | warp <min> | heap | perf | time <epoch> | led on|need|sick|off |"
                    " save [dump] | hatch | reset | visit sheep|dino|none|auto | imu | temp | taplog on|off | wifi [<ssid> <pass>|forget <ssid|all>] | ntp | portal [open] |"
-                   " weather [clear|mist|rain|storm|snow|auto] | season [spring|summer|autumn|winter|auto] | moment [<name>|none|auto|reset] | party [open|leave] | rng <seed>");
+                   " weather [clear|mist|rain|storm|snow|auto] | season [spring|summer|autumn|winter|auto] | moment [<name>|none|auto|reset] | party [stat|open|leave|...] (party ? lists them) | rng <seed>");
   }
 }
 

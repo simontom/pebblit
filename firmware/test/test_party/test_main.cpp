@@ -48,6 +48,9 @@ PET_TEST_MAIN {
   run_supper_reward_tests();
   run_friend_tests();
   run_friend_round_tests();
+  run_crowd_tests();
+  run_command_tests();
+  run_shown_tests();
   run_wire_tests();
   run_wire_check_tests();
   run_wire_random_tests();

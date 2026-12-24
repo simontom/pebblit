@@ -212,6 +212,7 @@ void setScene(AppContext& c, Scene next, uint32_t nowMs, bool swallowHeld = fals
 void swallowHeldButtons(AppContext& c);
 void reseedGames(AppContext& c);  // luck that nobody can know
 void useLeftHold();  // the scene used this LEFT hold: its release is not a tap as well
+void noteGrowth(AppContext& c, bool allForms);  // it has grown up: shown as soon as the player can see it
 void pushEvent(Btn b, Kind k);
 void sleepScreenNow(AppContext& c);
 
@@ -357,7 +358,7 @@ bool partyOpen();
 bool partyGlows(const AppContext& c, uint32_t now);  // the own motif plays at the leaf and sets the seam
 
 // console_party.cpp (console `party`)
-void cmdParty(AppContext& c, const char* arg, int n);
+void cmdParty(AppContext& c, const char* line);
 
 // console.cpp
 void printStat(const AppContext& c);

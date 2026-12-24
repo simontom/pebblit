@@ -165,7 +165,9 @@ most 8 letters, else as `a friend`. Every strip line fits 26 characters and ever
 
 ### Finding a leaf
 The own pet stands on its riverbank; two text lines sit in a full-width box at y 14-42 above it. Party screens
-never draw toasts: a short message takes line 1 of this box for 2 s.
+never draw toasts. How a knock ended (`no answer from MOSS`, `the leaf is full`, `lost sight of MOSS`) takes line 1 of
+this box for 2 s; line 2 stays. It goes away at once, or is not shown at all, when the page is about another leaf than
+the one I knocked at, and when a key acts: no key ever means something that the screen does not name.
 
 | Situation | Line 1 / line 2 | Keys | Notes |
 |---|---|---|---|
@@ -175,7 +177,7 @@ never draw toasts: a short message takes line 1 of this box for 2 s.
 | first 1.5 s | `listening...` | Back / Set leaf / - | drawn before the radio is started |
 | nothing heard | `no leaf out yet` / `set one, friends can join` | Back / Set leaf / - | 60 s without a press: Home with the toast `a calm river today` |
 | only a guest is heard | `a leaf is near...` / `one moment` | Back / Set leaf / - | its host will be heard soon |
-| a table is near | `MOSS set a leaf` / `3 of 4 here` | Back / Join / Next | Next walks through up to 4 tables, most guests first, then the next row |
+| a table is near | `MOSS set a leaf` / `3 of 4 here` | Back / Join / Next | the first of up to 4 tables, most guests first, until Next is pressed; Next walks through them, then the next row, and stays on the table it chose |
 | last entry of the list | `or set your own leaf` | Back / Set leaf / Next | |
 | it is full | `MOSS set a leaf` / `the leaf is full` | Back / - / Next | |
 | other version | `a leaf from another time` / `needs the same version` | Back / - / Next | update the older board |
@@ -187,7 +189,7 @@ The top strip becomes one centred line with a 2 px time bar under it (y 10-11).
 | Situation | Strip | Keys |
 |---|---|---|
 | host, alone | `your leaf is set`, box: `friends: Menu > Friends` | Wave / Home / - |
-| host, alone, another leaf has room | `MOSS has a leaf too`, box: `2 of 4 here` | Wave / Join / - |
+| host, alone, another leaf has room | `MOSS has a leaf too`, box: `2 of 4 here`; it stays the same leaf while that has room | Wave / Join / - |
 | host, friends here | `3 at the leaf` | Wave / Supper / Glow |
 | guest | `3 at the leaf`, every few seconds `hold MIDDLE: home` | Wave / - / Glow |
 
@@ -228,7 +230,8 @@ Rules of the table:
 - The own plate stays empty until a friend fills it. There is no key to feed yourself.
 - Serve puts the dish you brought on the highlighted friend's plate, once per 900 ms. After each serve the
   highlight jumps to a friend nobody has served yet. Anybody unserved at the end is served by the river
-  (`the river serves MOSS`), so no plate stays empty.
+  (`the river serves MOSS`), so no plate stays empty. A plate shows the first serve that this board heard of, so
+  after a lost frame two boards can show different dishes on the same plate.
 - Its favourite earns `MOSS: a favourite!` and a hop. A berry is nobody's favourite and everybody's treat:
   `MOSS: ooh, a berry!` and a small sparkle.
 - Supper news has **one slot, the newest wins**, shown 1 s and cleared when the course changes. The line is shown only
@@ -237,8 +240,9 @@ Rules of the table:
   only if the pet is sick, not dormant and has had no tea yet, and at most once per supper. It still needs its rest.
 - The dishes are pictures. No pantry stock is used and Fullness does not change, so the supper replaces no meal.
 - After a pick the side keys become Wave / Glow until the course ends.
-- **Whenever a key label changes for any reason, presses are ignored for 400 ms and held buttons are swallowed.**
-  One rule in `scene_party.cpp`, so another board's action never changes what a finger is about to do.
+- **Whenever a key label changes for any reason, or Join comes to mean another leaf, presses are ignored for 400 ms and
+  held buttons are swallowed.** A press that begins in that time does not count when it ends later either. One rule
+  (`KeyGuard` in `party_life.h`), so another board's action never changes what a finger is about to do.
 - Whoever sits down **before Serve starts** eats along. Later arrivals watch and get the next supper.
 - Light *i* of the finale takes motif step `(i / n) % 5` of member `i % n`, ringed in that seat's colour.
 - **Fewer than two pets Here for 8 s** ends the supper: what was earned is settled, and the table is back in Gather.
@@ -253,6 +257,8 @@ Rules of the table:
 | arrived after Serve began | `next supper is yours` |
 | Fullness under 25 | `still a little hungry` follows after 3 s |
 
+If the day stamp cannot be stored, nothing is paid and the card shows `what a lovely evening` too; the next supper
+tries again.
 A board that missed the Card course on the air shows it for 6 s from its own knowledge.
 
 ### Leaving, losing, handing over
@@ -273,7 +279,9 @@ A board that missed the Card course on the air shows it for 6 s from its own kno
 - Afterwards it counts as woken, so it goes to bed after the usual 20 idle minutes, and naps on Home if it is worn
   out.
 - A pet that grows up at the leaf changes form for everyone at once. The growing-up animation and its message wait
-  and play on Home.
+  and play on Home, after the goodbye toast has been read and before the message of a find; in deep sleep they wait
+  until the pet has been revived. A power cut before that loses this celebration (accepted): the new form, the dew
+  and the souvenir are saved when they come.
 - A pet that falls into deep sleep at the leaf (Health 0) goes Home with a normal goodbye. No reward, and no tea
   from a friend can count as gentle care.
 
@@ -517,7 +525,9 @@ When the list is full the sender heard longest ago is replaced, never one at my 
 - Unconfirmed seats turn Away after 2.5 s and Empty after 8 s. Only confirmed Here seats count as guests heard,
   for the reward clock and for `everyoneActed()`. For a guest the one confirmed friend is its host, while it is heard.
 - A new host starts no supper and no offer until every Here seat was heard once, or 1 s has passed. It then raises
-  the round and supper number to the newest any guest reports.
+  the round and supper number to the newest any guest reports. From a guest or a rival host a number counts only when
+  it is at most 16 ahead, so one broken frame cannot make everything that the others know look newer. My own host may
+  be further ahead: I can come back after a long evening.
 
 ### Two hosts of one table
 Checked in this order when a host hears a rival TABLE of its own table id, not a goodbye:
@@ -525,7 +535,7 @@ Checked in this order when a host hears a rival TABLE of its own table id, not a
 2. Same epoch, lists me, higher seat: ignore it, it will come to me.
 3. I took over less than 2.5 s ago: ignore it, so my guests have time to follow.
 4. It is full without me: ignore it.
-5. Heard twice within 3 s, at least 150 ms apart, else ignore it.
+5. Heard twice within 3 s, at least 150 ms apart, else ignore it. From here on its round and supper numbers count.
 6. **More guests heard wins, then a game that runs (Countdown, Playing) over results, and results over any other phase,
    then the higher epoch, then the lower nonce.** A friend that was out of range has closed its own copy of the round
    by itself, with a newer epoch: it must not end the game of the one that still plays. (Two equal nonces never meet: a
@@ -586,7 +596,9 @@ number, are not in a game, and sat down at least 4 s ago; after a takeover the 4
 new host hears. Automatic acts: bring the own favourite, serve the next unserved seat clockwise, thank with Glow.
 With everyone idle each pet then serves its neighbour, so all are served. Each board clears its own brought,
 thanks and served bits when a new supper number starts at Hello. When a seat's nonce changes, every board drops
-that seat's bit from every served mask, so a newcomer in an old seat gets its own plate.
+that seat's bit from every served mask, so a newcomer in an old seat gets its own plate. If the host's loop stands
+still for more than about 5 s, its guests are no longer confirmed, and the course can end before all of them have
+acted; their pets then act by themselves.
 
 ## HAL API and threading
 New `src/hal/net_party.cpp`, declared in `net.h`:

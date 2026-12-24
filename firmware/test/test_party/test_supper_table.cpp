@@ -162,16 +162,41 @@ void test_the_host_vanishes_in_each_course() {
 
 // --- somebody hears nothing
 
+// How long a course takes when nobody presses a key.
+uint32_t idleMs(Course course, uint8_t boards) {
+  const uint32_t least = courseTime(course, boards).minMs;
+  const bool acts = course == Course::Bring || course == Course::Serve || course == Course::Thanks;
+  return acts ? std::max(least, kIdleActMs) : least;
+}
+
 // For 6 to 7.9 s, over the moment in which this course begins. Everybody else hears it all the time. The last frame
 // before and the first one after it add up to 1.3 s to the silence, and nobody may take the table over (8 s).
 void deaf(uint8_t boards, uint8_t loss, uint32_t seed, Course course, uint8_t who) {
   World& w = atTheLeaf(boards, seed, loss, boards);
   Evening e(w);
-  e.start(0);
-  if (course > Course::Bring) e.reach(0, Course(uint8_t(course) - 1));
-  e.run(w.rng.below(2000));
-  w.deafen(who, true);
-  e.run(5900 + w.rng.below(700));
+  const uint32_t silence = 5900 + w.rng.below(700);
+  uint32_t from = 0;
+  if (course == Course::Hello) {
+    w.deafen(who, true);
+    from = w.time;
+    e.run(500 + w.rng.below(1000));  // the host starts while it still thinks that somebody is here
+    e.start(0);
+  } else {
+    // Not earlier: a guest that is deaf for 2.5 s has its host in the mist and serves it no more.
+    const Course last = Course(uint8_t(course) - 1);
+    e.start(0);
+    e.reach(0, last);
+    e.run(idleMs(last, boards) - 500 - w.rng.below(1000));
+    TEST_ASSERT_FALSE_MESSAGE(e.in(0, course), w.label("deaf too late"));
+    w.deafen(who, true);
+    from = w.time;
+  }
+  bool began = false;
+  while (w.time - from < silence) {
+    began = began || e.in(0, course);
+    e.tick();
+  }
+  TEST_ASSERT_TRUE_MESSAGE(began, w.label("deaf too early"));
   w.deafen(who, false);
   if (course < Course::Finale) {
     e.reach(who, Course::Finale);
