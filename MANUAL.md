@@ -84,7 +84,7 @@ Elsewhere: LEFT/RIGHT move, MIDDLE chooses, **MIDDLE hold = back**.
 | Teacup | **Mend** | Medicine tea for the Sniffles (see section 6; Home quick-action shows **Tea** when sick or dormant). |
 | Book | **Status** | 7 pages (LEFT/RIGHT): Needs, Life (form, **age** in lived days and hours, **dew**, **season & weather** or today's calendar moment, warmth, answered/unanswered calls, the date it hatched; an Elder shows what it was), Personality, Journal (past stones and a row of small souvenir pictures), **Souvenirs** (the shelf: every souvenir as a picture, missing ones as dim outlines; the highlight walks through the ones you have and names each), **Memories** (game bests, seasons seen x/4, weather seen x/5), **Forms** (the six adults: the ones you have raised as pictures, the rest as dark shapes with a hint of what grows them). Today's date (dd.mm.) shows at the top. |
 | Cog | **Settings** | See section 8. |
-| Dewdrop stall | **Shop** | Spend **Dew** (from answered wishes, routine check-ins, games, reading, rocking to sleep, rain drops in the rain, snow puffs and tilting/rolling; up to 16 a day) on **River Berries** (6 Dew, up to 9), new **riverbank themes** (Dawn Mist 25, Autumn Gold 35, Moonlit Cove 45 Dew; Dusk is always yours), new **beds** (Driftwood Bed 20, Flat Fern Bed 30, Wool Bed 40 Dew: a soft cushion of sheep's wool; the Moss Bed is always yours), and **Mystery Pebbles** (25 Dew, a souvenir; "all found" once you have the 8 they can hold). The top list buys River Berries and Mystery Pebbles right away; **Riverbank themes >** and **Beds >** open their own short lists (with how many you own). Pick an owned theme or bed to use it again. **< Back** returns; hold MIDDLE for Home. |
+| Dewdrop stall | **Shop** | Spend **Dew** (from answered wishes, routine check-ins, games, reading, rocking to sleep, the first supper with friends each day, rain drops in the rain, snow puffs and tilting/rolling; up to 16 a day) on **River Berries** (6 Dew, up to 9), new **riverbank themes** (Dawn Mist 25, Autumn Gold 35, Moonlit Cove 45 Dew; Dusk is always yours), new **beds** (Driftwood Bed 20, Flat Fern Bed 30, Wool Bed 40 Dew: a soft cushion of sheep's wool; the Moss Bed is always yours), and **Mystery Pebbles** (25 Dew, a souvenir; "all found" once you have the 8 they can hold). The top list buys River Berries and Mystery Pebbles right away; **Riverbank themes >** and **Beds >** open their own short lists (with how many you own). Pick an owned theme or bed to use it again. **< Back** returns; hold MIDDLE for Home. |
 | Leaf note | **Friends** | Meet other Pebblits nearby for a supper and games together (see section 10). |
 
 ## 4. Games and exercise (Menu → Play)
@@ -154,13 +154,13 @@ bests start over. Raise all six adult forms over the generations for a one-time 
 
 ## 7. Personality
 
-Every Pebblit hatches with a leaning towards one of five traits, and **how you raise it shapes it**:
+Every Pebblit hatches leaning towards one of five traits, and **how you raise it shapes it**:
 
 | Trait | Grows from | Shows as |
 |---|---|---|
 | **Curious** | Echo Glow, Drip Catch, Read, greeting visitors | looks around; tires a bit faster |
 | **Playful** | games, dancing, toss and catch | little bounces; gets bored a bit faster |
-| **Shy** | being left alone a long time (nuzzles make it less shy) | ducks into the water and peeks out |
+| **Shy** | being left alone a long time (nuzzles make it less shy, and so does the first supper with friends each day) | ducks into the water and peeks out |
 | **Foodie** | treats, crackers it did not need (eaten while still at least 60 % full), lifting | daydreams of crackers; hungry a bit faster |
 | **Calm** | bedtimes and rocking to sleep (the first of the day counts most), steady routine, Read, Stone Skip, Lamb Crossing | slow contented breaths; gets bored more slowly |
 
@@ -269,9 +269,9 @@ the leaf has not had its supper of the day. It takes about a minute, and ends wi
 | **Thanks** | **Splash**, **Glow** or **Hop** |
 | **Finale** | Lights in the colours of all pets rise over the leaf |
 
-Nobody has to hurry and nobody can hold it up: after 7 seconds without a press your Pebblit chooses by itself. Who sits
-down after serving has begun watches, and eats with the others next time. A friend with the Sniffles is served **tea**,
-which helps like the tea from your own menu (it still needs its rest).
+Nobody has to hurry and nobody can hold it up: after 7 seconds without a press your Pebblit chooses by itself. Whoever sits
+down after serving has begun can only watch this time, and eats with the others at the next supper. A friend with the
+Sniffles is served **tea**, which helps like the tea from your own menu (it still needs its rest).
 
 The **first supper of its day** gives +8 Joy, +2 Bond and +3 Dew (inside the daily 16) and makes it a little less shy. Its
 day is 24 hours of its own life, not the date on the clock. More suppers on the same day are just for fun. A supper is no
@@ -305,5 +305,5 @@ list while a Pebbling is at the leaf.
   remembered time (saved every 10 minutes), shown with "~" as approximate; WiFi sync or Settings → Clock makes it
   exact. Time while unplugged is not simulated: Pebblit simply waits for you.
 - A few minutes a day keeps it happy: a meal or two, a brush, a game, and bed at night.
-- **Dew** is earned from answered wishes, routine check-ins, games, reading, rocking to sleep, rain drops in the rain, snow puffs and tilting/rolling, up to 16 per day. Spend it in the Shop (Menu, Shop).
+- **Dew** is earned from answered wishes, routine check-ins, games, reading, rocking to sleep, the first supper with friends each day, rain drops in the rain, snow puffs and tilting/rolling, up to 16 per day. Spend it in the Shop (Menu, Shop).
 - **Version:** Settings, About shows the firmware version (currently v0.9).

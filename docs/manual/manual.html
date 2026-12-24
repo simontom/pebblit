@@ -265,11 +265,21 @@
       background: #fafbfe;
     }
 
+    /* The menu table is long: it ends on the page on which most of it stands */
+    .menu th, .menu td {
+      padding-left: 4px;
+      padding-right: 4px;
+    }
+
+    .menu li {
+      margin-bottom: 1px;
+    }
+
     /* Figures */
     figure {
       margin: 6px auto 8px auto;
       padding: 4px;
-      width: 50%;
+      width: 40%;
       background: #f4f6fc;
       border: 1px solid var(--border);
       border-radius: 8px;
@@ -301,7 +311,7 @@
     }
 
     .fig-row figure {
-      width: 44%;
+      width: 40%;
       margin: 0;
     }
 
@@ -415,6 +425,8 @@
 
   <p>Elsewhere: LEFT/RIGHT move, MIDDLE chooses, <strong>MIDDLE hold = back</strong>.</p>
 
+  <!-- SECTION 2 -->
+  <h2 id="sec2">2. Reading your Pebblit</h2>
   <div class="fig-row">
     <figure>
       <img src="../shots/05_awake.png" alt="Home screen showing Look, Hi!, and Menu labels">
@@ -425,9 +437,6 @@
       <figcaption>Low cleanliness: muddy spots, a dust puff, and a brush icon in its thought bubble.</figcaption>
     </figure>
   </div>
-
-  <!-- SECTION 2 -->
-  <h2 id="sec2">2. Reading your Pebblit</h2>
   <ul>
     <li><strong>Top strip</strong>: the time ("~" = approximate, "--:--" before the clock is set) and today's date (dd.mm.) at the left, its name on the right beside the mood dot. <strong>II</strong> means it is paused.</li>
     <li><strong>Thought bubble</strong> (upper left): its most urgent wish, as an icon. A small red dot means there is more than one. Order: sick &gt; hungry &gt; tired &gt; dirty &gt; bored.</li>
@@ -488,11 +497,11 @@
 
   <!-- SECTION 3 -->
   <h2 id="sec3">3. The menu (RIGHT)</h2>
-  <table>
+  <table class="menu">
     <thead>
       <tr>
-        <th style="width: 16%;">Icon</th>
-        <th style="width: 11%;">Item</th>
+        <th style="width: 12%;">Icon</th>
+        <th style="width: 10%;">Item</th>
         <th>How</th>
       </tr>
     </thead>
@@ -550,7 +559,7 @@
       <tr>
         <td>Dewdrop stall</td>
         <td><strong>Shop</strong></td>
-        <td>Spend <strong>Dew</strong> (from answered wishes, routine check-ins, games, reading, rocking to sleep, rain drops in the rain, snow puffs and tilting/rolling; up to 16 a day) on:
+        <td>Spend <strong>Dew</strong> (from answered wishes, routine check-ins, games, reading, rocking to sleep, the first supper with friends each day, rain drops in the rain, snow puffs and tilting/rolling; up to 16 a day) on:
           <ul style="margin: 2px 0 3px 0;">
             <li><strong>River Berries</strong>: 6 Dew, up to 9</li>
             <li>new <strong>riverbank themes</strong>: Dawn Mist 25, Autumn Gold 35, Moonlit Cove 45 Dew (Dusk is always yours)</li>
@@ -649,7 +658,7 @@
   <table>
     <thead>
       <tr>
-        <th style="width: 28%;">Form</th>
+        <th style="width: 22%;">Form</th>
         <th>When</th>
       </tr>
     </thead>
@@ -731,7 +740,7 @@
     <li><strong>The Sniffles</strong> (sick): from staying very dirty for hours, or very low Health. It looks paler and shivers. <strong>Cure:</strong> give <strong>Tea</strong>, then let it <strong>rest in Bed</strong> (at least 30 minutes). Afterwards it is immune for a while.</li>
     <li><strong>Deep sleep (Dormant):</strong> if Health reaches 0 it does not die; it falls into a deep sleep under a leaf blanket. <strong>Three gentle actions</strong> within an hour (Nuzzle, Brush, Tea or a pat pat, in any order; on Home: LEFT, RIGHT, MIDDLE) wake it up.</li>
     <li><strong>Exploring:</strong> if it stays in deep sleep for <strong>16 hours</strong> while the board is on, it wakes up by itself and rolls off downstream to explore. All you see is the <strong>note it left on its stone</strong>, a leaf held down by a pebble, and the bubble says "exploring &ndash; call it home". The same <strong>three gentle actions call it home</strong>, and it brings you a <strong>souvenir</strong> (river glass, snail shell, heron feather, acorn cap, smooth twig, shiny pebble, seed pod or dragonfly wing).</li>
-    <li><strong>Souvenirs:</strong> you also earn them by reaching adulthood, becoming an Elder, or opening a <strong>Mystery Pebble</strong> in the Dew Shop (these find the first 8; the fossil track and the wool tuft are gifts from the riverbank visitors, see section 2). When it finds one, its picture shows with the message. Collect all 10 on the <strong>Souvenirs</strong> shelf (Status page 5) or on the phone page!</li>
+    <li><strong>Souvenirs:</strong> you also earn them by reaching adulthood, becoming an Elder, or opening a <strong>Mystery Pebble</strong> in the Dew Shop (these find the first 8; the fossil track and the wool tuft are gifts from the riverbank visitors, see section 2). When it finds one, its picture shows with the message. Collect all 10 on the <strong>shelf</strong> (Status page 5) or on the phone page!</li>
   </ul>
 
   <div class="fig-row">
@@ -748,7 +757,7 @@
   <!-- SECTION 7 -->
   <h2 id="sec7">7. Personality</h2>
   <p>
-    Every Pebblit hatches with a leaning towards one of five traits, and <strong>how you raise it shapes it</strong>:
+    Every Pebblit hatches leaning towards one of five traits, and <strong>how you raise it shapes it</strong>:
   </p>
 
   <table>
@@ -772,7 +781,7 @@
       </tr>
       <tr>
         <td><strong>Shy</strong></td>
-        <td>being left alone a long time (nuzzles make it less shy)</td>
+        <td>being left alone a long time (nuzzles make it less shy, and so does the first supper with friends each day)</td>
         <td>ducks into the water and peeks out</td>
       </tr>
       <tr>
@@ -907,7 +916,7 @@
   <ul>
     <li>One player presses <strong>Set leaf</strong>. The others see <code>MOSS set a leaf</code> and press <strong>Join</strong> (<strong>Next</strong> shows further leaves). Friends appear with their own form and name; the icon beside your own pet shows what it needs.</li>
     <li><strong>Wave</strong> rocks and splashes, <strong>Glow</strong> plays its own glow pattern. While friends are here, the one who keeps the leaf has <strong>Supper</strong> instead of Glow.</li>
-    <li><strong>Hold MIDDLE</strong> and choose <strong>Home</strong> to leave. If the one who set the leaf goes, another friend keeps it. A friend out of reach fades into mist and mostly comes back by itself. After <code>lost sight of MOSS</code> press <strong>Join</strong> again.</li>
+    <li><strong>Hold MIDDLE</strong> and choose <strong>Home</strong> to leave. If the one who set the leaf goes, another friend keeps it. A friend out of reach fades into mist and mostly comes back by itself. If you read <code>lost sight of MOSS</code> and see the list of leaves, press <strong>Join</strong> again.</li>
   </ul>
 
   <h3>The leaf supper</h3>
@@ -929,7 +938,7 @@
     </tbody>
   </table>
   <ul>
-    <li>After 7 seconds without a press your Pebblit chooses by itself. Who sits down after serving has begun watches, and eats next time.</li>
+    <li>After 7 seconds without a press your Pebblit chooses by itself. Whoever sits down after serving has begun can only watch this time, and eats at the next supper.</li>
     <li>A friend with the Sniffles is served <strong>tea</strong>, which helps like your own (it still needs its rest).</li>
     <li>The <strong>first supper of its day</strong> (24 hours of its own life, not the date) gives +8 Joy, +2 Bond, +3 Dew (inside the daily 16) and makes it a little less shy. Further suppers are just for fun. A supper does not fill it up.</li>
   </ul>
@@ -957,7 +966,7 @@
     <li>The screen turns black after 30 seconds without activity (button presses, tilting, or reactions). (The backlight of this board cannot be switched off, so "off" is a black screen.)</li>
     <li>It only asks for the time on a brand-new board. After a reset or unplugging it carries on from the last remembered time (saved every 10 minutes), shown with "~" as approximate; WiFi sync or Settings &rarr; Clock makes it exact. Time while unplugged is not simulated: Pebblit simply waits for you.</li>
     <li>A few minutes a day keeps it happy: a meal or two, a brush, a game, and bed at night.</li>
-    <li><strong>Dew</strong> is earned from answered wishes, routine check-ins, games, reading, rocking to sleep, rain drops in the rain, snow puffs and tilting/rolling, up to 16 per day. Spend it in the Shop (Menu &rarr; Shop).</li>
+    <li><strong>Dew</strong> is earned from answered wishes, routine check-ins, games, reading, rocking to sleep, the first supper with friends each day, rain drops in the rain, snow puffs and tilting/rolling, up to 16 per day. Spend it in the Shop (Menu &rarr; Shop).</li>
     <li><strong>Version:</strong> Settings &rarr; About shows the firmware version (currently v0.9).</li>
   </ul>
 
@@ -1005,7 +1014,7 @@ pio test -e native                           # run unit tests on PC
 pio device monitor                           # serial console 115200 (help)</pre>
 
   <!-- APPENDIX B -->
-  <h2 id="appB">Appendix B: Quick reference card</h2>
+  <h2 id="appB" class="section-break">Appendix B: Quick reference card</h2>
 
   <h3>Home screen buttons</h3>
   <table>
