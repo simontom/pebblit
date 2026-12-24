@@ -1150,7 +1150,7 @@ Nothing here starts until v1 has been in daily use for 1 week.
 10. ~~Sound~~ **Obsolete:** no speaker. (Was: default Soft or Loud? Should it ever chirp from a sleeping board outside quiet hours, or use the LED only?)
 11. ~~WiFi~~ **Answered:** NTP over home WiFi is built and verified. (Was: is NTP over your home WiFi acceptable? If yes, a time-only sync can move up to M2b and make cold-boot resumes automatic.)
 12. **Silhouette second opinion:** who is the friend who hasn't seen the design?
-13. **Second board:** the visits (Friends, Feature 7) were built and tried with bare ESP32-S3 boards. **Still open:** a second Pebblit, or another board as the friend, for the last row of the smoke test, and for range and walls.
+13. **Second board:** the visits (Friends, Feature 7) were built and tried with bare ESP32-S3 boards. **Still open:** a second Pebblit, or another board as the friend, for the last two rows of the smoke test, and for range and walls.
 14. ~~Go-ahead~~ **Answered:** done. (Was: shall I start M0a (platform pin, LovyanGFX gate, git, `firmware/`, gcc, `board_pins.h`, 2 docs)?)
 
 ---
