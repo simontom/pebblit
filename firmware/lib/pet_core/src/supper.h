@@ -71,6 +71,7 @@ class Supper {
   void joinSupper(uint32_t now);
   void noteServes();
   void countTime(uint32_t now);
+  void settle(uint32_t now);
   void actAlone(uint32_t now);
   void choose(uint32_t now, Dish dish);
 
