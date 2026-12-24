@@ -8,8 +8,6 @@
 namespace pet {
 namespace {
 
-bool present(const SeatRecord& seat) { return seat.state == SeatState::Here || seat.state == SeatState::Away; }
-
 const SeatRecord* findPet(const SeatRecord* seats, const uint8_t mac[6]) {
   const SeatRecord* const end = seats + kPartyMax;
   const SeatRecord* const seat =

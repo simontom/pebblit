@@ -35,9 +35,9 @@ enum class PartyState : uint8_t { Off, Looking, Joining, Seated, Rejoining, Host
 
 // Drawn after the radio is on: only then is esp_random() truly random.
 struct PartyIdentity {
-  uint8_t mac[6];
-  uint32_t nonce;
-  uint32_t seed;
+  uint8_t mac[6] = {};
+  uint32_t nonce = 0;  // must not stay 0: that is nobody, and all others drop the frames of nobody
+  uint32_t seed = 0;
 };
 
 class Party {
@@ -77,6 +77,9 @@ class Party {
   uint8_t confirmedFriends(uint32_t now) const;
   bool confirmed(uint8_t seat) const;            // as the host: it is me, or a guest here that has spoken to me
   bool deadline(uint32_t& at) const;             // false: the phase has no limit
+  // How well I hear the pet on that seat, guests among each other too. 0: nobody there, or it is me.
+  uint8_t lossPercent(uint8_t seat) const;
+  int8_t rssi(uint8_t seat) const;  // of its last frame
   bool pollEvent(PartyEvent& event) { return news_.poll(event); }  // false: no news
 
  private:

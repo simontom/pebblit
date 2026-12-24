@@ -184,8 +184,6 @@ bool hostOk(const TableFrame& t, const uint8_t srcMac[6]) {
          std::memcmp(host.mac, srcMac, sizeof(host.mac)) == 0;
 }
 
-bool present(const SeatRecord& seat) { return seat.state == SeatState::Here || seat.state == SeatState::Away; }
-
 // One nonce, one seat. One board, one seat too, but a restarted board may still have its old one held.
 bool seatsDiffer(const TableFrame& t) {
   for (uint8_t i = 0; i < t.seatCount; ++i) {

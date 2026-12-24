@@ -426,8 +426,9 @@ One bad field drops the whole frame. The decoder checks:
   that proposed can be unplugged mid-game. The others keep their table, and the texts then say `a friend`;
 - `players` and every served mask name existing seats only, no seat has served itself, the seat served last is inside
   the table, a proposed game is 0-7. "Existing" means inside the table: a seat may be Empty again by now. A SEAT does
-  not say how many seats its table has or which one is its own, so there only seats 0-5 are checked; the host asks
-  `liveFits()` before it copies a guest's Live into a seat, or everybody would drop its table;
+  not say how many seats its table has or which one is its own, so there only seats 0-5 are checked. Before the host
+  copies a guest's Live into a seat it clears the guest's own bit in the served mask (the guest may have changed its
+  seat since it served somebody) and asks `liveFits()`, or everybody would drop its table;
 - no MAC twice among Here and Away seats, no nonce twice among all seats that are not Empty.
 
 A stage or a game bit that this version does not know is **not** an error: it shows as Cobble, or is masked off.

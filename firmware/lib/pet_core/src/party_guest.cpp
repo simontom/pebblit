@@ -4,11 +4,6 @@
 #include "party.h"
 
 namespace pet {
-namespace {
-
-bool present(const SeatRecord& seat) { return seat.state == SeatState::Here || seat.state == SeatState::Away; }
-
-}  // namespace
 
 bool Party::full(const TableFrame& t) {
   return std::none_of(t.seats, t.seats + t.seatCount,

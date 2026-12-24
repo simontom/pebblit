@@ -124,6 +124,19 @@ void test_my_own_deafness_is_not_their_silence() {
   TEST_ASSERT_TRUE(s.hear(kMoss, kMossNonce + 1, 0));
 }
 
+void test_the_signal_is_that_of_the_last_frame() {
+  Senders s;
+  s.hear(kMoss, kMossNonce, 10);
+  s.list.noteSignal(kMossNonce, -70);
+  s.hear(kFern, kFernNonce, 10);
+  s.list.noteSignal(kFernNonce, -40);
+  TEST_ASSERT_EQUAL_INT8(-70, s.list.rssi(kMossNonce));
+  s.list.noteSignal(kMossNonce, -90);
+  TEST_ASSERT_EQUAL_INT8(-90, s.list.rssi(kMossNonce));
+  TEST_ASSERT_EQUAL_INT8(-40, s.list.rssi(kFernNonce));
+  TEST_ASSERT_EQUAL_INT8(0, s.list.rssi(0x3333));  // never heard of
+}
+
 }  // namespace
 
 void run_sender_tests() {
@@ -137,4 +150,5 @@ void run_sender_tests() {
   RUN_TEST(test_loss_is_counted_from_the_gaps);
   RUN_TEST(test_after_a_long_silence_any_number_counts);
   RUN_TEST(test_my_own_deafness_is_not_their_silence);
+  RUN_TEST(test_the_signal_is_that_of_the_last_frame);
 }

@@ -154,6 +154,26 @@ void test_a_new_card_is_shown_to_everybody() {
   TEST_ASSERT_EQUAL_STRING("NEW", guest.seat.card.name);
 }
 
+// For the console: how well do I hear each of them? A guest hears the other guests as well as its host.
+void test_loss_and_signal_of_every_seat() {
+  bench::Bench b;
+  const TableFrame t = bench::tableOf({bench::kFern, bench::kMe, bench::kPip});
+  b.sitWithFern(t);
+  b.seqOf[bench::kFern] += 2;  // of five frames so far two were lost
+  b.hear(bench::kFern, t);
+  SeatFrame his = bench::seatOf(bench::kPip, SeatWant::Sit, bench::nonceOf(bench::kFern));
+  uint8_t bytes[kFrameMax];
+  b.party.onFrame(b.now, b.now, bench::Mac(bench::kPip).bytes, -83, bytes, encode(his, bytes, sizeof(bytes)));
+  TEST_ASSERT_EQUAL_UINT8(40, b.party.lossPercent(0));
+  TEST_ASSERT_EQUAL_INT8(-50, b.party.rssi(0));
+  TEST_ASSERT_EQUAL_UINT8(0, b.party.lossPercent(2));
+  TEST_ASSERT_EQUAL_INT8(-83, b.party.rssi(2));
+  for (const uint8_t nothing : {uint8_t(1), uint8_t(3), kNoSeat}) {  // my own seat, an empty one, none
+    TEST_ASSERT_EQUAL_UINT8(0, b.party.lossPercent(nothing));
+    TEST_ASSERT_EQUAL_INT8(0, b.party.rssi(nothing));
+  }
+}
+
 }  // namespace
 
 void run_seating_tests() {
@@ -167,4 +187,5 @@ void run_seating_tests() {
   RUN_TEST(test_join_while_the_host_goes_home);
   RUN_TEST(test_leave_and_come_back_at_once);
   RUN_TEST(test_a_new_card_is_shown_to_everybody);
+  RUN_TEST(test_loss_and_signal_of_every_seat);
 }

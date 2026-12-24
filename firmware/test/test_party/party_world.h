@@ -22,7 +22,7 @@ constexpr uint8_t kRecorded = 100;
 constexpr uint32_t kRuns = 2, kLongRuns = 1;  // on the board
 constexpr uint8_t kRecorded = 20;
 #endif
-constexpr uint32_t kTickMs = 20, kNever = 0xFFFFFFFFu, kForever = 0xFFFFFFFFu;
+constexpr uint32_t kTickMs = 20, kNever = 0xFFFFFFFFu;
 constexpr uint8_t kNobody = 0xFF;
 
 // The bad link of the spec's figures: 20 % doubles, up to 400 ms late, stamps up to 100 ms ahead of the loop.
@@ -79,7 +79,7 @@ class World {
   // --- what goes wrong
 
   void stall(uint8_t i, uint32_t ms) { busyUntil_[i] = time + ms; }  // its loop stands still, the radio goes on
-  void unplug(uint8_t i) { busyUntil_[i] = kForever; }
+  void unplug(uint8_t i) { busyUntil_[i] = kNever; }
   void plugIn(uint8_t i) {  // it restarts, and knows nothing any more
     busyUntil_[i] = 0;
     AirFrame f = {};
