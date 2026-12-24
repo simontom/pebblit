@@ -38,6 +38,7 @@ void Supper::step(uint32_t now) {
     party_->touch();
   }
   followSeats(now);
+  countTime(now);  // of the last supper, before the next one starts
   followCourse(now);
   noteServes();
   actAlone(now);
@@ -127,6 +128,12 @@ void Supper::joinSupper(uint32_t now) {
   mine.servedMask = 0;
   party_->touch();
   serveAgainAt_ = now;
+  cardMissed_ = false;
+  if (mealTable_ == table_ && !newer(mine.supper, meal_)) return;  // I was here before: it goes on
+  mealTable_ = table_;
+  meal_ = mine.supper;
+  sharedMs_ = 0;
+  settled_ = false;
   teaCame_ = teaWaits_ = false;
 }
 
@@ -174,6 +181,39 @@ bool Supper::takeTea() {
   const bool tea = teaWaits_;
   teaWaits_ = false;
   return tea;
+}
+
+// --- the end
+
+// Time counts while a friend is heard, and not while my own loop stood still. Whoever came last has only a little
+// more than 20 s left with the card, so the time goes on there.
+void Supper::countTime(uint32_t now) {
+  const uint32_t gap = elapsed(now, steppedAt_);
+  steppedAt_ = now;
+  if (eating() && gap <= kStallMs && party_->confirmedFriends(now) > 0) sharedMs_ += gap;
+  if (elapsed(now, settledAt_) >= kCardMs) cardMissed_ = false;
+  const bool over = !eating() || in(Course::Card);
+  if (!over || settled_ || sharedMs_ < kSharedSupperMs) return;
+  settled_ = settlementWaits_ = true;
+  settledAt_ = now;
+  cardMissed_ = !in(Course::Card);
+}
+
+bool Supper::takeSettlement() {
+  const bool settlement = settlementWaits_;
+  settlementWaits_ = false;
+  return settlement;
+}
+
+bool Supper::cardUp() const {
+  if (!atTable()) return false;
+  return party_->table().phase == PartyPhase::Supper ? in(Course::Card) : cardMissed_;
+}
+
+CardLine Supper::cardLine(bool fedBefore, const SupperGain& gain) const {
+  if (in(Course::Card) && !eating()) return CardLine::NextIsYours;
+  if (fedBefore) return CardLine::HappyAgain;
+  return gain.joy != 0 || gain.dew != 0 ? CardLine::Gain : CardLine::LovelyEvening;
 }
 
 // --- what my pet does
