@@ -29,6 +29,7 @@ PET_TEST_MAIN {
   run_phase_tests();
   run_held_tests();
   run_round_offer_tests();
+  run_round_answer_tests();
   run_round_play_tests();
   run_round_results_tests();
   run_round_host_tests();

@@ -21,6 +21,7 @@ void run_supper_show_tests();
 void run_phase_tests();
 void run_table_life_tests();
 void run_round_offer_tests();
+void run_round_answer_tests();
 void run_round_play_tests();
 void run_round_results_tests();
 void run_round_host_tests();
