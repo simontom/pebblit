@@ -6,6 +6,7 @@
 #include "game_lift.h"
 #include "games_suites.h"
 #include "pcg32.h"
+#include "round_tape.h"
 
 namespace {
 
@@ -48,6 +49,7 @@ void test_goal_drip_never_rains_more_than_the_cap() {
     g.start(now);
     bool was[DripGame::kMaxDrops] = {};
     while (!g.step(now += 20 + frames.below(1 + seed), ContinuousInput{}, rng).finished) {
+      TEST_ASSERT_LESS_THAN_UINT32(tape::kNeverEndsMs, now);
       for (int i = 0; i < DripGame::kMaxDrops; ++i) {
         if (g.drop(i).active && !was[i]) ++fell;
         was[i] = g.drop(i).active;

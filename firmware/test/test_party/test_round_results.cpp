@@ -34,8 +34,37 @@ void test_the_results_come_when_everybody_is_done() {
   b.expectPhase(PartyPhase::Results);
   b.go(20);
   b.expectPhase(PartyPhase::Gather);
-  b.expectMine(RoundState::None);
-  TEST_ASSERT_EQUAL_UINT8(0, b.mine().score);
+  expectSeat(b, 0, false, RoundState::Done, 6);  // it is over for all, but see the next test
+}
+
+// I finished out of range, and my own copy of the table came to its end without my friends. They still play: when they
+// hear me again, I say what I have reached.
+void test_a_result_of_mine_stays_until_another_round() {
+  for (bool sameNumber : {false, true}) {
+    RoundBench b;
+    b.sit({kFern, kMe, kPip}, 7);
+    b.accept(7);
+    b.go(kCountdownMs);
+    b.tell(PartyPhase::Playing, kRoundMs);
+    b.round.report(4, RoundState::Done, true);
+    b.guest = false;  // I hear nobody any more
+    b.go(30000);
+    TEST_ASSERT_TRUE(b.party.hosting());
+    b.expectPhase(PartyPhase::Gather);
+    b.expectMine(RoundState::Done);
+    TEST_ASSERT_EQUAL_UINT8(8, b.mine().round);
+    TEST_ASSERT_EQUAL_UINT8(4, b.mine().score);
+    TEST_ASSERT_TRUE(b.mine().best());
+
+    b.guest = true;
+    b.leaf.epoch = uint8_t(b.party.table().epoch + 1);
+    b.leaf.round = sameNumber ? 8 : 9;  // a host that was behind may use a number again
+    ++b.leaf.seed;
+    b.tell(PartyPhase::Offer, kOfferMs);
+    TEST_ASSERT_EQUAL_UINT8(1, b.party.mySeat());
+    expectSeat(b, 1, true, RoundState::None, 0);
+    TEST_ASSERT_TRUE(b.round.asked());
+  }
 }
 
 // A player that gave no sign of life since its yes, one that is lost, and one that only watches: they hold nobody up.
@@ -93,7 +122,6 @@ void test_two_friends_and_one_is_busy_is_too_few() {
   TEST_ASSERT_TRUE(b.round.mayPropose());
 }
 
-// The others have waited long enough: my game goes on, and until it is over I am asked nothing.
 // My loop stood still for the whole game, and FERN only waits. Then no time is left, which is not "for ever".
 void test_a_host_that_sleeps_through_the_game() {
   for (uint32_t late : {kRoundMs, kRoundMs + 5000}) {
@@ -130,6 +158,7 @@ void test_a_busy_friend_during_the_next_round() {
   }
 }
 
+// The others have waited long enough: my game goes on, and until it is over I am asked nothing.
 void test_i_am_busy_myself() {
   RoundBench b;
   b.sit({kFern, kMe, kPip}, 7);
@@ -168,7 +197,37 @@ void test_a_countdown_ends_when_too_few_are_left() {
   TEST_ASSERT_EQUAL_UINT32(0, b.starts);
 }
 
+// Who only said yes has not started: its share would be missing at the end.
+void test_the_goal_counts_whoever_has_started() {
+  RoundBench b;
+  b.countdown({kFern, kPip});
+  TEST_ASSERT_EQUAL_UINT16(0, b.round.goal());
+  b.go(kCountdownMs);
+  b.says(kFern, RoundState::Playing);
+  b.go(10);
+  TEST_ASSERT_TRUE(b.round.of(2).state == RoundState::Ready);
+  TEST_ASSERT_EQUAL_UINT16(2 * winLine(Game::Skip), b.round.goal());
+}
+
 // --- once more
+
+void test_once_more_needs_a_second_pet_that_is_free() {
+  RoundBench b;
+  b.play({kFern});
+  b.round.report(6, RoundState::Done, false);
+  b.go(kRoundMs);
+  b.expectPhase(PartyPhase::Results);
+  TEST_ASSERT_FALSE(b.round.somebodyFree());  // FERN still plays
+  TEST_ASSERT_FALSE(b.round.again(b.now));
+  b.says(kFern, RoundState::Done, 3);
+  TEST_ASSERT_TRUE(b.round.somebodyFree());
+  b.goesHome(kFern);
+  b.go(20);
+  TEST_ASSERT_FALSE(b.round.somebodyFree());
+  TEST_ASSERT_FALSE(b.round.again(b.now));
+  b.go(20);
+  b.expectPhase(PartyPhase::Results);
+}
 
 void test_again_is_a_new_round_of_the_same_game() {
   RoundBench b;
@@ -255,6 +314,7 @@ void test_a_guest_asks_for_the_same_game_again() {
 void run_round_results_tests() {
   UnitySetTestFile(__FILE__);
   RUN_TEST(test_the_results_come_when_everybody_is_done);
+  RUN_TEST(test_a_result_of_mine_stays_until_another_round);
   RUN_TEST(test_nobody_waits_for_a_player_that_is_gone_or_never_began);
   RUN_TEST(test_after_ninety_seconds_the_others_go_on);
   RUN_TEST(test_two_friends_and_one_is_busy_is_too_few);
@@ -262,6 +322,8 @@ void run_round_results_tests() {
   RUN_TEST(test_a_busy_friend_during_the_next_round);
   RUN_TEST(test_i_am_busy_myself);
   RUN_TEST(test_a_countdown_ends_when_too_few_are_left);
+  RUN_TEST(test_the_goal_counts_whoever_has_started);
+  RUN_TEST(test_once_more_needs_a_second_pet_that_is_free);
   RUN_TEST(test_again_is_a_new_round_of_the_same_game);
   RUN_TEST(test_again_after_a_round_without_me);
   RUN_TEST(test_a_guest_asks_for_the_same_game_again);

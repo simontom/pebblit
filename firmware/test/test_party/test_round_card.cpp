@@ -221,6 +221,9 @@ void test_an_again_that_comes_too_late() {
   ShowBench b(false);
   b.playing(false);
   b.results();
+  TEST_ASSERT_EQUAL_INT(int(kNo), int(b.page().keys[0]));  // both friends still play
+  b.friendSays(kFern, RoundState::Done);
+  TEST_ASSERT_EQUAL_INT(int(T::KeyAgain), int(b.page().keys[0]));
   TEST_ASSERT_TRUE(b.press(T::KeyAgain));
   b.backToTheLeaf();
   b.expectLeaf();

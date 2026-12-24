@@ -68,6 +68,27 @@ void test_of_two_hosts_the_one_with_more_guests_stays() {
   c.expectStays();
 }
 
+// A game that runs is not given up for a table where it is over, however new that one is. Its results come next.
+void test_of_two_hosts_with_equal_guests_the_one_whose_game_runs_stays() {
+  constexpr PartyPhase kRising[] = {PartyPhase::Gather, PartyPhase::Results, PartyPhase::Playing};
+  for (int mine = 0; mine < 3; ++mine) {
+    for (int other = 0; other < 3; ++other) {
+      if (mine == other) continue;
+      TwoHosts b;
+      TEST_ASSERT_TRUE(b.party.setPhase(b.now, kRising[mine], 60000));
+      TableFrame t = b.hers({kFern}, mine > other ? 1 : -1);
+      t.phase = kRising[other];
+      b.hearTwice(t);
+      if (mine > other) b.expectStays();
+      else b.expectGoesToHer();
+    }
+  }
+  TwoHosts c;  // more guests still count for more
+  TEST_ASSERT_TRUE(c.party.setPhase(c.now, PartyPhase::Playing, 60000));
+  c.hearTwice(c.hers({kFern, kPip}));
+  c.expectGoesToHer();
+}
+
 void test_of_two_hosts_with_equal_guests_the_newer_epoch_stays() {
   TwoHosts b;
   b.hearTwice(b.hers({kFern}, 1));
@@ -309,6 +330,7 @@ void run_two_host_tests() {
   UnitySetTestFile(__FILE__);
   RUN_TEST(test_a_host_that_has_a_seat_at_the_other_table_sits_down);
   RUN_TEST(test_of_two_hosts_the_one_with_more_guests_stays);
+  RUN_TEST(test_of_two_hosts_with_equal_guests_the_one_whose_game_runs_stays);
   RUN_TEST(test_of_two_hosts_with_equal_guests_the_newer_epoch_stays);
   RUN_TEST(test_of_two_equal_hosts_the_lower_nonce_stays);
   RUN_TEST(test_a_second_host_counts_when_it_is_heard_twice);

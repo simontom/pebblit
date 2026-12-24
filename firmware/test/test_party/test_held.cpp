@@ -193,6 +193,30 @@ void test_a_restarted_player_at_a_full_table_gives_its_points_up() {
   TEST_ASSERT_EQUAL_UINT8(kAll & ~4, b.party.table().players);
 }
 
+// Out of sight it kept the other half of the table, and it comes back with a new nonce. Its game never stopped.
+void test_a_player_with_a_new_nonce_that_still_plays_keeps_its_seat() {
+  for (RoundState state : {RoundState::Playing, RoundState::Done, RoundState::Left}) {
+    for (bool seatFree : {false, true}) {
+      Bench b;
+      if (seatFree) playWith(b, {kFern, kPip}, 7);
+      else playWith(b, {kFern, kPip, kOlga}, kAll);
+      b.guest(kPip, SeatWant::Leave);
+      b.run(10);
+      SeatFrame s = seatOf(kPip, SeatWant::Knock, kMyNonce, b.party.table().head.table);
+      s.head.from = 0x999;
+      s.live.round = b.party.table().round;
+      s.live.setRoundState(state);
+      s.live.score = 9;
+      b.hear(kPip, s);
+      expectSeat(b, 2, SeatState::Here, 9);
+      TEST_ASSERT_EQUAL_UINT32(0x999, b.at(2).nonce);
+      TEST_ASSERT_EQUAL_UINT8(seatFree ? 7 : kAll, b.party.table().players);
+      TEST_ASSERT_TRUE(b.at(3).state == (seatFree ? SeatState::Empty : SeatState::Here));
+      b.run(300);  // every table that I send is checked
+    }
+  }
+}
+
 // Never two present seats with the same board: everybody else would drop such a table. I took the table over and have
 // not heard the restarted PIP yet, so I do not know that the old one is gone.
 void test_a_held_seat_does_not_come_back_beside_the_restarted_board() {
@@ -326,6 +350,7 @@ void run_held_tests() {
   RUN_TEST(test_the_seat_of_a_watcher_is_not_held);
   RUN_TEST(test_a_restarted_player_takes_a_free_seat_and_its_points_stay);
   RUN_TEST(test_a_restarted_player_at_a_full_table_gives_its_points_up);
+  RUN_TEST(test_a_player_with_a_new_nonce_that_still_plays_keeps_its_seat);
   RUN_TEST(test_a_held_seat_does_not_come_back_beside_the_restarted_board);
   RUN_TEST(test_the_points_of_a_lost_host_stay);
   RUN_TEST(test_a_new_host_does_not_rename_the_round_that_runs);

@@ -8,6 +8,8 @@ namespace {
 
 using namespace bench;
 
+constexpr uint8_t kNewcomer = 6;
+
 // --- a Play! of my own
 
 void test_a_play_of_mine_becomes_an_offer_and_i_am_in() {
@@ -182,6 +184,10 @@ void test_which_play_a_host_does_not_take_up() {
   b.lives[kFern].proposal = uint8_t(Game::Drip) + 1;
   b.go(200);
   b.expectPhase(PartyPhase::Gather);
+  b.says(kFern, RoundState::Done, 3);  // it pressed Again, but the results are over by now
+  b.lives[kFern].proposal = uint8_t(Game::Drip) + 1;
+  b.go(200);
+  b.expectPhase(PartyPhase::Gather);
   TEST_ASSERT_TRUE(b.party.setPhase(b.now, PartyPhase::Supper, 4000));
   b.proposes(kFern, Game::Drip);
   b.go(200);
@@ -250,10 +256,30 @@ void test_fewer_than_two_players_do_not_start() {
     TEST_ASSERT_EQUAL_UINT32(0, b.starts);
     TEST_ASSERT_TRUE(b.round.propose(b.now, Game::Dance));
   }
+  RoundBench b;  // only I want to, and the offer runs out
+  b.keep({kFern, kPip});
+  TEST_ASSERT_TRUE(b.round.propose(b.now, Game::Dance));
+  for (uint32_t ms = 0; ms < kOfferMs + 500; ms += 10) {
+    b.go(10);
+    TEST_ASSERT_TRUE(b.table.phase != PartyPhase::Countdown);
+  }
+  b.expectPhase(PartyPhase::Gather);
 }
 
-// One young player, and the river is slow for all.
+// One young player, wherever it sits, and the river is slow for all.
 void test_a_pebbling_slows_the_dance_down_for_all() {
+  for (uint8_t young : {kMe, kFern, kPip}) {
+    RoundBench b;
+    b.cards[young].stage = Stage::Pebbling;
+    b.party.setCard(b.cards[kMe]);
+    b.keep({kFern, kPip});
+    TEST_ASSERT_TRUE(b.round.propose(b.now, Game::Dance));
+    b.go(20);
+    for (uint8_t board : {kFern, kPip}) b.says(board, RoundState::Ready);
+    b.go(20);
+    b.expectPhase(PartyPhase::Countdown);
+    TEST_ASSERT_TRUE(b.party.table().slowDance);
+  }
   for (bool plays : {true, false}) {
     RoundBench b;
     b.cards[kPip].stage = Stage::Pebbling;
@@ -331,6 +357,24 @@ void test_the_one_who_asked_goes_home_during_its_offer() {
   TEST_ASSERT_EQUAL_UINT8(5, b.party.table().players);
 }
 
+// Every screen says who asked, by its seat.
+void test_a_newcomer_is_not_taken_for_the_one_who_asked() {
+  RoundBench b;
+  b.keep({kFern});
+  b.here[kPip] = true;
+  b.speak(kPip, SeatWant::Knock);
+  b.proposes(kFern, Game::Dance);
+  b.go(10);
+  b.goesHome(kFern);
+  b.go(20);
+  b.expectPhase(PartyPhase::Offer);
+  b.speak(kOlga, SeatWant::Knock);
+  TEST_ASSERT_TRUE(b.at(1).state == SeatState::Empty);
+  TEST_ASSERT_EQUAL_UINT32(nonceOf(kOlga), b.at(3).nonce);
+  b.speak(kNewcomer, SeatWant::Knock);  // there is no other seat for it
+  TEST_ASSERT_EQUAL_UINT32(nonceOf(kNewcomer), b.at(1).nonce);
+}
+
 void test_an_answer_needs_an_offer() {
   RoundBench b;
   b.sit({kFern, kMe, kPip}, 7);
@@ -356,6 +400,18 @@ void test_a_used_number_with_another_seed_is_a_new_offer() {
   b.tell(PartyPhase::Offer, kOfferMs);
   TEST_ASSERT_TRUE(b.round.asked());
   b.expectMine(RoundState::None);
+}
+
+// The numbers of the spec. All the other tests count with the constants.
+void test_the_times_of_a_round() {
+  TEST_ASSERT_EQUAL_UINT32(5000, kProposalMs);
+  TEST_ASSERT_EQUAL_UINT32(15000, kOfferMs);
+  TEST_ASSERT_EQUAL_UINT32(3000, kCountdownMs);
+  TEST_ASSERT_EQUAL_UINT32(500, kCancelMs);
+  TEST_ASSERT_EQUAL_UINT32(90000, kRoundMs);
+  TEST_ASSERT_EQUAL_UINT32(8000, kResultsMs);
+  TEST_ASSERT_EQUAL_UINT32(5000, kLateMs);
+  TEST_ASSERT_EQUAL_UINT32(30000, kRestMs);
 }
 
 // What I say is on the way at once. It does not wait for the beacon, which comes 200 ms after the last frame.
@@ -411,6 +467,8 @@ void run_round_offer_tests() {
   RUN_TEST(test_the_mist_does_not_answer);
   RUN_TEST(test_whoever_cannot_play_it_is_not_asked);
   RUN_TEST(test_the_one_who_asked_goes_home_during_its_offer);
+  RUN_TEST(test_a_newcomer_is_not_taken_for_the_one_who_asked);
   RUN_TEST(test_an_answer_needs_an_offer);
   RUN_TEST(test_a_used_number_with_another_seed_is_a_new_offer);
+  RUN_TEST(test_the_times_of_a_round);
 }

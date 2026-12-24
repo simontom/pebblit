@@ -440,7 +440,8 @@ One bad field drops the whole frame. The decoder checks:
   address; at most seats - 1 guests heard;
 - phase, course, game and every enum and colour range; motif lengths; name characters by the same rule as the save;
 - the proposer's seat inside the table. It may be Empty in any phase: a proposer can leave its own Offer, and a host
-  that proposed can be unplugged mid-game. The others keep their table, and the texts then say `a friend`;
+  that proposed can be unplugged mid-game. The others keep their table, and the texts then say `a friend`. While the
+  Offer runs, a newcomer gets that seat last;
 - `players` and every served mask name existing seats only, no seat has served itself, the seat served last is inside
   the table, a proposed game is 0-7. "Existing" means inside the table: a seat may be Empty again by now. A SEAT does
   not say how many seats its table has or which one is its own, so there only seats 0-5 are checked. Before the host
@@ -525,9 +526,11 @@ Checked in this order when a host hears a rival TABLE of its own table id, not a
 3. I took over less than 2.5 s ago: ignore it, so my guests have time to follow.
 4. It is full without me: ignore it.
 5. Heard twice within 3 s, at least 150 ms apart, else ignore it.
-6. **More guests heard wins, then the higher epoch, then the lower nonce.** (Two equal nonces never meet: a frame with
-   my own is dropped.) If the winner still has my seat I sit down there with my nonce: with a new one my own old
-   seat could fill the table and keep me out. Else I move to Rejoining there, and if I hear guests of my own I say
+6. **More guests heard wins, then a game that runs (Countdown, Playing) over results, and results over any other phase,
+   then the higher epoch, then the lower nonce.** A friend that was out of range has closed its own copy of the round
+   by itself, with a newer epoch: it must not end the game of the one that still plays. (Two equal nonces never meet: a
+   frame with my own is dropped.) If the winner still has my seat I sit down there with my nonce: with a new one my own
+   old seat could fill the table and keep me out. Else I move to Rejoining there, and if I hear guests of my own I say
    goodbye first and take a new nonce, so they follow without waiting 8 s.
 
 Two people who both press Set leaf get two tables. Each sees `MOSS has a leaf too` and can press Join while alone.
@@ -541,7 +544,7 @@ split table might never be noticed. Order: most guests first, other versions las
 did not choose, or starts a game its player did not accept. Automatic knocks go only to the table id the player
 joined or set.
 
-### Timers (all in `party.h`, all wrap-safe)
+### Timers (in `party.h`, those of Part B in `party_round.h`, all wrap-safe)
 | Constant | Value | Meaning |
 |---|---|---|
 | `kSendMs`, `kSendGapMs` | 200, 60 | beacon, shortest gap |
@@ -557,6 +560,11 @@ joined or set.
 | `kLoneHostMs`, `kLookMs`, `kIdleMs` | 180000, 60000, 300000 | go home |
 | `kAutoSupperMs`, `kChoosingMs` | 60000, 20000 | supper starts by itself; extra wait while somebody chooses a game |
 | `kSharedSupperMs` | 20000 | earns the reward |
+| `kOfferMs`, `kCountdownMs`, `kRoundMs`, `kResultsMs` | 15000, 3000, 90000, 8000 | the phases of a round |
+| `kProposalMs` | 5000 | a Play! that no host took up is forgotten |
+| `kCancelMs` | 500 | a new host cancels no start that is closer |
+| `kOnTimeMs`, `kLateMs` | 250, 5000 | start at the time of all; later at its own time; later still only watch |
+| `kRestMs` | 30000 | a waiting game without a press ends as if left |
 
 **Elapsed time is never negative.** A last-heard time may lie after `now`; `elapsed(now, since)` in `time_math.h`
 returns 0 then. Plain `now - heard` is forbidden here: it would read as 49 days of silence.
@@ -764,7 +772,8 @@ unchanged.
 **Goal** = the solo win line x number of players: 2 leaves, 5 glows, 12 lifts, 6 steps, 10 drips, 6 skips, 2
 crossings each. It counts everyone in `players` who started and is still there. Whoever leaves or is lost keeps their
 points in the sum (seat state Held) and no longer raises the goal, so leaving never hurts the others. If a lost
-player returns before the results, its share counts again.
+player returns before the results, its share counts again. For that a board keeps saying its own result until it hears
+of another round, also when its own copy of the table is through with this one.
 
 **Strip during a game**: one chip per player (160 / n px) with the seat colour, short name and score, and a 2 px goal
 bar at y 10-11. It replaces `statusStrip()` through one hook at its top, so the seven draw functions stay
@@ -805,11 +814,17 @@ glows, lifts, steps, drips, skips, crossings, all in `party_text`.
 - Leaves, Echo and Skip can wait forever for a press. In a party, 30 s without one ends them as if left.
 - **Held seats**: while a round runs (Countdown to Results), a player who says Leave or is lost becomes Held
   instead of Empty, with its last score. The seat is not given to a newcomer until Results ends. A board that
-  restarts gets the lowest Empty seat, and only if there is none its own Held seat, whose points are then gone.
+  restarts gets the lowest Empty seat, and only if there is none its own Held seat, whose points are then gone. A board
+  that comes back with a new nonce but still speaks of this round (it kept the other half of a split table) gets its
+  Held seat and stays a player.
   While it sits on another seat, an old frame of its last visit does not wake the Held one: the table would name one
   board twice, and everybody would drop it.
 - **Host lost**: a new host decides by time. If the start time has passed, or any guest plays this round, it
-  carries on in Playing with the remaining cap. Only a start that is still ahead is cancelled, and so is an Offer.
+  carries on in Playing with the remaining cap. Only a start that is still ahead by more than 0.5 s is cancelled
+  (closer, some would not hear of it in time), and so is an Offer. It decides once, when it takes over, by what it has
+  heard so far. **Known limit:** on a bad link the next in line can miss the whole countdown of a host that is unplugged
+  just then. It cancels the offer that it knows, while others already play. They play to the end and are paid, but no
+  card shows their points together.
 - The link is lost mid-game: the game goes on, is paid, and then shows `lost sight of MOSS`.
 - Still playing at 90 s: the card shows `...` and the player finishes and is paid normally.
 - Received scores are clamped to 3, 9, 50, 12, 60, 15, 20 (Leaves, Echo, Lift, Dance, Drip, Skip, Lamb). They are

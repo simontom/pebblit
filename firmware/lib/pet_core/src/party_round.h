@@ -42,6 +42,7 @@ class PartyRound {
   // The keys. false: nothing happened, because it is not the time for it.
   void choosing(bool open);  // the list of games is on the screen: a supper that starts by itself waits a while
   bool mayPropose() const;
+  bool somebodyFree() const;  // besides me: alone there is no round
   bool propose(uint32_t now, Game game);  // when the host takes it up I am a player: this was my Play!
   bool asking() const { return party_->live().proposal != 0; }  // the host has not taken it up yet
   bool asked() const;                     // the offer of a friend waits for my answer

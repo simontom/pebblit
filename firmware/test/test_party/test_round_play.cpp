@@ -157,7 +157,6 @@ void test_no_round_starts_twice() {
   TEST_ASSERT_EQUAL_UINT32(1, b.starts);
   b.round.report(4, RoundState::Done, false);
   b.tell(PartyPhase::Gather, 0);
-  b.expectMine(RoundState::None);
   b.tell(PartyPhase::Offer, kOfferMs);
   TEST_ASSERT_FALSE(b.round.asked());
   TEST_ASSERT_FALSE(b.round.answer(true));

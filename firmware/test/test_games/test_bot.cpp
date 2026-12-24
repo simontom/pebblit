@@ -7,6 +7,7 @@
 #include <new>
 
 #include "games_suites.h"
+#include "party_round.h"
 #include "round_bot.h"
 #include "round_tape.h"
 
@@ -35,18 +36,17 @@ constexpr uint8_t kSkillStep = 25;
 constexpr uint32_t kSeeds = 12;  // on the board
 constexpr uint8_t kSkillStep = 50;
 #endif
-constexpr uint32_t kCapMs = 90000;  // the table waits no longer for a player
 
-// Plays a whole round; returns how long it took, or kCapMs when it did not end in time.
+// Plays a whole round; returns how long it took, or pet::kRoundMs when it did not end in time.
 uint32_t play(RoundBot& bot, Game game, uint32_t seed, uint8_t skill, uint32_t start, Pace pace) {
   Frames frames(start, pace, seed + skill);
   bot.start(game, seed, start, skill, false);
   uint32_t now = start;
-  while (now - start < kCapMs) {
+  while (now - start < pet::kRoundMs) {
     now = frames.next();
     if (!bot.step(now)) return now - start;
   }
-  return kCapMs;
+  return pet::kRoundMs;
 }
 
 void test_bot_finishes_every_game_in_time() {
@@ -55,7 +55,7 @@ void test_bot_finishes_every_game_in_time() {
     for (uint32_t seed = 1; seed <= kSeeds; ++seed) {
       for (uint8_t skill : {0, 50, 100}) {
         const uint32_t took = play(bot, Game(game), seed, skill, 0xFFFFF000u, Pace(seed % 3));
-        TEST_ASSERT_LESS_THAN_UINT32_MESSAGE(kCapMs, took, pet::gameName(Game(game)));
+        TEST_ASSERT_LESS_THAN_UINT32_MESSAGE(pet::kRoundMs, took, pet::gameName(Game(game)));
         TEST_ASSERT_FALSE(bot.step(took));  // over stays over
       }
     }

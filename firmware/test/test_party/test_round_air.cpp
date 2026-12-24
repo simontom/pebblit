@@ -142,6 +142,11 @@ void loseTheHost(bool saysGoodbye, int32_t afterStart) {
       if (saysGoodbye && afterStart == -2900) TEST_ASSERT_EQUAL_UINT32_MESSAGE(0, starts, t.w.label("not cancelled"));
       if (!saysGoodbye || afterStart > -1000) TEST_ASSERT_EQUAL_UINT32_MESSAGE(1, starts, t.w.label("cancelled"));
     }
+    t.until(t.startsAt + 9000 + 4500 + kLongestGameMs + kResultsMs);
+    for (uint8_t i = 1; i < 4 && loss == 0; ++i) {  // see "Host lost" in the spec for what loss can do
+      const Rounds::Player& p = t.r.player[i];
+      TEST_ASSERT_TRUE_MESSAGE(p.done == 0 || p.cards > 0, t.w.label("played, and saw no card"));
+    }
     t.r.player[0].habit = Habit::Silent;
     t.expectNextRound(0x0E, "after a lost host");
   });
@@ -180,6 +185,67 @@ void test_a_player_out_of_range_comes_back() {
     t.r.until(0, PartyPhase::Results, 5000, "no results");
     t.startsAt = t.w.time - 20000;
     t.expectNextRound(0x0F, "after a player came back");
+  });
+}
+
+// They are together again while somebody still plays. At the end everybody's points are on every card.
+void expectAllPoints(Round4& t, uint8_t boards) {
+  const uint32_t mask = everybody(boards);
+  t.w.expectWhole(mask, 5000, "not back");
+  const uint8_t host = t.w.hostAmong(mask);
+  TEST_ASSERT_TRUE_MESSAGE(t.r.party(host).table().phase == PartyPhase::Playing, t.w.label("the game is over"));
+  TEST_ASSERT_EQUAL_UINT8_MESSAGE(mask, t.r.party(host).table().players, t.w.label("no player any more"));
+  uint16_t sum = 0;
+  for (uint8_t i = 0; i < boards; ++i) t.r.player[i].endsAt = std::min(t.r.player[i].endsAt, t.w.time + 100);
+  t.r.until(host, PartyPhase::Results, 5000, "no results");
+  for (uint8_t i = 0; i < boards; ++i) sum = uint16_t(sum + std::min(t.r.player[i].score, scoreCap(Game::Skip)));
+  t.r.run(3000);
+  for (uint8_t i = 0; i < boards; ++i) {
+    TEST_ASSERT_EQUAL_UINT16_MESSAGE(sum, t.r.round(i).total(), t.w.label("another sum"));
+    TEST_ASSERT_TRUE_MESSAGE(t.r.player[i].show.cardUp() || t.r.player[i].done == 0, t.w.label("no card"));
+  }
+}
+
+// It finishes alone, and its own copy of the table shows the results, and then none any more.
+void test_a_result_from_out_of_range_counts() {
+  struct Lost {
+    uint8_t boards, who;
+  };
+  for (const Lost lost : {Lost{4, 2}, Lost{4, 0}, Lost{2, 1}, Lost{2, 0}}) {
+    for (uint32_t away : {12000, 28000}) {
+      inManyRuns([=](uint8_t loss, uint32_t run) {
+        Round4 t(lost.boards, run, loss);
+        t.countdown(uint8_t(run % lost.boards));
+        t.until(t.startsAt + 500);
+        for (Rounds::Player& p : t.r.player) p.endsAt = t.startsAt + 60000;
+        t.r.player[lost.who].endsAt = t.startsAt + 5000;
+        t.w.takeAway(lost.who, true);
+        t.r.run(away);
+        t.w.takeAway(lost.who, false);
+        t.r.run(12000);
+        expectAllPoints(t, lost.boards);
+      });
+    }
+  }
+}
+
+// Two and two lose sight of each other, and one of their hosts goes back to the other.
+void test_a_split_table_heals_during_the_game() {
+  inManyRuns([](uint8_t loss, uint32_t run) {
+    Round4 t(4, run, loss);
+    t.countdown(uint8_t(run % 4));
+    t.until(t.startsAt + 500);
+    for (Rounds::Player& p : t.r.player) p.endsAt = t.startsAt + 60000;
+    for (const bool apart : {true, false}) {
+      for (uint8_t a : {0, 1}) {
+        for (uint8_t b : {2, 3}) {
+          t.w.air.cut(a, b, apart);
+          t.w.air.cut(b, a, apart);
+        }
+      }
+      t.r.run(14000);
+    }
+    expectAllPoints(t, 4);
   });
 }
 
@@ -236,6 +302,8 @@ void run_round_air_tests() {
   RUN_TEST(test_the_host_is_unplugged_before_the_start);
   RUN_TEST(test_the_host_is_lost_in_the_game);
   RUN_TEST(test_a_player_out_of_range_comes_back);
+  RUN_TEST(test_a_result_from_out_of_range_counts);
+  RUN_TEST(test_a_split_table_heals_during_the_game);
   RUN_TEST(test_a_board_restarts_in_the_game);
   RUN_TEST(test_four_seconds_of_deafness_at_the_start);
 }

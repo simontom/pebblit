@@ -122,11 +122,14 @@ void PartyRound::choosing(bool open) {
 bool PartyRound::mayPropose() const {
   const uint8_t me = party_->mySeat();
   if (!isHere(me) || busy(me) || table().phase != PartyPhase::Gather || party_->live().proposal != 0) return false;
-  uint8_t free = 0;
+  return somebodyFree() && commonGames() != 0;
+}
+
+bool PartyRound::somebodyFree() const {
   for (uint8_t i = 0; i < kPartyMax; ++i) {
-    if (isHere(i) && !busy(i)) ++free;
+    if (i != party_->mySeat() && isHere(i) && !busy(i)) return true;
   }
-  return free >= 2 && commonGames() != 0;
+  return false;
 }
 
 bool PartyRound::propose(uint32_t now, Game game) {
@@ -150,7 +153,7 @@ void PartyRound::ask(uint32_t now, Game game) {
 bool PartyRound::again(uint32_t now) {
   const TableFrame& t = table();
   const uint8_t me = party_->mySeat();
-  if (!isHere(me) || busy(me) || t.phase != PartyPhase::Results) return false;
+  if (!isHere(me) || busy(me) || t.phase != PartyPhase::Results || !somebodyFree()) return false;
   if (((commonGames() >> uint8_t(t.game)) & 1u) == 0) return false;
   if (party_->live().round != t.round) forgetRound();  // else my result stays on the card
   ask(now, t.game);
@@ -226,7 +229,8 @@ void PartyRound::step(uint32_t now) {
   followStart(now);
 }
 
-// What I said about a round ends with it, but not a game that still runs.
+// What I said about a round ends with it, but not a game that still runs. A result stays until I hear of another round:
+// perhaps only my own copy of the table is through with this one, and my friends still play.
 void PartyRound::followTable() {
   const uint32_t id = atTable() ? table().head.table : 0;
   const bool moved = id != table_;
@@ -239,7 +243,8 @@ void PartyRound::followTable() {
   }
   if (state == RoundState::None) return;
   const bool otherRound = party_->live().round == table().round && !(mine_ == thisRound());
-  if (otherRound || table().phase < PartyPhase::Offer) forgetRound();
+  const bool result = state == RoundState::Done || state == RoundState::Left;
+  if (otherRound || (!result && table().phase < PartyPhase::Offer)) forgetRound();
 }
 
 void PartyRound::followProposal(uint32_t now) {

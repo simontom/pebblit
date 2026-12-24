@@ -7,10 +7,10 @@
 
 namespace pet::games {
 
-// Boards that play together tell each other this number (PartyCard::gamesRev), because they share only the seed of a
-// round. Raise it whenever a game changes: a rule, a speed, a length, how it scores, the order or number of its random
-// draws, or what the three functions below return. Boards with different numbers have supper together, but do not play.
-// The way a RoundBot plays does not count.
+// Boards that play together tell each other this number (gamesRev in TableFrame and SeatFrame), because they share only
+// the seed of a round. Raise it whenever a game changes: a rule, a speed, a length, how it scores, the order or number
+// of its random draws, or what the three functions below return. Boards with different numbers have supper together,
+// but do not play. The way a RoundBot plays does not count.
 constexpr uint8_t kGamesRev = 1;
 
 // The random numbers of a round, for the player's own board and for every bot. Nothing but the game may draw from them.

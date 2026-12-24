@@ -138,8 +138,8 @@ PartyPage RoundShow::page(uint32_t, const Party& party, const PartyRound& round)
       page.line2 = verdict(round);
       page.word = unitName(t.game);
       page.n = uint8_t(round.total());  // four times 60 at the most, see scoreCap()
-      if (t.phase == PartyPhase::Results) setKeys(page, T::KeyAgain, T::KeyLeaf, kNoText);
-      else setKeys(page, T::KeyWave, kNoText, T::KeyGlow);
+      if (t.phase != PartyPhase::Results) setKeys(page, T::KeyWave, kNoText, T::KeyGlow);
+      else setKeys(page, round.somebodyFree() ? T::KeyAgain : kNoText, T::KeyLeaf, kNoText);
       break;
   }
   return page;

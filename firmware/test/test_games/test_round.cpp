@@ -68,6 +68,7 @@ std::vector<uint32_t> handRound(uint32_t seed, bool slowDance) {
   tape.look(g, now);
   for (GameOutcome out; !out.finished; tape.look(g, now)) {
     now += 40;
+    TEST_ASSERT_LESS_THAN_UINT32(tape::kNeverEndsMs, now);
     if (now % 600 == 0) {
       g.onButton(pet::Button::Mid, PressKind::Down, now);
       g.onButton(pet::Button::Mid, PressKind::Short, now);
@@ -129,6 +130,7 @@ uint32_t leavesAnswer(uint32_t seed) {
   uint32_t now = 1000, answer = 0;
   g.start(now, rng);
   while (!g.step(now += 40, rng).finished) {
+    TEST_ASSERT_LESS_THAN_UINT32(tape::kNeverEndsMs, now);
     if (g.phase() != 2) continue;
     answer = answer * 3u + uint32_t(g.slotOfLeaf(g.hiddenLeaf()));
     g.onButton(pet::Button::Left, PressKind::Short, now);

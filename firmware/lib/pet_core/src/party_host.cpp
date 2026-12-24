@@ -24,6 +24,12 @@ PartyLive fitted(PartyLive live, const TableFrame& t, uint8_t index) {
 // Numbers of suppers and rounds count from 1 and skip 0, which means "none yet".
 uint8_t next(uint8_t number) { return number == 255 ? 1 : uint8_t(number + 1); }
 
+// How much of a round this table still has: a game that runs, only its results, nothing.
+int roundLeft(const TableFrame& t) {
+  if (t.phase == PartyPhase::Results) return 1;
+  return t.phase >= PartyPhase::Countdown ? 2 : 0;
+}
+
 }  // namespace
 
 // The one I had before, if any: a friend may still knock there. But not when somebody else keeps it: once I took it
@@ -76,11 +82,12 @@ void Party::becomeHost() {
   touch();
 }
 
-// More guests heard, then the newer epoch, then the lower nonce. Two equal ones never meet: a frame with my own nonce
-// is dropped.
+// More guests heard, then the game that still runs, then the newer epoch, then the lower nonce. Two equal ones never
+// meet: a frame with my own nonce is dropped.
 bool Party::outranks(const TableFrame& t) const {
   const uint8_t heard = guestsHeard();
   if (t.guestsHeard != heard) return t.guestsHeard > heard;
+  if (roundLeft(t) != roundLeft(table_)) return roundLeft(t) > roundLeft(table_);
   if (newerEpoch(t.epoch, table_.epoch) || newerEpoch(table_.epoch, t.epoch)) return newerEpoch(t.epoch, table_.epoch);
   return t.head.from < me_.nonce;
 }
@@ -115,19 +122,23 @@ void Party::clearSeat(uint8_t seat) {
   else table_.seats[seat] = {};
 }
 
-// The lowest free seat, or kNoSeat. A board that restarted gives its old seat up first: nobody sits there twice. When
-// that one is Held it is only taken if there is no other, and its points are gone.
+// The lowest free seat, or kNoSeat. The one of a friend that has asked for a game and is gone comes last, or the
+// newcomer would seem to have asked. A board that I know gives its old seat up first: nobody sits there twice. When
+// that one is Held, a player that kept another table meanwhile gets it back. One that restarted knows nothing of the
+// round: it takes the Held seat only if there is no other, and its points are gone.
 uint8_t Party::seatNewGuest(const Rx& rx, const SeatFrame& s) {
+  const uint8_t asker = table_.phase == PartyPhase::Offer ? table_.proposer : kNoSeat;
   uint8_t free = kNoSeat, held = kNoSeat;
   for (uint8_t i = table_.seatCount; i-- > 0;) {
     const SeatRecord& seat = table_.seats[i];
     if (seat.state != SeatState::Empty && sameMac(seat.mac, rx.mac)) clearSeat(i);
-    if (seat.state == SeatState::Empty) free = i;
-    else if (seat.state == SeatState::Held && sameMac(seat.mac, rx.mac)) held = i;
+    if (seat.state == SeatState::Empty && (i != asker || free == kNoSeat)) free = i;
+    if (seat.state == SeatState::Held && sameMac(seat.mac, rx.mac)) held = i;
   }
-  if (free == kNoSeat) free = held;
+  const bool goesOn = held != kNoSeat && s.live.round == table_.round && s.live.roundState() != RoundState::None;
+  if (goesOn || free == kNoSeat) free = held;
   if (free == kNoSeat) return kNoSeat;
-  table_.players &= uint8_t(~(1u << free));
+  if (!goesOn) table_.players &= uint8_t(~(1u << free));
   SeatRecord& seat = table_.seats[free];
   seat = {};
   std::memcpy(seat.mac, rx.mac, sizeof(seat.mac));
