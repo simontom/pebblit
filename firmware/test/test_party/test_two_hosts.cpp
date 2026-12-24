@@ -224,8 +224,10 @@ void test_a_table_that_i_keep_again_starts_afresh() {
   TEST_ASSERT_TRUE(c.party.hosting());
   c.hear(kPip, tableOf({kPip, kMe}, 0, 9));
   c.hear(kPip, tableOf({kPip, 6, 7, 8}, 0, 9));
+  c.hear(kPip, goodbye(tableOf({kPip, 6, 7, 8}, 0, 9)));
   TEST_ASSERT_TRUE(c.party.state() == PartyState::Looking);
   c.party.setLeaf(c.now);  // no guest is on its way to this one, so nothing holds me back
+  TEST_ASSERT_EQUAL_UINT32(kTable, c.party.table().head.table);
   c.hear(kOlga, tableOf({kOlga, 9}, 0, 2));
   c.run(150);
   c.hear(kOlga, tableOf({kOlga, 9}, 0, 2));
@@ -253,6 +255,54 @@ void test_nothing_cuts_the_goodbye_to_my_guests() {
   TEST_ASSERT_EQUAL_UINT32(3, c.leaves);
 }
 
+// Once I took the table of my friends over, and lost it again. My next leaf is not theirs, or I would go to them as
+// soon as I hear them, and be back on the list.
+void test_set_leaf_does_not_split_the_table_of_my_friends() {
+  Bench b;
+  const TableFrame t = tableOf({kFern, kMe, kPip});
+  b.sitWithFern(t);
+  b.hear(kFern, goodbye(t));
+  b.run(100);
+  TEST_ASSERT_TRUE(b.party.hosting());
+  b.hear(kPip, tableOf({kPip, kMe}, 0, 9));
+  b.hear(kPip, tableOf({kPip, kOlga, 9, 6}, 0, 9));
+  TEST_ASSERT_TRUE(b.party.state() == PartyState::Looking);
+  b.party.setLeaf(b.now);
+  TEST_ASSERT_TRUE(b.party.hosting());
+  TEST_ASSERT_TRUE(b.party.table().head.table != kTable);
+}
+
+// PIP was lost in the middle of a game at FERN's table, and his points stayed. Then his board restarted and got another
+// seat. An old frame of his must not bring the first one back to life: with one board here twice, all others would drop
+// my table.
+void test_an_old_frame_wakes_no_second_seat() {
+  Bench b;
+  TableFrame t = tableOf({kFern, kMe, kPip});
+  t.seats[2].state = SeatState::Held;
+  t.seats[3] = recordOf(kPip);
+  t.seats[3].nonce = 0x3FF;
+  b.sitWithFern(t);
+  b.hear(kFern, goodbye(t));
+  b.run(100);
+  TEST_ASSERT_TRUE(b.party.hosting());
+  b.guest(kPip, SeatWant::Sit);
+  b.run(70);  // the bench checks the frame
+  TEST_ASSERT_TRUE(b.table.seats[2].state == SeatState::Held);
+  TEST_ASSERT_TRUE(b.table.seats[3].state == SeatState::Here);
+}
+
+// She lost her link in the middle of a game. The same visit goes on where it was.
+void test_a_held_seat_waits_for_its_friend() {
+  Bench b;
+  TableFrame t = tableOf({kFern, kMe, kPip});
+  t.seats[2].state = SeatState::Held;
+  b.sitWithFern(t);
+  b.hear(kFern, goodbye(t));
+  b.run(100);
+  b.guest(kPip, SeatWant::Sit);
+  TEST_ASSERT_TRUE(b.at(2).state == SeatState::Here);
+}
+
 }  // namespace
 
 void run_two_host_tests() {
@@ -271,4 +321,7 @@ void run_two_host_tests() {
   RUN_TEST(test_a_host_goes_back_to_the_seat_it_still_has);
   RUN_TEST(test_a_table_that_i_keep_again_starts_afresh);
   RUN_TEST(test_nothing_cuts_the_goodbye_to_my_guests);
+  RUN_TEST(test_set_leaf_does_not_split_the_table_of_my_friends);
+  RUN_TEST(test_an_old_frame_wakes_no_second_seat);
+  RUN_TEST(test_a_held_seat_waits_for_its_friend);
 }

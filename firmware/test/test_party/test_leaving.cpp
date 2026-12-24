@@ -361,6 +361,20 @@ void test_a_pause_cuts_no_goodbye() {
   TEST_ASSERT_TRUE(b.party.state() == PartyState::Off);
 }
 
+// The UI prepares the next visit at once, though the goodbyes of the last one still go out.
+void test_what_i_say_after_open_is_kept() {
+  Bench b;
+  b.host();
+  b.party.live().setGlow(4);
+  b.party.leave(b.now);
+  b.party.open(b.now, Bench::identity(0x777), cardOf(kMe));
+  TEST_ASSERT_EQUAL_UINT8(0, b.party.live().glow());
+  b.party.live().setFedToday(true);
+  b.run(300);
+  TEST_ASSERT_TRUE(b.party.state() == PartyState::Looking);
+  TEST_ASSERT_TRUE(b.party.live().fedToday());
+}
+
 }  // namespace
 
 void run_leaving_tests() {
@@ -386,4 +400,5 @@ void run_leaving_tests() {
   RUN_TEST(test_a_live_of_my_own_that_does_not_fit_stays_here);
   RUN_TEST(test_a_guest_says_goodbye_three_times);
   RUN_TEST(test_a_pause_cuts_no_goodbye);
+  RUN_TEST(test_what_i_say_after_open_is_kept);
 }

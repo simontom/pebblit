@@ -114,6 +114,7 @@ class Party {
   // party.cpp
   bool speaking() const { return state_ > PartyState::Looking && state_ < PartyState::Parting; }
   void start(uint32_t now);
+  void forgetTable();
   void wake(uint32_t now);
   uint32_t freshNumber();
   void sendWhenDue(uint32_t now);
@@ -152,6 +153,7 @@ class Party {
   void becomeHost();
   void onGuest(const Rx& rx, const SeatFrame& s);
   uint8_t seatNewGuest(const Rx& rx, const SeatFrame& s);
+  bool boardIsHere(const uint8_t mac[6]) const;
   void clearSeat(uint8_t seat);
   void hostStep(uint32_t now);
   uint8_t guestsHeard() const;
@@ -182,6 +184,7 @@ class Party {
   struct OwnLeaf {
     uint32_t table = 0;
     uint8_t epoch = 0;
+    Numbers numbers;  // while newest_ is about another one
   };
   OwnLeaf own_;
   bool ownLeafWaits_ = false;    // I knock from there and go back to it when nobody answers

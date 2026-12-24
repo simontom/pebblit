@@ -7,6 +7,7 @@ namespace pet {
 void Party::open(uint32_t now, const PartyIdentity& me, const PartyCard& card) {
   if (state_ != PartyState::Off && state_ != PartyState::Parting) return;
   next_ = me;
+  live_ = {};  // now and not in start(): the player may set something before that
   card_ = card;
   if (state_ == PartyState::Parting) openAgain_ = true;
   else start(now);
@@ -15,21 +16,24 @@ void Party::open(uint32_t now, const PartyIdentity& me, const PartyCard& card) {
 void Party::start(uint32_t now) {
   me_ = next_;
   rng_ = Pcg32(me_.seed);
-  live_ = {};
   senders_ = {};
   leaves_ = {};
   guestNear_ = false;
-  table_ = {};
-  mySeat_ = kNoSeat;
+  forgetTable();
   own_ = {};
   newest_ = {};
-  timed_ = false;
   news_.clear();
   farewell_ = {};
   lastSent_ = now - kSendGapMs;
   awakeAt_ = now;
   openAgain_ = false;
   state_ = PartyState::Looking;
+}
+
+void Party::forgetTable() {
+  table_ = {};
+  mySeat_ = kNoSeat;
+  timed_ = false;
 }
 
 void Party::leave(uint32_t now) {
@@ -122,8 +126,7 @@ void Party::step(uint32_t now) {
   sendWhenDue(now);
   if (state_ == PartyState::Parting && farewell_.done() && elapsed(now, partingSince_) >= kPartMs) {
     state_ = PartyState::Off;
-    table_ = {};
-    mySeat_ = kNoSeat;
+    forgetTable();
     if (openAgain_) start(now);
   }
 }
@@ -146,7 +149,11 @@ void Party::wake(uint32_t now) {
 void Party::noteNumbers(uint32_t table, uint8_t round, uint8_t supper) {
   // They wrap, and 0 is older than any other: "none yet".
   const auto newer = [](uint8_t a, uint8_t b) { return a != 0 && (b == 0 || int8_t(a - b) > 0); };
-  if (table != newest_.table) newest_ = {table, 0, 0};
+  if (table != newest_.table) {
+    if (newest_.table == own_.table) own_.numbers = newest_;  // I may come back to my leaf
+    newest_ = table == own_.table ? own_.numbers : Numbers{};
+    newest_.table = table;
+  }
   if (newer(round, newest_.round)) newest_.round = round;
   if (newer(supper, newest_.supper)) newest_.supper = supper;
 }

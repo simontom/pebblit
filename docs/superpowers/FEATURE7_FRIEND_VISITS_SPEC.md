@@ -458,7 +458,7 @@ When the list is full the sender heard longest ago is replaced, never one at my 
 | State | Event | Next | Action |
 |---|---|---|---|
 | Off | `open()` | Looking | new nonce, clear both lists |
-| Looking | Set leaf | Hosting | new table id, or my old one with epoch + 1; own seat 0, Gather |
+| Looking | Set leaf | Hosting | new table id, or my old one with epoch + 1 if no other host of it is audible (I may have taken it over from friends who still sit there); own seat 0, Gather |
 | Looking, Hosting alone | Join | Joining | Knock at that host's nonce; an own leaf is remembered |
 | Joining | table lists my nonce | Seated | draw the table |
 | Joining | table full without me | Looking | event `LeafFull` |
@@ -485,7 +485,7 @@ When the list is full the sender heard longest ago is replaced, never one at my 
 
 - **Giving up a knock** (every way from Joining or Rejoining to Looking, and Back) sends three Leaves and takes a
   **new nonce**, so a seat that was given meanwhile can neither pull me in nor keep me out. A board that had its
-  own leaf returns to it, with epoch + 1, instead of the list.
+  own leaf returns to it, with epoch + 1, instead of the list, and its round and supper numbers go on.
 - *Rank* = number of seats below mine that are Here **or Away**, not counting the old host and gone nonces.
 - **Takeover**: epoch + 1, the old host's seat and all gone seats empty (Held during a round, see Part B), course,
   supper number and time left kept, round number = the newest it ever saw. Every guest gets a fresh 8 s but is
@@ -782,6 +782,8 @@ glows, lifts, steps, drips, skips, crossings, all in `party_text`.
 - **Held seats**: while a round runs (Countdown to Results), a player who says Leave or is lost becomes Held
   instead of Empty, with its last score. The seat is not given to a newcomer until Results ends. A board that
   restarts gets the lowest Empty seat, and only if there is none its own Held seat, whose points are then gone.
+  While it sits on another seat, an old frame of its last visit does not wake the Held one: the table would name one
+  board twice, and everybody would drop it.
 - **Host lost**: a new host decides by time. If the start time has passed, or any guest plays this round, it
   carries on in Playing with the remaining cap. Only a start that is still ahead is cancelled, and so is an Offer.
 - The link is lost mid-game: the game goes on, is paid, and then shows `lost sight of MOSS`.

@@ -14,15 +14,19 @@ bool same(const T& a, const T& b) {
   return std::memcmp(&a, &b, sizeof(T)) == 0;
 }
 
+bool present(const SeatRecord& seat) { return seat.state == SeatState::Here || seat.state == SeatState::Away; }
+
 // Numbers of suppers and rounds count from 1 and skip 0, which means "none yet".
 uint8_t next(uint8_t number) { return number == 255 ? 1 : uint8_t(number + 1); }
 
 }  // namespace
 
-// The one I had before, if any: a friend may still knock there.
-void Party::setLeaf(uint32_t) {
+// The one I had before, if any: a friend may still knock there. But not when somebody else keeps it: once I took it
+// over from friends, and with me it would have two hosts.
+void Party::setLeaf(uint32_t now) {
   if (state_ != PartyState::Looking) return;
-  if (own_.table != 0) keepTable(own_.table, uint8_t(own_.epoch + 1));
+  const bool free = leaves_.otherHost(now, own_.table, me_.nonce) == nullptr;
+  if (own_.table != 0 && free) keepTable(own_.table, uint8_t(own_.epoch + 1));
   else keepTable(freshNumber(), 1);
 }
 
@@ -57,7 +61,8 @@ void Party::takeOver(uint32_t now) {
 }
 
 void Party::becomeHost() {
-  own_ = {table_.head.table, table_.epoch};
+  own_.table = table_.head.table;
+  own_.epoch = table_.epoch;
   confirmed_ = 0;
   tookOver_ = false;
   table_.hostSeat = mySeat_;
@@ -133,6 +138,8 @@ void Party::onGuest(const Rx& rx, const SeatFrame& s) {
     i = seatNewGuest(rx, s);
     if (i == kNoSeat) return;
     guestHeard_[i] = rx.at;
+  } else if (known->state == SeatState::Held && boardIsHere(rx.mac)) {
+    return;  // it restarted, and this is an old frame: nobody sits there twice
   }
   SeatRecord& seat = table_.seats[i];
   const PartyLive& live = liveFits(s.live, i, table_.seatCount) ? s.live : seat.live;
@@ -142,6 +149,11 @@ void Party::onGuest(const Rx& rx, const SeatFrame& s) {
   seat.live = live;
   guestHeard_[i] = laterOf(rx.at, guestHeard_[i]);
   if (elapsed(rx.now, rx.at) < kAwayMs) confirmed_ |= uint8_t(1u << i);  // an older one waited while I was deaf
+}
+
+bool Party::boardIsHere(const uint8_t mac[6]) const {
+  return std::any_of(table_.seats, table_.seats + table_.seatCount,
+                     [mac](const SeatRecord& seat) { return present(seat) && sameMac(seat.mac, mac); });
 }
 
 void Party::hostStep(uint32_t now) {
