@@ -1,0 +1,229 @@
+// Feature 7: one supper on two to four boards at once, on a bad link: guests that arrive, vanish and hear nothing.
+#include <unity.h>
+
+#include "evening.h"
+#include "party_suites.h"
+
+namespace {
+
+using namespace world;
+
+constexpr uint8_t bit(uint8_t seat) { return uint8_t(1u << seat); }
+
+// --- nobody interferes
+
+// Every board sees every course, in order, and in the time of the spec.
+void wholeSupper(uint8_t boards, uint8_t loss, uint32_t seed, bool eager) {
+  World& w = atTheLeaf(boards, seed, loss, boards);
+  Evening e(w);
+  if (eager) {
+    for (uint8_t i = 0; i < boards; ++i) e.eager(i);
+  }
+  e.start(0);
+  const uint32_t begun = w.time;
+  uint8_t seen[kPartyMax] = {};
+  while (!e.in(0, Course::Card)) {
+    e.tick();
+    for (uint8_t i = 0; i < boards; ++i) {
+      if (e.party(i).table().phase != PartyPhase::Supper) continue;
+      TEST_ASSERT_TRUE_MESSAGE(e.supper(i).eating(), w.label("does not eat"));
+      const uint8_t course = uint8_t(e.party(i).table().course);
+      TEST_ASSERT_TRUE_MESSAGE((seen[i] >> course) <= 1, w.label("a course came back"));
+      seen[i] |= bit(course);
+      if (course == uint8_t(Course::Finale)) e.expectAllServed(1u << i);
+    }
+    TEST_ASSERT_TRUE_MESSAGE(w.time - begun < kLongestMs, w.label("the supper never ends"));
+  }
+  const uint32_t further = boards - 2u, took = w.time - begun;
+  TEST_ASSERT_TRUE_MESSAGE(took >= 30500 + 4000 * further, w.label("too short"));
+  TEST_ASSERT_TRUE_MESSAGE(took <= 48500 + 6000 * further + 200, w.label("too long"));
+  if (!eager) {  // each pet has served its neighbour, and the river had nothing to do
+    for (uint8_t i = 0; i < boards; ++i) {
+      const uint8_t next = uint8_t((e.party(i).mySeat() + 1) % boards);
+      TEST_ASSERT_EQUAL_HEX8_MESSAGE(bit(next), w.party[i].live().servedMask, w.label("not its neighbour"));
+    }
+  }
+  e.reachGather(everybody(boards), 6000 + 2000);
+  for (uint8_t i = 0; i < boards; ++i) {
+    TEST_ASSERT_TRUE_MESSAGE((seen[i] & 0x3F) == 0x3F, w.label("missed a course"));
+  }
+  e.start(0);  // once more
+  e.reach(boards - 1, Course::Finale);
+  e.expectAllServed(1u << (boards - 1));
+  TEST_ASSERT_EQUAL_UINT8(2, e.party(boards - 1).table().supper);
+}
+
+void test_a_whole_supper_on_every_board() {
+  inManyRuns([](uint8_t loss, uint32_t run) {
+    for (uint8_t boards = 2; boards <= kPartyMax; ++boards) wholeSupper(boards, loss, run + 1, run % 2 == 0);
+  });
+}
+
+// --- somebody arrives
+
+// The last board sits down `second` seconds after the supper began.
+void arrival(uint8_t boards, uint8_t loss, uint32_t seed, uint32_t second) {
+  const uint8_t late = uint8_t(boards - 1);
+  World& w = atTheLeaf(boards, seed, loss, late);
+  Evening e(w);
+  e.start(0);
+  const uint32_t begun = w.time;
+  e.run(second * 1000);
+  w.wish[late] = 0;
+  while (e.party(late).state() != PartyState::Seated) {
+    e.tick();
+    TEST_ASSERT_TRUE_MESSAGE(w.time - begun < 100000, w.label("never seated"));
+  }
+  const bool supper = e.party(late).table().phase == PartyPhase::Supper;
+  const bool inTime = supper && e.party(late).table().course < Course::Serve;
+  TEST_ASSERT_EQUAL_MESSAGE(inTime, e.supper(late).eating(), w.label("eats, or not"));
+  if (inTime) {
+    e.reach(late, Course::Finale);
+    e.expectAllServed(everybody(boards));
+    TEST_ASSERT_TRUE_MESSAGE(e.supper(late).eating(), w.label("does not eat any more"));
+  }
+  e.reachGather(everybody(boards), kLongestMs);
+  TEST_ASSERT_TRUE_MESSAGE(w.time - begun < 48500 + 6000 * (boards - 2u) + 8000 + 2000, w.label("it took longer"));
+  e.start(0);
+  e.reach(late, Course::Bring);
+  TEST_ASSERT_TRUE_MESSAGE(e.supper(late).eating(), w.label("not even the next supper"));
+}
+
+void test_a_guest_arrives_in_each_second() {
+  for (uint8_t loss : {0, 30}) {
+    for (uint32_t second = 0; second < 58; ++second) {
+      for (uint32_t run = 0; run < (kLongRuns + 9) / 10; ++run) {
+        for (uint8_t boards = 3; boards <= kPartyMax; ++boards) arrival(boards, loss, 100 * run + second + 1, second);
+      }
+    }
+  }
+}
+
+// --- somebody goes
+
+// `gone` boards vanish in this course: board 0, the host, among them or not, with a goodbye or without.
+void vanish(uint8_t loss, uint32_t seed, Course course, uint8_t gone, bool hostToo) {
+  World& w = atTheLeaf(kPartyMax, seed, loss, kPartyMax);
+  Evening e(w);
+  e.start(0);
+  e.reach(0, course);
+  e.run(w.rng.below(2000));
+  uint32_t stay = everybody(kPartyMax);
+  for (uint8_t k = 0; k < gone; ++k) {
+    const uint8_t i = hostToo ? k : uint8_t(kPartyMax - 1 - k);
+    stay &= ~(1u << i);
+    if (seed % 2 == 0) e.unplug(i);
+    else w.party[i].leave(w.now(i));
+  }
+  const uint32_t from = w.time;
+  const bool alone = gone == kPartyMax - 1;
+  bool finale = false;
+  while (w.hostAmong(stay) == kNobody || !e.allIn(stay, PartyPhase::Gather)) {
+    e.tick();
+    const uint8_t host = w.hostAmong(stay);
+    if (host != kNobody && e.in(host, Course::Finale)) finale = true;
+    for (uint8_t i = 0; i < kPartyMax; ++i) {
+      if (((stay >> i) & 1u) == 0 || !e.in(i, Course::Finale)) continue;
+      TEST_ASSERT_TRUE_MESSAGE(e.supper(i).eating(), w.label("does not eat any more"));
+      TEST_ASSERT_EQUAL_UINT8_MESSAGE(1, e.party(i).table().supper, w.label("another supper"));
+      e.expectAllServed(1u << i);
+    }
+    TEST_ASSERT_TRUE_MESSAGE(w.time - from < kLongestMs + 12000, w.label("the supper never ends"));
+  }
+  if (!alone && course <= Course::Thanks) TEST_ASSERT_TRUE_MESSAGE(finale, w.label("no finale"));
+  // The last one waits 11 s for the two before it, then 2.5 s for its guests, and 8 s alone.
+  if (alone) TEST_ASSERT_TRUE_MESSAGE(w.time - from < 21500 + 500, w.label("alone at a supper"));
+  if (!alone) w.expectWhole(stay, 20000, "not whole again");
+}
+
+void test_friends_vanish_in_each_course() {
+  inManyRuns([](uint8_t loss, uint32_t run) {
+    for (Course course : kAllCourses) {
+      for (uint8_t gone = 1; gone < kPartyMax; ++gone) vanish(loss, run + 1, course, gone, false);
+    }
+  });
+}
+
+void test_the_host_vanishes_in_each_course() {
+  inManyRuns([](uint8_t loss, uint32_t run) {
+    for (Course course : kAllCourses) {
+      for (uint8_t gone = 1; gone < kPartyMax; ++gone) vanish(loss, run + 1, course, gone, true);
+    }
+  });
+}
+
+// --- somebody hears nothing
+
+// For 6 to 7.9 s, over the moment in which this course begins. Everybody else hears it all the time. The last frame
+// before and the first one after it add up to 1.3 s to the silence, and nobody may take the table over (8 s).
+void deaf(uint8_t boards, uint8_t loss, uint32_t seed, Course course, uint8_t who) {
+  World& w = atTheLeaf(boards, seed, loss, boards);
+  Evening e(w);
+  e.start(0);
+  if (course > Course::Bring) e.reach(0, Course(uint8_t(course) - 1));
+  e.run(w.rng.below(2000));
+  w.deafen(who, true);
+  e.run(5900 + w.rng.below(700));
+  w.deafen(who, false);
+  if (course < Course::Finale) {
+    e.reach(who, Course::Finale);
+    e.run(1000);
+    TEST_ASSERT_TRUE_MESSAGE(e.supper(who).eating(), w.label("does not eat any more"));
+    e.expectAllServed(everybody(boards));
+  }
+  e.reachGather(everybody(boards), kLongestMs);
+  if (loss == 0) TEST_ASSERT_EQUAL_UINT32_MESSAGE(0, w.takeovers, w.label("a takeover"));
+  w.expectWhole(everybody(boards), 20000, "not whole");
+}
+
+void test_deaf_over_each_course_boundary() {
+  inManyRuns([](uint8_t loss, uint32_t run) {
+    for (Course course : kAllCourses) {
+      const uint8_t boards = uint8_t(2 + run % 3);
+      deaf(boards, loss, run + 1, course, uint8_t(boards - 1));
+      deaf(boards, loss, run + 1, course, 0);
+    }
+  });
+}
+
+// --- the claimer is one supper behind
+
+// Board 1 does not hear that the second supper begins. Then the host is unplugged, and board 1 is the next in line.
+void test_the_new_host_missed_the_beginning() {
+  inManyRuns([](uint8_t loss, uint32_t run) {
+    World& w = atTheLeaf(3, run + 1, loss, 3);
+    Evening e(w);
+    e.start(0);
+    e.reachGather(everybody(3), kLongestMs);
+    w.air.cut(0, 1, true);
+    e.run(500);
+    e.start(0);
+    e.run(2000);
+    TEST_ASSERT_EQUAL_UINT8_MESSAGE(2, w.party[2].live().supper, w.label("board 2 eats"));
+    TEST_ASSERT_EQUAL_UINT8_MESSAGE(1, w.party[1].live().supper, w.label("board 1 knows nothing"));
+    e.unplug(0);
+    e.run(14000);
+    TEST_ASSERT_TRUE_MESSAGE(w.whole(0b110), w.label("not whole"));
+    e.reachGather(0b110, kLongestMs);
+    const uint8_t host = w.hostAmong(0b110);
+    e.start(host);
+    TEST_ASSERT_TRUE_MESSAGE(e.party(host).table().supper > 2, w.label("a number was used twice"));
+    e.reach(2, Course::Look);
+    TEST_ASSERT_TRUE_MESSAGE(e.supper(1).eating() && e.supper(2).eating(), w.label("somebody does not eat"));
+    e.reach(1, Course::Finale);
+    e.run(1000);
+    e.expectAllServed(0b110);
+  });
+}
+
+}  // namespace
+
+void run_supper_table_tests() {
+  UnitySetTestFile(__FILE__);
+  RUN_TEST(test_a_whole_supper_on_every_board);
+  RUN_TEST(test_a_guest_arrives_in_each_second);
+  RUN_TEST(test_friends_vanish_in_each_course);
+  RUN_TEST(test_the_host_vanishes_in_each_course);
+  RUN_TEST(test_deaf_over_each_course_boundary);
+  RUN_TEST(test_the_new_host_missed_the_beginning);
+}
