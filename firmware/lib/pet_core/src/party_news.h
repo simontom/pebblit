@@ -38,16 +38,22 @@ class PartyNews {
   bool poll(PartyEvent& event);  // false: no news
 
   void begin(const TableFrame& t);  // I am new at this table: what I find there is no news
-  // `me` is my MAC: I am no news to myself.
-  void compare(const TableFrame& t, const uint8_t me[6], const SenderList& senders);
+  // `me` is my MAC: I am no news to myself. `rival`: another host of this table is audible.
+  void compare(uint32_t now, const TableFrame& t, const uint8_t me[6], const SenderList& senders, bool rival);
 
  private:
-  void compareSeat(const SeatRecord& before, const TableFrame& t, const SenderList& senders);
+  void remember(const TableFrame& t);
+  void compareSeat(const SeatRecord& before, const SeatRecord& after);
+  void noteVanished(uint32_t now, uint8_t seat, bool newHost, const SenderList& senders, bool rival);
+  void lookForMissing(uint32_t now, const TableFrame& t, const SenderList& senders);
 
   PartyEvent events_[kNewsMax] = {};
   uint8_t first_ = 0, count_ = 0;
   SeatRecord seats_[kPartyMax] = {};
   uint8_t host_[6] = {};
+  // Friends that vanished with their host. They may sit down at the new one in a moment, and then it is no news.
+  SeatRecord missing_[kPartyMax] = {};
+  uint32_t missingSince_[kPartyMax] = {};
 };
 
 }  // namespace pet

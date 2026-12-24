@@ -3,6 +3,7 @@
 void run_pet_rule_tests();
 void run_ring_tests();
 void run_text_tests();
+void run_two_host_tests();
 void run_air_tests();
 void run_consent_tests();
 void run_handover_tests();

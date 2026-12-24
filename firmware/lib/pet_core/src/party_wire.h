@@ -95,6 +95,8 @@ struct SeatRecord {
   PartyLive live;
 };
 
+inline bool present(const SeatRecord& seat) { return seat.state == SeatState::Here || seat.state == SeatState::Away; }
+
 // TABLE, host to all: what everybody draws.
 struct TableFrame {
   FrameHeader head;

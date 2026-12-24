@@ -15,10 +15,17 @@ void test_only_a_host_sets_the_phase() {
   TEST_ASSERT_FALSE(b.party.setPhase(b.now, PartyPhase::Supper, 4000));
   TEST_ASSERT_FALSE(b.party.setCourse(b.now, Course::Bring, 4000));
   TEST_ASSERT_FALSE(b.party.readyToStart(b.now));
-  b.sitWithFern(tableOf({kFern, kMe}));
+  TableFrame t = tableOf({kFern, kMe});
+  b.sitWithFern(t);
   TEST_ASSERT_FALSE(b.party.setPhase(b.now, PartyPhase::Supper, 4000));
   TEST_ASSERT_FALSE(b.party.readyToStart(b.now));
   TEST_ASSERT_TRUE(b.party.table().phase == PartyPhase::Gather);
+  t.phase = PartyPhase::Supper;
+  b.hear(kFern, t);
+  TEST_ASSERT_FALSE(b.party.setCourse(b.now, Course::Bring, 4000));
+  TEST_ASSERT_FALSE(b.party.setPhase(b.now, PartyPhase::Gather, 0));
+  TEST_ASSERT_TRUE(b.party.table().phase == PartyPhase::Supper);
+  TEST_ASSERT_TRUE(b.party.table().course == Course::Hello);
 }
 
 void test_a_supper_and_its_courses() {
@@ -51,6 +58,9 @@ void test_a_supper_and_its_courses() {
   b.run(70);
   TEST_ASSERT_EQUAL_UINT8(2, b.table.supper);
   TEST_ASSERT_TRUE(b.table.course == Course::Hello);
+  TEST_ASSERT_TRUE(b.party.setCourse(b.now, Course::Bring, 3600000));  // longer than a frame can say
+  b.run(70);
+  TEST_ASSERT_EQUAL_UINT16(kNoLimit - 1, b.table.left10ms);
 }
 
 // --- after a handover
@@ -250,6 +260,35 @@ void test_another_table_has_numbers_of_its_own() {
   TEST_ASSERT_EQUAL_UINT8(1, b.party.table().supper);
 }
 
+// A supper and a round on my own leaf, then a Join that comes to nothing, and I am back. A friend may have seen both.
+void test_my_own_leaf_goes_on_counting() {
+  Bench b;
+  b.host();
+  TEST_ASSERT_TRUE(b.party.setPhase(b.now, PartyPhase::Supper, 4000));
+  TEST_ASSERT_TRUE(b.party.setPhase(b.now, PartyPhase::Offer, 15000));
+  TableFrame t = tableOf({kFern});
+  t.round = t.supper = 40;
+  b.joinFern(t);
+  b.hear(kFern, t);
+  b.run(5000);
+  TEST_ASSERT_TRUE(b.party.hosting());
+  TEST_ASSERT_TRUE(b.party.setPhase(b.now, PartyPhase::Supper, 4000));
+  TEST_ASSERT_TRUE(b.party.setPhase(b.now, PartyPhase::Offer, 15000));
+  TEST_ASSERT_EQUAL_UINT8(2, b.party.table().supper);
+  TEST_ASSERT_EQUAL_UINT8(2, b.party.table().round);
+}
+
+// And FERN is not told of the rounds that were played on my leaf: her table never had them.
+void test_the_numbers_of_my_leaf_stay_there() {
+  Bench b;
+  b.host();
+  TEST_ASSERT_TRUE(b.party.setPhase(b.now, PartyPhase::Offer, 15000));
+  b.party.setPhase(b.now, PartyPhase::Gather, 0);
+  b.sitWithFern(tableOf({kFern, kMe}));
+  b.run(300);
+  TEST_ASSERT_EQUAL_UINT8(0, b.seat.newestRound);
+}
+
 }  // namespace
 
 void run_phase_tests() {
@@ -262,4 +301,6 @@ void run_phase_tests() {
   RUN_TEST(test_a_second_host_of_my_table_may_know_newer_numbers);
   RUN_TEST(test_the_earliest_end_of_a_course_counts);
   RUN_TEST(test_another_table_has_numbers_of_its_own);
+  RUN_TEST(test_my_own_leaf_goes_on_counting);
+  RUN_TEST(test_the_numbers_of_my_leaf_stay_there);
 }

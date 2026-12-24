@@ -95,6 +95,7 @@ void test_join_knocks_at_the_host_until_it_gives_me_a_seat() {
   TEST_ASSERT_NULL(b.party.seat(0));  // not my table yet
   const uint32_t knocks = b.sent;
   b.hear(kFern, tableOf({kFern, kPip}));  // she has not heard me yet
+  TEST_ASSERT_NULL(b.party.seat(0));
   b.run(1000);
   TEST_ASSERT_TRUE(b.party.state() == PartyState::Joining);
   TEST_ASSERT_UINT32_WITHIN(1, knocks + 5, b.sent);
@@ -176,13 +177,19 @@ void test_what_a_guest_says_about_itself_reaches_everybody() {
   TEST_ASSERT_TRUE(b.table.seats[1].card.stage == Stage::Elder);
   TEST_ASSERT_EQUAL_UINT8(7, b.table.seats[1].live.glow());
 
-  // She served "seat 1" at the table of another host. Here that is herself: everybody would drop my whole table.
-  s.live.servedMask = 0x02;
+  // She served "seat 1" and "seat 2" before she changed her own. Here seat 1 is herself: everybody would drop my whole
+  // table for that one bit.
+  s.live.servedMask = 0x06;
   s.live.setGlow(8);
   b.hear(kFern, s);
   b.run(300);
-  TEST_ASSERT_EQUAL_UINT8(0, b.table.seats[1].live.servedMask);
-  TEST_ASSERT_EQUAL_UINT8(7, b.table.seats[1].live.glow());
+  TEST_ASSERT_EQUAL_UINT8(0x04, b.table.seats[1].live.servedMask);
+  TEST_ASSERT_EQUAL_UINT8(8, b.table.seats[1].live.glow());
+  s.live.servedMask = 0x10;  // a seat that my table does not have: she means another one
+  s.live.setGlow(9);
+  b.hear(kFern, s);
+  b.run(300);
+  TEST_ASSERT_EQUAL_UINT8(8, b.table.seats[1].live.glow());
 }
 
 // --- a knock that comes to nothing. Every way out says three Leaves and takes a new nonce, so that a seat given
@@ -236,6 +243,9 @@ void test_back_while_knocking() {
   c.party.cancelJoin(c.now);
   c.run(200);
   TEST_ASSERT_TRUE(c.party.state() == PartyState::Seated);
+  c.hear(kFern, tableOf({kFern}));  // and when she lets me go I still want to sit there
+  c.party.cancelJoin(c.now);
+  TEST_ASSERT_TRUE(c.party.state() == PartyState::Rejoining);
   TEST_ASSERT_EQUAL_UINT32(0, c.leaves);
 }
 
@@ -382,6 +392,10 @@ void test_a_leaf_set_again_is_the_old_one() {
   b.host();  // a friend who still knocks there finds me
   TEST_ASSERT_EQUAL_UINT32(mine.head.table, b.table.head.table);
   TEST_ASSERT_EQUAL_UINT8(mine.epoch + 1, b.table.epoch);
+
+  b.guest(kPip, SeatWant::Leave);  // and at a table the key does nothing
+  b.party.setLeaf(b.now);
+  TEST_ASSERT_EQUAL_UINT8(mine.epoch + 1, b.party.table().epoch);
 }
 
 // She goes home when my five seconds are nearly over. The table stays, so I may knock at its next host for as long.

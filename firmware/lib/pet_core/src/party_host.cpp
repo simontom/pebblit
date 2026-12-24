@@ -14,15 +14,24 @@ bool same(const T& a, const T& b) {
   return std::memcmp(&a, &b, sizeof(T)) == 0;
 }
 
+// What seat `index` shows of a pet that says `live` about itself. A pet may have changed its seat since it served
+// somebody, and nobody serves itself: that bit goes. If the rest does not fit either, the last one stays.
+PartyLive fitted(PartyLive live, const TableFrame& t, uint8_t index) {
+  live.servedMask &= uint8_t(~(1u << index));
+  return liveFits(live, index, t.seatCount) ? live : t.seats[index].live;
+}
+
 // Numbers of suppers and rounds count from 1 and skip 0, which means "none yet".
 uint8_t next(uint8_t number) { return number == 255 ? 1 : uint8_t(number + 1); }
 
 }  // namespace
 
-// The one I had before, if any: a friend may still knock there.
-void Party::setLeaf(uint32_t) {
+// The one I had before, if any: a friend may still knock there. But not when somebody else keeps it: once I took it
+// over from friends, and with me it would have two hosts.
+void Party::setLeaf(uint32_t now) {
   if (state_ != PartyState::Looking) return;
-  if (own_.table != 0) keepTable(own_.table, uint8_t(own_.epoch + 1));
+  const bool free = leaves_.otherHost(now, own_.table, me_.nonce) == nullptr;
+  if (own_.table != 0 && free) keepTable(own_.table, uint8_t(own_.epoch + 1));
   else keepTable(freshNumber(), 1);
 }
 
@@ -57,7 +66,8 @@ void Party::takeOver(uint32_t now) {
 }
 
 void Party::becomeHost() {
-  own_ = {table_.head.table, table_.epoch};
+  own_.table = table_.head.table;
+  own_.epoch = table_.epoch;
   confirmed_ = 0;
   tookOver_ = false;
   table_.hostSeat = mySeat_;
@@ -68,8 +78,8 @@ void Party::becomeHost() {
 
 // More guests heard, then the newer epoch, then the lower nonce. Two equal ones never meet: a frame with my own nonce
 // is dropped.
-bool Party::outranks(uint32_t now, const TableFrame& t) const {
-  const uint8_t heard = guestsHeard(now);
+bool Party::outranks(const TableFrame& t) const {
+  const uint8_t heard = guestsHeard();
   if (t.guestsHeard != heard) return t.guestsHeard > heard;
   if (newerEpoch(t.epoch, table_.epoch) || newerEpoch(table_.epoch, t.epoch)) return newerEpoch(t.epoch, table_.epoch);
   return t.head.from < me_.nonce;
@@ -85,15 +95,13 @@ void Party::onRival(const Rx& rx, const TableFrame& t) {
   if (tookOver_ && elapsed(rx.now, tookOverAt_) < kAwayMs) return;  // my guests are on their way to me
   if (seat == kNoSeat && full(t)) return;
   const Leaf* rival = leaves_.find(t.head.table, t.head.from);
-  if (rival == nullptr || elapsed(rx.at, rival->since) < kRivalMs || !outranks(rx.now, t)) return;
+  if (rival == nullptr || elapsed(rx.at, rival->since) < kRivalMs || !outranks(t)) return;
   if (seat != kNoSeat) return sitDown(rx, t, seat);
-  if (guestsHeard(rx.now) > 0) {
+  if (guestsHeard() > 0) {
     sayGoodbye(rx.now);  // so my guests follow at once
     me_.nonce = freshNumber();
   }
   stand(rx, t);
-  news_.begin(t);  // my guests come along: they neither left nor join
-  news_.tell(PartyEventKind::NewHost, host_.card);
 }
 
 bool Party::alone() const {
@@ -103,7 +111,6 @@ bool Party::alone() const {
 
 void Party::clearSeat(uint8_t seat) {
   table_.seats[seat] = {};
-  confirmed_ &= uint8_t(~(1u << seat));
   touch();
 }
 
@@ -134,15 +141,22 @@ void Party::onGuest(const Rx& rx, const SeatFrame& s) {
     i = seatNewGuest(rx, s);
     if (i == kNoSeat) return;
     guestHeard_[i] = rx.at;
+  } else if (known->state == SeatState::Held && boardIsHere(rx.mac)) {
+    return;  // it restarted, and this is an old frame: nobody sits there twice
   }
   SeatRecord& seat = table_.seats[i];
-  const PartyLive& live = liveFits(s.live, i, table_.seatCount) ? s.live : seat.live;
+  const PartyLive live = fitted(s.live, table_, i);
   if (seat.state != SeatState::Here || !same(seat.card, s.card) || !same(seat.live, live)) touch();
   seat.state = SeatState::Here;
   seat.card = s.card;
   seat.live = live;
   guestHeard_[i] = laterOf(rx.at, guestHeard_[i]);
   if (elapsed(rx.now, rx.at) < kAwayMs) confirmed_ |= uint8_t(1u << i);  // an older one waited while I was deaf
+}
+
+bool Party::boardIsHere(const uint8_t mac[6]) const {
+  return std::any_of(table_.seats, table_.seats + table_.seatCount,
+                     [mac](const SeatRecord& seat) { return present(seat) && sameMac(seat.mac, mac); });
 }
 
 void Party::hostStep(uint32_t now) {
@@ -165,10 +179,10 @@ bool Party::confirmed(uint8_t seat) const {
   return seat == mySeat_ || ((confirmed_ >> seat) & 1u) != 0;
 }
 
-uint8_t Party::guestsHeard(uint32_t now) const {
+uint8_t Party::guestsHeard() const {
   uint8_t heard = 0;
   for (uint8_t i = 0; i < table_.seatCount; ++i) {
-    if (i != mySeat_ && confirmed(i) && elapsed(now, guestHeard_[i]) < kAwayMs) ++heard;
+    if (i != mySeat_ && confirmed(i)) ++heard;
   }
   return heard;
 }
@@ -179,7 +193,7 @@ void Party::refreshMySeat() {
   std::memcpy(me.mac, me_.mac, sizeof(me.mac));
   me.nonce = me_.nonce;
   me.card = card_;
-  if (liveFits(live_, mySeat_, table_.seatCount)) me.live = live_;
+  me.live = fitted(live_, table_, mySeat_);
 }
 
 void Party::setEnd(uint32_t now, uint32_t lengthMs) {
@@ -209,7 +223,7 @@ bool Party::setCourse(uint32_t now, Course course, uint32_t lengthMs) {
 
 bool Party::readyToStart(uint32_t now) const {
   if (!hosting()) return false;
-  if (!tookOver_ || elapsed(now, tookOverAt_) >= kConfirmMs) return true;
+  if (elapsed(now, tookOverAt_) >= kConfirmMs) return true;
   for (uint8_t i = 0; i < table_.seatCount; ++i) {
     if (table_.seats[i].state == SeatState::Here && !confirmed(i)) return false;
   }
@@ -222,7 +236,7 @@ void Party::refreshTable(uint32_t now) {
   table_.goodbye = false;
   const uint32_t left = timeReached(now, deadline_) ? 0 : deadline_ - now;
   table_.left10ms = timed_ ? uint16_t(std::min<uint32_t>(left / 10, kNoLimit - 1u)) : kNoLimit;
-  table_.guestsHeard = guestsHeard(now);
+  table_.guestsHeard = guestsHeard();
 }
 
 }  // namespace pet

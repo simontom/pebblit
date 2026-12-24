@@ -197,6 +197,9 @@ With Part B built, RIGHT becomes **Play** for everybody and guests find Glow on 
 - **Glow**: the pet plays its own five-step glow motif. Its colours are shown only while the motif plays.
 - **News**, queued and shown 2.5 s each: `MOSS joins the leaf!`, `MOSS waves goodbye`, `mist hides MOSS`,
   `MOSS is back!`, `lost sight of MOSS`, `MOSS grew up!`, `FERN keeps the leaf`, `you keep the leaf now`.
+  Who vanishes out of the mist is lost, everybody else waves. But a new host may not know all friends yet, and a host
+  that goes to the other half of a split table says goodbye too. Who vanishes that way is only missing: no news if it
+  sits down at the new host within 8 s, and after that `waves goodbye` if it said so, else `lost sight of`.
 - **Needs stay visible**: the pet's need icon shows beside it around the leaf, not during courses and games. Calls
   do not age while friends are here. The icon at the leaf is a look like any other: what the supper cures counts as
   answered, and what is still open when Home shows the pet again waits there for its player, as after any look.
@@ -440,8 +443,9 @@ One bad field drops the whole frame. The decoder checks:
   that proposed can be unplugged mid-game. The others keep their table, and the texts then say `a friend`;
 - `players` and every served mask name existing seats only, no seat has served itself, the seat served last is inside
   the table, a proposed game is 0-7. "Existing" means inside the table: a seat may be Empty again by now. A SEAT does
-  not say how many seats its table has or which one is its own, so there only seats 0-5 are checked; the host asks
-  `liveFits()` before it copies a guest's Live into a seat, or everybody would drop its table;
+  not say how many seats its table has or which one is its own, so there only seats 0-5 are checked. Before the host
+  copies a guest's Live into a seat it clears the guest's own bit in the served mask (the guest may have changed its
+  seat since it served somebody) and asks `liveFits()`, or everybody would drop its table;
 - no MAC twice among Here and Away seats, no nonce twice among all seats that are not Empty.
 
 A stage or a game bit that this version does not know is **not** an error: it shows as Cobble, or is masked off.
@@ -475,7 +479,7 @@ When the list is full the sender heard longest ago is replaced, never one at my 
 | State | Event | Next | Action |
 |---|---|---|---|
 | Off | `open()` | Looking | new nonce, clear both lists |
-| Looking | Set leaf | Hosting | new table id, or my old one with epoch + 1; own seat 0, Gather |
+| Looking | Set leaf | Hosting | new table id, or my old one with epoch + 1 if no other host of it is audible (I may have taken it over from friends who still sit there); own seat 0, Gather |
 | Looking, Hosting alone | Join | Joining | Knock at that host's nonce; an own leaf is remembered |
 | Joining | table lists my nonce | Seated | draw the table |
 | Joining | table full without me | Looking | event `LeafFull` |
@@ -498,11 +502,11 @@ When the list is full the sender heard longest ago is replaced, never one at my 
 | Hosting | another host of the **same** table id | see below | |
 | any | own pet dormant | Parting | |
 | any | `leave()` | Parting | 3 goodbyes 60 ms apart |
-| Parting | 250 ms | Off | radio may stop; an `open()` meanwhile is remembered and runs now with a new nonce |
+| Parting | 250 ms, and every goodbye is out | Off | radio may stop; an `open()` meanwhile is remembered and runs now with a new nonce |
 
 - **Giving up a knock** (every way from Joining or Rejoining to Looking, and Back) sends three Leaves and takes a
   **new nonce**, so a seat that was given meanwhile can neither pull me in nor keep me out. A board that had its
-  own leaf returns to it, with epoch + 1, instead of the list.
+  own leaf returns to it, with epoch + 1, instead of the list, and its round and supper numbers go on.
 - *Rank* = number of seats below mine that are Here **or Away**, not counting the old host and gone nonces.
 - **Takeover**: epoch + 1, the old host's seat and all gone seats empty (Held during a round, see Part B), course,
   supper number and time left kept, round number = the newest it ever saw. Every guest gets a fresh 8 s but is
@@ -549,7 +553,7 @@ joined or set.
 | `kLobbyExpiryMs` | 3000 | list of leaves |
 | `kJoinMs`, `kRingMs` | 5000, 1000 | give up knocking; ring of Joins |
 | `kStallMs` | 500 | a longer gap between two steps is my own deafness |
-| `kPartMs` | 250 | from `leave()` until the radio may stop |
+| `kPartMs` | 250 | from `leave()` until the radio may stop, longer only when the loop stood still or a goodbye to other friends is still due |
 | `kLoneHostMs`, `kLookMs`, `kIdleMs` | 180000, 60000, 300000 | go home |
 | `kAutoSupperMs`, `kChoosingMs` | 60000, 20000 | supper starts by itself; extra wait while somebody chooses a game |
 | `kSharedSupperMs` | 20000 | earns the reward |
@@ -637,7 +641,8 @@ frame or two is lost and the next snapshot repairs it.
   does not return early.** A boot sync's result is still acknowledged, and a waiting party then takes the free
   radio before the daily resync can.
 - **Scene guard**: an open session requires `Scene::Party`, or a game scene that this party started. Any other
-  way out (console `go`, `do`, a send-off, a restore) runs a normal `leave()`. The radio goes off within 250 ms.
+  way out (console `go`, `do`, a send-off, a restore) runs a normal `leave()`. The radio goes off after 250 ms, or when the
+  last goodbye is out.
   The list of games is therefore drawn **inside** `Scene::Party`, never as `Scene::PlayPick`.
 - A rejected alternative: keeping the radio on to discover friends in the background. It would break "the radio
   is off except during ..." for a small gain.
@@ -800,6 +805,8 @@ glows, lifts, steps, drips, skips, crossings, all in `party_text`.
 - **Held seats**: while a round runs (Countdown to Results), a player who says Leave or is lost becomes Held
   instead of Empty, with its last score. The seat is not given to a newcomer until Results ends. A board that
   restarts gets the lowest Empty seat, and only if there is none its own Held seat, whose points are then gone.
+  While it sits on another seat, an old frame of its last visit does not wake the Held one: the table would name one
+  board twice, and everybody would drop it.
 - **Host lost**: a new host decides by time. If the start time has passed, or any guest plays this round, it
   carries on in Playing with the remaining cap. Only a start that is still ahead is cancelled, and so is an Offer.
 - The link is lost mid-game: the game goes on, is paid, and then shows `lost sight of MOSS`.

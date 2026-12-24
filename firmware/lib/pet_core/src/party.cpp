@@ -7,6 +7,7 @@ namespace pet {
 void Party::open(uint32_t now, const PartyIdentity& me, const PartyCard& card) {
   if (state_ != PartyState::Off && state_ != PartyState::Parting) return;
   next_ = me;
+  live_ = {};  // now and not in start(): the player may set something before that
   card_ = card;
   if (state_ == PartyState::Parting) openAgain_ = true;
   else start(now);
@@ -15,21 +16,24 @@ void Party::open(uint32_t now, const PartyIdentity& me, const PartyCard& card) {
 void Party::start(uint32_t now) {
   me_ = next_;
   rng_ = Pcg32(me_.seed);
-  live_ = {};
   senders_ = {};
   leaves_ = {};
   guestNear_ = false;
-  table_ = {};
-  mySeat_ = kNoSeat;
+  forgetTable();
   own_ = {};
   newest_ = {};
-  timed_ = false;
   news_.clear();
   farewell_ = {};
   lastSent_ = now - kSendGapMs;
   awakeAt_ = now;
   openAgain_ = false;
   state_ = PartyState::Looking;
+}
+
+void Party::forgetTable() {
+  table_ = {};
+  mySeat_ = kNoSeat;
+  timed_ = false;
 }
 
 void Party::leave(uint32_t now) {
@@ -58,8 +62,18 @@ uint8_t Party::hereCount() const {
 }
 
 uint8_t Party::confirmedFriends(uint32_t now) const {
-  if (hosting()) return guestsHeard(now);
+  if (hosting()) return guestsHeard();
   return state_ == PartyState::Seated && !host_.gone && elapsed(now, host_.heard) < kAwayMs ? 1 : 0;
+}
+
+uint8_t Party::lossPercent(uint8_t index) const {
+  const SeatRecord* const record = seat(index);
+  return record == nullptr ? uint8_t(0) : senders_.lossPercent(record->nonce);
+}
+
+int8_t Party::rssi(uint8_t index) const {
+  const SeatRecord* const record = seat(index);
+  return record == nullptr ? int8_t(0) : senders_.rssi(record->nonce);
 }
 
 bool Party::deadline(uint32_t& at) const {
@@ -85,6 +99,7 @@ void Party::onFrame(uint32_t now, uint32_t rxMs, const uint8_t mac[6], int8_t rs
   const FrameHeader head = kind == FrameKind::Seat ? s.head : t.head;
   if (sameMac(mac, me_.mac) || head.from == me_.nonce) return;  // an echo or a replay of my own
   if (!senders_.accept(now, rxMs, mac, head, table_.seats)) return;
+  senders_.noteSignal(head.from, rssi);
   const Rx rx = {now, rxMs, mac};
   if (kind == FrameKind::Seat) {
     if (s.want == SeatWant::Leave) {
@@ -117,13 +132,13 @@ void Party::step(uint32_t now) {
   else if (state_ == PartyState::Joining) knockingStep(now);
   else if (state_ == PartyState::Seated || state_ == PartyState::Rejoining) guestStep(now);
   if (hosting() || state_ == PartyState::Seated || state_ == PartyState::Rejoining) {
-    news_.compare(table_, me_.mac, senders_);
+    const bool rival = leaves_.otherHost(now, host_.table, host_.nonce) != nullptr;
+    news_.compare(now, table_, me_.mac, senders_, rival);
   }
   sendWhenDue(now);
-  if (state_ == PartyState::Parting && elapsed(now, partingSince_) >= kPartMs) {
+  if (state_ == PartyState::Parting && farewell_.done() && elapsed(now, partingSince_) >= kPartMs) {
     state_ = PartyState::Off;
-    table_ = {};
-    mySeat_ = kNoSeat;
+    forgetTable();
     if (openAgain_) start(now);
   }
 }
@@ -146,17 +161,23 @@ void Party::wake(uint32_t now) {
 void Party::noteNumbers(uint32_t table, uint8_t round, uint8_t supper) {
   // They wrap, and 0 is older than any other: "none yet".
   const auto newer = [](uint8_t a, uint8_t b) { return a != 0 && (b == 0 || int8_t(a - b) > 0); };
-  if (table != newest_.table) newest_ = {table, 0, 0};
+  if (table != newest_.table) {
+    if (newest_.table == own_.table) own_.numbers = newest_;  // I may come back to my leaf
+    newest_ = table == own_.table ? own_.numbers : Numbers{};
+    newest_.table = table;
+  }
   if (newer(round, newest_.round)) newest_.round = round;
   if (newer(supper, newest_.supper)) newest_.supper = supper;
 }
 
 void Party::sendWhenDue(uint32_t now) {
   if (elapsed(now, lastSent_) < kSendGapMs) return;
-  if (farewell_.left > 0) {
-    --farewell_.left;
-    if (farewell_.toGuests) send(farewell_.table);
-    else send(farewell_.seat);
+  if (farewell_.toGuests > 0) {
+    --farewell_.toGuests;
+    send(farewell_.table);
+  } else if (farewell_.toHost > 0) {
+    --farewell_.toHost;
+    send(farewell_.seat);
   } else if (speaking() && (changed_ || timeReached(now, nextSend_))) {
     if (hosting()) {
       refreshTable(now);
@@ -194,13 +215,13 @@ SeatFrame Party::seatFrame(SeatWant want) const {
 
 // Before I leave a table for good, as its host or as a guest.
 void Party::sayGoodbye(uint32_t now) {
-  farewell_.left = kGoodbyes;
-  farewell_.toGuests = hosting();
   if (hosting()) {
     refreshTable(now);
+    farewell_.toGuests = kGoodbyes;
     farewell_.table = table_;
     farewell_.table.goodbye = true;
   } else {
+    farewell_.toHost = kGoodbyes;
     farewell_.seat = seatFrame(SeatWant::Leave);
   }
 }

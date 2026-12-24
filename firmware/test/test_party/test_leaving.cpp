@@ -279,7 +279,8 @@ void test_the_host_knows_which_guests_have_spoken_to_it() {
   Bench b;
   const TableFrame t = tableOf({kFern, kMe, kPip, kOlga});
   b.sitWithFern(t);
-  TEST_ASSERT_FALSE(b.party.confirmed(2));  // no guest can know that
+  TEST_ASSERT_FALSE(b.party.confirmed(1));  // no guest can know that, not even of itself
+  TEST_ASSERT_FALSE(b.party.confirmed(2));
   b.hear(kFern, goodbye(t));
   b.run(100);
   b.guest(kPip, SeatWant::Sit);
@@ -307,6 +308,77 @@ void test_a_host_that_went_home_may_come_back_at_once() {
   TEST_ASSERT_EQUAL_STRING("FERN", b.at(0).card.name);
 }
 
+// Three guests speak 15 times a second. If each of these was news, the host would send as often.
+void test_a_guest_that_says_the_same_makes_no_frame() {
+  Bench b;
+  b.host({kFern});
+  b.run(300);
+  const uint32_t before = b.sent;
+  for (int i = 0; i < 20; ++i) {
+    b.guest(kFern, SeatWant::Sit);
+    b.run(50);
+  }
+  TEST_ASSERT_UINT32_WITHIN(1, before + 4, b.sent);
+}
+
+// I served two pets as a guest, and one of those seats is mine now. The others would drop my whole table for that.
+void test_a_live_of_my_own_that_does_not_fit_stays_here() {
+  Bench b;
+  b.host({kFern});
+  b.party.live().servedMask = 0x03;
+  b.party.touch();
+  b.run(100);  // the bench checks every frame
+  TEST_ASSERT_EQUAL_UINT8(0x02, b.table.seats[0].live.servedMask);
+  b.party.live().servedMask = 0x10;  // there is no such seat
+  b.party.touch();
+  b.run(100);
+  TEST_ASSERT_EQUAL_UINT8(0x02, b.table.seats[0].live.servedMask);
+}
+
+// Without a word I would sit there for 8 s more, or be given a seat that nobody uses.
+void test_a_guest_says_goodbye_three_times() {
+  const TableFrame with = tableOf({kFern, kMe}), without = tableOf({kFern});
+  for (const PartyState from : {PartyState::Joining, PartyState::Seated, PartyState::Rejoining}) {
+    Bench b;
+    b.joinFern(without);
+    if (from != PartyState::Joining) b.hear(kFern, with);
+    if (from == PartyState::Rejoining) b.hear(kFern, without);
+    TEST_ASSERT_TRUE(b.party.state() == from);
+    b.run(70);
+    b.party.leave(b.now);
+    b.expectThreeLeaves(kMyNonce);
+    TEST_ASSERT_EQUAL_UINT32(kTable, b.leave.head.table);
+    TEST_ASSERT_EQUAL_UINT32(nonceOf(kFern), b.leave.to);
+    b.run(50);
+    TEST_ASSERT_TRUE(b.party.state() == PartyState::Off);
+  }
+}
+
+// The loop stood still right after the key: the radio must not stop before the goodbyes are out.
+void test_a_pause_cuts_no_goodbye() {
+  Bench b;
+  b.host({kFern});
+  b.party.leave(b.now);
+  b.now += 400;
+  b.run(200);
+  TEST_ASSERT_EQUAL_UINT32(3, b.goodbyes);
+  TEST_ASSERT_TRUE(b.party.state() == PartyState::Off);
+}
+
+// The UI prepares the next visit at once, though the goodbyes of the last one still go out.
+void test_what_i_say_after_open_is_kept() {
+  Bench b;
+  b.host();
+  b.party.live().setGlow(4);
+  b.party.leave(b.now);
+  b.party.open(b.now, Bench::identity(0x777), cardOf(kMe));
+  TEST_ASSERT_EQUAL_UINT8(0, b.party.live().glow());
+  b.party.live().setFedToday(true);
+  b.run(300);
+  TEST_ASSERT_TRUE(b.party.state() == PartyState::Looking);
+  TEST_ASSERT_TRUE(b.party.live().fedToday());
+}
+
 }  // namespace
 
 void run_leaving_tests() {
@@ -328,4 +400,9 @@ void run_leaving_tests() {
   RUN_TEST(test_a_guest_is_with_friends_while_it_hears_the_host);
   RUN_TEST(test_the_host_knows_which_guests_have_spoken_to_it);
   RUN_TEST(test_a_host_that_went_home_may_come_back_at_once);
+  RUN_TEST(test_a_guest_that_says_the_same_makes_no_frame);
+  RUN_TEST(test_a_live_of_my_own_that_does_not_fit_stays_here);
+  RUN_TEST(test_a_guest_says_goodbye_three_times);
+  RUN_TEST(test_a_pause_cuts_no_goodbye);
+  RUN_TEST(test_what_i_say_after_open_is_kept);
 }
