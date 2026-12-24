@@ -175,7 +175,7 @@ never draw toasts: a short message takes line 1 of this box for 2 s.
 | first 1.5 s | `listening...` | Back / Set leaf / - | drawn before the radio is started |
 | nothing heard | `no leaf out yet` / `set one, friends can join` | Back / Set leaf / - | 60 s without a press: Home with the toast `a calm river today` |
 | only a guest is heard | `a leaf is near...` / `one moment` | Back / Set leaf / - | its host will be heard soon |
-| a table is near | `MOSS set a leaf` / `3 of 4 here` | Back / Join / Next | Next walks through up to 4 tables, most guests first, then the next row |
+| a table is near | `MOSS set a leaf` / `3 of 4 here` | Back / Join / Next | the first of up to 4 tables, most guests first, until Next is pressed; Next walks through them, then the next row, and stays on the table it chose |
 | last entry of the list | `or set your own leaf` | Back / Set leaf / Next | |
 | it is full | `MOSS set a leaf` / `the leaf is full` | Back / - / Next | |
 | other version | `a leaf from another time` / `needs the same version` | Back / - / Next | update the older board |
@@ -187,7 +187,7 @@ The top strip becomes one centred line with a 2 px time bar under it (y 10-11).
 | Situation | Strip | Keys |
 |---|---|---|
 | host, alone | `your leaf is set`, box: `friends: Menu > Friends` | Wave / Home / - |
-| host, alone, another leaf has room | `MOSS has a leaf too`, box: `2 of 4 here` | Wave / Join / - |
+| host, alone, another leaf has room | `MOSS has a leaf too`, box: `2 of 4 here`; it stays the same leaf while that has room | Wave / Join / - |
 | host, friends here | `3 at the leaf` | Wave / Supper / Glow |
 | guest | `3 at the leaf`, every few seconds `hold MIDDLE: home` | Wave / - / Glow |
 
@@ -237,8 +237,9 @@ Rules of the table:
   only if the pet is sick, not dormant and has had no tea yet, and at most once per supper. It still needs its rest.
 - The dishes are pictures. No pantry stock is used and Fullness does not change, so the supper replaces no meal.
 - After a pick the side keys become Wave / Glow until the course ends.
-- **Whenever a key label changes for any reason, presses are ignored for 400 ms and held buttons are swallowed.**
-  One rule in `scene_party.cpp`, so another board's action never changes what a finger is about to do.
+- **Whenever a key label changes for any reason, or Join comes to mean another leaf, presses are ignored for 400 ms and
+  held buttons are swallowed.** A press that begins in that time does not count when it ends later either. One rule
+  (`KeyGuard` in `party_life.h`), so another board's action never changes what a finger is about to do.
 - Whoever sits down **before Serve starts** eats along. Later arrivals watch and get the next supper.
 - Light *i* of the finale takes motif step `(i / n) % 5` of member `i % n`, ringed in that seat's colour.
 - **Fewer than two pets Here for 8 s** ends the supper: what was earned is settled, and the table is back in Gather.

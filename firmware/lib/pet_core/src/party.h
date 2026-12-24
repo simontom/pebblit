@@ -71,6 +71,7 @@ class Party {
   const SeatRecord* seat(uint8_t index) const;  // nullptr: there is no such seat, or nobody on it
   uint8_t mySeat() const { return mySeat_; }    // kNoSeat: not at a table
   const PartyCard& hostCard() const { return host_.card; }  // of whom I knock at, or sit with
+  LeafKey hostKey() const { return {host_.table, host_.nonce}; }
   bool alone() const;  // as the host: every other seat is empty
   uint8_t hereCount() const;                    // pets at the leaf, mine included
   // Friends whose own frames I heard just now: a host counts its guests, a guest only its host.

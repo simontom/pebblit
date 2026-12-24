@@ -1,6 +1,7 @@
 // Feature 7: what the player reads and may press while looking for a leaf and around it.
 #include "../pet_test_helpers.h"
 #include "party_bench.h"
+#include "party_life.h"
 #include "party_page.h"
 #include "party_suites.h"
 
@@ -24,7 +25,30 @@ struct Player : Bench {
     TEST_ASSERT_EQUAL_INT_MESSAGE(int(right), int(p.keys[2]), "RIGHT");
   }
 
+  // The page has been on the screen long enough: its keys count.
+  void reads(const char* name) {
+    TEST_ASSERT_EQUAL_STRING(name, page().name);
+    guard.follow(now, page());
+    run(400);
+    TEST_ASSERT_FALSE(guard.follow(now, page()));
+    TEST_ASSERT_TRUE(guard.open(now));
+  }
+  // Now Join would take it to another leaf than a moment ago.
+  void expectNewMeaning(const char* name) {
+    TEST_ASSERT_EQUAL_STRING(name, page().name);
+    TEST_ASSERT_TRUE_MESSAGE(guard.follow(now, page()), "the keys mean something else");
+    TEST_ASSERT_FALSE(guard.open(now + 399));
+    TEST_ASSERT_TRUE(guard.open(now + 400));
+  }
+  void hearOtherVersion() {
+    uint8_t bytes[kFrameMax];
+    const size_t len = encode(tableOf({6}), bytes, sizeof(bytes));
+    bytes[3] = kWireVersion + 1;
+    party.onFrame(now, now, Mac(6).bytes, -50, bytes, len);
+  }
+
   PartyLobby lobby{now};
+  KeyGuard guard;
 };
 
 constexpr T kNo = kNoText;
@@ -111,11 +135,42 @@ void test_a_leaf_that_is_gone_makes_room_for_the_first_one() {
 
 void test_a_board_with_another_version_can_only_be_passed() {
   Player p;
-  uint8_t bytes[kFrameMax];
-  const size_t len = encode(tableOf({kFern}), bytes, sizeof(bytes));
-  bytes[3] = kWireVersion + 1;
-  p.party.onFrame(p.now, p.now, Mac(kFern).bytes, -50, bytes, len);
+  p.hearOtherVersion();
   p.expectPage(kNo, T::OtherTime, T::NeedsVersion, T::KeyBack, kNo, T::KeyNext);
+}
+
+// Most guests first, other versions last. That order counts as long as the player has not pressed Next.
+void test_the_first_leaf_of_the_list_is_shown_first() {
+  Player p;
+  p.hearOtherVersion();
+  p.expectPage(kNo, T::OtherTime, T::NeedsVersion, T::KeyBack, kNo, T::KeyNext);
+  p.hear(kFern, tableNumber(1, {kFern}));
+  TEST_ASSERT_EQUAL_STRING("FERN", p.page().name);
+  p.hear(kPip, tableNumber(2, {kPip, kOlga}));
+  TEST_ASSERT_EQUAL_STRING("PIP", p.page().name);
+}
+
+void test_after_an_empty_list_the_next_leaf_is_shown() {
+  Player p;
+  p.run(1600);
+  p.hear(kFern, tableNumber(1, {kFern}));
+  p.lobby.next(p.party.leaves());
+  p.expectPage(kNo, T::OrOwnLeaf, kNo, T::KeyBack, T::KeySetLeaf, T::KeyNext);
+  p.hear(kFern, goodbye(tableNumber(1, {kFern})));
+  p.expectPage(kNo, T::NoLeafYet, T::SetOne, T::KeyBack, T::KeySetLeaf, kNo);
+  p.hear(kPip, tableNumber(2, {kPip}));
+  p.expectPage(kNo, T::SetByFriend, T::HereOf, T::KeyBack, T::KeyJoin, T::KeyNext);
+  TEST_ASSERT_EQUAL_STRING("PIP", p.page().name);
+}
+
+void test_join_does_not_change_its_leaf_under_the_finger() {
+  Player p;
+  p.hear(kFern, tableNumber(1, {kFern, kPip}));
+  p.hear(kOlga, tableNumber(2, {kOlga}));
+  p.lobby.next(p.party.leaves());
+  p.reads("OLGA");
+  p.hear(kOlga, goodbye(tableNumber(2, {kOlga})));
+  p.expectNewMeaning("FERN");
 }
 
 void test_a_host_waits_for_friends_at_its_leaf() {
@@ -135,6 +190,34 @@ void test_a_lonely_host_is_shown_another_leaf_with_room() {
   TEST_ASSERT_EQUAL_STRING("PIP", page.name);
   TEST_ASSERT_EQUAL_UINT8(2, page.n);
   TEST_ASSERT_TRUE(p.party.join(p.now, page.leaf));
+}
+
+// The 400 ms are for what other boards do. The player's own Next needs none.
+void test_next_can_be_pressed_quickly() {
+  Player p;
+  p.hear(kFern, tableNumber(1, {kFern, kPip}));
+  p.hear(kOlga, tableNumber(2, {kOlga}));
+  p.reads("FERN");
+  p.guard.chose(p.lobby.next(p.party.leaves()));
+  TEST_ASSERT_EQUAL_STRING("OLGA", p.page().name);
+  TEST_ASSERT_FALSE(p.guard.follow(p.now, p.page()));
+  TEST_ASSERT_TRUE(p.guard.open(p.now));
+  p.hear(kOlga, goodbye(tableNumber(2, {kOlga})));
+  p.expectNewMeaning("FERN");
+  p.guard.chose(p.lobby.next(p.party.leaves()));  // "or set your own leaf": other labels, so it waits
+  TEST_ASSERT_TRUE(p.guard.follow(p.now, p.page()));
+}
+
+void test_a_lonely_host_keeps_the_leaf_that_it_looks_at() {
+  Player p;
+  p.host();
+  p.hear(kFern, tableNumber(1, {kFern}));
+  p.reads("FERN");
+  p.hear(kPip, tableNumber(2, {kPip, kOlga}));  // more guests: now the first of the list
+  TEST_ASSERT_EQUAL_STRING("FERN", p.page().name);
+  TEST_ASSERT_TRUE(p.party.leaves().at(p.page().leaf)->host == nonceOf(kFern));
+  p.hear(kFern, tableNumber(1, {kFern, 5, 6, 7}));  // no room any more
+  p.expectNewMeaning("PIP");
 }
 
 void test_a_host_with_friends_can_start_the_supper() {
@@ -180,8 +263,13 @@ void run_page_tests() {
   RUN_TEST(test_the_player_stays_on_a_leaf_when_the_list_is_sorted_anew);
   RUN_TEST(test_a_leaf_that_is_gone_makes_room_for_the_first_one);
   RUN_TEST(test_a_board_with_another_version_can_only_be_passed);
+  RUN_TEST(test_the_first_leaf_of_the_list_is_shown_first);
+  RUN_TEST(test_after_an_empty_list_the_next_leaf_is_shown);
+  RUN_TEST(test_join_does_not_change_its_leaf_under_the_finger);
+  RUN_TEST(test_next_can_be_pressed_quickly);
   RUN_TEST(test_a_host_waits_for_friends_at_its_leaf);
   RUN_TEST(test_a_lonely_host_is_shown_another_leaf_with_room);
+  RUN_TEST(test_a_lonely_host_keeps_the_leaf_that_it_looks_at);
   RUN_TEST(test_a_host_with_friends_can_start_the_supper);
   RUN_TEST(test_there_is_no_supper_while_the_only_friend_is_in_the_mist);
   RUN_TEST(test_a_guest_is_told_now_and_then_how_to_go_home);

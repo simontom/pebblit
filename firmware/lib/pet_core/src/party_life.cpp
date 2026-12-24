@@ -48,16 +48,30 @@ RadioState RadioRequest::state() const {
   return gaveUp_ ? RadioState::StillBusy : RadioState::Busy;
 }
 
-bool KeyGuard::follow(uint32_t now, const PartyText (&keys)[3]) {
-  if (elapsed(now, changedAt_) >= kSettleMs) open_ = true;
-  if (std::memcmp(keys, keys_, sizeof(keys_)) == 0) return false;
-  std::memcpy(keys_, keys, sizeof(keys_));
+bool KeyGuard::follow(uint32_t now, const PartyPage& page) {
+  open_ = open(now);
+  if (following_ && page.key == leaf_ && std::memcmp(page.keys, keys_, sizeof(keys_)) == 0) return false;
+  following_ = true;
+  leaf_ = page.key;
+  std::memcpy(keys_, page.keys, sizeof(keys_));
   changedAt_ = now;
   open_ = false;
+  early_ = 0;
   return true;
 }
 
-bool KeyGuard::open(uint32_t now) const { return open_ || elapsed(now, changedAt_) >= kSettleMs; }
+bool KeyGuard::open(uint32_t now) const {
+  return following_ && (open_ || elapsed(now, changedAt_) >= kSettleMs);
+}
+
+bool KeyGuard::takes(uint32_t now, Button button, bool down) {
+  const uint8_t bit = uint8_t(1u << unsigned(button));
+  const bool early = !down && (early_ & bit) != 0;
+  early_ = uint8_t(early_ & ~bit);
+  if (open(now)) return !early;
+  if (down) early_ = uint8_t(early_ | bit);
+  return false;
+}
 
 PartyText PartyPatience::step(uint32_t now, RadioState radio, const Party& party) {
   const bool deaf = radio != RadioState::Ready;

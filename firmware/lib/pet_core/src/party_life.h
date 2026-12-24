@@ -7,6 +7,7 @@
 #include "party.h"
 #include "party_page.h"
 #include "party_text.h"
+#include "pet_interfaces.h"
 
 namespace pet {
 
@@ -23,17 +24,23 @@ class RadioRequest {
   bool asked_ = false, got_ = false, gaveUp_ = false;
 };
 
-// A press counts only when the labels have stood still for a moment, so that what another board does never changes
-// what a finger is about to do.
+// A press counts only when what the keys mean has stood still for a moment, so that what another board does never
+// changes what a finger is about to do.
 class KeyGuard {
  public:
-  bool follow(uint32_t now, const PartyText (&keys)[3]);  // each loop; true: a label changed, let go of held buttons
+  bool follow(uint32_t now, const PartyPage& page);  // each loop; true: the keys mean something else, let go of them
   bool open(uint32_t now) const;
+  void chose(const LeafKey& leaf) { leaf_ = leaf; }  // the player went on to that leaf: no reason to wait
+  // Does this event of a button count? `down`: the press begins; one that began too early never counts.
+  bool takes(uint32_t now, Button button, bool down);
 
  private:
-  PartyText keys_[3] = {kNoText, kNoText, kNoText};
+  bool following_ = false;
+  PartyText keys_[3] = {};
+  LeafKey leaf_;
   uint32_t changedAt_ = 0;
-  bool open_ = false;
+  bool open_ = false;  // for good, until the next change
+  uint8_t early_ = 0;  // buttons that went down before that, one bit each
 };
 
 class PartyPatience {

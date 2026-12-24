@@ -107,7 +107,7 @@ void preparePage(AppContext& c, uint32_t now) {
   else ui.page = ui.lobby.page(now, radioState(now), ui.party);
   if (!atLeaf()) ui.askLeave = false;
   if (ui.askLeave) askLeavePage(ui.page);
-  if (ui.guard.follow(now, ui.page.keys)) swallowHeldButtons(c);
+  if (ui.guard.follow(now, ui.page)) swallowHeldButtons(c);
   if (!ui.toldLate && atLeaf() && c.pet->inQuietHours(nowEpoch())) {
     ui.toldLate = true;
     ui.news.say(T::StayingUp);
@@ -177,7 +177,7 @@ void press(AppContext& c, T key, uint32_t now) {
     case T::KeyRetry: retryRadio(now); break;
     case T::KeySetLeaf: ui.party.setLeaf(now); break;
     case T::KeyJoin: ui.party.join(now, ui.page.leaf); break;
-    case T::KeyNext: ui.lobby.next(ui.party.leaves()); break;
+    case T::KeyNext: ui.guard.chose(ui.lobby.next(ui.party.leaves())); break;
     case T::KeyHome: goHome(c, now, T::Bye); break;
     case T::KeyStay: ui.askLeave = false; break;
     case T::KeyWave: wave(); break;
@@ -232,7 +232,10 @@ void partyStep(AppContext& c, uint32_t now) {
 void handleParty(AppContext& c, const Ev& e, uint32_t now) {
   ui.patience.pressed(now);
   ui.supper.pressed(now);
-  if (!ui.guard.open(now)) return;
+  if (!ui.guard.takes(now, pet::Button(uint8_t(e.b)), e.k == Kind::Down)) {
+    c.midDown = false;  // holding on fills no bar
+    return;
+  }
   if (e.b == Btn::M && e.k == Kind::Long) {
     if (atLeaf()) ui.askLeave = true;
     else goHome(c, now, pet::kNoText);

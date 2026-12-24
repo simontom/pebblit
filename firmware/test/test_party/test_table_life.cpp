@@ -10,10 +10,18 @@ using namespace pet;
 using namespace bench;
 using T = PartyText;
 
+PartyPage withKeys(T left, T middle, T right) {
+  PartyPage page;
+  page.keys[0] = left;
+  page.keys[1] = middle;
+  page.keys[2] = right;
+  return page;
+}
+
 void test_presses_wait_until_new_labels_have_been_read() {
   KeyGuard guard;
-  const T looking[3] = {T::KeyBack, T::KeySetLeaf, kNoText};
-  const T listed[3] = {T::KeyBack, T::KeyJoin, T::KeyNext};
+  const PartyPage looking = withKeys(T::KeyBack, T::KeySetLeaf, kNoText);
+  const PartyPage listed = withKeys(T::KeyBack, T::KeyJoin, T::KeyNext);
   for (uint32_t start : {1000u, 0xFFFFFF00u}) {
     TEST_ASSERT_TRUE(guard.follow(start, looking));
     TEST_ASSERT_FALSE(guard.open(start));
@@ -24,6 +32,34 @@ void test_presses_wait_until_new_labels_have_been_read() {
     TEST_ASSERT_FALSE(guard.open(start + 500));
     TEST_ASSERT_TRUE(guard.open(start + 900));
   }
+}
+
+void test_a_guard_that_has_seen_no_page_is_closed() {
+  KeyGuard guard;
+  TEST_ASSERT_FALSE(guard.open(5000));
+  TEST_ASSERT_TRUE(guard.follow(5000, withKeys(kNoText, kNoText, kNoText)));
+  TEST_ASSERT_FALSE(guard.open(5399));
+  TEST_ASSERT_TRUE(guard.open(5400));
+}
+
+void test_a_press_that_began_too_early_does_not_count() {
+  KeyGuard guard;
+  guard.follow(1000, withKeys(T::KeyBack, T::KeyJoin, T::KeyNext));
+  TEST_ASSERT_FALSE(guard.takes(1250, Button::Mid, true));
+  TEST_ASSERT_TRUE(guard.takes(1405, Button::Right, true));  // only the finger that was too early
+  TEST_ASSERT_FALSE(guard.takes(1410, Button::Mid, false));
+  TEST_ASSERT_TRUE(guard.takes(1500, Button::Mid, true));
+  TEST_ASSERT_TRUE(guard.takes(1600, Button::Mid, false));
+  TEST_ASSERT_TRUE(guard.takes(1700, Button::Mid, false));  // the console sends only the release
+}
+
+// The buttons that are down at a change are let go of, so no release of theirs comes any more.
+void test_a_change_forgets_the_presses_before_it() {
+  KeyGuard guard;
+  guard.follow(1000, withKeys(T::KeyBack, T::KeyJoin, T::KeyNext));
+  TEST_ASSERT_FALSE(guard.takes(1250, Button::Mid, true));
+  guard.follow(1300, withKeys(T::KeyBack, T::KeySetLeaf, kNoText));
+  TEST_ASSERT_TRUE(guard.takes(1700, Button::Mid, false));
 }
 
 struct Player : Bench {
@@ -188,6 +224,9 @@ void test_a_friend_without_a_name_is_told_by_its_form() {
 void run_table_life_tests() {
   UnitySetTestFile(__FILE__);
   RUN_TEST(test_presses_wait_until_new_labels_have_been_read);
+  RUN_TEST(test_a_guard_that_has_seen_no_page_is_closed);
+  RUN_TEST(test_a_press_that_began_too_early_does_not_count);
+  RUN_TEST(test_a_change_forgets_the_presses_before_it);
   RUN_TEST(test_nobody_heard_for_a_minute_means_a_calm_river);
   RUN_TEST(test_a_press_starts_the_minute_again);
   RUN_TEST(test_the_minute_begins_when_the_board_can_listen);

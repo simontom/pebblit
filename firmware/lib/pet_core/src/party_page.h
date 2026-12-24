@@ -20,30 +20,36 @@ struct PartyPage {
   char name[kCardNameLen + 1] = "";                 // the values of its texts
   uint8_t n = 0, m = 0;
   uint8_t leaf = kNoLeaf;  // the entry of Party::leaves() that KeyJoin means, until the next frame comes in
+  LeafKey key;             // of the leaf that it is about
 
   TextArgs args() const { return {name, "", n, m}; }
 };
 
-// The player's side of the search for a leaf: since when it listens, and which leaf it looks at. The choice stays on
-// that leaf when the list is sorted anew.
+// The player's side of the search for a leaf: since when it listens, and which leaf it looks at. That is the first of
+// the list until Next is pressed; then the choice stays on its leaf when the list is sorted anew.
 class PartyLobby {
  public:
   void open(uint32_t now) { *this = PartyLobby(now); }  // it listens from now on
   // Build it after the frames of this loop and before its presses.
   PartyPage page(uint32_t now, RadioState radio, const Party& party);
-  void next(const LeafList& leaves);
+  LeafKey next(const LeafList& leaves);  // the leaf that it looks at now
 
   explicit PartyLobby(uint32_t now = 0) : since_(now) {}
 
  private:
+  enum class Choice : uint8_t { First, Listed, Own };
+
   uint8_t chosen(const LeafList& leaves);  // size(): the entry after the last leaf, for an own one
-  void choose(const LeafList& leaves, uint8_t index);
+  // For a lonely host: another leaf than its own, and its entry in the list. nullptr: there is none.
+  const Leaf* leafWithRoom(const Party& party, uint8_t& index);
   PartyPage nobodyPage(uint32_t now, const Party& party) const;
   PartyPage lookingPage(uint32_t now, const Party& party);
+  PartyPage lonelyHostPage(const Party& party);
 
   uint32_t since_ = 0;
-  uint32_t table_ = 0, host_ = 0;
-  bool own_ = false;
+  Choice choice_ = Choice::First;
+  LeafKey picked_;   // while Listed
+  LeafKey offered_;  // to a lonely host: it stays as long as it has room
 };
 
 }  // namespace pet
