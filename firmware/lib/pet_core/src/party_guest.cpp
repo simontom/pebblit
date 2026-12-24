@@ -64,7 +64,7 @@ void Party::giveUp(uint32_t now) {
 }
 
 void Party::giveUp(uint32_t now, PartyEventKind why) {
-  news_.tell(why, host_.card);
+  news_.tell(why, host_.card, hostKey());
   giveUp(now);
 }
 

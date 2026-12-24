@@ -165,7 +165,9 @@ most 8 letters, else as `a friend`. Every strip line fits 26 characters and ever
 
 ### Finding a leaf
 The own pet stands on its riverbank; two text lines sit in a full-width box at y 14-42 above it. Party screens
-never draw toasts: a short message takes line 1 of this box for 2 s.
+never draw toasts. How a knock ended (`no answer from MOSS`, `the leaf is full`, `lost sight of MOSS`) takes line 1 of
+this box for 2 s; line 2 stays. It goes away at once, or is not shown at all, when the page is about another leaf than
+the one I knocked at, and when a key acts: no key ever means something that the screen does not name.
 
 | Situation | Line 1 / line 2 | Keys | Notes |
 |---|---|---|---|

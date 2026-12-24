@@ -25,6 +25,7 @@ struct PartyEvent {
   PartyEventKind kind;
   char name[kCardNameLen + 1];  // of the friend it is about, "" when unnamed: then `stage` tells the form
   Stage stage;
+  LeafKey leaf;  // that I knocked at, when it is about that
 };
 
 constexpr uint8_t kNewsMax = 8;  // events that wait for the screen; then the oldest is dropped
@@ -34,7 +35,7 @@ constexpr uint8_t kNewsMax = 8;  // events that wait for the screen; then the ol
 class PartyNews {
  public:
   void clear() { count_ = 0; }
-  void tell(PartyEventKind kind, const PartyCard& who);
+  void tell(PartyEventKind kind, const PartyCard& who, const LeafKey& leaf = {});
   bool poll(PartyEvent& event);  // false: no news
 
   void begin(const TableFrame& t);  // I am new at this table: what I find there is no news

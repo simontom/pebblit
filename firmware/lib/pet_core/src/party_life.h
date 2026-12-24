@@ -55,19 +55,24 @@ class PartyPatience {
   bool hosting_ = false;
 };
 
-// The news of the leaf, one at a time.
+// The news of the leaf, one at a time. How a knock ended stands in the box, over the first line of the page. So it goes
+// away as soon as that line would name another leaf, and when a key acts: no key means something that cannot be read.
 class NewsLine {
  public:
   void say(PartyText own) { own_ = own; }  // news of my own pet, next in turn
-  void step(uint32_t now, Party& party);
+  void step(uint32_t now, Party& party, const PartyPage& page);  // each loop, with the page of this loop
+  void keyActs();
   bool showing() const { return what_ != kNoText; }
   bool aboutMyKnock() const { return knock_; }  // it came to nothing: the words stand in the box, else in the strip
   void text(char* out, size_t cap) const;
 
  private:
+  void takeNext(uint32_t now, Party& party);
+
   PartyText what_ = kNoText, own_ = kNoText;
   char name_[kCardNameLen + 1] = "";
   bool knock_ = false;
+  LeafKey leaf_;  // of that knock
   uint32_t since_ = 0;
 };
 

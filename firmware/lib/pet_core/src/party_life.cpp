@@ -88,8 +88,18 @@ PartyText PartyPatience::step(uint32_t now, RadioState radio, const Party& party
   return aloneMs >= kNoGuestMs ? PartyText::CalmRiver : kNoText;
 }
 
-void NewsLine::step(uint32_t now, Party& party) {
-  if (showing() && elapsed(now, since_) < (knock_ ? kKnockNewsMs : kNewsMs)) return;
+void NewsLine::step(uint32_t now, Party& party, const PartyPage& page) {
+  if (!showing() || elapsed(now, since_) >= (knock_ ? kKnockNewsMs : kNewsMs)) takeNext(now, party);
+  const bool aboutLeaf = page.leaf != kNoLeaf || page.key != LeafKey{};
+  const bool saidThere = page.line2 == what_;  // "the leaf is full"
+  if (knock_ && ((aboutLeaf && page.key != leaf_) || saidThere)) what_ = kNoText;
+}
+
+void NewsLine::keyActs() {
+  if (knock_) what_ = kNoText;
+}
+
+void NewsLine::takeNext(uint32_t now, Party& party) {
   since_ = now;
   what_ = own_;
   own_ = kNoText;
@@ -99,6 +109,7 @@ void NewsLine::step(uint32_t now, Party& party) {
   what_ = wordsFor(event.kind);
   nameOf(event, name_);
   knock_ = event.kind >= PartyEventKind::LeafFull;
+  leaf_ = event.leaf;
 }
 
 void NewsLine::text(char* out, size_t cap) const { partyText(what_, {name_, "", 0, 0}, out, cap); }

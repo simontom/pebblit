@@ -102,7 +102,7 @@ void preparePage(AppContext& c, uint32_t now) {
     ui.toldLate = true;
     ui.news.say(T::StayingUp);
   }
-  ui.news.step(now, ui.party);
+  ui.news.step(now, ui.party, ui.page);
 }
 
 void addGestures(PartyMember& member, uint8_t seat, uint32_t now) {
@@ -141,12 +141,8 @@ void writeWords(uint32_t now) {
     if (ui.show.on() && ui.show.telling(now)) ui.show.text(now, ui.view.strip, sizeof(ui.view.strip));
     return;
   }
-  if (ui.news.aboutMyKnock()) {
-    ui.news.text(ui.view.box[0], sizeof(ui.view.box[0]));
-    ui.view.box[1][0] = '\0';
-  } else {
-    ui.news.text(ui.view.strip, sizeof(ui.view.strip));
-  }
+  if (ui.news.aboutMyKnock()) ui.news.text(ui.view.box[0], sizeof(ui.view.box[0]));
+  else ui.news.text(ui.view.strip, sizeof(ui.view.strip));
 }
 
 // ---------------------------------------------------------------- keys
@@ -163,6 +159,7 @@ void glow() {
 }
 
 void press(AppContext& c, T key, uint32_t now) {
+  if (key != pet::kNoText) ui.news.keyActs();
   if (pressSupper(key, now)) return;
   switch (key) {
     case T::KeyBack:

@@ -25,13 +25,14 @@ bool PartyNews::poll(PartyEvent& event) {
   return true;
 }
 
-void PartyNews::tell(PartyEventKind kind, const PartyCard& who) {
+void PartyNews::tell(PartyEventKind kind, const PartyCard& who, const LeafKey& leaf) {
   PartyEvent dropped;
   if (count_ == kNewsMax) poll(dropped);
   PartyEvent& event = events_[(first_ + count_++) % kNewsMax];
   event.kind = kind;
   std::copy(std::begin(who.name), std::end(who.name), event.name);
   event.stage = who.stage;
+  event.leaf = leaf;
 }
 
 void PartyNews::begin(const TableFrame& t) {
