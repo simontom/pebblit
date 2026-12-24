@@ -15,7 +15,6 @@ namespace pet {
 
 constexpr uint32_t kSendMs = 200, kSendJitterMs = 40, kSendGapMs = 60;  // beacon, up to that much later, shortest gap
 constexpr uint32_t kQuietMs = 5000;  // my host is silent for longer: a new one may take its place
-constexpr uint32_t kLostMs = 8000;   // silent for longer: let go
 constexpr uint32_t kJoinMs = 5000;  // give up knocking
 constexpr uint32_t kRingMs = 1000;  // hosts that knock at each other's leaf: one goes back to its own
 constexpr uint32_t kClaimMs = 100, kClaimGapMs = 1500;  // after the host's goodbye, and more for each pet before me

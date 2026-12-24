@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <iterator>
 
+#include "time_math.h"
+
 namespace pet {
 namespace {
 
@@ -35,37 +37,66 @@ void PartyNews::tell(PartyEventKind kind, const PartyCard& who) {
 }
 
 void PartyNews::begin(const TableFrame& t) {
+  for (SeatRecord& seat : missing_) seat = {};
+  remember(t);
+}
+
+void PartyNews::remember(const TableFrame& t) {
   std::copy(t.seats, t.seats + kPartyMax, seats_);
   const SeatRecord& host = t.seats[t.hostSeat];
   std::copy(std::begin(host.mac), std::end(host.mac), host_);
 }
 
-void PartyNews::compareSeat(const SeatRecord& before, const TableFrame& t, const SenderList& senders) {
-  const SeatRecord* const now = findPet(t.seats, before.mac);
-  if (now == nullptr) {
-    // Who falls silent is in the mist first. A friend that vanishes from its seat said goodbye, though not to me.
-    const bool goodbye = before.state == SeatState::Here || senders.gone(before.nonce);
-    tell(goodbye ? PartyEventKind::Left : PartyEventKind::Lost, before.card);
-    return;
-  }
-  const bool away = now->state == SeatState::Away;
-  if (now->state != before.state) tell(away ? PartyEventKind::Mist : PartyEventKind::Back, now->card);
-  if (now->card.stage != before.card.stage) tell(PartyEventKind::Grew, now->card);
+void PartyNews::compareSeat(const SeatRecord& before, const SeatRecord& after) {
+  const bool away = after.state == SeatState::Away;
+  if (after.state != before.state) tell(away ? PartyEventKind::Mist : PartyEventKind::Back, after.card);
+  if (after.card.stage != before.card.stage) tell(PartyEventKind::Grew, after.card);
 }
 
-void PartyNews::compare(const TableFrame& t, const uint8_t me[6], const SenderList& senders) {
-  for (const SeatRecord& seat : seats_) {
-    if (present(seat) && !sameMac(seat.mac, me)) compareSeat(seat, t, senders);
+// The friend on that seat is no longer at the table. Did it go home?
+void PartyNews::noteVanished(uint32_t now, uint8_t seat, bool newHost, const SenderList& senders, bool rival) {
+  const SeatRecord& before = seats_[seat];
+  const bool joinsRival = rival && sameMac(before.mac, host_);  // a host says goodbye for that, too
+  if (joinsRival || (newHost && before.state == SeatState::Here && !senders.gone(before.nonce))) {
+    missing_[seat] = before;
+    missingSince_[seat] = now;
+    return;
+  }
+  // Who falls silent is in the mist first. Else the host heard its goodbye, though I did not.
+  const bool goodbye = before.state == SeatState::Here || senders.gone(before.nonce);
+  tell(goodbye ? PartyEventKind::Left : PartyEventKind::Lost, before.card);
+}
+
+void PartyNews::lookForMissing(uint32_t now, const TableFrame& t, const SenderList& senders) {
+  for (uint8_t i = 0; i < kPartyMax; ++i) {
+    SeatRecord& before = missing_[i];
+    if (before.state == SeatState::Empty) continue;
+    const SeatRecord* const after = findPet(t.seats, before.mac);
+    if (after == nullptr && elapsed(now, missingSince_[i]) < kLostMs) continue;
+    if (after != nullptr) compareSeat(before, *after);
+    else tell(senders.gone(before.nonce) ? PartyEventKind::Left : PartyEventKind::Lost, before.card);
+    before = {};
+  }
+}
+
+void PartyNews::compare(uint32_t now, const TableFrame& t, const uint8_t me[6], const SenderList& senders,
+                        bool rival) {
+  const SeatRecord& host = t.seats[t.hostSeat];
+  const bool newHost = host.state != SeatState::Empty && !sameMac(host.mac, host_);
+  for (uint8_t i = 0; i < kPartyMax; ++i) {
+    if (!present(seats_[i]) || sameMac(seats_[i].mac, me)) continue;
+    const SeatRecord* const after = findPet(t.seats, seats_[i].mac);
+    if (after != nullptr) compareSeat(seats_[i], *after);
+    else noteVanished(now, i, newHost, senders, rival);
   }
   for (const SeatRecord* seat = t.seats; seat < t.seats + kPartyMax; ++seat) {
     const bool friendly = present(*seat) && !sameMac(seat->mac, me);
-    if (friendly && findPet(seats_, seat->mac) == nullptr) tell(PartyEventKind::Joined, seat->card);
+    const bool known = findPet(seats_, seat->mac) != nullptr || findPet(missing_, seat->mac) != nullptr;
+    if (friendly && !known) tell(PartyEventKind::Joined, seat->card);
   }
-  const SeatRecord& host = t.seats[t.hostSeat];
-  if (host.state != SeatState::Empty && !sameMac(host.mac, host_)) {
-    tell(sameMac(host.mac, me) ? PartyEventKind::YouHost : PartyEventKind::NewHost, host.card);
-  }
-  begin(t);
+  lookForMissing(now, t, senders);
+  if (newHost) tell(sameMac(host.mac, me) ? PartyEventKind::YouHost : PartyEventKind::NewHost, host.card);
+  remember(t);
 }
 
 }  // namespace pet

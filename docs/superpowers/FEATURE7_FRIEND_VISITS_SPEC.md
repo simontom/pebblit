@@ -197,6 +197,9 @@ With Part B built, RIGHT becomes **Play** for everybody and guests find Glow on 
 - **Glow**: the pet plays its own five-step glow motif. Its colours are shown only while the motif plays.
 - **News**, queued and shown 2.5 s each: `MOSS joins the leaf!`, `MOSS waves goodbye`, `mist hides MOSS`,
   `MOSS is back!`, `lost sight of MOSS`, `MOSS grew up!`, `FERN keeps the leaf`, `you keep the leaf now`.
+  Who vanishes out of the mist is lost, everybody else waves. But a new host may not know all friends yet, and a host
+  that goes to the other half of a split table says goodbye too. Who vanishes that way is only missing: no news if it
+  sits down at the new host within 8 s, and after that `waves goodbye` if it said so, else `lost sight of`.
 - **Needs stay visible**: the pet's need icon shows beside it around the leaf, not during courses and games. Calls
   do not age while friends are here, so nobody is punished for visiting.
 - **Automatic supper**: the host starts one after 60 s in Gather if at least two pets are here and one of them has

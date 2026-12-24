@@ -8,8 +8,9 @@
 
 namespace pet {
 
-constexpr uint8_t kRecent = 8;       // senders that are remembered
-constexpr uint32_t kAwayMs = 2500;  // silent for longer: in the mist, and no longer audible
+constexpr uint8_t kRecent = 8;             // senders that are remembered
+constexpr uint32_t kAwayMs = 2500;         // silent for longer: in the mist, and no longer audible
+constexpr uint32_t kLostMs = 8000;         // silent for longer: let go
 constexpr uint32_t kSeqMemoryMs = 600000;  // a frame counter is compared with one that is at most this old
 
 inline bool sameMac(const uint8_t a[6], const uint8_t b[6]) { return std::memcmp(a, b, 6) == 0; }

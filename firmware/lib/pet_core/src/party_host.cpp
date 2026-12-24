@@ -97,8 +97,6 @@ void Party::onRival(const Rx& rx, const TableFrame& t) {
     me_.nonce = freshNumber();
   }
   stand(rx, t);
-  news_.begin(t);  // my guests come along: they neither left nor join
-  news_.tell(PartyEventKind::NewHost, host_.card);
 }
 
 bool Party::alone() const {

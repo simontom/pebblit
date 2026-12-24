@@ -121,7 +121,8 @@ void Party::step(uint32_t now) {
   else if (state_ == PartyState::Joining) knockingStep(now);
   else if (state_ == PartyState::Seated || state_ == PartyState::Rejoining) guestStep(now);
   if (hosting() || state_ == PartyState::Seated || state_ == PartyState::Rejoining) {
-    news_.compare(table_, me_.mac, senders_);
+    const bool rival = leaves_.otherHost(now, host_.table, host_.nonce) != nullptr;
+    news_.compare(now, table_, me_.mac, senders_, rival);
   }
   sendWhenDue(now);
   if (state_ == PartyState::Parting && farewell_.done() && elapsed(now, partingSince_) >= kPartMs) {

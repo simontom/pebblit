@@ -237,6 +237,9 @@ void test_back_while_knocking() {
   c.party.cancelJoin(c.now);
   c.run(200);
   TEST_ASSERT_TRUE(c.party.state() == PartyState::Seated);
+  c.hear(kFern, tableOf({kFern}));  // and when she lets me go I still want to sit there
+  c.party.cancelJoin(c.now);
+  TEST_ASSERT_TRUE(c.party.state() == PartyState::Rejoining);
   TEST_ASSERT_EQUAL_UINT32(0, c.leaves);
 }
 
