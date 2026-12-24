@@ -63,7 +63,8 @@ Order from here: `-supper` and `-fixes` into `-b`, each with a green gate; `-doc
   23:00 and 23:20: "Double exception" in the idle task of core 1, `_xt_context_save`. In those minutes its frames were
   lost more and more (3 % to 27 %, once 53 %). One of the three was in a plain `ping`, without any code of a party. Its
   twin ran the same program for over an hour without a fault. Afterwards the same board ran 13 minutes with an older
-  program and 16 minutes with this one: no restart, 0.0 % lost. So it looks like a disturbance from outside (radio or
+  program, 16 minutes with this one, and 25 minutes at a leaf with 18 games: no restart, 0.0 % lost. The unit tests also
+  pass with the compiler's traps for undefined behaviour. So it looks like a disturbance from outside (radio or
   USB power) and not like the session, but that is not proven. The party went on without it, as it should: seat held,
   points kept, the round finished. If a Pebblit ever restarts in Friends, look here first.
 - **Never tested:** ESP-NOW on the Pebblit's own ESP32, range, walls, four boards, heat, the real colours, a real
