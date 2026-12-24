@@ -17,6 +17,7 @@ void test_a_serve_is_told_and_then_how_it_tastes() {
   t.expectLine("FERN feeds PIP!");
   TEST_ASSERT_EQUAL_UINT32(t.now, t.show.of(2).chewAt);
   TEST_ASSERT_EQUAL_UINT32(t.now, t.show.of(2).hopAt);
+  TEST_ASSERT_EQUAL_UINT32(0, t.show.of(2).sparkleAt);
   t.go(1000);
   t.expectLine("PIP: a favourite!");
   t.go(1000);
@@ -25,17 +26,27 @@ void test_a_serve_is_told_and_then_how_it_tastes() {
 
 // On my own screen a pet without a name is `Pebblit`, as on Home. To the others it is `a friend`.
 void test_my_pet_without_a_name_is_no_stranger() {
-  Theatre t;
-  t.begin({kFern, kPip});
   PartyCard unnamed = cardOf(kMe);
   unnamed.name[0] = '\0';
   unnamed.stage = Stage::Brightstone;  // its form is too long for a name
-  t.party.setCard(unnamed);
-  t.reach(Course::Serve);
-  t.serves(kFern, 0, Dish::Berry);
-  t.expectLine("FERN feeds Pebblit!");
-  t.go(1000);
-  t.expectLine("Pebblit: ooh, a berry!");
+  for (const bool fed : {true, false}) {
+    Theatre t;
+    t.begin({kFern});
+    t.party.setCard(unnamed);
+    t.reach(Course::Serve);
+    TEST_ASSERT_TRUE(t.supper.serve(t.now, 1));
+    t.go(10);
+    t.expectLine("Pebblit feeds FERN!");
+    if (fed) {
+      t.serves(kFern, 0, Dish::Berry);
+      t.expectLine("FERN feeds Pebblit!");
+      t.go(1000);
+      t.expectLine("Pebblit: ooh, a berry!");
+    }
+    t.reach(Course::Thanks);
+    if (fed) TEST_ASSERT_FALSE(t.show.telling(t.now));
+    else t.expectLine("the river serves Pebblit");
+  }
 }
 
 // The board of the host does not know yet what I do. I see it at once, and each time.
@@ -164,6 +175,7 @@ void test_a_berry_sparkles() {
   t.serves(kFern, 2, Dish::Berry);
   TEST_ASSERT_EQUAL_UINT32(t.now, t.show.of(2).sparkleAt);
   TEST_ASSERT_EQUAL_UINT32(0, t.show.of(1).sparkleAt);
+  TEST_ASSERT_NOT_EQUAL(t.now, t.show.of(2).hopAt);
   t.go(1000);
   t.expectLine("PIP: ooh, a berry!");
 }
@@ -218,12 +230,25 @@ void test_the_same_two_are_told_once_but_seen_every_time() {
   t.expectLine("FERN feeds MOSS!");
 }
 
+// A friend counts its serves up to 31, and then from 0 on.
+void test_every_serve_is_seen_also_when_the_count_starts_again() {
+  Theatre t;
+  t.begin({kFern});
+  t.reach(Course::Serve);
+  for (int serve = 1; serve <= 40; ++serve) {
+    t.serves(kFern, 0, Dish::Cracker);
+    TEST_ASSERT_EQUAL_UINT32(t.now, t.show.of(0).chewAt);
+  }
+}
+
 void test_tea_for_a_sick_friend() {
   Theatre t;
   t.begin({kFern, kPip});
   t.friends[kPip].card.sick = true;
   t.reach(Course::Serve);
   t.serves(kFern, 2, Dish::Cracker);
+  TEST_ASSERT_NOT_EQUAL(t.now, t.show.of(2).hopAt);  // it is tea, not its favourite
+  TEST_ASSERT_EQUAL_UINT32(0, t.show.of(2).sparkleAt);
   t.go(1000);
   t.expectLine("tea for PIP");
 }
@@ -281,9 +306,8 @@ void test_the_words_of_a_course_end_with_it() {
 
 void test_pets_hop_at_hello_and_show_their_thanks() {
   Theatre t;
-  t.begin({kFern, kPip});
-  TEST_ASSERT_EQUAL_UINT32(t.now, t.show.of(0).hopAt);
-  TEST_ASSERT_EQUAL_UINT32(t.now, t.show.of(2).hopAt);
+  t.begin({kFern, kPip, kOlga});
+  for (uint8_t seat = 0; seat < kPartyMax; ++seat) TEST_ASSERT_EQUAL_UINT32(t.now, t.show.of(seat).hopAt);
   t.reach(Course::Bring);
   TEST_ASSERT_NOT_EQUAL(t.now, t.show.of(0).hopAt);  // once
   t.reach(Course::Thanks);
@@ -321,19 +345,22 @@ void test_the_hop_of_hello_goes_on() {
   for (uint8_t seat : {0, 2}) TEST_ASSERT_EQUAL_UINT32(hopped, t.show.of(seat).hopAt);
 }
 
-// PIP glows as a thank-you and goes home. In the next table that I hear, OLGA has his seat.
+// PIP glows as a thank-you and goes home. In the next table that I hear, OLGA has his seat. FERN's splash goes on.
 void test_a_new_pet_does_not_go_on_with_the_moves_of_the_last_one() {
   Theatre t;
   t.visit(supperOf(tableOf({kFern, kMe, kPip}), Course::Thanks));
   t.go(10);
   t.fern.seats[2].live.setThanks(ThankYou::Glow);
+  t.fern.seats[0].live.setThanks(ThankYou::Splash);
   t.fernSays(Course::Thanks, 9000);
   t.go(10);
-  TEST_ASSERT_EQUAL_UINT32(t.now, t.show.of(2).glowAt);
+  const uint32_t thanked = t.now;
+  TEST_ASSERT_EQUAL_UINT32(thanked, t.show.of(2).glowAt);
   t.fern.seats[2] = recordOf(kOlga);
   t.fernSays(Course::Thanks, 8500);
   t.go(10);
   TEST_ASSERT_EQUAL_UINT32(0, t.show.of(2).glowAt);
+  TEST_ASSERT_EQUAL_UINT32(thanked, t.show.of(0).splashAt);
 }
 
 // millis() is 0 again after 49.7 days, and 0 means "not yet". What begins in that millisecond has begun too.
@@ -377,6 +404,7 @@ void run_supper_told_tests() {
   RUN_TEST(test_some_like_raindrops_best);
   RUN_TEST(test_the_newest_serve_is_told);
   RUN_TEST(test_the_same_two_are_told_once_but_seen_every_time);
+  RUN_TEST(test_every_serve_is_seen_also_when_the_count_starts_again);
   RUN_TEST(test_tea_for_a_sick_friend);
   RUN_TEST(test_the_river_serves_whoever_was_forgotten);
   RUN_TEST(test_the_river_serves_nobody_that_a_friend_has_served);

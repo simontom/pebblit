@@ -70,6 +70,19 @@ void test_a_late_guest_does_not_make_serve_longer() {
   TEST_ASSERT_EQUAL_UINT32(12000, idle.lasts(Course::Serve));
 }
 
+// PIP is silent since the end of Bring, and FERN never serves.
+void test_a_friend_in_the_mist_does_not_make_serve_longer() {
+  Dinner d;
+  d.invite({kFern, kPip});
+  d.supper.start(d.now);
+  d.reach(Course::Bring);
+  d.go(9000);
+  d.friends[kPip].want = SeatWant::Knock;
+  d.reach(Course::Serve);
+  TEST_ASSERT_TRUE(d.at(2).state == SeatState::Away);
+  TEST_ASSERT_EQUAL_UINT32(12000, d.lasts(Course::Serve));
+}
+
 // One eager friend has fed everybody. PIP has nobody left to serve, and nobody waits for him.
 void test_serve_is_over_when_nobody_is_left_to_serve() {
   Dinner d;
@@ -305,6 +318,7 @@ void run_supper_host_tests() {
   RUN_TEST(test_nobody_waits_for_a_guest_that_has_just_come);
   RUN_TEST(test_nobody_waits_for_one_that_cannot_act);
   RUN_TEST(test_a_late_guest_does_not_make_serve_longer);
+  RUN_TEST(test_a_friend_in_the_mist_does_not_make_serve_longer);
   RUN_TEST(test_serve_is_over_when_nobody_is_left_to_serve);
   RUN_TEST(test_a_new_host_goes_on_in_the_same_course);
   RUN_TEST(test_a_new_host_does_not_wait_for_a_new_guest);

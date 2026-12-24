@@ -114,6 +114,15 @@ void test_whoever_watches_is_nobody_to_serve_and_takes_no_time() {
   TEST_ASSERT_EQUAL_UINT8(1, t.show.picked());
 }
 
+// PIP on seat 1 and OLGA on 3 are both hungry, and I sit between them.
+void test_the_first_choice_is_the_friend_after_me() {
+  Theatre t;
+  t.visit(supperOf(tableOf({kFern, kPip, kMe, kOlga}), Course::Look));
+  t.fernSays(Course::Serve, 12000);
+  t.go(10);
+  TEST_ASSERT_EQUAL_UINT8(3, t.show.picked());
+}
+
 void test_the_choice_goes_round_the_table() {
   Theatre t;
   t.begin({kFern, kPip, kOlga});
@@ -195,10 +204,11 @@ void test_the_choice_leaves_a_friend_that_goes() {
 
 void test_the_choice_leaves_a_friend_that_goes_when_all_are_served() {
   Theatre t;
-  t.begin({kFern, kPip});
+  t.begin({kFern, kPip, kOlga});
   t.reach(Course::Serve);
   t.serves(kPip, 1, Dish::Berry);
   t.serves(kFern, 2, Dish::Berry);
+  t.serves(kFern, 3, Dish::Berry);
   TEST_ASSERT_EQUAL_UINT8(1, t.show.picked());
   t.friends[kFern].want = SeatWant::Leave;
   t.guest(kFern, SeatWant::Leave);
@@ -224,6 +234,12 @@ void test_who_comes_in_the_middle_of_a_course_sees_that() {
   t.visit(fern);
   t.go(10);
   TEST_ASSERT_UINT16_WITHIN(5, 500, t.show.timeLeft(t.now, t.party));
+  Theatre serve;
+  TableFrame three = supperOf(tableOf({kFern, kMe, kPip, kOlga}), Course::Serve);
+  three.left10ms = 1200;  // of 18 s, the time of the three that eat
+  serve.visit(three);
+  serve.go(10);
+  TEST_ASSERT_UINT16_WITHIN(5, 667, serve.show.timeLeft(serve.now, serve.party));
 }
 
 // The host says when a course ends, and it may give more time than I know of. So may PIP, who takes the table over.
@@ -253,14 +269,18 @@ void test_the_bar_goes_by_the_word_of_the_host() {
   TEST_ASSERT_EQUAL_UINT16(0xFFFF, t.show.timeLeft(t.now, t.party));
 }
 
-// The card shows a portrait of everybody at the table, also of a friend in the mist, and its title counts them.
+// The card shows a portrait of everybody at the table, also of a friend in the mist, and its title counts them. The
+// supper is for those who are here.
 void test_the_title_of_the_card_counts_its_portraits() {
   Theatre t;
-  TableFrame fern = supperOf(tableOf({kFern, kMe, kPip}), Course::Card);
+  TableFrame fern = supperOf(tableOf({kFern, kMe, kPip}), Course::Hello);
   fern.seats[2].state = SeatState::Away;
   t.visit(fern);
   t.go(10);
-  TEST_ASSERT_EQUAL_UINT8(2, t.party.hereCount());
+  t.expectPage(T::Hello, T::KeyWave, kNoText, T::KeyGlow);
+  TEST_ASSERT_EQUAL_UINT8(2, t.show.page(t.party, t.supper).n);
+  t.fernSays(Course::Card, 6000);
+  t.go(10);
   t.expectPage(T::CardTitle, kNoText, T::KeyOk, kNoText);
   TEST_ASSERT_EQUAL_UINT8(3, t.show.page(t.party, t.supper).n);
   t.fern.seats[2] = {};
@@ -392,6 +412,7 @@ void run_supper_show_tests() {
   RUN_TEST(test_whoever_does_not_eat_brings_nothing);
   RUN_TEST(test_without_a_seat_no_supper_is_shown);
   RUN_TEST(test_whoever_watches_is_nobody_to_serve_and_takes_no_time);
+  RUN_TEST(test_the_first_choice_is_the_friend_after_me);
   RUN_TEST(test_the_choice_goes_round_the_table);
   RUN_TEST(test_after_a_serve_the_choice_jumps_to_a_hungry_friend);
   RUN_TEST(test_the_choice_stays_until_i_serve);
