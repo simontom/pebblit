@@ -1,0 +1,88 @@
+// What a board remembers about the frames around it (Feature 7): who sent them, and which tables are near. Pure C++17.
+#pragma once
+#include <cstdint>
+#include <cstring>
+#include <utility>
+
+#include "party_wire.h"
+
+namespace pet {
+
+constexpr uint8_t kRecent = 8;       // senders that are remembered
+constexpr uint32_t kAwayMs = 2500;  // silent for longer: in the mist, and no longer audible
+constexpr uint32_t kSeqMemoryMs = 600000;  // a frame counter is compared with one that is at most this old
+
+inline bool sameMac(const uint8_t a[6], const uint8_t b[6]) { return std::memcmp(a, b, 6) == 0; }
+
+// The last senders. Every valid frame passes it before any other rule, so a duplicate, a late frame or a replay
+// never reaches the session.
+class SenderList {
+ public:
+  // May this frame be used? `seats` (kWireSeats of them) is the table I keep or sit at: nobody on it is forgotten.
+  bool accept(uint32_t now, uint32_t rxMs, const uint8_t mac[6], const FrameHeader& head, const SeatRecord* seats);
+  // I was deaf for `gapMs`: nobody else was silent then.
+  void moveUp(uint32_t now, uint32_t gapMs);
+  // It said goodbye: none of its frames counts any more.
+  void markGone(uint32_t nonce);
+  bool gone(uint32_t nonce) const;
+  uint8_t lossPercent(uint32_t nonce) const;  // from the gaps in its frame counter
+
+ private:
+  struct Sender {
+    uint8_t mac[6] = {};
+    uint32_t nonce = 0;  // 0: a free place
+    uint16_t seq = 0;    // of its newest frame
+    bool gone = false;
+    uint32_t heard = 0;
+    uint32_t received = 0, missed = 0;
+  };
+  const Sender* find(uint32_t nonce) const;
+  Sender* find(uint32_t nonce) { return const_cast<Sender*>(std::as_const(*this).find(nonce)); }
+  Sender* placeForNew(uint32_t now, const SeatRecord* seats);
+  bool retireOldNonce(uint32_t now, const uint8_t mac[6]);
+
+  Sender senders_[kRecent] = {};
+};
+
+constexpr uint8_t kLeavesMax = 4;
+constexpr uint32_t kLobbyExpiryMs = 3000;  // a leaf is listed for that long after its last frame
+
+// A table near by, as its host last described it.
+struct Leaf {
+  uint32_t table = 0, host = 0;  // together the key: a table can have two hosts for a while
+  uint8_t mac[6] = {};           // of the host
+  PartyCard card;                // of the host
+  uint8_t epoch = 0;
+  uint8_t here = 0, seats = 0;  // "3 of 4 here"
+  uint8_t guests = 0;           // that the host hears
+  bool full = false;
+  bool otherVersion = false;  // one entry for all of them, and nothing else is known
+  int8_t rssi = 0;
+  uint32_t since = 0, heard = 0;  // its first and its last frame
+};
+
+// The list of leaves, most guests first.
+class LeafList {
+ public:
+  // `home` is the table I keep or sit at (0: none). Its hosts always find a place.
+  void note(uint32_t now, uint32_t rxMs, const uint8_t mac[6], int8_t rssi, const TableFrame& t, uint32_t home);
+  void noteOtherVersion(uint32_t now, uint32_t rxMs, int8_t rssi, bool goodbye, uint32_t home);
+  void expire(uint32_t now);
+  void moveUp(uint32_t now, uint32_t gapMs);  // as SenderList::moveUp()
+  uint8_t size() const { return count_; }
+  const Leaf* at(uint8_t index) const { return index < count_ ? &leaves_[index] : nullptr; }
+  const Leaf* find(uint32_t table, uint32_t host) const;
+  // A host of `table` that I can hear, other than `host`.
+  const Leaf* otherHost(uint32_t now, uint32_t table, uint32_t host) const;
+
+ private:
+  Leaf* entry(uint32_t table, uint32_t host) { return const_cast<Leaf*>(find(table, host)); }
+  Leaf* placeForNew(int8_t rssi, uint32_t table, uint32_t home);
+  void remove(const Leaf* leaf);
+  void sortIn(Leaf* leaf);
+
+  Leaf leaves_[kLeavesMax] = {};
+  uint8_t count_ = 0;
+};
+
+}  // namespace pet
