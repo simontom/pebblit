@@ -56,7 +56,7 @@ void stepSession(AppContext& c, uint32_t now) {
     ui.party.setCard(card);
   }
   net::PartyFrame frame = {};
-  while (net::partyReceive(frame)) ui.party.onFrame(now, frame.rxMs, frame.mac, frame.rssi, frame.data, frame.len);
+  pet::takeFrames(now, ui.party, frame, net::partyReceive);
   ui.party.step(now);
   stepSupper(c, now);
   ui.moves.step(now, ui.party);

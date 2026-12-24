@@ -23,6 +23,7 @@ constexpr uint32_t kConfirmMs = 1000;  // a new host waits that long for its gue
 constexpr uint32_t kStallMs = 500;  // a longer gap between two calls is my own deafness, nobody else's silence
 constexpr uint32_t kPartMs = 250;  // from leave() until the radio may stop, if all goodbyes are out
 constexpr uint8_t kGoodbyes = 3, kNoSeat = 0xFF;
+constexpr uint8_t kFramesPerLoop = 16;
 
 // Where a session sends its frames: the radio of the board, or a simulated one.
 class IPartyAir {
@@ -213,5 +214,14 @@ class Party {
   uint32_t lastSent_ = 0, nextSend_ = 0;
   bool changed_ = false;
 };
+
+// Gives a session the frames that wait. `receive(frame)` is false when there is none. A sender that floods the channel
+// must not hold the loop up, so the rest waits for the next one.
+template <class Frame, class Receive>
+void takeFrames(uint32_t now, Party& party, Frame& frame, Receive receive) {
+  for (uint8_t i = 0; i < kFramesPerLoop && receive(frame); ++i) {
+    party.onFrame(now, frame.rxMs, frame.mac, frame.rssi, frame.data, frame.len);
+  }
+}
 
 }  // namespace pet
