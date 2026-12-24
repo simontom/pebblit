@@ -174,7 +174,7 @@ the one I knocked at, and when a key acts: no key ever means something that the 
 | radio taken by a sync | `WiFi busy, one moment` | Back / - / - | the sync is told to stop; asks again every 250 ms for 25 s |
 | still taken after 25 s | `WiFi is still busy` / `please try again` | Back / Retry / - | 60 s without a press: Home with the toast `WiFi is still busy` |
 | the start failed | `the radio did not start` / `please try again` | Back / Retry / - | 60 s without a press: Home with the toast `the radio did not start` |
-| first 1.5 s | `listening...` | Back / Set leaf / - | drawn before the radio is started |
+| first 1.5 s | `listening...` | Back / Set leaf / - | drawn before the radio is started; whatever is heard in that time is shown at once |
 | nothing heard | `no leaf out yet` / `set one, friends can join` | Back / Set leaf / - | 60 s without a press: Home with the toast `a calm river today` |
 | only a guest is heard | `a leaf is near...` / `one moment` | Back / Set leaf / - | its host will be heard soon |
 | a table is near | `MOSS set a leaf` / `3 of 4 here` | Back / Join / Next | the first of up to 4 tables, most guests first, until Next is pressed; Next walks through them, then the next row, and stays on the table it chose |
@@ -184,7 +184,8 @@ the one I knocked at, and when a key acts: no key ever means something that the 
 | joining | `reaching MOSS...` | Back / - / - | usually under a second; after 5 s `no answer from MOSS`, back to the list |
 
 Without a radio the board has not listened, so it never calls the river calm: the toast says why it could not listen.
-The 60 s of `nothing heard` start when the radio is ready.
+Its 60 s are counted from opening Friends or from the last press, not from when the page appears: without a press
+`WiFi is still busy` is on the screen for 35 s. The 60 s of `nothing heard` start when the radio is ready.
 
 ### Around the leaf
 The top strip becomes one centred line with a 2 px time bar under it (y 10-11).
@@ -269,11 +270,13 @@ A board that missed the Card course on the air shows it for 6 s from its own kno
   `+8 joy, bye for now!` if leaving settled the supper.
 - No press for 5 minutes outside a game: Home with the toast `the leaf drifts on`, as if chosen.
 - A friend that falls silent fades into mist after 2.5 s and is let go after 8 s. It finds its seat again by
-  itself if it returns. A guest whose host is silent sees the host fade in the same way.
+  itself if it returns. A guest whose host is silent sees the host fade in the same way. The own pet never fades on
+  its own screen.
 - **The host leaves or is unplugged**: the lowest remaining seat takes over. The others see `MOSS waves goodbye` (or
   `lost sight of MOSS`), then `FERN keeps the leaf`. A supper continues in the same course.
 - A pet that lost its seat, because its host did not hear it, stays at the leaf on its own screen while its board
   knocks again: the strip still counts it, it still waves and glows, and hold MIDDLE still asks `leave the leaf?`.
+  If somebody else has the last seat by then, its board goes back to the list at once with `the leaf is full`.
 - A board that hears its host but gets no seat for 8 s goes back to the list with `lost sight of MOSS`.
 - The last one left simply has a leaf of its own and may wait or go home.
 
@@ -285,8 +288,8 @@ A board that missed the Card course on the air shows it for 6 s from its own kno
   out.
 - A pet that grows up at the leaf changes form for everyone at once. The growing-up animation and its message wait
   and play on Home, after the goodbye toast has been read and before the message of a find; in deep sleep they wait
-  until the pet has been revived. A power cut before that loses this celebration (accepted): the new form, the dew
-  and the souvenir are saved when they come.
+  until the pet has been revived, and a find does not wait for them. A power cut before that loses this celebration
+  (accepted): the new form, the dew and the souvenir are saved when they come.
 - A pet that falls into deep sleep at the leaf (Health 0) goes Home with a normal goodbye. No reward, and no tea
   from a friend can count as gentle care.
 

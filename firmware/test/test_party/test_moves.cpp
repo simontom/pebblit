@@ -250,23 +250,6 @@ void test_the_mist_grows_thicker_until_the_friend_is_let_go() {
   TEST_ASSERT_EQUAL_UINT8(0, w.moves.mist(w.now, 1));
 }
 
-// My host does not hear me. My own pet fades like any other.
-void test_my_pet_fades_too_while_my_host_does_not_hear_me() {
-  Watcher w;
-  TableFrame t = tableOf({kFern, kMe});
-  w.sitWithFern(t);
-  w.step(10);
-  t.seats[1].state = SeatState::Away;
-  w.hear(kFern, t);
-  w.step(10);
-  TEST_ASSERT_EQUAL_UINT8(1, w.moves.mist(w.now, w.party.mySeat()));
-  for (int i = 0; i < 40; ++i) {
-    w.hear(kFern, t);
-    w.step(100);
-  }
-  TEST_ASSERT_EQUAL_UINT8(3, w.moves.mist(w.now, w.party.mySeat()));
-}
-
 // PIP is lost and OLGA has his seat. She is in the mist too, but only since now.
 void test_the_mist_of_a_new_pet_begins_anew() {
   Watcher w;
@@ -369,7 +352,6 @@ void run_moves_tests() {
   RUN_TEST(test_my_pet_does_not_wave_by_itself_at_the_next_leaf);
   RUN_TEST(test_what_begins_at_time_0_is_seen_too);
   RUN_TEST(test_the_mist_grows_thicker_until_the_friend_is_let_go);
-  RUN_TEST(test_my_pet_fades_too_while_my_host_does_not_hear_me);
   RUN_TEST(test_the_mist_of_a_new_pet_begins_anew);
   RUN_TEST(test_the_mist_clears_when_the_friend_is_back);
   RUN_TEST(test_the_card_shows_my_pet);
