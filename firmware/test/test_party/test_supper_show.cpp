@@ -297,6 +297,31 @@ void test_ok_closes_the_card_of_one_supper() {
   TEST_ASSERT_TRUE(t.cardShown());
 }
 
+// While the scene is closed nobody steps the supper. After 30 days its time stamps look like the future.
+void test_the_next_visit_does_not_begin_with_the_last_card() {
+  for (uint32_t days : {0, 30}) {
+    Theatre t;
+    t.begin({kFern});
+    t.go(24000);
+    t.party.leave(t.now);
+    t.go(10);
+    TEST_ASSERT_TRUE(t.supper.takeSettlement());
+    t.friends[kFern].want = SeatWant::Leave;
+    t.run(2000);
+    TEST_ASSERT_TRUE(t.party.state() == PartyState::Off);
+    t.now += days * 86400000u;
+    t.show = SupperShow();
+    PartyIdentity again = Bench::identity();
+    ++again.seed;  // each visit draws its own numbers, also that of its leaf
+    t.party.open(t.now, again, cardOf(kMe));
+    t.go(10);
+    t.party.setLeaf(t.now);
+    t.go(10);
+    TEST_ASSERT_TRUE(t.party.hosting());
+    TEST_ASSERT_FALSE(t.show.on());
+  }
+}
+
 void test_the_leaf_is_back_after_the_card() {
   Theatre t;
   t.begin({kFern});
@@ -329,5 +354,6 @@ void run_supper_show_tests() {
   RUN_TEST(test_the_title_of_the_card_counts_its_portraits);
   RUN_TEST(test_the_card_of_a_pet_that_is_left_alone);
   RUN_TEST(test_ok_closes_the_card_of_one_supper);
+  RUN_TEST(test_the_next_visit_does_not_begin_with_the_last_card);
   RUN_TEST(test_the_leaf_is_back_after_the_card);
 }
