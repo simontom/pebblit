@@ -47,18 +47,14 @@ void PartyFriend::open(uint32_t now, const PartyIdentity& me, const PartyCard& c
   me_ = me;
   card_ = card;
   rng_ = Pcg32(me.seed, kScriptStream);
-  atHome_ = false;
   party_.open(now, me_, card_);
 }
 
-void PartyFriend::leave(uint32_t now) {
-  atHome_ = true;
-  party_.leave(now);
-}
+void PartyFriend::leave(uint32_t now) { party_.leave(now); }
 
 void PartyFriend::back(uint32_t now) {
-  atHome_ = false;
   me_.nonce = rng_.next() | 1u;  // never 0
+  me_.seed = rng_.next();        // or the session would draw the numbers of the last visit again
   party_.open(now, me_, card_);
 }
 
@@ -120,7 +116,7 @@ void PartyFriend::step(uint32_t now) {
     sceneAt_ = now;
     think(now);
   }
-  if (atHome_ || !timeReached(now, actAt_)) return;
+  if (!timeReached(now, actAt_)) return;
   think(now);
   act(now);
 }
@@ -129,7 +125,7 @@ void PartyFriend::think(uint32_t now) { actAt_ = now + kThinkMinMs + rng_.below(
 
 void PartyFriend::act(uint32_t now) {
   if (scene_.state == PartyState::Looking) return lookForLeaf(now);
-  if (scene_.state != PartyState::Hosting && scene_.state != PartyState::Seated) return;  // the session does it
+  if (scene_.state != PartyState::Hosting && scene_.state != PartyState::Seated) return;  // at home, or on its way
   switch (scene_.phase) {
     case PartyPhase::Gather: return gather(now);
     case PartyPhase::Supper: return dine(now);
@@ -171,7 +167,6 @@ void PartyFriend::greet() {
   const uint32_t mood = rng_.below(4);
   if (mood == 0) live.setWave(uint8_t(live.wave() + 1));
   if (mood == 1) live.setGlow(uint8_t(live.glow() + 1));
-  if (mood <= 1) party_.touch();
 }
 
 }  // namespace pet

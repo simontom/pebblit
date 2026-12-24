@@ -2,7 +2,9 @@
 // friends sit on the other boards of the same simulated radio.
 #include <unity.h>
 
+#include <algorithm>
 #include <cstring>
+#include <iterator>
 #include <optional>
 
 #include "party_air.h"
@@ -128,8 +130,7 @@ void test_friends_come_to_my_leaf_and_have_supper() {
 }
 
 void test_a_friend_thinks_for_1_to_3_s() {
-  uint32_t first = 0;
-  bool differs = false;
+  uint32_t shortest = 9999, longest = 0;
   for (uint32_t seed = 1; seed <= 8; ++seed) {
     Shore v(1, seed);
     const auto& live = v.buddy[0]->party();
@@ -145,11 +146,11 @@ void test_a_friend_thinks_for_1_to_3_s() {
     const uint32_t thanks = took(Course::Thanks, [](const PartyLive& l) { return uint32_t(l.thanks()); });
     for (uint32_t ms : {dish, serve, thanks}) {
       TEST_ASSERT_TRUE(ms >= 1000 && ms <= 3000 + 200);  // it takes a moment until I see it
+      shortest = std::min(shortest, ms);
+      longest = std::max(longest, ms);
     }
-    if (seed == 1) first = dish;
-    else if (dish != first) differs = true;
   }
-  TEST_ASSERT_TRUE(differs);
+  TEST_ASSERT_TRUE(shortest < 1500 && longest > 2500);
 }
 
 void test_the_first_friend_sets_a_leaf_when_there_is_none() {
@@ -226,9 +227,42 @@ void test_a_friend_goes_home_and_comes_back() {
   TEST_ASSERT_EQUAL_UINT8(1, v.player.hereCount());
   TEST_ASSERT_TRUE(v.buddy[0]->party().state() == PartyState::Off);
   v.buddy[0]->back(v.now);
-  v.untilHere(2);
-  TEST_ASSERT_TRUE(v.seatOf(1).nonce != nonce);  // the old one is gone for good
+  // At its first knock: under the old number, which has left for good, it would knock in vain for a while.
+  TEST_ASSERT_TRUE(v.until(20000, [&v] { return v.player.hereCount() == 2; }) < 4000);
+  TEST_ASSERT_TRUE(v.seatOf(1).nonce != nonce);
   TEST_ASSERT_EQUAL_STRING("MOSS", v.seatOf(1).card.name);
+}
+
+// The host remembers who has left, so a number that was used once must never come back.
+void test_a_friend_never_comes_back_under_an_old_number() {
+  Shore v(1, 4);
+  v.player.setLeaf(v.now);
+  uint32_t used[6] = {};
+  for (uint32_t& nonce : used) {
+    v.untilHere(2);
+    nonce = v.seatOf(1).nonce;
+    TEST_ASSERT_EQUAL_INT(1, std::count(std::begin(used), std::end(used), nonce));
+    v.buddy[0]->mute(v.now, 14000);  // out of range: it is lost and draws a new number by itself
+    v.run(12000);
+    v.untilHere(2);
+    TEST_ASSERT_EQUAL_INT(0, std::count(std::begin(used), std::end(used), v.seatOf(1).nonce));
+    nonce = v.seatOf(1).nonce;
+    v.buddy[0]->leave(v.now);
+    v.run(1000);
+    v.buddy[0]->back(v.now);
+  }
+
+  Shore host(1, 4);  // the same for its tables: a supper that was eaten there would not count again
+  uint32_t last = 0;
+  for (int visit = 0; visit < 3; ++visit) {
+    host.until(9000, [&host] { return host.buddy[0]->party().hosting(); });
+    const uint32_t table = host.buddy[0]->party().table().head.table;
+    TEST_ASSERT_TRUE(table != last);
+    last = table;
+    host.buddy[0]->leave(host.now);
+    host.run(1000);
+    host.buddy[0]->back(host.now);
+  }
 }
 
 void test_a_friend_that_has_eaten_remembers_it_at_home() {
@@ -261,6 +295,7 @@ void test_a_silent_friend_is_in_the_mist_then_lost_then_back() {
     TEST_ASSERT_TRUE(v.seatOf(1).state == SeatState::Away);
     v.run(9000);
     TEST_ASSERT_TRUE(v.seatOf(1).state == SeatState::Empty);
+    TEST_ASSERT_EQUAL_UINT8(1, v.buddy[0]->party().hereCount());  // it does not hear us either
     v.until(40000, [&v] { return v.player.hereCount() == 3; });
   }
 }
@@ -290,6 +325,7 @@ void test_a_friend_changes_its_card() {
 void test_a_friend_from_another_time() {
   Shore v(1, 8);
   v.buddy[0]->setOldVersion(true);
+  v.buddy[0]->setsLeaf(false);
   v.player.setLeaf(v.now);  // it does not understand my leaf, and sets one itself
   v.until(9000, [&v] { return v.player.leaves().size() > 0; });
   TEST_ASSERT_TRUE(v.leaf().otherVersion);
@@ -351,6 +387,7 @@ void run_friend_tests() {
   RUN_TEST(test_friends_that_all_set_a_leaf_end_up_at_one);
   RUN_TEST(test_friends_wave_and_glow_around_the_leaf);
   RUN_TEST(test_a_friend_goes_home_and_comes_back);
+  RUN_TEST(test_a_friend_never_comes_back_under_an_old_number);
   RUN_TEST(test_a_friend_that_has_eaten_remembers_it_at_home);
   RUN_TEST(test_a_silent_friend_is_in_the_mist_then_lost_then_back);
   RUN_TEST(test_a_friend_changes_its_card);

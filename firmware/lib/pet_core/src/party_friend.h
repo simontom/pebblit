@@ -71,7 +71,6 @@ class PartyFriend final : private IPartyAir {
 
   Scene scene_;
   uint32_t sceneAt_ = 0, actAt_ = 0;
-  bool atHome_ = true;
   bool muted_ = false;
   uint32_t mutedUntil_ = 0;
   bool setsLeaf_ = false, oldVersion_ = false, otherRules_ = false;
