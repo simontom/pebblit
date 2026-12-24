@@ -39,8 +39,8 @@ pet::SupperGain stepSupper(AppContext& c, uint32_t now) {
     if (ui.pay.paid) forceSave();  // the stamp is stored already: a power cut from here on costs at most the reward
   }
   ui.show.step(now, ui.party, ui.supper);
-  const bool card = ui.show.on() && ui.show.course() == pet::Course::Card;
-  if (ui.open && !card && gain.joy != 0) ui.news.say(T::SupperJoy, gain.joy);  // else the card or the goodbye says it
+  const bool told = !ui.open || cardLine(c, now) == pet::CardLine::Gain;  // by the goodbye, or by the card
+  if (!told && gain.joy != 0) ui.news.say(T::SupperJoy, gain.joy);
   return gain;
 }
 

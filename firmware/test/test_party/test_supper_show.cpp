@@ -304,6 +304,21 @@ void test_a_hungry_pet_first_reads_what_it_got() {
   expectCardLine(t, CardLine::NotYet, paid, true);
 }
 
+// I ate supper 2. A host that heard nothing meanwhile shows the card of supper 1, just when mine counts.
+void test_the_card_of_another_supper_does_not_name_my_gain() {
+  Theatre t;
+  TableFrame fern = supperOf(tableOf({kFern, kMe, kPip}), Course::Look);
+  fern.supper = 2;
+  t.visit(fern);
+  t.go(21000);
+  t.fern.supper = 1;
+  t.fernSays(Course::Card, 6000);
+  t.go(10);
+  TEST_ASSERT_TRUE(t.supper.takeSettlement());
+  TEST_ASSERT_TRUE(t.cardShown());
+  expectCardLine(t, CardLine::NextIsYours, {true, false, {8, 3}}, false);
+}
+
 // FERN is lost after her 24th second. The supper ends early, and it counts.
 void test_the_card_of_a_pet_that_is_left_alone() {
   Theatre t;
@@ -389,6 +404,7 @@ void run_supper_show_tests() {
   RUN_TEST(test_the_title_of_the_card_counts_its_portraits);
   RUN_TEST(test_the_title_of_the_card_counts_my_pet_without_a_seat);
   RUN_TEST(test_a_hungry_pet_first_reads_what_it_got);
+  RUN_TEST(test_the_card_of_another_supper_does_not_name_my_gain);
   RUN_TEST(test_the_card_of_a_pet_that_is_left_alone);
   RUN_TEST(test_ok_closes_the_card_of_one_supper);
   RUN_TEST(test_the_next_visit_does_not_begin_with_the_last_card);

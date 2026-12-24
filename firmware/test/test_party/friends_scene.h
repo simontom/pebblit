@@ -52,6 +52,7 @@ class FriendsScene {
   }
   // Has this text been on the screen so far? With any name or number in it.
   bool shown(T what) const { return shown_[unsigned(what)]; }
+  bool cardNamedGain() const { return cardNamedGain_; }  // on its line, `+8 joy  +3 dew`
 
  private:
   struct Air final : IPartyAir {
@@ -107,8 +108,8 @@ class FriendsScene {
       gain = pay_.gain;
     }
     show_.step(now_, player_, supper_);
-    const bool card = show_.on() && show_.course() == Course::Card;
-    if (open_ && !card && gain.joy != 0) news_.say(T::SupperJoy, gain.joy);
+    const bool told = !open_ || cardLine() == CardLine::Gain;
+    if (!told && gain.joy != 0) news_.say(T::SupperJoy, gain.joy);
     return gain;
   }
   void goHome(T words) {
@@ -143,6 +144,7 @@ class FriendsScene {
       note(page_.line2);
     }
     note(cardText(cardLine()));
+    if (cardLine() == CardLine::Gain) cardNamedGain_ = true;
     if (leaveBox_.open()) return;
     char line[40] = "";
     if (news_.showing()) news_.text(line, sizeof(line));
@@ -244,6 +246,7 @@ class FriendsScene {
   PartyVerb radio_ = PartyVerb::RadioOk;
   bool open_ = false, got_ = false, met_ = false, toldLate_ = false, paying_ = true;
   bool shown_[kPartyTexts] = {};
+  bool cardNamedGain_ = false;
 };
 
 }  // namespace scene
