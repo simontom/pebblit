@@ -44,6 +44,11 @@ uint8_t kindsBrought(Party& party, const Supper& supper) {
   return kinds;
 }
 
+void nameOf(const Party& party, uint8_t seat, const SeatRecord& record, char out[kCardNameLen + 1]) {
+  if (seat == party.mySeat()) ownName(record.card, out);
+  else friendName(record.card, out);
+}
+
 T stripOf(Course course, uint8_t kinds) {
   switch (course) {
     case Course::Hello: return T::Hello;
@@ -143,10 +148,10 @@ void SupperShow::showServe(uint32_t now, const Party& party, uint8_t server, uin
   if (!tell) return;
   saidAt_ = now;
   said_[0].what = T::Feeds;
-  friendName(from->card, said_[0].a);
-  friendName(to->card, said_[0].b);
+  nameOf(party, server, *from, said_[0].a);
+  nameOf(party, guest, *to, said_[0].b);
   said_[1].what = taste;
-  friendName(to->card, said_[1].a);
+  nameOf(party, guest, *to, said_[1].a);
 }
 
 // Nobody has served them, so the river does: a berry each.
@@ -157,7 +162,7 @@ void SupperShow::showRiver(uint32_t now, const Party& party, const Supper& suppe
     acts_[i].chewAt = acts_[i].sparkleAt = now;
     saidAt_ = now;
     said_[0].what = T::RiverServes;
-    friendName(guest->card, said_[0].a);
+    nameOf(party, i, *guest, said_[0].a);
   }
 }
 

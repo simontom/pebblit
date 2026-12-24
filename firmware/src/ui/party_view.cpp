@@ -151,7 +151,7 @@ art::Sprite inBank(const art::Sprite& sprite, uint8_t bank) {
 }
 
 void partyName(const PartyMember& m, char out[pet::kCardNameLen + 1]) {
-  if (m.own && !m.card.name[0]) snprintf(out, pet::kCardNameLen + 1, "Pebblit");  // as in the status strip
+  if (m.own) pet::ownName(m.card, out);
   else pet::friendName(m.card, out);
 }
 
