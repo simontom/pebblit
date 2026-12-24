@@ -94,7 +94,7 @@ void test_two_friends_and_one_is_busy_is_too_few() {
 }
 
 // The others have waited long enough: my game goes on, and until it is over I am asked nothing.
-// My loop stood still for the whole game, and FERN only waits. Exactly at its end nothing is left, which is not "for ever".
+// My loop stood still for the whole game, and FERN only waits. Then no time is left, which is not "for ever".
 void test_a_host_that_sleeps_through_the_game() {
   for (uint32_t late : {kRoundMs, kRoundMs + 5000}) {
     RoundBench b;
@@ -226,6 +226,18 @@ void test_a_guest_asks_for_the_same_game_again() {
   b.leaf.proposer = 1;
   b.tell(PartyPhase::Offer, kOfferMs);
   b.expectMine(RoundState::Ready);
+
+  RoundBench d;  // now it has played, and its result stays on the card
+  d.sit({kFern, kMe, kPip}, 7);
+  d.accept(7);
+  d.go(kCountdownMs);
+  d.round.report(4, RoundState::Done, false);
+  d.tell(PartyPhase::Results, kResultsMs);
+  d.go(100);
+  TEST_ASSERT_TRUE(d.round.again(d.now));
+  d.go(kSendGapMs + 10);  // it does not wait for the beacon
+  TEST_ASSERT_EQUAL_UINT8(int(Game::Skip) + 1, d.seat.live.proposal);
+  expectSeat(d, 1, true, RoundState::Done, 4);
 
   RoundBench c;  // and as its host sees it
   c.play({kFern, kPip}, Game::Lift);

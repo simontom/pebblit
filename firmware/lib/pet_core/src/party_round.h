@@ -43,6 +43,7 @@ class PartyRound {
   void choosing(bool open);  // the list of games is on the screen: a supper that starts by itself waits a while
   bool mayPropose() const;
   bool propose(uint32_t now, Game game);  // when the host takes it up I am a player: this was my Play!
+  bool asking() const { return party_->live().proposal != 0; }  // the host has not taken it up yet
   bool asked() const;                     // the offer of a friend waits for my answer
   bool answer(bool play);
   bool again(uint32_t now);  // the same game once more, while the results are shown
@@ -57,6 +58,8 @@ class PartyRound {
   bool rulesMatch() const;      // false: "games need an update"
   uint8_t commonGames() const;  // that everybody here can play, bit int(Game)
   RoundSeat of(uint8_t seat) const;
+  bool playing() const { return party_->live().roundState() == RoundState::Playing; }  // my own game runs
+  bool waitsFor(uint8_t seat) const;  // the offer waits for its answer
   bool busy(uint8_t seat) const;  // still plays while the others have gone on: nobody asks it or waits for it
   uint16_t goal() const;
   uint16_t total() const;

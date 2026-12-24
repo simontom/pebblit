@@ -38,8 +38,8 @@ enum class PartyText : uint8_t {
 constexpr unsigned kPartyTexts = unsigned(PartyText::Count);
 
 struct TextArgs {
-  const char* a = "";  // names, or a game and its unit
-  const char* b = "";
+  const char* a = "";  // a name
+  const char* b = "";  // another one, or a game or its unit
   unsigned n = 0, m = 0;
 };
 

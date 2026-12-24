@@ -240,6 +240,46 @@ void test_a_player_comes_back() {
   TEST_ASSERT_EQUAL_UINT16(6, b.round.total());
 }
 
+// --- I sit down again
+
+// Somebody has my seat and the leaf is full. Later there is a place for me again.
+void loseMySeatAndComeBack(RoundBench& b) {
+  const TableFrame before = b.leaf;
+  b.leaf.seats[1] = recordOf(kOlga);
+  b.leaf.seats[3] = recordOf(6);
+  b.tell();
+  TEST_ASSERT_TRUE(b.party.state() == PartyState::Looking);
+  b.go(20);
+  b.leaf = before;
+  b.leaf.seats[1] = {};
+  b.tell();
+  TEST_ASSERT_TRUE(b.party.join(b.now, 0));
+  b.go(500);  // the goodbyes of my old seat go first
+  b.leaf.seats[1] = recordOf(kMe);
+  b.leaf.seats[1].nonce = b.seat.head.from;  // a new one
+  b.leaf.seats[1].card.games = kAllGames;
+  b.tell();
+  b.step();
+  TEST_ASSERT_TRUE(b.party.state() == PartyState::Seated);
+}
+
+void test_nothing_follows_me_to_another_leaf() {
+  RoundBench b;
+  b.sit({kFern, kMe, kPip}, 0);  // like every new leaf
+  TEST_ASSERT_TRUE(b.round.propose(b.now, Game::Lamb));
+  loseMySeatAndComeBack(b);
+  TEST_ASSERT_EQUAL_UINT8(0, b.mine().proposal);
+
+  RoundBench c;
+  c.sit({kFern, kMe, kPip}, 7);
+  ++c.leaf.round;
+  c.tell(PartyPhase::Offer, kOfferMs);
+  TEST_ASSERT_TRUE(c.round.answer(true));
+  loseMySeatAndComeBack(c);
+  c.expectMine(RoundState::None);
+  TEST_ASSERT_TRUE(c.round.asked());  // the host knows nothing of my yes
+}
+
 }  // namespace
 
 void run_round_host_tests() {
@@ -253,4 +293,5 @@ void run_round_host_tests() {
   RUN_TEST(test_a_new_host_that_is_one_round_behind);
   RUN_TEST(test_rounds_past_number_255);
   RUN_TEST(test_a_player_comes_back);
+  RUN_TEST(test_nothing_follows_me_to_another_leaf);
 }

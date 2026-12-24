@@ -64,6 +64,11 @@ bool PartyRound::invited(uint8_t seat) const {
   return ((party_->seat(seat)->card.games >> uint8_t(t.game)) & 1u) != 0;
 }
 
+bool PartyRound::waitsFor(uint8_t seat) const {
+  const RoundState state = of(seat).state;
+  return invited(seat) && state != RoundState::Ready && state != RoundState::Watch;
+}
+
 // The share of whoever has left or is gone falls away, so that it never hurts the others. Its points stay.
 uint16_t PartyRound::goal() const {
   uint16_t players = 0;
@@ -330,8 +335,7 @@ void PartyRound::takeUpProposal(uint32_t now) {
 
 bool PartyRound::everyoneAnswered() const {
   for (uint8_t i = 0; i < kPartyMax; ++i) {
-    const RoundState state = of(i).state;
-    if (invited(i) && state != RoundState::Ready && state != RoundState::Watch) return false;
+    if (waitsFor(i)) return false;
   }
   return true;
 }

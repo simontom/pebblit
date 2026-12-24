@@ -248,14 +248,14 @@ void test_a_report_needs_a_game_that_runs() {
   TEST_ASSERT_TRUE(b.seat.live.roundState() == RoundState::Left);
 }
 
-// A score is on the way at once, at whatever moment it comes. While nothing changes there is only the beacon.
+// A score does not wait for the beacon, which comes 200 ms after the last frame. Without news there is only that.
 void test_a_new_score_is_told_at_once() {
   RoundBench b;
   b.sit({kFern, kMe, kPip}, 7);
   b.accept(7);
   b.go(kCountdownMs);
   for (uint8_t score = 1; score < 9; ++score) {
-    b.go(130);
+    b.go(30);
     b.round.report(score, RoundState::Playing, false);
     b.go(kSendGapMs + 10);
     TEST_ASSERT_EQUAL_UINT8(score, b.seat.live.score);

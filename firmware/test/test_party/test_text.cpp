@@ -35,8 +35,8 @@ void test_every_text_fits_its_place() {
     const PartyText what = PartyText(i);
     TextArgs widest{"WWWWWWWW", "WWWWWWWW", 4, 4};
     if (what == PartyText::Invitation) widest.b = "Lamb Crossing";
-    if (what == PartyText::GameStarts) widest.a = "Lamb Crossing";
-    if (what == PartyText::Together) widest = {unitName(Game::Lamb), "", 240, 0};
+    if (what == PartyText::GameStarts) widest.b = "Lamb Crossing";
+    if (what == PartyText::Together) widest = {"", unitName(Game::Lamb), 240, 0};
     const char* line = say(what, widest);
     TEST_ASSERT_TRUE_MESSAGE(line[0] && printable(line) && !std::strpbrk(line, "{}"), line);
     TEST_ASSERT_LESS_OR_EQUAL_UINT32_MESSAGE(widthOf(placeOf(what)), std::strlen(line), line);
@@ -49,7 +49,7 @@ void test_names_and_numbers_go_where_they_belong() {
   TEST_ASSERT_EQUAL_STRING("3 of 4 here", say(PartyText::HereOf, {"", "", 3, 4}));
   TEST_ASSERT_EQUAL_STRING("PIP feeds MOSS!", say(PartyText::Feeds, {"PIP", "MOSS", 0, 0}));
   TEST_ASSERT_EQUAL_STRING("MOSS: Lamb Crossing?", say(PartyText::Invitation, {"MOSS", "Lamb Crossing", 0, 0}));
-  TEST_ASSERT_EQUAL_STRING("together 31 skips", say(PartyText::Together, {"skips", "", 31, 0}));
+  TEST_ASSERT_EQUAL_STRING("together 31 skips", say(PartyText::Together, {"", "skips", 31, 0}));
   TEST_ASSERT_EQUAL_STRING("Set leaf", say(PartyText::KeySetLeaf));
 }
 
