@@ -32,6 +32,7 @@ holds the saved WiFi passwords and this repository is public. Copy it by hand be
 | `feature/friend-visits-b` | **everything**: T1-T9, the fixes, and the newer commits of the target. To be merged into the target |
 | `feature/friend-visits-supper` | the open S findings are being fixed there. Then into `-b` |
 | `feature/friend-visits-fixes` | more tests for the Friends scene (SC-18). Then into `-b` |
+| `feature/friend-visits-docs` | T10: the manual with its PDF, the smoke test, the measured figures, the spec "As built". Then into `-b` |
 | `feature/friend-visits-games`, `-bot`, `-sim`, `-radio`, `-view` | done, all in `-b` |
 | `wip/...` | snapshots of files that were not committed yet: **not reviewed, may not build**. Useful only if the branch of the same name does not hold that work yet |
 
@@ -44,13 +45,13 @@ holds the saved WiFi passwords and this repository is public. Copy it by hand be
 | T4 supper, texts, `PartyFriend` | done, reviewed, fixed. A few small findings of the second review are open (S below) |
 | T5 radio, sync that gives way, `pals` stamp, `peer_test/` | done, reviewed, fixed, measured between boards |
 | T6 dinner on the screen | done, reviewed, fixed |
-| T7 console, virtual friends, manual, checks on the board | done, but for the PDF manual (T10) and the checks on a Pebblit with a display |
+| T7 console, virtual friends, manual, checks on the board | done, but for the checks on a Pebblit with a display |
 | T8 rounds of the shared games | done, reviewed, fixed |
 | T9 games on the screen | done: list, invitation, strip, card, console, virtual friends that play. The console part has had no independent review yet |
-| T10 docs, "As built" | not started |
+| T10 docs, "As built" | done on `-docs`; one review with 24 findings, corrected |
 | Last review of the whole branch | not started |
 
-Order from here: `-supper` and `-fixes` into `-b`, each with a green gate; T10; the last review; `-b` into the target.
+Order from here: `-supper` and `-fixes` into `-b`, each with a green gate; `-docs` into `-b`; the last review; `-b` into the target.
 
 ## Boards
 - The Pebblit runs 735a495 since 2026-12-24, 08:13. Its start was not watched, and it needs one more flash.
@@ -58,9 +59,13 @@ Order from here: `-supper` and `-fixes` into `-b`, each with a green gate; T10; 
 - `peer_test/table.py` sends commands to several boards on one clock and logs all of them.
 - Measured, in `docs/hw_findings.md`: start and stop times, heap, loss per channel, and a supper of three boards.
 - Frame time on a bare S3 at 80 MHz, in a shared game with three boards or three virtual friends: 25.0 fps, 84-86 % busy.
-- **Open: the friend's board on COM5 (MAC ..1B:34) restarted three times** ("Double exception" in the idle task of core
-  1), once in a plain `ping` test without any code of a party. Its twin with the same program ran on without a fault.
-  Under test: the board itself, or the program.
+- **Open, cause unknown:** one of the two bench boards (the one on COM5) restarted three times on 2026-12-24 between
+  23:00 and 23:20: "Double exception" in the idle task of core 1, `_xt_context_save`. In those minutes its frames were
+  lost more and more (3 % to 27 %, once 53 %). One of the three was in a plain `ping`, without any code of a party. Its
+  twin ran the same program for over an hour without a fault. Afterwards the same board ran 13 minutes with an older
+  program and 16 minutes with this one: no restart, 0.0 % lost. So it looks like a disturbance from outside (radio or
+  USB power) and not like the session, but that is not proven. The party went on without it, as it should: seat held,
+  points kept, the round finished. If a Pebblit ever restarts in Friends, look here first.
 - **Never tested:** ESP-NOW on the Pebblit's own ESP32, range, walls, four boards, heat, the real colours, a real
   time sync that is cancelled.
 
@@ -95,7 +100,7 @@ Every finding is listed, nits included. The owner decides about the open ones.
 | nit | S-13 | A raw time of 0 where `stamp()` belongs | open |
 | nit | S-14 | A new pet on a seat inherits the movement of the one before | open |
 | nit | S-15 to S-19 | Small things of `peer_test/` and its scripts | fixed |
-| nit | S-20 | Spec and code differ on the seat of a board that restarted | open |
+| nit | S-20 | Spec and code differ on the seat of a board that restarted | fixed: Part B brought the rule of the spec into the code, with tests (`test_held.cpp`) |
 
 **First review of supper, scene and wiring, 49 findings (SL, SC, W, listed below):** all are fixed by now, on `-b` and
 `-fixes`, but for these: SL-2 (more seeds not tried), SL-11 (large stack frames in tests), SC-18 (tests), W-14.
