@@ -78,7 +78,7 @@ struct PartyStats {
   uint32_t sent, sendFailed;            // handed to the radio, refused by it
   uint32_t received, dropped, foreign;  // kept, lost because the loop was slow, not from a Pebblit
 };
-bool startParty();                    // false: the radio is taken (a sync is told to stop): ask again next loop
+bool startParty();                    // false: the radio is taken (a sync is told to stop): ask again within a second
 PartyLink pollParty(uint32_t now);    // finishes the start; call every loop
 bool partySend(const uint8_t* data, size_t len);  // to everybody nearby; false: not sent
 bool partyReceive(PartyFrame& out);   // false: nothing waiting

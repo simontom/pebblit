@@ -2,7 +2,7 @@
 //   open / close   radio on and off
 //   cycle [n]      n times on and off (default 20): times and the heap that does not come back
 //   ping [s] [how] counts what the other boards send, and sends 20 frames a second itself (default 20 s).
-//                  how: random (default) | fixed (every 50 ms: boards in step cannot hear each other) | listen
+//                  how: random (default) | fixed (every 50 ms: boards may stay in step) | listen
 //   stats          radio counters and heap
 #include <Arduino.h>
 
@@ -18,16 +18,24 @@ namespace {
 constexpr uint8_t kPingType = 0xEE;  // no frame of a party: Pebblits nearby drop it
 constexpr size_t kPingLen = 176;     // as long as a table for four
 constexpr uint32_t kPingEveryMs = 50, kPingSpreadMs = 30;
+constexpr uint32_t kClosingMs = 1000;  // at the end a board only repeats how many frames it has sent
 
 enum class Pace : uint8_t { Random, Fixed, Listen };
 
-struct Heard {  // one other board
+struct Ping {
+  uint32_t run;     // random, new for each `ping`
+  uint32_t number;  // from 1 on, 0 in a closing frame
+  uint32_t total;   // only in a closing frame
+};
+
+struct Heard {  // the newest run of one other board
   uint8_t mac[6];
-  uint32_t first, last, count;
+  uint32_t run, last, total, count;
   int32_t rssiSum;
 };
 
 bool openRadio() {
+  if (net::pollParty(millis()) == net::PartyLink::Ready) return true;
   const uint32_t t0 = millis();
   while (!net::startParty()) {
     if (pet::elapsed(millis(), t0) > 15000) return false;
@@ -63,30 +71,42 @@ void cycle(int times) {
                 (unsigned long)ESP.getFreeHeap());
 }
 
-void sendPing(uint32_t number) {
+void sendPing(const Ping& ping) {
   uint8_t frame[kPingLen] = {};
   std::memcpy(frame, pet::kWireMagic, sizeof(pet::kWireMagic));
   frame[3] = pet::kWireVersion;
   frame[4] = kPingType;
-  std::memcpy(frame + 5, &number, sizeof(number));
+  std::memcpy(frame + 5, &ping, sizeof(ping));
   net::partySend(frame, sizeof(frame));
 }
 
 void count(Heard (&boards)[4], const net::PartyFrame& frame) {
   if (frame.len != kPingLen || frame.data[4] != kPingType) return;
-  uint32_t number;
-  std::memcpy(&number, frame.data + 5, sizeof(number));
+  Ping ping;
+  std::memcpy(&ping, frame.data + 5, sizeof(ping));
   for (Heard& b : boards) {
-    if (b.count && std::memcmp(b.mac, frame.mac, 6) != 0) continue;
-    if (!b.count) {
+    if (b.run && std::memcmp(b.mac, frame.mac, 6) != 0) continue;
+    if (b.run != ping.run) {
+      b = {};
       std::memcpy(b.mac, frame.mac, 6);
-      b.first = number;
+      b.run = ping.run;
     }
-    b.last = number;
+    if (ping.total) {
+      b.total = ping.total;
+      return;
+    }
+    b.last = ping.number;
     ++b.count;
     b.rssiSum += frame.rssi;
     return;
   }
+}
+
+void printHeard(const Heard& b) {
+  const uint32_t sent = b.total ? b.total : b.last;
+  Serial.printf("ping: from ..%02X:%02X %lu of %lu frames, %s%.1f %% lost, %ld dBm\n", b.mac[4], b.mac[5],
+                (unsigned long)b.count, (unsigned long)sent, b.total ? "" : "at least ",
+                100.0 * (sent - b.count) / sent, b.count ? long(b.rssiSum / int32_t(b.count)) : 0L);
 }
 
 uint32_t pause(Pace pace) {
@@ -100,24 +120,23 @@ void ping(uint32_t seconds, Pace pace) {
     Serial.println("ping: no radio");
     return;
   }
-  const uint32_t start = millis();
-  uint32_t next = start, number = 0;
-  while (pet::elapsed(millis(), start) < seconds * 1000) {
+  const uint32_t start = millis(), sendMs = seconds * 1000;
+  uint32_t next = start;
+  Ping mine = {esp_random() | 1u, 0, 0};
+  while (pet::elapsed(millis(), start) < sendMs + kClosingMs) {
     if (pace != Pace::Listen && pet::timeReached(millis(), next)) {
       next += pause(pace);
-      sendPing(++number);
+      const bool closing = pet::elapsed(millis(), start) >= sendMs;
+      if (closing) sendPing({mine.run, 0, mine.number});
+      else ++mine.number, sendPing(mine);
     }
     net::PartyFrame frame;
     while (net::partyReceive(frame)) count(boards, frame);
     delay(1);
   }
-  for (const Heard& b : boards) {
-    if (!b.count) continue;
-    const uint32_t sent = b.last - b.first + 1;
-    Serial.printf("ping: from ..%02X:%02X %lu of %lu frames, %.1f %% lost, %ld dBm\n", b.mac[4], b.mac[5],
-                  (unsigned long)b.count, (unsigned long)sent, 100.0 * (sent - b.count) / sent,
-                  long(b.rssiSum / int32_t(b.count)));
-  }
+  if (!boards[0].run) Serial.println("ping: nobody heard");
+  for (const Heard& b : boards)
+    if (b.run) printHeard(b);
   printStats();
   net::stopParty();
   Serial.println("ping: done");

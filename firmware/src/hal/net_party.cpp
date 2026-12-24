@@ -47,7 +47,7 @@ void onReceive(const esp_now_recv_info_t* info, const uint8_t* data, int len) {
     g_foreign.fetch_add(1, std::memory_order_relaxed);
     return;
   }
-  PartyFrame frame;
+  PartyFrame frame = {};
   std::memcpy(frame.mac, info->src_addr, sizeof(frame.mac));
   frame.len = uint8_t(len);
   frame.rssi = int8_t(info->rx_ctrl->rssi);

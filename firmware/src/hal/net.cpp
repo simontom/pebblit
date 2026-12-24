@@ -9,6 +9,7 @@
 #include <cstring>
 
 #include "net_internal.h"
+#include "time_math.h"
 
 namespace net {
 
@@ -18,11 +19,20 @@ std::atomic<State> g_state{State::Idle};
 
 namespace {
 std::atomic<bool> g_syncCancel{false};  // loop thread -> sync task: a party wants the radio
-bool g_syncOwed = false;                // loop thread only
+// Loop thread only: a sync that gave way still has to run, but not while the party that asked for the radio waits.
+constexpr uint32_t kReservedMs = 1000;
+bool g_syncOwed = false, g_reserved = false;
+uint32_t g_reservedAt = 0;
+
+bool reservedForParty() {
+  if (g_reserved && pet::elapsed(millis(), g_reservedAt) > kReservedMs) g_reserved = false;
+  return g_reserved;
+}
 }  // namespace
 
 void cancelSync() {
-  g_syncOwed = true;
+  g_syncOwed = g_reserved = true;
+  g_reservedAt = millis();
   g_syncCancel.store(true, std::memory_order_release);
 }
 
@@ -72,11 +82,11 @@ uint32_t ntpQuery(const char* host) {
   return 0;
 }
 
-// A scan that can be given up half-way. Returns the number of networks found (0 after a failure).
+// A scan that can be given up half-way. Returns the number of networks found, or a negative number.
 int scanAround() {
   WiFi.scanNetworks(true);
   while (WiFi.scanComplete() == WIFI_SCAN_RUNNING && !cancelled()) delay(50);
-  return max(int(WiFi.scanComplete()), 0);
+  return WiFi.scanComplete();
 }
 
 // Strongest visible saved network, or -1.
@@ -88,19 +98,17 @@ int chooseNetwork() {
     String name = WiFi.SSID(i);
     g_syncList.consider(pet::ScanEntry{name.c_str(), WiFi.RSSI(i)}, best, bestRssi);
   }
-  WiFi.scanDelete();
   return best;
 }
 
 uint32_t connectAndQuery() {
-  constexpr uint32_t kJoinMs = 12000, kHiddenJoinMs = 4000;
+  constexpr uint32_t kJoinMs = 12000;
   const int seen = chooseNetwork();
   if (cancelled()) return 0;
   const pet::WifiCred& c = g_syncList.items[seen >= 0 ? seen : 0];  // none visible: the most recent one may be hidden
-  const uint32_t patience = seen >= 0 ? kJoinMs : kHiddenJoinMs;
   WiFi.begin(c.ssid, c.pass);
   uint32_t t0 = millis();
-  while (WiFi.status() != WL_CONNECTED && millis() - t0 < patience && !cancelled()) delay(100);
+  while (WiFi.status() != WL_CONNECTED && millis() - t0 < kJoinMs && !cancelled()) delay(100);
   if (WiFi.status() != WL_CONNECTED) return 0;
   const char* hosts[] = {"pool.ntp.org", "time.google.com", "time.cloudflare.com"};
   for (const char* h : hosts) {
@@ -117,6 +125,7 @@ void syncTask(void*) {
   const uint32_t rx = millis();
   g_rxMs.store(rx, std::memory_order_relaxed);
   detail::radioOff();
+  WiFi.scanDelete();   // only now: the core may still be writing the results of a scan that was given up
   g_syncList.clear();  // no password copy lingers in RAM
   if (e) {
     g_epoch.store(e, std::memory_order_relaxed);
@@ -142,7 +151,7 @@ void begin() {
 }
 
 bool startSync() {
-  if (!haveCreds()) return false;
+  if (!haveCreds() || detail::reservedForParty()) return false;
   State expected = State::Idle;
   if (!g_state.compare_exchange_strong(expected, State::Syncing, std::memory_order_acq_rel)) {
     return expected == State::Syncing && !cancelled();

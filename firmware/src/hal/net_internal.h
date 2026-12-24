@@ -12,7 +12,9 @@ extern std::atomic<State> g_state;
 pet::WifiList& creds();  // owned by the loop thread; the sync task works on its own copy
 void radioOff();
 bool isPortalState(State s);
-void cancelSync();  // loop thread, during Syncing: the task gives the radio back as soon as it can; syncOwed() then
+// Loop thread, during Syncing: the task gives the radio back as soon as it can, and syncOwed() from then on. No sync
+// starts within a second of the last call, or it would take the radio again before the party asks once more.
+void cancelSync();
 
 }  // namespace detail
 

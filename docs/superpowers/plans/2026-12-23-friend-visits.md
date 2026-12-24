@@ -163,7 +163,7 @@ Behaviour:
 - WiFi.setSleep(WIFI_PS_NONE) before WiFi.mode(WIFI_STA); channel 1; broadcast peer with channel 0 and no encryption; no send callback.
 - The receive callback only checks g_accept (acquire), length and magic, then copies into SpscRing<PartyFrame,16>. No heap, no logging, no volatile. Receive counters are relaxed atomics.
 - Any failed start runs the same stop; one retry of WiFi.mode(WIFI_STA); log free and largest heap; no direct esp_wifi_deinit().
-- startParty() during Syncing sets g_syncCancel and returns false. syncTask checks it in an asynchronous scan, the join loop, between NTP hosts and in the NTP wait. A cancelled sync wipes its password copy and stores Idle, not Failed. netStep() starts an owed sync when no party is open. Hidden-network wait is 4 s when no saved network was seen.
+- startParty() during Syncing sets g_syncCancel and returns false. syncTask checks it in an asynchronous scan, the join loop, between NTP hosts and in the NTP wait. A cancelled sync wipes its password copy and stores Idle, not Failed. netStep() starts an owed sync when no party is open. A request of a party holds the radio for a second, so that no sync takes it back in between.
 - Fix the existing test in net.cpp:44 to `hostByName(...) != 1`: failure returns a non-zero error code.
 - Settings, Sync now and console `ntp` use the bool: busy text instead of a false claim.
 - peer_test builds pet_core, net.cpp, net_creds.cpp and net_party.cpp (not net_portal.cpp) with one scripted friend on the real radio and the serial `party` basics. Environments `esp32dev` and `esp32-s3-devkitc-1` (4 MB flash, ARDUINO_USB_CDC_ON_BOOT=1).

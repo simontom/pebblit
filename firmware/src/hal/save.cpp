@@ -94,7 +94,7 @@ size_t readPast(char* out, size_t cap) {
 }
 
 bool loadPals(pet::Pals& out) {
-  uint8_t raw[64];  // room for the longer record of a later firmware
+  uint8_t raw[64];  // room for a longer record of a later firmware; getBytes() reads nothing when it is too small
   const size_t n = prefs.getBytes("pals", raw, sizeof(raw));
   return pet::decodePals(raw, n, out);
 }

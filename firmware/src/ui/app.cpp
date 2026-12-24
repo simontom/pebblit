@@ -157,8 +157,9 @@ void drainEvents(uint32_t now) {
   Ev e;
   while (popEvent(e)) {
     g_ctx.lastInputMs = now;
-    if (!g_ctx.screenOn) {  // a press while the screen is off only wakes it
+    if (!g_ctx.screenOn) {  // a press while the screen is off only wakes it, however long it is held
       wakeScreenNow(g_ctx, now, true);
+      swallowHeldButtons(g_ctx);
       continue;
     }
     handle(e, now);

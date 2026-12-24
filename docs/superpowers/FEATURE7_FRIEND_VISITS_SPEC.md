@@ -612,9 +612,10 @@ receive counters as relaxed `std::atomic<uint32_t>`. `sent` and `sendFailed` bel
 **Making a sync give way.** `startParty()` during `State::Syncing` sets `g_syncCancel` and returns false. The sync
 task checks it in the scan (now started asynchronously and polled), in the join loop, between NTP hosts and while
 waiting for an answer. Cancelled, it turns the radio off, wipes its password copy and stores `Idle` directly: no
-`Failed`, so no error message. When no saved network was in the scan it waits 4 s instead of 12 for a hidden one.
-One name lookup cannot be interrupted; it is the longest wait left and is to be measured. `netStep()` starts an
-owed sync after the party. The name lookup test becomes `hostByName(...) != 1`.
+`Failed`, so no error message. A hidden network gets the same 12 s as before, because the cancel ends that wait too.
+One name lookup cannot be interrupted; it is the longest wait left and is not measured. With two dead DNS servers it
+may take longer than the 25 s that a party waits. `netStep()` starts an owed sync after the party. While a party
+asks for the radio no sync starts: each request holds it for another second. The name lookup test becomes `hostByName(...) != 1`.
 
 **Flash writes.** The routine save every 10 minutes may fall into a party. It stalls the loop up to about 90 ms; a
 frame or two is lost and the next snapshot repairs it.
@@ -702,8 +703,8 @@ allocated per frame.
   backup is unaffected. Nothing about the feature belongs in `PetState`.
 - One new NVS blob, key `pals` in namespace `pebblit`: `{version u8 = 1, reserved u8 = 0, supperKey u32}`, 6
   bytes, through `bool save::loadPals(pet::Pals&)` and `bool save::storePals(const pet::Pals&)`. Append-only, as
-  Feature 6 asks of every NVS format: a longer blob is read and its tail ignored. A blob that does not decode
-  counts as "no supper yet".
+  Feature 6 asks of every NVS format: a blob of up to 64 bytes is read and its tail ignored. A blob that does not
+  decode counts as "no supper yet". An older firmware writes back 6 bytes, so anything larger gets a key of its own.
 - `supperKey = dayKey() = (tick / 1440) ^ motifSeed`, with 0 mapped to 0xFFFFFFFF, which no neighbouring day has. It
   follows the pet's own day, so a wrong clock changes nothing, and a new pet starts fresh.
 - Order: write the stamp, then pay, then save the pet at once. If the stamp cannot be written there is no reward
@@ -926,7 +927,7 @@ Each can be overturned without rebuilding the rest.
 ## Later
 - 5 and 6 pets. The layouts are rendered: 5 = sides at x 0 and 120 (y 82), far row x 20, 100; 6 = the same sides, far
   row x 6, 60, 114. The wire format already allows it.
-- A friend book: who came, how often, their glow, as a Status page. Appends to `pals`.
+- A friend book: who came, how often, their glow, as a Status page. It needs an NVS key of its own.
 - A small keepsake for the first supper with a new friend (six souvenir bits are free).
 - The mood light: breathing while a leaf waits, the finale's lights in turn.
 - Longer v2 frames, if a table ever needs more than 250 bytes.
