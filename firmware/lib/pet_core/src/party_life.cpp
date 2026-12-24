@@ -101,6 +101,11 @@ void NewsLine::say(PartyText own, uint8_t number) {
   *std::find_if(own_, last, [own](const Own& o) { return o.what == kNoText || o.what == own; }) = {own, number};
 }
 
+void NewsLine::say(const SupperGain& gain) {
+  if (gain.joy != 0) say(PartyText::SupperJoy, gain.joy);
+  else if (gain.dew != 0) say(PartyText::SupperDew, gain.dew);
+}
+
 void NewsLine::step(uint32_t now, Party& party, const PartyPage& page) {
   if (!showing() || elapsed(now, since_) >= (knock_ ? kKnockNewsMs : kNewsMs)) takeNext(now, party);
   const bool aboutLeaf = page.leaf != kNoLeaf || page.key != LeafKey{};

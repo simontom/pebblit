@@ -72,6 +72,7 @@ class NewsLine {
  public:
   // News of my own pet wait in a row, before those of the friends. When it is full, the last one gives way.
   void say(PartyText own, uint8_t number = 0);
+  void say(const SupperGain& gain);  // the joy, or the dew when Joy was full. Nothing when it gave nothing
   void step(uint32_t now, Party& party, const PartyPage& page);  // each loop, with the page of this loop
   void keyActs();
   bool showing() const { return what_ != kNoText; }

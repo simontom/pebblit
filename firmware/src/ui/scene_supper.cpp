@@ -40,7 +40,7 @@ pet::SupperGain stepSupper(AppContext& c, uint32_t now) {
   }
   ui.show.step(now, ui.party, ui.supper);
   const bool told = !ui.open || cardLine(c, now) == pet::CardLine::Gain;  // by the goodbye, or by the card
-  if (!told && gain.joy != 0) ui.news.say(T::SupperJoy, gain.joy);
+  if (!told) ui.news.say(gain);
   return gain;
 }
 

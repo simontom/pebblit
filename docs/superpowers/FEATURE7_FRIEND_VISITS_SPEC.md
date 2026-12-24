@@ -267,7 +267,8 @@ A board that missed the Card course on the air shows it for 6 s from its own kno
 The card, or the toast on the way home, says what the pet has gained. When neither does, the strip says it once, as
 news: `+8 joy from the supper`. That is so when my seat is lost and nobody gives me another one, when the next supper has
 begun already, when OK closed the card before the 20 s were full, and when the card says something else at that moment:
-`next supper is yours` (it belongs to a supper that my pet did not eat) or `still a little hungry`.
+`next supper is yours` (it belongs to a supper that my pet did not eat) or `still a little hungry`. When Joy was full,
+the toast and the strip name the dew: `+3 dew, bye for now!`, `+3 dew from the supper`.
 
 ### Leaving, losing, handing over
 - Hold MIDDLE: box `leave the leaf?`, keys Stay / Home / Stay. Then Home with the toast `bye for now!`, or

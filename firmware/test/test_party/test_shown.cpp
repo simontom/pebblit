@@ -84,10 +84,12 @@ constexpr Way kWays[] = {
     {T::StillHungry, kMyLeaf, "set full 10; party supper; wait 60"},
     // OK comes before the 20 s are full.
     {T::SupperJoy, kServe, "wait 5; party skip; wait 3; party skip; wait 7; party skip; btn m; wait 6"},
+    {T::SupperDew, kServe, "set joy 100; wait 5; party skip; wait 3; party skip; wait 7; party skip; btn m; wait 6"},
 
     {T::LeaveAsk, kMyLeaf, "btn m long"},
     {T::Bye, kMyLeaf, "btn m long; btn m"},
     {T::ByeWithJoy, kMyLeaf, "party supper; wait 25; btn m long; btn m"},
+    {T::ByeWithDew, kMyLeaf, "set joy 100; party supper; wait 25; btn m long; btn m"},
     {T::CalmRiver, kOpen, "wait 61"},
     {T::DriftsOn, kMyLeaf, "wait 301"},
 

@@ -31,6 +31,7 @@ class FriendsScene {
     unsigned number = 0;
     if (std::sscanf(line, "wait %u", &number) == 1) return run(number * 1000);
     if (std::sscanf(line, "set full %u", &number) == 1) pet_.s.full = uint8_t(number);
+    else if (std::sscanf(line, "set joy %u", &number) == 1) pet_.s.joy = uint8_t(number);
     else if (std::sscanf(line, "time %u", &number) == 1) epoch_ = number;
     else if (std::strncmp(line, "btn ", 4) == 0) button(line + 4);
     else party(line);
@@ -109,7 +110,7 @@ class FriendsScene {
     }
     show_.step(now_, player_, supper_);
     const bool told = !open_ || cardLine() == CardLine::Gain;
-    if (!told && gain.joy != 0) news_.say(T::SupperJoy, gain.joy);
+    if (!told) news_.say(gain);
     return gain;
   }
   void goHome(T words) {
@@ -117,9 +118,9 @@ class FriendsScene {
     player_.leave(now_);
     const SupperGain gain = stepSupper();
     char line[kBoxChars + 1];
-    if (words == T::Bye) note(gain.joy ? T::ByeWithJoy : T::Bye);
-    else if (words != kNoText) note(words);
     goodbyeLine(gain, line, sizeof(line));
+    if (words == T::Bye) noteLine(line);
+    else if (words != kNoText) note(words);
     while (player_.state() != PartyState::Off) player_.step(now_ += kLoopMs);
   }
 
@@ -159,11 +160,12 @@ class FriendsScene {
   void noteLine(const char* line) {
     for (T what : {T::Joins, T::WavesGoodbye, T::MistHides, T::IsBack, T::LostSight, T::GrewUp, T::KeepsLeaf,
                    T::YouKeepLeaf, T::StayingUp, T::LeafFull, T::NoAnswer, T::Feeds, T::RiverServes, T::FavouriteDish,
-                   T::BerryTreat, T::TeaFor, T::SupperJoy}) {
+                   T::BerryTreat, T::TeaFor, T::SupperJoy, T::SupperDew, T::Bye, T::ByeWithJoy, T::ByeWithDew}) {
+      const bool dew = what == T::SupperDew || what == T::ByeWithDew;
       for (const char* a : kNames) {
         for (const char* b : kNames) {
           char text[40];
-          partyText(what, {a, b, rules::kSupperJoy, 0}, text, sizeof(text));
+          partyText(what, {a, b, dew ? rules::kSupperDew : rules::kSupperJoy, 0}, text, sizeof(text));
           if (std::strcmp(text, line) == 0) return note(what);
         }
       }
