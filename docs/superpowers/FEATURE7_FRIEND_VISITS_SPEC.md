@@ -248,7 +248,8 @@ Rules of the table:
 - **Fewer than two pets Here for 8 s** ends the supper: what was earned is settled, and the table is back in Gather.
 
 **Card**: `one leaf, 4 stones`, a portrait and name per member, then one line about the own pet. A friend in the mist
-still counts as a member. When everybody else is gone the title is `one leaf, one stone`.
+still counts as a member, and so does the own pet while its board knocks for a lost seat. When everybody else is gone
+the title is `one leaf, one stone`.
 
 | Case | Line |
 |---|---|

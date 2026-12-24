@@ -269,6 +269,20 @@ void test_the_title_of_the_card_counts_its_portraits() {
   TEST_ASSERT_EQUAL_UINT8(2, t.show.page(t.party, t.supper).n);
 }
 
+// FERN has lost my seat, and I knock again. My own portrait is on the card all the same.
+void test_the_title_of_the_card_counts_my_pet_without_a_seat() {
+  for (const bool pip : {false, true}) {
+    Theatre t;
+    t.visit(supperOf(pip ? tableOf({kFern, kMe, kPip}) : tableOf({kFern, kMe}), Course::Finale));
+    t.fern.seats[1] = {};
+    t.fernSays(Course::Card, 6000);
+    t.go(10);
+    TEST_ASSERT_TRUE(t.party.state() == PartyState::Rejoining);
+    t.expectPage(T::CardTitle, kNoText, T::KeyOk, kNoText);
+    TEST_ASSERT_EQUAL_UINT8(pip ? 3 : 2, t.show.page(t.party, t.supper).n);
+  }
+}
+
 // FERN is lost after her 24th second. The supper ends early, and it counts.
 void test_the_card_of_a_pet_that_is_left_alone() {
   Theatre t;
@@ -352,6 +366,7 @@ void run_supper_show_tests() {
   RUN_TEST(test_who_comes_in_the_middle_of_a_course_sees_that);
   RUN_TEST(test_the_bar_goes_by_the_word_of_the_host);
   RUN_TEST(test_the_title_of_the_card_counts_its_portraits);
+  RUN_TEST(test_the_title_of_the_card_counts_my_pet_without_a_seat);
   RUN_TEST(test_the_card_of_a_pet_that_is_left_alone);
   RUN_TEST(test_ok_closes_the_card_of_one_supper);
   RUN_TEST(test_the_next_visit_does_not_begin_with_the_last_card);

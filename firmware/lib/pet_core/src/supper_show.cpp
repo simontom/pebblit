@@ -47,8 +47,8 @@ uint8_t kindsBrought(const Supper& supper) {
   return kinds;
 }
 
-uint8_t petsAtTable(const Party& party) {  // also in the mist
-  uint8_t pets = 0;
+uint8_t portraits(const Party& party) {  // also of a pet in the mist, and of mine while it knocks again
+  uint8_t pets = party.mySeat() == kNoSeat ? 1 : 0;
   for (uint8_t i = 0; i < kPartyMax; ++i) pets += party.seat(i) != nullptr;
   return pets;
 }
@@ -225,7 +225,7 @@ PartyPage SupperShow::page(Party& party, const Supper& supper) const {
       break;
     case Course::Finale: setKeys(page, kNoText, kNoText, kNoText); break;
     case Course::Card:
-      page.n = petsAtTable(party);  // the card has a portrait of each
+      page.n = portraits(party);
       if (page.n == 1) page.strip = T::CardAlone;
       setKeys(page, kNoText, T::KeyOk, kNoText);
       break;
