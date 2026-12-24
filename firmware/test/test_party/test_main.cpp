@@ -27,6 +27,12 @@ PET_TEST_MAIN {
   run_consent_tests();
   run_phase_tests();
   run_held_tests();
+  run_round_offer_tests();
+  run_round_play_tests();
+  run_round_results_tests();
+  run_round_host_tests();
+  run_round_air_tests();
+  run_round_crowd_tests();
   run_page_tests();
   run_moves_tests();
   run_table_life_tests();

@@ -76,6 +76,7 @@ class Party {
   const TableFrame& table() const { return table_; }
   const SeatRecord* seat(uint8_t index) const;  // nullptr: there is no such seat, or nobody on it
   uint8_t mySeat() const { return mySeat_; }    // kNoSeat: not at a table
+  uint8_t gamesRev() const { return gamesRev_; }
   const PartyCard& hostCard() const { return host_.card; }  // of whom I knock at, or sit with
   bool alone() const;  // as the host: every other seat is empty
   uint8_t hereCount() const;                    // pets at the leaf, mine included
