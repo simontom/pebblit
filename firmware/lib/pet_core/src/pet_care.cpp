@@ -115,10 +115,7 @@ void Pet::gentle() {
     s.dormantMin = 0;
     if (s.wanderedOff) {  // called home from its wander: it brings a little something
       s.wanderedOff = false;
-      if (awardSouvenir() < 0) {
-        newSouvenir = int8_t(rand(rules::kSouvenirCount));
-        s.souvenirs |= uint16_t(1u << newSouvenir);
-      }
+      if (awardSouvenir() < 0) newSouvenir = int8_t(rand(rules::kFindableSouvenirs));  // it has them all: one again
     }
     s.reviveActions = 0;
     s.health = 50;
