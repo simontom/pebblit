@@ -17,22 +17,16 @@ PartyUi ui;
 // ---------------------------------------------------------------- the radio
 void askForRadio(uint32_t now) {
   ui.request = pet::RadioRequest(now);
-  if (ui.radio) ui.request.got();  // the goodbye of the last visit is still going out
+  if (ui.radio.on()) ui.request.got();  // the goodbye of the last visit is still going out
 }
 
 void retryRadio(uint32_t now) {
-  if (ui.radio) net::stopParty();  // its start has failed
-  ui.radio = false;
+  ui.radio.stop();  // its start has failed
   askForRadio(now);
 }
 
 pet::RadioState radioState(uint32_t now) {
-  if (!ui.radio) return ui.request.state();
-  switch (net::pollParty(now)) {
-    case net::PartyLink::Ready: return pet::RadioState::Ready;
-    case net::PartyLink::Failed: return pet::RadioState::Failed;
-    default: return pet::RadioState::Starting;
-  }
+  return ui.radio.on() ? ui.radio.poll(now) : ui.request.state();
 }
 
 pet::PartyIdentity newIdentity() {
@@ -49,30 +43,26 @@ void stepSession(AppContext& c, uint32_t now) {
   if (ui.open && !ui.met) {
     ui.met = true;
     ui.card = card;
+    ui.radio.comeOut(now);
     ui.party.open(now, newIdentity(), card);
     ui.lobby.open(now);
   } else if (!pet::sameCard(card, ui.card)) {  // it grew up, or a sniffle came
     ui.card = card;
     ui.party.setCard(card);
   }
+  ui.radio.step(now);
   net::PartyFrame frame = {};
-  while (net::partyReceive(frame)) ui.party.onFrame(now, frame.rxMs, frame.mac, frame.rssi, frame.data, frame.len);
+  while (ui.radio.receive(now, frame)) ui.party.onFrame(now, frame.rxMs, frame.mac, frame.rssi, frame.data, frame.len);
   ui.party.step(now);
   stepSupper(c, now);
   ui.moves.step(now, ui.party);
 }
 
 void stepRadio(AppContext& c, uint32_t now) {
-  if (ui.open && !ui.radio && ui.drawn && ui.request.ask(now) && net::startParty()) {
-    ui.radio = true;
-    ui.request.got();
-  }
-  if (!ui.radio) return;
+  if (ui.open && !ui.radio.on() && ui.drawn && ui.request.ask(now) && ui.radio.start()) ui.request.got();
+  if (!ui.radio.on()) return;
   if (radioState(now) == pet::RadioState::Ready) stepSession(c, now);
-  if (!ui.open && ui.party.state() == PartyState::Off) {
-    net::stopParty();
-    ui.radio = false;
-  }
+  if (!ui.open && ui.party.state() == PartyState::Off) ui.radio.stop();
 }
 
 // ---------------------------------------------------------------- leaving
@@ -229,9 +219,13 @@ void partyStep(AppContext& c, uint32_t now) {
   c.pet->keepCompany(ui.open);
 }
 
-void handleParty(AppContext& c, const Ev& e, uint32_t now) {
+void touchParty(uint32_t now) {
   ui.patience.pressed(now);
   ui.supper.pressed(now);
+}
+
+void handleParty(AppContext& c, const Ev& e, uint32_t now) {
+  touchParty(now);
   if (!ui.guard.open(now)) return;
   if (e.b == Btn::M && e.k == Kind::Long) {
     if (atLeaf()) ui.askLeave = true;

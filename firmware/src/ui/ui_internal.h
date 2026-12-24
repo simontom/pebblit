@@ -345,7 +345,7 @@ bool partyOpen();
 bool partyGlows(const AppContext& c, uint32_t now);  // the own motif plays at the leaf and sets the seam
 
 // console_party.cpp (console `party`)
-void cmdParty(AppContext& c, const char* arg, int n);
+void cmdParty(AppContext& c, const char* line);
 
 // console.cpp
 void printStat(const AppContext& c);

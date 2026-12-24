@@ -1,0 +1,247 @@
+// The Friends scene without its pictures: what a tester with a serial console and three keys gets to read. It drives
+// the same pure code as scene_party.cpp and scene_supper.cpp, in the same order.
+#pragma once
+#include <unity.h>
+
+#include <cstdio>
+#include <cstring>
+#include <optional>
+
+#include "../pet_test_helpers.h"
+#include "party_command.h"
+#include "party_moves.h"
+#include "party_page.h"
+#include "supper_pay.h"
+#include "supper_show.h"
+
+namespace scene {
+
+using namespace pet;
+using T = PartyText;
+
+constexpr uint32_t kLoopMs = 20;
+
+class FriendsScene {
+ public:
+  explicit FriendsScene(uint32_t seed) : seed_(seed) { th::freshPet(pet_); }
+
+  // One line of the table: a console command, `btn`, or `wait <s>` for the patience of the tester.
+  void say(const char* line) {
+    unsigned number = 0;
+    if (std::sscanf(line, "wait %u", &number) == 1) return run(number * 1000);
+    if (std::sscanf(line, "set full %u", &number) == 1) pet_.s.full = uint8_t(number);
+    else if (std::sscanf(line, "time %u", &number) == 1) epoch_ = number;
+    else if (std::strncmp(line, "btn ", 4) == 0) button(line + 4);
+    else party(line);
+    run(100);
+  }
+  void run(uint32_t ms) {
+    for (const uint32_t since = now_; now_ - since < ms;) tick();
+  }
+  // Has this text been on the screen so far? With any name or number in it.
+  bool shown(T what) const { return shown_[unsigned(what)]; }
+
+ private:
+  struct Air final : IPartyAir {
+    explicit Air(std::optional<PartyCrowd>& friends) : crowd(&friends) {}
+    void send(const uint8_t* data, size_t len) override {
+      if (crowd->has_value()) (*crowd)->air().send(data, len);
+    }
+    std::optional<PartyCrowd>* crowd;
+  };
+
+  // --- the loop
+  void tick() {
+    now_ += kLoopMs;
+    if (open_ && !got_ && request_.ask(now_) && radio_ != PartyVerb::RadioBusy) {
+      got_ = true;
+      request_.got();
+    }
+    if (radioState() == RadioState::Ready) stepSession();
+    if (!open_) return;
+    preparePage();
+    read();
+    const T home = patience_.step(now_, player_);
+    if (home != kNoText) goHome(home);
+  }
+  RadioState radioState() const {
+    if (!got_) return request_.state();
+    return radio_ == PartyVerb::RadioFail ? RadioState::Failed : RadioState::Ready;
+  }
+  void stepSession() {
+    if (!met_) {
+      met_ = true;
+      const PartyIdentity me = {{2, 0, 0, 0, 0, 99}, 0x500 + now_, seed_};
+      if (crowd_) crowd_->open(now_, me.mac);
+      player_.open(now_, me, cardFor(pet_, 0x7F));
+      lobby_.open(now_);
+    }
+    if (crowd_) {
+      crowd_->step(now_);
+      AirFrame f;
+      while (crowd_->receive(now_, f)) player_.onFrame(now_, f.rxMs, f.mac, f.rssi, f.data, f.len);
+    }
+    player_.step(now_);
+    stepSupper();
+  }
+  SupperGain stepSupper() {
+    const bool fed = fedToday(pet_, pals_);
+    if (!show_.on()) pay_ = {false, fed, {}};
+    supper_.setFedToday(fed);
+    supper_.step(now_);
+    SupperGain gain;
+    if (supper_.takeSettlement()) {
+      pay_ = paySupper(pet_, pals_, paying_ ? [](const Pals&) { return true; } : [](const Pals&) { return false; });
+      gain = pay_.gain;
+    }
+    show_.step(now_, player_, supper_);
+    return gain;
+  }
+  void goHome(T words) {
+    open_ = got_ = met_ = false;
+    player_.leave(now_);
+    const SupperGain gain = stepSupper();
+    char line[kBoxChars + 1];
+    if (words == T::Bye) note(gain.joy ? T::ByeWithJoy : T::Bye);
+    else if (words != kNoText) note(words);
+    goodbyeLine(gain, line, sizeof(line));
+    while (player_.state() != PartyState::Off) player_.step(now_ += kLoopMs);
+  }
+
+  // --- the screen
+  bool atLeaf() const { return player_.mySeat() != kNoSeat && player_.state() > PartyState::Joining; }
+  void preparePage() {
+    page_ = show_.on() ? show_.page(player_, supper_) : lobby_.page(now_, radioState(), player_);
+    if (!atLeaf()) askLeave_ = false;
+    if (askLeave_) {
+      page_.line1 = T::LeaveAsk;
+      page_.keys[0] = page_.keys[2] = T::KeyStay;
+      page_.keys[1] = T::KeyHome;
+    }
+    guard_.follow(now_, page_.keys);
+    if (!toldLate_ && atLeaf() && pet_.inQuietHours(epoch_)) {
+      toldLate_ = true;
+      news_.say(T::StayingUp);
+    }
+    news_.step(now_, player_);
+  }
+  void read() {
+    for (T key : page_.keys) note(key);
+    const bool telling = show_.on() && show_.telling(now_);
+    const bool newsInBox = news_.showing() && news_.aboutMyKnock();
+    if (askLeave_ || newsInBox || !(news_.showing() || telling)) note(page_.strip);
+    if (askLeave_ || !newsInBox) {
+      note(page_.line1);
+      note(page_.line2);
+    }
+    if (show_.on() && show_.course() == Course::Card) readCard();
+    if (askLeave_) return;
+    char line[40] = "";
+    if (news_.showing()) news_.text(line, sizeof(line));
+    else if (telling) show_.text(now_, line, sizeof(line));
+    if (line[0] != '\0') noteLine(line);
+  }
+  void readCard() {
+    if (pet_.s.full < rules::kCallBelow && elapsed(now_, show_.courseAt()) >= 3000) return note(T::StillHungry);
+    switch (supper_.cardLine(pay_.fedBefore, pay_.gain)) {
+      case CardLine::Gain: return;
+      case CardLine::HappyAgain: return note(T::HappyAgain);
+      case CardLine::NextIsYours: return note(T::NextIsYours);
+      default: return note(T::LovelyEvening);
+    }
+  }
+  void note(T what) {
+    if (what != kNoText) shown_[unsigned(what)] = true;
+  }
+  // Which text is this line? The news keep that to themselves.
+  void noteLine(const char* line) {
+    for (T what : {T::Joins, T::WavesGoodbye, T::MistHides, T::IsBack, T::LostSight, T::GrewUp, T::KeepsLeaf,
+                   T::YouKeepLeaf, T::StayingUp, T::LeafFull, T::NoAnswer, T::Feeds, T::RiverServes, T::FavouriteDish,
+                   T::BerryTreat, T::TeaFor}) {
+      for (const char* a : kNames) {
+        for (const char* b : kNames) {
+          char text[40];
+          partyText(what, {a, b, 0, 0}, text, sizeof(text));
+          if (std::strcmp(text, line) == 0) return note(what);
+        }
+      }
+    }
+    TEST_FAIL_MESSAGE(line);
+  }
+
+  // --- the console and the keys
+  void party(const char* line) {
+    const PartyCommand command = readPartyCommand(line);
+    TEST_ASSERT_TRUE_MESSAGE(command.verb != PartyVerb::Unknown, line);
+    if (command.verb >= PartyVerb::SetLeaf && command.verb <= PartyVerb::Supper) pressed();
+    const char* answer =
+        runPartyCommand(now_, command, {player_, supper_, crowd_ ? &*crowd_ : nullptr, page_.leaf});
+    if (answer != nullptr) return TEST_ASSERT_EQUAL_STRING_MESSAGE("ok", answer, line);
+    switch (command.verb) {
+      case PartyVerb::Sim: crowd_.emplace(uint8_t(command.value), command.lossPercent, seed_); break;
+      case PartyVerb::Open:
+        open_ = true;
+        request_ = RadioRequest(now_);
+        lobby_ = PartyLobby(now_);
+        patience_ = PartyPatience(now_);
+        break;
+      case PartyVerb::RadioBusy:
+      case PartyVerb::RadioFail:
+      case PartyVerb::RadioOk: radio_ = command.verb; break;
+      case PartyVerb::PayOff: paying_ = false; break;
+      default: TEST_FAIL_MESSAGE(line);
+    }
+  }
+  void pressed() {
+    patience_.pressed(now_);
+    supper_.pressed(now_);
+  }
+  void button(const char* which) {
+    pressed();
+    while (!guard_.open(now_)) tick();  // new labels
+    if (std::strcmp(which, "m long") == 0) {
+      TEST_ASSERT_TRUE_MESSAGE(atLeaf(), which);
+      askLeave_ = true;
+      return;
+    }
+    const T key = page_.keys[*which == 'l' ? 0 : *which == 'm' ? 1 : 2];
+    TEST_ASSERT_TRUE_MESSAGE(key != kNoText, "an empty key");
+    press(key);
+  }
+  void press(T key) {
+    switch (key) {
+      case T::KeyNext: lobby_.next(player_.leaves()); break;
+      case T::KeyHome: goHome(T::Bye); break;
+      case T::KeySupper: supper_.start(now_); break;
+      case T::KeyCracker: supper_.bring(now_, Dish::Cracker); break;
+      case T::KeyDrop: supper_.bring(now_, Dish::Raindrop); break;
+      case T::KeyBerry: supper_.bring(now_, Dish::Berry); break;
+      case T::KeyServe: supper_.serve(now_, show_.picked()); break;
+      default: TEST_FAIL_MESSAGE("the table needs no such key");
+    }
+  }
+
+  static constexpr const char* kNames[] = {"MOSS",     "FERN", "WWWWWWWW", "PIP", "REED", "HAZEL", "TARN",
+                                           "Pebbling", "Pebblit"};  // my own pet has no name
+
+  uint32_t seed_, now_ = 0xFFFFD000u, epoch_ = th::kStart;
+  Pet pet_;
+  Pals pals_;
+  std::optional<PartyCrowd> crowd_;
+  Air air_{crowd_};
+  Party player_{air_};
+  Supper supper_{player_};
+  SupperShow show_;
+  SupperPay pay_;
+  RadioRequest request_;
+  PartyLobby lobby_;
+  PartyPatience patience_;
+  KeyGuard guard_;
+  NewsLine news_;
+  PartyPage page_;
+  PartyVerb radio_ = PartyVerb::RadioOk;
+  bool open_ = false, got_ = false, met_ = false, askLeave_ = false, toldLate_ = false, paying_ = true;
+  bool shown_[kPartyTexts] = {};
+};
+
+}  // namespace scene

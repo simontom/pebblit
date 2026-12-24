@@ -161,9 +161,8 @@ void test_loss_and_signal_of_every_seat() {
   b.sitWithFern(t);
   b.seqOf[bench::kFern] += 2;  // of five frames so far two were lost
   b.hear(bench::kFern, t);
-  SeatFrame his = bench::seatOf(bench::kPip, SeatWant::Sit, bench::nonceOf(bench::kFern));
-  uint8_t bytes[kFrameMax];
-  b.party.onFrame(b.now, b.now, bench::Mac(bench::kPip).bytes, -83, bytes, encode(his, bytes, sizeof(bytes)));
+  b.rssi = -83;
+  b.hear(bench::kPip, bench::seatOf(bench::kPip, SeatWant::Sit, bench::nonceOf(bench::kFern)));
   TEST_ASSERT_EQUAL_UINT8(40, b.party.lossPercent(0));
   TEST_ASSERT_EQUAL_INT8(-50, b.party.rssi(0));
   TEST_ASSERT_EQUAL_UINT8(0, b.party.lossPercent(2));
