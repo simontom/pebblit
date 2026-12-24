@@ -6,6 +6,7 @@
 //   each loop: crowd.step(now), then the player takes its frames from crowd.receive()
 #pragma once
 #include <cstdint>
+#include <optional>
 
 #include "party_air.h"
 #include "party_friend.h"
@@ -22,7 +23,7 @@ class PartyCrowd {
   PartyCrowd(const PartyCrowd&) = delete;  // the friends speak through its air
   PartyCrowd& operator=(const PartyCrowd&) = delete;
 
-  // A new visit: they all come out, also one that was sent home. Nobody steps them between two visits.
+  // A new visit: they all come out, also one that was sent home. The console's changes to them stay.
   void open(uint32_t now, const uint8_t playerMac[6]);
   void step(uint32_t now);
   IPartyAir& air() { return air_.port(kPlayer); }  // what the player sends into
@@ -41,6 +42,11 @@ class PartyCrowd {
   static constexpr uint8_t kPlayer = 0;  // board number in the air; the friends follow
   static constexpr size_t kPackets = 8;  // each board says at most one thing per loop, and all is heard in the next
 
+  struct Look {
+    PartyCard card;
+    bool oldVersion = false, otherRules = false;
+  };
+  PartyFriend& renew(uint8_t index, const Look& look);
   PartyFriend* friendWith(const uint8_t mac[6]);
   void beacon(uint32_t now, uint8_t leaf, AirFrame& out);
 
@@ -48,7 +54,7 @@ class PartyCrowd {
   Pcg32 rng_;
   AirPacket packets_[kPackets] = {};
   FakeAir air_;
-  PartyFriend friends_[kCrowdMax];
+  std::optional<PartyFriend> friends_[kCrowdMax];  // new ones for each visit
 
   uint8_t leaves_ = 0, nextLeaf_ = 0;  // how many extra leaves there are, and which speaks next; as many: none now
   bool leavesFull_ = false;

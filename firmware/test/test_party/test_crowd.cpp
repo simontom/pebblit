@@ -85,6 +85,23 @@ void test_every_visit_starts_afresh() {
   }
 }
 
+// Out of range, or sent home: that ends with the visit. What the console has made of a friend does not.
+void test_what_stays_for_the_next_visit() {
+  Board& b = fresh(2);
+  b.crowd.who(1)->setOtherRules(true);
+  b.crowd.who(2)->setOldVersion(true);
+  b.crowd.who(1)->mute(b.now, 600000);
+  b.crowd.who(2)->leave(b.now);
+  b.player.leave(b.now);
+  b.run(300);
+  b.visit();
+  TEST_ASSERT_TRUE(b.crowd.who(1)->otherRules());
+  TEST_ASSERT_TRUE(b.crowd.who(2)->oldVersion());
+  b.crowd.who(2)->setOldVersion(false);
+  b.player.setLeaf(b.now);
+  b.untilHere(3);
+}
+
 // --- the host falls silent
 
 void test_the_host_i_sit_with_falls_silent() {
@@ -213,6 +230,7 @@ void run_crowd_tests() {
   RUN_TEST(test_the_loss_is_what_was_asked_for);
   RUN_TEST(test_a_whole_supper_with_three_friends);
   RUN_TEST(test_every_visit_starts_afresh);
+  RUN_TEST(test_what_stays_for_the_next_visit);
   RUN_TEST(test_the_host_i_sit_with_falls_silent);
   RUN_TEST(test_a_second_time_it_is_the_new_host);
   RUN_TEST(test_the_host_of_a_leaf_that_i_only_see_falls_silent);

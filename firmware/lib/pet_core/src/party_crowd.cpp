@@ -34,21 +34,28 @@ SeatRecord extraPet(uint8_t leaf, uint8_t seat) {
 
 }  // namespace
 
-static_assert(kCrowdMax == 3, "one initializer for each of friends_");
 PartyCrowd::PartyCrowd(uint8_t friends, uint8_t lossPercent, uint32_t seed)
     : size_(friends < kCrowdMax ? friends : kCrowdMax),
       lossPercent_(lossPercent),
       rng_(seed),
-      air_(packets_, kPackets, seed),
-      friends_{PartyFriend(air_.port(1)), PartyFriend(air_.port(2)), PartyFriend(air_.port(3))} {
+      air_(packets_, kPackets, seed) {
   AirQuality quality;
   quality.lossPercent = lossPercent_;
   air_.setQuality(quality);
-  friends_[0].setsLeaf(true);
-  for (uint8_t i = 0; i < size_; ++i) friends_[i].setCard(friendCard(i));
+  for (uint8_t i = 0; i < size_; ++i) renew(i, {friendCard(i)});
   for (uint8_t nobody = uint8_t(size_ + 1); nobody < kAirBoards; ++nobody) {
     for (uint8_t from = 0; from <= size_; ++from) air_.cut(from, nobody, true);  // who never listens keeps the packets
   }
+}
+
+// Nobody steps a friend between two visits, for weeks perhaps, so its old session has no idea what time it is.
+PartyFriend& PartyCrowd::renew(uint8_t index, const Look& look) {
+  PartyFriend& f = friends_[index].emplace(air_.port(uint8_t(index + 1)));
+  f.setCard(look.card);
+  f.setOldVersion(look.oldVersion);
+  f.setOtherRules(look.otherRules);
+  f.setsLeaf(index == 0);
+  return f;
 }
 
 void PartyCrowd::open(uint32_t now, const uint8_t playerMac[6]) {
@@ -66,8 +73,8 @@ void PartyCrowd::open(uint32_t now, const uint8_t playerMac[6]) {
     id.nonce = rng_.next() | 1u;  // never 0
     id.seed = rng_.next();
     air_.setBoard(uint8_t(i + 1), id.mac);
-    friends_[i].leave(now);  // from the leaf of the last visit
-    friends_[i].open(now, id, friends_[i].card());
+    const Look look = {friends_[i]->card(), friends_[i]->oldVersion(), friends_[i]->otherRules()};
+    renew(i, look).open(now, id, look.card);
   }
 }
 
@@ -79,8 +86,8 @@ void PartyCrowd::step(uint32_t now) {
   air_.advance(now);
   AirFrame f;
   for (uint8_t i = 0; i < size_; ++i) {
-    while (air_.receive(uint8_t(i + 1), f)) friends_[i].onFrame(now, f.rxMs, f.mac, f.rssi, f.data, f.len);
-    friends_[i].step(now);
+    while (air_.receive(uint8_t(i + 1), f)) friends_[i]->onFrame(now, f.rxMs, f.mac, f.rssi, f.data, f.len);
+    friends_[i]->step(now);
   }
 }
 
@@ -94,7 +101,7 @@ bool PartyCrowd::receive(uint32_t now, AirFrame& out) {
 }
 
 PartyFriend* PartyCrowd::who(uint8_t number) {
-  return number >= 1 && number <= size_ ? &friends_[number - 1] : nullptr;
+  return number >= 1 && number <= size_ ? &*friends_[number - 1] : nullptr;
 }
 
 void PartyCrowd::setLeaves(uint8_t count, bool full) {
@@ -116,7 +123,7 @@ void PartyCrowd::beacon(uint32_t now, uint8_t leaf, AirFrame& out) {
 
 PartyFriend* PartyCrowd::friendWith(const uint8_t mac[6]) {
   for (uint8_t i = 0; i < size_; ++i) {
-    if (sameMac(mac, macOf(i).bytes)) return &friends_[i];
+    if (sameMac(mac, macOf(i).bytes)) return &*friends_[i];
   }
   return nullptr;
 }

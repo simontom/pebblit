@@ -221,7 +221,8 @@ class FriendsScene {
     }
   }
 
-  static constexpr const char* kNames[] = {"MOSS", "FERN", "WWWWWWWW", "Pebbling", "PIP", "REED", "HAZEL", "TARN"};
+  static constexpr const char* kNames[] = {"MOSS",     "FERN", "WWWWWWWW", "PIP", "REED", "HAZEL", "TARN",
+                                           "Pebbling", "Pebblit"};  // my own pet has no name
 
   uint32_t seed_, now_ = 0xFFFFD000u, epoch_ = th::kStart;
   Pet pet_;
