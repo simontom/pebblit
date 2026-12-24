@@ -12,8 +12,11 @@ Dish favouriteDish(const PartyCard& card) {
   return card.favourite == Food::Raindrop ? Dish::Raindrop : Dish::Cracker;
 }
 
-// Numbers of suppers wrap, and 0 means "none yet".
-bool newer(uint8_t a, uint8_t b) { return b == 0 || int8_t(a - b) > 0; }
+// Numbers of suppers wrap, and 0 means "none yet": nobody eats a supper with that number.
+bool newer(uint8_t a, uint8_t b) { return a != 0 && (b == 0 || int8_t(a - b) > 0); }
+bool atSupper(const TableFrame& t, const PartyLive& live) {
+  return t.phase == PartyPhase::Supper && t.supper != 0 && live.supper == t.supper;
+}
 
 }  // namespace
 
@@ -64,26 +67,21 @@ const PartyLive& Supper::liveOf(uint8_t seat) const {
   return seat == party_->mySeat() ? party_->live() : party_->seat(seat)->live;
 }
 
-bool Supper::eating() const {
-  const TableFrame& t = party_->table();
-  return atTable() && t.phase == PartyPhase::Supper && party_->live().supper == t.supper;
-}
+bool Supper::eating() const { return atTable() && atSupper(party_->table(), party_->live()); }
 
 bool Supper::eats(uint8_t seat) const {
-  const TableFrame& t = party_->table();
-  return t.phase == PartyPhase::Supper && party_->seat(seat) != nullptr && liveOf(seat).supper == t.supper;
+  return party_->seat(seat) != nullptr && atSupper(party_->table(), liveOf(seat));
 }
 
-// Numbers of suppers belong to a table: what I ate at another one means nothing here.
+// Numbers of suppers and seats belong to a table: what I ate or served at another one means nothing here. This has to
+// be gone before I sit down, because the host does not listen to a pet that says it has served its own seat.
 void Supper::followTable() {
   const uint32_t table = atTable() ? party_->table().head.table : 0;
   if (table == table_) return;
   table_ = table;
-  PartyLive& mine = party_->live();
-  mine.supper = 0;
-  mine.servedMask = 0;
-  std::fill(std::begin(nonce_), std::end(nonce_), 0u);
-  heard_ = 0;
+  party_->live().supper = 0;
+  party_->live().servedMask = 0;
+  if (table != mealTable_) cardMissed_ = false;  // its card shows those who ate with me
 }
 
 // Another pet on a seat has an empty plate, whoever sat there before. Every board takes back what it served there.
@@ -130,7 +128,6 @@ void Supper::joinSupper(uint32_t now) {
   mine.servedMask = 0;
   party_->touch();
   serveAgainAt_ = now;
-  cardMissed_ = false;
   if (mealTable_ == table_ && !newer(mine.supper, meal_)) return;  // I was here before: it goes on
   mealTable_ = table_;
   meal_ = mine.supper;
@@ -142,18 +139,18 @@ void Supper::joinSupper(uint32_t now) {
 // --- plates
 
 // The first serve that a board hears of fills the plate. Each one counts once: when a new pet sits there, its server
-// may still say that it has served that seat.
+// may still say that it has served that seat, also when that server was away meanwhile.
 void Supper::noteServes() {
   for (uint8_t server = 0; server < kPartyMax; ++server) {
-    const PartyLive* const live = eats(server) ? &liveOf(server) : nullptr;
-    const uint8_t served = live != nullptr ? live->servedMask : uint8_t(0);
-    const uint8_t fresh = uint8_t(served & ~noted_[server]);
-    noted_[server] = served;
+    if (!eats(server)) continue;
+    const PartyLive& live = liveOf(server);
+    noted_[server] &= live.servedMask;  // what it took back may come again
     for (uint8_t i = 0; i < kPartyMax; ++i) {
-      const SeatRecord* const guest = party_->seat(i);
-      if ((fresh & bit(i)) == 0 || guest == nullptr) continue;
-      if (plates_[i].dish == Dish::None) plates_[i] = {live->brought(), guest->card.sick};
-      if (i != party_->mySeat() || !guest->card.sick || teaCame_) continue;
+      if ((live.servedMask & ~noted_[server] & bit(i)) == 0 || !eats(i)) continue;  // who only watches was not meant
+      noted_[server] |= bit(i);
+      const bool sick = party_->seat(i)->card.sick;
+      if (plates_[i].dish == Dish::None) plates_[i] = {live.brought(), sick};
+      if (i != party_->mySeat() || !sick || teaCame_) continue;
       teaCame_ = teaWaits_ = true;
     }
   }
@@ -334,6 +331,7 @@ void Supper::waitForSupper(uint32_t now) {
   bool wanted = false, busy = false;
   for (uint8_t i = 0; i < kPartyMax; ++i) {
     const SeatRecord* const seat = party_->seat(i);
+    if (seat != nullptr && seat->state == SeatState::Away) choosing |= uint8_t(choosing_ & bit(i));  // back: no news
     if (seat == nullptr || seat->state != SeatState::Here) continue;
     const PartyLive& live = liveOf(i);
     if (live.choosing()) choosing |= bit(i);
@@ -355,13 +353,15 @@ void Supper::hostStep(uint32_t now) {
     return followCourse(now);
   }
   uint32_t end = 0;
-  const bool timeIsUp = party_->deadline(end) && timeReached(now, end);
-  const uint32_t minMs = courseTime(party_->table().course, eaters()).minMs;
-  if (timeIsUp || (elapsed(now, courseAt_) >= minMs && everyoneActed(now))) nextCourse(now);
+  const Course course = party_->table().course;
+  const uint32_t lasted = elapsed(now, courseAt_);
+  const bool timeIsUp = (party_->deadline(end) && timeReached(now, end)) ||
+                        lasted >= courseTime(course, kPartyMax).maxMs;  // the last host may have sent no end
+  if (timeIsUp || (lasted >= courseTime(course, eaters()).minMs && everyoneActed(now))) nextCourse(now);
 }
 
 void Supper::skip(uint32_t now) {
-  if (party_->hosting() && party_->table().phase == PartyPhase::Supper) nextCourse(now);
+  if (party_->table().phase == PartyPhase::Supper) nextCourse(now);  // only the host can
   else start(now);
 }
 

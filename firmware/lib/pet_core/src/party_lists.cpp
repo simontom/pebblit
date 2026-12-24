@@ -44,6 +44,15 @@ uint8_t SenderList::lossPercent(uint32_t nonce) const {
   return sender == nullptr ? 0 : uint8_t(uint64_t(sender->missed) * 100u / (sender->missed + sender->received));
 }
 
+void SenderList::noteSignal(uint32_t nonce, int8_t rssi) {
+  if (Sender* sender = find(nonce)) sender->rssi = rssi;
+}
+
+int8_t SenderList::rssi(uint32_t nonce) const {
+  const Sender* sender = find(nonce);
+  return sender == nullptr ? int8_t(0) : sender->rssi;
+}
+
 // A board shows up with a new nonce. False while the old one was still heard just now.
 bool SenderList::retireOldNonce(uint32_t now, const uint8_t mac[6]) {
   for (Sender& sender : senders_) {

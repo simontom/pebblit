@@ -58,7 +58,7 @@ class Crowd {
     SeatFrame s = seatOf(board, SeatWant(1 + rng_.below(3)), rng_.below(4) != 0 ? myNonce(b) : 0x900, someTable(b));
     s.head.from = nonce_[board];
     s.newestRound = uint8_t(rng_.next());
-    s.live = randomLive(b);
+    s.live = randomLive();
     return s;
   }
   TableFrame tableFrame(const Watched& b, uint8_t board) {
@@ -85,12 +85,12 @@ class Crowd {
     if (mine != t.hostSeat && rng_.below(3) != 0) {
       t.seats[mine] = recordOf(kMe, rng_.below(4) == 0 ? SeatState::Away : SeatState::Here);
       t.seats[mine].nonce = myNonce(b);
-      t.seats[mine].live = randomLive(b);
+      t.seats[mine].live = randomLive();
       t.seats[mine].live.servedMask = 0;
     }
     return t;
   }
-  PartyLive randomLive(const Watched&) {
+  PartyLive randomLive() {
     PartyLive live;
     live.supper = uint8_t(rng_.next());
     live.round = uint8_t(rng_.next());

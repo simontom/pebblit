@@ -169,6 +169,14 @@ void test_a_guest_reports_the_newest_round_it_ever_saw() {
   TEST_ASSERT_EQUAL_UINT8(0, b.seat.newestRound);
 }
 
+// The next supper and the next round both have this number.
+void expectNext(Bench& b, uint8_t number) {
+  TEST_ASSERT_TRUE(b.party.setPhase(b.now, PartyPhase::Supper, 4000));
+  TEST_ASSERT_EQUAL_UINT8(number, b.party.table().supper);
+  TEST_ASSERT_TRUE(b.party.setPhase(b.now, PartyPhase::Offer, 15000));
+  TEST_ASSERT_EQUAL_UINT8(number, b.party.table().round);
+}
+
 void test_a_second_host_of_my_table_may_know_newer_numbers() {
   Bench b;
   b.host();
@@ -177,11 +185,65 @@ void test_a_second_host_of_my_table_may_know_newer_numbers() {
   t.epoch = uint8_t(b.party.table().epoch - 1);  // I stay
   t.round = 3;
   t.supper = 4;
+  b.hear(kFern, t);  // heard once, it is not yet a host
+  expectNext(b, 1);
+  b.run(200);
   b.hear(kFern, t);
   TEST_ASSERT_TRUE(b.party.setPhase(b.now, PartyPhase::Supper, 4000));
   TEST_ASSERT_EQUAL_UINT8(5, b.party.table().supper);
   TEST_ASSERT_TRUE(b.party.setPhase(b.now, PartyPhase::Offer, 15000));
   TEST_ASSERT_EQUAL_UINT8(4, b.party.table().round);
+  t.round = t.supper = 128;
+  b.hear(kFern, t);
+  b.run(200);
+  b.hear(kFern, t);
+  TEST_ASSERT_TRUE(b.party.setPhase(b.now, PartyPhase::Supper, 4000));
+  TEST_ASSERT_EQUAL_UINT8(6, b.party.table().supper);
+}
+
+// One broken frame may not bring the count so far ahead that all the numbers the others know look newer: then nobody
+// would eat any more.
+void test_a_number_far_ahead_does_not_count() {
+  Bench b;
+  b.host({kFern});
+  expectNext(b, 1);
+  SeatFrame s = seatOf(kFern, SeatWant::Sit, kMyNonce, b.party.table().head.table);
+  for (uint8_t number : {128, 2 + kNumbersAhead}) {
+    s.live.supper = s.newestRound = number;
+    b.hear(kFern, s);
+  }
+  expectNext(b, 2);
+  s.live.supper = s.newestRound = 2 + kNumbersAhead;
+  b.hear(kFern, s);
+  expectNext(b, 3 + kNumbersAhead);
+  s.live.supper = s.newestRound = 1;  // and an old one never does
+  b.hear(kFern, s);
+  expectNext(b, 4 + kNumbersAhead);
+}
+
+// My host keeps the count. When I come back after many rounds I learn it from her, and go on with it when she leaves.
+void test_my_host_may_be_far_ahead() {
+  Bench b;
+  TableFrame t = tableOf({kFern, kMe, kPip});
+  t.round = t.supper = 2;
+  b.sitWithFern(t);
+  b.hear(kFern, tableOf({kFern, kPip, 6, 7}));  // full without me
+  TEST_ASSERT_TRUE(b.party.state() == PartyState::Looking);
+  b.run(300);
+  t.round = t.supper = 100;
+  t.seats[1] = {};
+  b.joinFern(t);
+  b.run(100);
+  t.seats[1] = recordOf(kMe);
+  t.seats[1].nonce = b.seat.head.from;
+  b.hear(kFern, t);
+  TEST_ASSERT_TRUE(b.party.state() == PartyState::Seated);
+  b.run(70);
+  TEST_ASSERT_EQUAL_UINT8(100, b.seat.newestRound);
+  b.hear(kFern, goodbye(t));
+  b.run(1200);
+  TEST_ASSERT_TRUE(b.party.hosting());
+  expectNext(b, 101);
 }
 
 // --- how long it lasts, as a guest sees it
@@ -299,6 +361,8 @@ void run_phase_tests() {
   RUN_TEST(test_no_number_is_used_twice);
   RUN_TEST(test_a_guest_reports_the_newest_round_it_ever_saw);
   RUN_TEST(test_a_second_host_of_my_table_may_know_newer_numbers);
+  RUN_TEST(test_a_number_far_ahead_does_not_count);
+  RUN_TEST(test_my_host_may_be_far_ahead);
   RUN_TEST(test_the_earliest_end_of_a_course_counts);
   RUN_TEST(test_another_table_has_numbers_of_its_own);
   RUN_TEST(test_my_own_leaf_goes_on_counting);

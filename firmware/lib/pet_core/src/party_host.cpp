@@ -14,7 +14,12 @@ bool same(const T& a, const T& b) {
   return std::memcmp(&a, &b, sizeof(T)) == 0;
 }
 
-bool present(const SeatRecord& seat) { return seat.state == SeatState::Here || seat.state == SeatState::Away; }
+// What seat `index` shows of a pet that says `live` about itself. A pet may have changed its seat since it served
+// somebody, and nobody serves itself: that bit goes. If the rest does not fit either, the last one stays.
+PartyLive fitted(PartyLive live, const TableFrame& t, uint8_t index) {
+  live.servedMask &= uint8_t(~(1u << index));
+  return liveFits(live, index, t.seatCount) ? live : t.seats[index].live;
+}
 
 // Numbers of suppers and rounds count from 1 and skip 0, which means "none yet".
 uint8_t next(uint8_t number) { return number == 255 ? 1 : uint8_t(number + 1); }
@@ -90,7 +95,9 @@ void Party::onRival(const Rx& rx, const TableFrame& t) {
   if (tookOver_ && elapsed(rx.now, tookOverAt_) < kAwayMs) return;  // my guests are on their way to me
   if (seat == kNoSeat && full(t)) return;
   const Leaf* rival = leaves_.find(t.head.table, t.head.from);
-  if (rival == nullptr || elapsed(rx.at, rival->since) < kRivalMs || !outranks(t)) return;
+  if (rival == nullptr || elapsed(rx.at, rival->since) < kRivalMs) return;
+  noteNumbers(t.head.table, t.round, t.supper);  // its guests will soon be mine, or I am one of them
+  if (!outranks(t)) return;
   if (seat != kNoSeat) return sitDown(rx, t, seat);
   if (guestsHeard() > 0) {
     sayGoodbye(rx.now);  // so my guests follow at once
@@ -140,7 +147,7 @@ void Party::onGuest(const Rx& rx, const SeatFrame& s) {
     return;  // it restarted, and this is an old frame: nobody sits there twice
   }
   SeatRecord& seat = table_.seats[i];
-  const PartyLive& live = liveFits(s.live, i, table_.seatCount) ? s.live : seat.live;
+  const PartyLive live = fitted(s.live, table_, i);
   if (seat.state != SeatState::Here || !same(seat.card, s.card) || !same(seat.live, live)) touch();
   seat.state = SeatState::Here;
   seat.card = s.card;
@@ -188,7 +195,7 @@ void Party::refreshMySeat() {
   std::memcpy(me.mac, me_.mac, sizeof(me.mac));
   me.nonce = me_.nonce;
   me.card = card_;
-  if (liveFits(live_, mySeat_, table_.seatCount)) me.live = live_;
+  me.live = fitted(live_, table_, mySeat_);
 }
 
 void Party::setEnd(uint32_t now, uint32_t lengthMs) {

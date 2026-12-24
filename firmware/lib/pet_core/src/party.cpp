@@ -66,6 +66,16 @@ uint8_t Party::confirmedFriends(uint32_t now) const {
   return state_ == PartyState::Seated && !host_.gone && elapsed(now, host_.heard) < kAwayMs ? 1 : 0;
 }
 
+uint8_t Party::lossPercent(uint8_t index) const {
+  const SeatRecord* const record = seat(index);
+  return record == nullptr ? uint8_t(0) : senders_.lossPercent(record->nonce);
+}
+
+int8_t Party::rssi(uint8_t index) const {
+  const SeatRecord* const record = seat(index);
+  return record == nullptr ? int8_t(0) : senders_.rssi(record->nonce);
+}
+
 bool Party::deadline(uint32_t& at) const {
   at = deadline_;
   return timed_;
@@ -89,6 +99,7 @@ void Party::onFrame(uint32_t now, uint32_t rxMs, const uint8_t mac[6], int8_t rs
   const FrameHeader head = kind == FrameKind::Seat ? s.head : t.head;
   if (sameMac(mac, me_.mac) || head.from == me_.nonce) return;  // an echo or a replay of my own
   if (!senders_.accept(now, rxMs, mac, head, table_.seats)) return;
+  senders_.noteSignal(head.from, rssi);
   const Rx rx = {now, rxMs, mac};
   if (kind == FrameKind::Seat) {
     if (s.want == SeatWant::Leave) {
@@ -108,7 +119,6 @@ void Party::onFrame(uint32_t now, uint32_t rxMs, const uint8_t mac[6], int8_t rs
   }
   leaves_.note(now, rxMs, mac, rssi, t, table_.head.table);
   if (!speaking() || head.table != (hosting() ? table_.head.table : host_.table)) return;
-  noteNumbers(head.table, t.round, t.supper);
   if (hosting()) onRival(rx, t);
   else onTableAsGuest(rx, t);
 }
@@ -147,9 +157,12 @@ void Party::wake(uint32_t now) {
   confirmed_ = 0;
 }
 
-void Party::noteNumbers(uint32_t table, uint8_t round, uint8_t supper) {
+void Party::noteNumbers(uint32_t table, uint8_t round, uint8_t supper, uint8_t ahead) {
   // They wrap, and 0 is older than any other: "none yet".
-  const auto newer = [](uint8_t a, uint8_t b) { return a != 0 && (b == 0 || int8_t(a - b) > 0); };
+  const auto newer = [ahead](uint8_t a, uint8_t b) {
+    const uint8_t step = uint8_t(a - b);
+    return a != 0 && step != 0 && (b == 0 || step <= ahead);
+  };
   if (table != newest_.table) {
     if (newest_.table == own_.table) own_.numbers = newest_;  // I may come back to my leaf
     newest_ = table == own_.table ? own_.numbers : Numbers{};

@@ -228,7 +228,8 @@ Rules of the table:
 - The own plate stays empty until a friend fills it. There is no key to feed yourself.
 - Serve puts the dish you brought on the highlighted friend's plate, once per 900 ms. After each serve the
   highlight jumps to a friend nobody has served yet. Anybody unserved at the end is served by the river
-  (`the river serves MOSS`), so no plate stays empty.
+  (`the river serves MOSS`), so no plate stays empty. A plate shows the first serve that this board heard of, so
+  after a lost frame two boards can show different dishes on the same plate.
 - Its favourite earns `MOSS: a favourite!` and a hop. A berry is nobody's favourite and everybody's treat:
   `MOSS: ooh, a berry!` and a small sparkle.
 - Supper news has **one slot, the newest wins**, shown 1 s and cleared when the course changes. The line is shown only
@@ -253,6 +254,8 @@ Rules of the table:
 | arrived after Serve began | `next supper is yours` |
 | Fullness under 25 | `still a little hungry` follows after 3 s |
 
+If the day stamp cannot be stored, nothing is paid and the card shows `what a lovely evening` too; the next supper
+tries again.
 A board that missed the Card course on the air shows it for 6 s from its own knowledge.
 
 ### Leaving, losing, handing over
@@ -443,8 +446,9 @@ One bad field drops the whole frame. The decoder checks:
   that proposed can be unplugged mid-game. The others keep their table, and the texts then say `a friend`;
 - `players` and every served mask name existing seats only, no seat has served itself, the seat served last is inside
   the table, a proposed game is 0-7. "Existing" means inside the table: a seat may be Empty again by now. A SEAT does
-  not say how many seats its table has or which one is its own, so there only seats 0-5 are checked; the host asks
-  `liveFits()` before it copies a guest's Live into a seat, or everybody would drop its table;
+  not say how many seats its table has or which one is its own, so there only seats 0-5 are checked. Before the host
+  copies a guest's Live into a seat it clears the guest's own bit in the served mask (the guest may have changed its
+  seat since it served somebody) and asks `liveFits()`, or everybody would drop its table;
 - no MAC twice among Here and Away seats, no nonce twice among all seats that are not Empty.
 
 A stage or a game bit that this version does not know is **not** an error: it shows as Cobble, or is masked off.
@@ -515,7 +519,9 @@ When the list is full the sender heard longest ago is replaced, never one at my 
 - Unconfirmed seats turn Away after 2.5 s and Empty after 8 s. Only confirmed Here seats count as guests heard,
   for the reward clock and for `everyoneActed()`. For a guest the one confirmed friend is its host, while it is heard.
 - A new host starts no supper and no offer until every Here seat was heard once, or 1 s has passed. It then raises
-  the round and supper number to the newest any guest reports.
+  the round and supper number to the newest any guest reports. From a guest or a rival host a number counts only when
+  it is at most 16 ahead, so one broken frame cannot make everything that the others know look newer. My own host may
+  be further ahead: I can come back after a long evening.
 
 ### Two hosts of one table
 Checked in this order when a host hears a rival TABLE of its own table id, not a goodbye:
@@ -523,7 +529,7 @@ Checked in this order when a host hears a rival TABLE of its own table id, not a
 2. Same epoch, lists me, higher seat: ignore it, it will come to me.
 3. I took over less than 2.5 s ago: ignore it, so my guests have time to follow.
 4. It is full without me: ignore it.
-5. Heard twice within 3 s, at least 150 ms apart, else ignore it.
+5. Heard twice within 3 s, at least 150 ms apart, else ignore it. From here on its round and supper numbers count.
 6. **More guests heard wins, then the higher epoch, then the lower nonce.** (Two equal nonces never meet: a frame with
    my own is dropped.) If the winner still has my seat I sit down there with my nonce: with a new one my own old
    seat could fill the table and keep me out. Else I move to Rejoining there, and if I hear guests of my own I say
@@ -577,7 +583,9 @@ number, are not in a game, and sat down at least 4 s ago; after a takeover the 4
 new host hears. Automatic acts: bring the own favourite, serve the next unserved seat clockwise, thank with Glow.
 With everyone idle each pet then serves its neighbour, so all are served. Each board clears its own brought,
 thanks and served bits when a new supper number starts at Hello. When a seat's nonce changes, every board drops
-that seat's bit from every served mask, so a newcomer in an old seat gets its own plate.
+that seat's bit from every served mask, so a newcomer in an old seat gets its own plate. If the host's loop stands
+still for more than about 5 s, its guests are no longer confirmed, and the course can end before all of them have
+acted; their pets then act by themselves.
 
 ## HAL API and threading
 New `src/hal/net_party.cpp`, declared in `net.h`:
