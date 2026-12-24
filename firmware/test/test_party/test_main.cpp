@@ -14,6 +14,16 @@ PET_TEST_MAIN {
   run_sender_tests();
   run_leaf_tests();
   run_air_tests();
+  run_looking_tests();
+  run_session_tests();
+  run_seating_tests();
+  run_leaving_tests();
+  run_handover_tests();
+  run_stall_tests();
+  run_link_tests();
+  run_consent_tests();
+  run_phase_tests();
+  run_news_tests();
   run_wire_tests();
   run_wire_check_tests();
   run_wire_random_tests();

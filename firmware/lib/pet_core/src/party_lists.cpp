@@ -1,14 +1,11 @@
 #include "party_lists.h"
 
 #include <algorithm>
-#include <cstring>
 
 #include "time_math.h"
 
 namespace pet {
 namespace {
-
-bool sameMac(const uint8_t a[6], const uint8_t b[6]) { return std::memcmp(a, b, 6) == 0; }
 
 bool atTable(const SeatRecord* seats, uint32_t nonce) {
   return std::any_of(seats, seats + kWireSeats,
@@ -93,9 +90,10 @@ bool SenderList::accept(uint32_t now, uint32_t rxMs, const uint8_t mac[6], const
   return true;
 }
 
-Leaf* LeafList::find(uint32_t table, uint32_t host) {
-  Leaf* const end = leaves_ + count_;
-  Leaf* const leaf = std::find_if(leaves_, end, [=](const Leaf& l) { return l.table == table && l.host == host; });
+const Leaf* LeafList::find(uint32_t table, uint32_t host) const {
+  const Leaf* const end = leaves_ + count_;
+  const Leaf* const leaf =
+      std::find_if(leaves_, end, [=](const Leaf& l) { return l.table == table && l.host == host; });
   return leaf == end ? nullptr : leaf;
 }
 
@@ -128,6 +126,13 @@ void LeafList::expire(uint32_t now) {
   }
 }
 
+void LeafList::moveUp(uint32_t now, uint32_t gapMs) {
+  for (Leaf& leaf : leaves_) {
+    leaf.since = movedUp(now, leaf.since, gapMs);
+    leaf.heard = movedUp(now, leaf.heard, gapMs);
+  }
+}
+
 // A new entry at the end of the list. When it is full a stronger signal takes the place of the weakest stranger.
 Leaf* LeafList::placeForNew(int8_t rssi, uint32_t table, uint32_t home) {
   if (count_ == kLeavesMax) {
@@ -147,18 +152,21 @@ Leaf* LeafList::placeForNew(int8_t rssi, uint32_t table, uint32_t home) {
 void LeafList::note(uint32_t now, uint32_t rxMs, const uint8_t mac[6], int8_t rssi, const TableFrame& t,
                     uint32_t home) {
   expire(now);
-  Leaf* leaf = find(t.head.table, t.head.from);
+  Leaf* leaf = entry(t.head.table, t.head.from);
   if (t.goodbye) {
     if (leaf != nullptr) remove(leaf);
     return;
   }
-  if (leaf == nullptr) leaf = placeForNew(rssi, t.head.table, home);
-  if (leaf == nullptr) return;
+  if (leaf == nullptr) {
+    leaf = placeForNew(rssi, t.head.table, home);
+    if (leaf == nullptr) return;
+    leaf->since = leaf->heard = rxMs;
+  }
   leaf->table = t.head.table;
   leaf->host = t.head.from;
   std::memcpy(leaf->mac, mac, sizeof(leaf->mac));
   leaf->rssi = rssi;
-  leaf->heard = rxMs;
+  leaf->heard = laterOf(rxMs, leaf->heard);
   leaf->card = t.seats[t.hostSeat].card;
   leaf->epoch = t.epoch;
   leaf->seats = t.seatCount;
@@ -171,16 +179,19 @@ void LeafList::note(uint32_t now, uint32_t rxMs, const uint8_t mac[6], int8_t rs
 // Its key is 0, 0: no table has that.
 void LeafList::noteOtherVersion(uint32_t now, uint32_t rxMs, int8_t rssi, bool goodbye, uint32_t home) {
   expire(now);
-  Leaf* leaf = find(0, 0);
+  Leaf* leaf = entry(0, 0);
   if (goodbye) {
     if (leaf != nullptr) remove(leaf);
     return;
   }
-  if (leaf == nullptr) leaf = placeForNew(rssi, 0, home);
-  if (leaf == nullptr) return;
+  if (leaf == nullptr) {
+    leaf = placeForNew(rssi, 0, home);
+    if (leaf == nullptr) return;
+    leaf->heard = rxMs;
+  }
   leaf->otherVersion = true;
   leaf->rssi = rssi;
-  leaf->heard = rxMs;
+  leaf->heard = laterOf(rxMs, leaf->heard);
 }
 
 }  // namespace pet

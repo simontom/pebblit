@@ -1,6 +1,7 @@
 // What a board remembers about the frames around it (Feature 7): who sent them, and which tables are near. Pure C++17.
 #pragma once
 #include <cstdint>
+#include <cstring>
 #include <utility>
 
 #include "party_wire.h"
@@ -10,6 +11,8 @@ namespace pet {
 constexpr uint8_t kRecent = 8;       // senders that are remembered
 constexpr uint32_t kAwayMs = 2500;  // silent for longer: in the mist, and no longer audible
 constexpr uint32_t kSeqMemoryMs = 600000;  // a frame counter is compared with one that is at most this old
+
+inline bool sameMac(const uint8_t a[6], const uint8_t b[6]) { return std::memcmp(a, b, 6) == 0; }
 
 // The last senders. Every valid frame passes it before any other rule, so a duplicate, a late frame or a replay
 // never reaches the session.
@@ -55,7 +58,7 @@ struct Leaf {
   bool full = false;
   bool otherVersion = false;  // one entry for all of them, and nothing else is known
   int8_t rssi = 0;
-  uint32_t heard = 0;
+  uint32_t since = 0, heard = 0;  // its first and its last frame
 };
 
 // The list of leaves, most guests first.
@@ -65,13 +68,15 @@ class LeafList {
   void note(uint32_t now, uint32_t rxMs, const uint8_t mac[6], int8_t rssi, const TableFrame& t, uint32_t home);
   void noteOtherVersion(uint32_t now, uint32_t rxMs, int8_t rssi, bool goodbye, uint32_t home);
   void expire(uint32_t now);
+  void moveUp(uint32_t now, uint32_t gapMs);  // as SenderList::moveUp()
   uint8_t size() const { return count_; }
   const Leaf* at(uint8_t index) const { return index < count_ ? &leaves_[index] : nullptr; }
+  const Leaf* find(uint32_t table, uint32_t host) const;
   // A host of `table` that I can hear, other than `host`.
   const Leaf* otherHost(uint32_t now, uint32_t table, uint32_t host) const;
 
  private:
-  Leaf* find(uint32_t table, uint32_t host);
+  Leaf* entry(uint32_t table, uint32_t host) { return const_cast<Leaf*>(find(table, host)); }
   Leaf* placeForNew(int8_t rssi, uint32_t table, uint32_t home);
   void remove(const Leaf* leaf);
   void sortIn(Leaf* leaf);

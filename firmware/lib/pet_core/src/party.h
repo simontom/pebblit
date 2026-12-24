@@ -1,14 +1,208 @@
+// A visit (Feature 7): who sits at which table, and who keeps it. The rules are the section "Session state machine" of
+// docs/superpowers/FEATURE7_FRIEND_VISITS_SPEC.md. Pure C++17: the same object runs on the board, in the tests and
+// as a virtual friend.
 #pragma once
 #include <cstddef>
 #include <cstdint>
 
+#include "party_lists.h"
+#include "party_news.h"
+#include "party_wire.h"
+#include "pcg32.h"
+#include "time_math.h"
+
 namespace pet {
+
+constexpr uint32_t kSendMs = 200, kSendJitterMs = 40, kSendGapMs = 60;  // beacon, up to that much later, shortest gap
+constexpr uint32_t kQuietMs = 5000;  // my host is silent for longer: a new one may take its place
+constexpr uint32_t kLostMs = 8000;   // silent for longer: let go
+constexpr uint32_t kJoinMs = 5000;  // give up knocking
+constexpr uint32_t kRingMs = 1000;  // hosts that knock at each other's leaf: one goes back to its own
+constexpr uint32_t kClaimMs = 100, kClaimGapMs = 1500;  // after the host's goodbye, and more for each pet before me
+constexpr uint32_t kRivalMs = 150;  // a second host of my table counts when it was heard twice, that far apart
+constexpr uint32_t kConfirmMs = 1000;  // a new host waits that long for its guests before it starts something
+constexpr uint32_t kStallMs = 500;  // a longer gap between two calls is my own deafness, nobody else's silence
+constexpr uint32_t kPartMs = 250;  // from leave() until the radio may stop
+constexpr uint8_t kGoodbyes = 3, kNoSeat = 0xFF;
 
 // Where a session sends its frames: the radio of the board, or a simulated one.
 class IPartyAir {
  public:
   virtual ~IPartyAir() = default;
   virtual void send(const uint8_t* data, size_t len) = 0;
+};
+
+enum class PartyState : uint8_t { Off, Looking, Joining, Seated, Rejoining, Hosting, Parting };
+
+// Drawn after the radio is on: only then is esp_random() truly random.
+struct PartyIdentity {
+  uint8_t mac[6];
+  uint32_t nonce;
+  uint32_t seed;
+};
+
+class Party {
+ public:
+  explicit Party(IPartyAir& air) : air_(&air) {}
+
+  void open(uint32_t now, const PartyIdentity& me, const PartyCard& card);  // while Parting: runs after it
+  void setLeaf(uint32_t now);
+  bool join(uint32_t now, uint8_t listIndex);  // false: that leaf cannot be joined now
+  void cancelJoin(uint32_t now);
+  void leave(uint32_t now);
+
+  void setCard(const PartyCard& card);
+  PartyLive& live() { return live_; }
+  void touch() { changed_ = true; }  // call it after a change of live(): the others hear of it at once
+
+  // As the host. A supper or an offer gets the next number, and must wait until readyToStart(). 0 ms: no limit.
+  bool setPhase(uint32_t now, PartyPhase phase, uint32_t lengthMs);
+  bool setCourse(uint32_t now, Course course, uint32_t lengthMs);  // of the supper that runs
+  bool readyToStart(uint32_t now) const;
+
+  // Once per loop: first all waiting frames, then step(). `rxMs` is the radio's stamp and can be later than `now`.
+  void onFrame(uint32_t now, uint32_t rxMs, const uint8_t mac[6], int8_t rssi, const uint8_t* data, size_t len);
+  void step(uint32_t now);
+
+  PartyState state() const { return state_; }
+  bool hosting() const { return state_ == PartyState::Hosting; }
+  const LeafList& leaves() const { return leaves_; }
+  bool leafNear(uint32_t now) const;  // a guest of some leaf is heard: its host will be listed soon
+  const TableFrame& table() const { return table_; }
+  const SeatRecord* seat(uint8_t index) const;  // nullptr: there is no such seat, or nobody on it
+  uint8_t mySeat() const { return mySeat_; }    // kNoSeat: not at a table
+  uint8_t hereCount() const;                    // pets at the leaf, mine included
+  // Friends whose own frames I heard just now: a host counts its guests, a guest only its host.
+  uint8_t confirmedFriends(uint32_t now) const;
+  bool confirmed(uint8_t seat) const;            // as the host: it is me, or a guest here that has spoken to me
+  bool deadline(uint32_t& at) const;             // false: the phase has no limit
+  bool pollEvent(PartyEvent& event) { return news_.poll(event); }  // false: no news
+
+ private:
+  // A goodbye goes out three times, because nobody answers it. The frame is kept as it was when I left: by the time
+  // it goes out I may have a new nonce and another table.
+  struct Farewell {
+    uint8_t left = 0;
+    bool toGuests = false;  // I kept the table; else my host is told
+    TableFrame table;
+    SeatFrame seat;
+  };
+
+  // The host that I knock at or sit with.
+  struct HostLink {
+    uint32_t table = 0, nonce = 0;
+    uint8_t epoch = 0;
+    PartyCard card;
+    uint32_t heard = 0;
+    bool gone = false;  // it said goodbye
+    uint32_t goneSince = 0;
+  };
+  // The newest numbers I know of one table. Its present host may be behind.
+  struct Numbers {
+    uint32_t table = 0;
+    uint8_t round = 0, supper = 0;
+  };
+  // How a frame came in.
+  struct Rx {
+    uint32_t now, at;
+    const uint8_t* mac;
+  };
+
+  // party.cpp
+  bool speaking() const { return state_ > PartyState::Looking && state_ < PartyState::Parting; }
+  void start(uint32_t now);
+  void wake(uint32_t now);
+  uint32_t freshNumber();
+  void sendWhenDue(uint32_t now);
+  void sayGoodbye(uint32_t now);
+  template <class Frame>
+  void send(Frame& frame);
+  SeatFrame seatFrame(SeatWant want) const;
+  void noteNumbers(uint32_t table, uint8_t round, uint8_t supper);
+  uint8_t newestRound(uint32_t table) const { return newest_.table == table ? newest_.round : uint8_t(0); }
+
+  // party_guest.cpp
+  static HostLink linkTo(const Leaf& leaf);
+  HostLink linkTo(const Rx& rx, const TableFrame& t) const;
+  void knockAt(uint32_t now, const HostLink& host, PartyState why);
+  bool followed(uint32_t now, const TableFrame& t) const;
+  void onTableAsGuest(const Rx& rx, const TableFrame& t);
+  void stand(const Rx& rx, const TableFrame& t);
+  void sitDown(const Rx& rx, const TableFrame& t, uint8_t seat);
+  void takeDeadline(const Rx& rx, const TableFrame& t);
+
+  void guestStep(uint32_t now);
+  uint8_t petsBeforeMe() const;
+  void knockingStep(uint32_t now);
+  void noteKnockAtMyLeaf(const SeatFrame& s);
+  void giveUp(uint32_t now);
+  void giveUp(uint32_t now, PartyEventKind why);
+  uint8_t mySeatAt(const TableFrame& t) const;
+  static bool newerEpoch(uint8_t a, uint8_t b) { return int8_t(a - b) > 0; }  // epochs wrap: 0 follows 255
+  static bool full(const TableFrame& t);
+
+  // party_host.cpp
+  void keepTable(uint32_t table, uint8_t epoch);
+  void takeOver(uint32_t now);
+  bool outranks(uint32_t now, const TableFrame& t) const;
+  void onRival(const Rx& rx, const TableFrame& t);
+  void becomeHost();
+  void onGuest(const Rx& rx, const SeatFrame& s);
+  uint8_t seatNewGuest(const Rx& rx, const SeatFrame& s);
+  void clearSeat(uint8_t seat);
+  bool alone() const;
+  void hostStep(uint32_t now);
+  uint8_t guestsHeard(uint32_t now) const;
+  void setEnd(uint32_t now, uint32_t lengthMs);
+  void refreshMySeat();
+  void refreshTable(uint32_t now);
+
+  IPartyAir* air_;
+  PartyIdentity me_ = {};  // its nonce is my present one
+  Pcg32 rng_;
+  PartyCard card_;
+  PartyLive live_;
+
+  SenderList senders_;
+  LeafList leaves_;
+  bool guestNear_ = false;
+  uint32_t guestHeardAt_ = 0;
+
+  PartyState state_ = PartyState::Off;
+  TableFrame table_;  // the newest I know; no seat is taken while I am at no table
+  uint8_t mySeat_ = kNoSeat;
+
+  Numbers newest_;
+  HostLink host_;
+  uint32_t knockingSince_ = 0;
+
+  // The last table I kept.
+  struct OwnLeaf {
+    uint32_t table = 0;
+    uint8_t epoch = 0;
+  };
+  OwnLeaf own_;
+  bool ownLeafWaits_ = false;    // I knock from there and go back to it when nobody answers
+  uint32_t lowestKnocker_ = 0;   // the lowest nonce that knocks at it meanwhile; 0: nobody
+
+  bool tookOver_ = false;  // the table that I keep was somebody else's until tookOverAt_
+  uint32_t tookOverAt_ = 0;
+  uint32_t guestHeard_[kPartyMax] = {};
+  uint8_t confirmed_ = 0;  // guests that have spoken to me as their host, one bit per seat
+  bool timed_ = false;     // the phase ends at deadline_
+  uint32_t deadline_ = 0;
+
+  uint32_t awakeAt_ = 0;  // the last call
+  uint32_t partingSince_ = 0;
+  PartyIdentity next_ = {};  // of the visit that starts after Parting
+  bool openAgain_ = false;
+
+  PartyNews news_;
+
+  Farewell farewell_;
+  uint16_t seq_ = 0;
+  uint32_t lastSent_ = 0, nextSend_ = 0;
+  bool changed_ = false;
 };
 
 }  // namespace pet
