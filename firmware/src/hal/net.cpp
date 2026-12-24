@@ -158,8 +158,7 @@ bool startSync() {
   }
   detail::g_syncCancel.store(false, std::memory_order_relaxed);  // the new task has not started yet
   detail::g_syncOwed = false;
-  uint32_t now = millis();
-  g_lastTryMs = now ? now : 1u;
+  g_lastTryMs = pet::stamp(millis());
   g_syncList = detail::creds();
   if (xTaskCreatePinnedToCore(syncTask, "net", 8192, nullptr, 1, nullptr, 0) != pdPASS) {
     g_syncList.clear();

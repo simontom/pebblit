@@ -127,7 +127,7 @@ void refuse(pet::SealOpen why) {
   uint32_t now = millis();
   if (!g->lastAlertMs || now - g->lastAlertMs >= kAlertGapMs) {
     g->rejectAlert = true;
-    g->lastAlertMs = now ? now : 1u;
+    g->lastAlertMs = pet::stamp(now);
   }
   plain(401, "key");
 }
