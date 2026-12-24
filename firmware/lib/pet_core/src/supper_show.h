@@ -4,6 +4,7 @@
 #include <cstdint>
 
 #include "party.h"
+#include "party_moves.h"
 #include "party_page.h"
 #include "supper.h"
 
@@ -38,9 +39,10 @@ class SupperShow {
     PartyText what = kNoText;
     char a[kCardNameLen + 1] = "", b[kCardNameLen + 1] = "";
   };
-  struct Seen {  // of one pet
+  struct Seen {  // of one pet; an older copy of its Live takes nothing back
     uint32_t nonce = 0;
-    uint8_t supper = 0, servedMask = 0, serves = 0;
+    uint8_t supper = 0, servedMask = 0;
+    HeardCount serves;
     ThankYou thanks = ThankYou::None;
   };
 

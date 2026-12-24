@@ -19,6 +19,7 @@ class HeardCount {
   HeardCount() = default;
   explicit HeardCount(uint8_t first) : last_(first), newest_(first) {}
   bool goesUp(uint8_t count, uint8_t counts);
+  uint8_t last() const { return last_; }
 
  private:
   uint8_t last_ = 0, newest_ = 0;
