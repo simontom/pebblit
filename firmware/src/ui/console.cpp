@@ -270,12 +270,13 @@ void consoleLine(const char* line) {
   } else if (!std::strcmp(cmd, "portal")) {
     cmdPortal(c, arg);
   } else if (!std::strcmp(cmd, "ntp")) {
-    if (net::busy()) {
-      Serial.println("ntp: busy (portal open)");
-    } else {
+    if (!net::haveCreds()) {
+      Serial.println("ntp: no network saved");
+    } else if (net::startSync()) {
       c.syncRequested = true;
-      net::startSync();
       Serial.println("ntp: syncing...");
+    } else {
+      Serial.println("ntp: busy");
     }
   } else if (!std::strcmp(cmd, "imu")) {
     const auto& cal = c.motion.cal();

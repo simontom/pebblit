@@ -205,6 +205,7 @@ struct StageOverride {
 AppContext& ctx();
 void setScene(AppContext& c, Scene next, uint32_t nowMs, bool swallowHeld = false);
 void swallowHeldButtons(AppContext& c);
+void useLeftHold();  // the scene used this LEFT hold: its release is not a tap as well
 void pushEvent(Btn b, Kind k);
 void sleepScreenNow(AppContext& c);
 

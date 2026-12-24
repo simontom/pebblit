@@ -9,7 +9,6 @@
 namespace pet {
 namespace {
 
-constexpr uint8_t kMagic[3] = {'P', 'b', 'G'};
 enum class FrameType : uint8_t { Table = 1, Seat = 2 };
 constexpr uint8_t kFlagGoodbye = 1u << 0, kFlagSlowDance = 1u << 1;
 constexpr size_t kHeaderLen = 16, kTableHeadLen = 32, kSeatRecordLen = 36;
@@ -49,7 +48,7 @@ struct Out {
 };
 
 void putHeader(Out& out, FrameType type, uint8_t flags, const FrameHeader& head) {
-  for (uint8_t letter : kMagic) out.u8(letter);
+  for (uint8_t letter : kWireMagic) out.u8(letter);
   out.u8(kWireVersion);
   out.u8(uint8_t(type));
   out.u8(flags);
@@ -283,8 +282,8 @@ size_t encode(const SeatFrame& frame, uint8_t* out, size_t cap) {
 }
 
 FrameKind decode(const uint8_t* data, size_t len, const uint8_t srcMac[6], TableFrame& table, SeatFrame& seat) {
-  if (data == nullptr || len < kHeaderLen || std::memcmp(data, kMagic, sizeof(kMagic)) != 0) return FrameKind::Bad;
-  In in{data + sizeof(kMagic)};
+  if (data == nullptr || len < kHeaderLen || std::memcmp(data, kWireMagic, sizeof(kWireMagic)) != 0) return FrameKind::Bad;
+  In in{data + sizeof(kWireMagic)};
   const uint8_t version = in.u8(), type = in.u8(), flags = in.u8();
   FrameHeader head;
   head.seq = in.u16();

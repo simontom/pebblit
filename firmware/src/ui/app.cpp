@@ -24,7 +24,6 @@ AppContext g_ctx;
 pet::InputGestures gestures;  // tested in test/test_gestures
 Ev queue[8];
 uint8_t qHead = 0, qLen = 0;
-bool swallowNextLeftShort = false;
 
 void pollGestures(uint32_t now) {
   buttons::poll(now);
@@ -55,13 +54,12 @@ void pollGestures(uint32_t now) {
         if (b == Btn::R) g_ctx.rightDown = false;
         break;
       case pet::Press::Short:
-        if (b == Btn::L && swallowNextLeftShort) { swallowNextLeftShort = false; break; }
         pushEvent(b, Kind::Short);
         break;
       case pet::Press::Long: g_ctx.midLongFired = true; pushEvent(b, Kind::Long); break;
       case pet::Press::Repeat: pushEvent(b, Kind::Repeat); break;
       case pet::Press::NuzzleStart: pushEvent(b, Kind::HoldStart); break;
-      case pet::Press::NuzzleEnd: swallowNextLeftShort = true; pushEvent(b, Kind::HoldEnd); break;
+      case pet::Press::NuzzleEnd: pushEvent(b, Kind::HoldEnd); break;
       default: break;
     }
   }
@@ -290,6 +288,8 @@ void swallowHeldButtons(AppContext& c) {
   c.rightDown = false;
   c.midDown = false;
 }
+
+void useLeftHold() { gestures.useHold(); }
 
 void setScene(AppContext& c, Scene next, uint32_t nowMs, bool swallowHeld) {
   c.scene = next;
