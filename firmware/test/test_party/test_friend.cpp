@@ -21,7 +21,7 @@ AirPacket g_packets[64];  // static: the loop stack of the board is small
 
 class Shore {
  public:
-  Shore(uint8_t friends, uint32_t seed, uint8_t lossPercent = 0) : friends_(friends), air(g_packets, 64, seed) {
+  Shore(uint8_t friends, uint32_t seed, uint8_t lossPercent) : friends_(friends), air(g_packets, 64, seed) {
     air.setQuality({lossPercent, 20, 100, 50});
     for (uint8_t i = 0; i <= friends_; ++i) air.setBoard(i, bench::Mac(uint8_t(i + 1)).bytes);
     player.open(now, identity(0, seed), bench::cardOf(bench::kMe));
@@ -109,12 +109,19 @@ class Shore {
   SeatFrame heard;  // the last word of a guest
 };
 
+// One at a time and static: the loop stack of the board is small.
+Shore& shore(uint8_t friends, uint32_t seed, uint8_t lossPercent = 0) {
+  static std::optional<Shore> place;
+  place.emplace(friends, seed, lossPercent);
+  return *place;
+}
+
 // --- how they come
 
 void test_friends_come_to_my_leaf_and_have_supper() {
   for (uint32_t seed = 1; seed <= 6; ++seed) {
     const uint8_t friends = uint8_t(1 + seed % 3);
-    Shore v(friends, seed, seed > 3 ? 30 : 0);
+    Shore& v = shore(friends, seed, seed > 3 ? 30 : 0);
     v.player.setLeaf(v.now);
     v.untilHere(uint8_t(friends + 1));
     v.supper.setFedToday(true);
@@ -132,7 +139,7 @@ void test_friends_come_to_my_leaf_and_have_supper() {
 void test_a_friend_thinks_for_1_to_3_s() {
   uint32_t shortest = 9999, longest = 0;
   for (uint32_t seed = 1; seed <= 8; ++seed) {
-    Shore v(1, seed);
+    Shore& v = shore(1, seed);
     const auto& live = v.buddy[0]->party();
     v.player.setLeaf(v.now);
     v.untilHere(2);
@@ -154,7 +161,7 @@ void test_a_friend_thinks_for_1_to_3_s() {
 }
 
 void test_the_first_friend_sets_a_leaf_when_there_is_none() {
-  Shore v(3, 5);
+  Shore& v = shore(3, 5);
   const uint32_t took = v.until(9000, [&v] { return v.player.leaves().size() > 0; });
   TEST_ASSERT_TRUE(took >= 3000);
   v.until(9000, [&v] { return v.leaf().here == 3; });
@@ -169,15 +176,17 @@ void test_the_first_friend_sets_a_leaf_when_there_is_none() {
   v.untilCourse(Course::Card);
   v.run(100000);
   TEST_ASSERT_EQUAL_UINT8(1, v.player.table().supper);  // one supper a day is enough for it
+}
 
-  Shore none(1, 5);
-  none.buddy[0]->setsLeaf(false);
-  none.run(30000);
-  TEST_ASSERT_EQUAL_UINT8(0, none.player.leaves().size());
+void test_a_friend_that_sets_no_leaf_waits_for_one() {
+  Shore& v = shore(1, 5);
+  v.buddy[0]->setsLeaf(false);
+  v.run(30000);
+  TEST_ASSERT_EQUAL_UINT8(0, v.player.leaves().size());
 }
 
 void test_a_friend_that_sits_alone_joins_my_leaf() {
-  Shore v(1, 9);
+  Shore& v = shore(1, 9);
   v.until(9000, [&v] { return v.buddy[0]->party().hosting(); });
   v.player.setLeaf(v.now);
   v.untilHere(2);
@@ -188,7 +197,7 @@ void test_a_friend_that_sits_alone_joins_my_leaf() {
 void test_friends_that_all_set_a_leaf_end_up_at_one() {
   for (uint32_t seed = 1; seed <= 24; ++seed) {
     const uint8_t friends = uint8_t(2 + seed % 2);
-    Shore v(friends, seed, seed > 12 ? 30 : 0);
+    Shore& v = shore(friends, seed, seed > 12 ? 30 : 0);
     v.player.leave(v.now);
     for (uint8_t i = 0; i < friends; ++i) v.buddy[i]->setsLeaf(true);
     const auto together = [&v, friends] {
@@ -204,7 +213,7 @@ void test_friends_that_all_set_a_leaf_end_up_at_one() {
 }
 
 void test_friends_wave_and_glow_around_the_leaf() {
-  Shore v(1, 3);
+  Shore& v = shore(1, 3);
   v.player.setLeaf(v.now);
   v.untilHere(2);
   const PartyLive before = v.seatOf(1).live;
@@ -216,7 +225,7 @@ void test_friends_wave_and_glow_around_the_leaf() {
 // --- what the console can do to them
 
 void test_a_friend_goes_home_and_comes_back() {
-  Shore v(1, 4);
+  Shore& v = shore(1, 4);
   v.player.setLeaf(v.now);
   v.untilHere(2);
   const uint32_t nonce = v.seatOf(1).nonce;
@@ -235,7 +244,7 @@ void test_a_friend_goes_home_and_comes_back() {
 
 // The host remembers who has left, so a number that was used once must never come back.
 void test_a_friend_never_comes_back_under_an_old_number() {
-  Shore v(1, 4);
+  Shore& v = shore(1, 4);
   v.player.setLeaf(v.now);
   uint32_t used[6] = {};
   for (uint32_t& nonce : used) {
@@ -251,22 +260,25 @@ void test_a_friend_never_comes_back_under_an_old_number() {
     v.run(1000);
     v.buddy[0]->back(v.now);
   }
+}
 
-  Shore host(1, 4);  // the same for its tables: a supper that was eaten there would not count again
+// The same for its tables: a supper that was eaten there would not count again.
+void test_a_friend_sets_a_new_table_each_time() {
+  Shore& v = shore(1, 4);
   uint32_t last = 0;
   for (int visit = 0; visit < 3; ++visit) {
-    host.until(9000, [&host] { return host.buddy[0]->party().hosting(); });
-    const uint32_t table = host.buddy[0]->party().table().head.table;
+    v.until(9000, [&v] { return v.buddy[0]->party().hosting(); });
+    const uint32_t table = v.buddy[0]->party().table().head.table;
     TEST_ASSERT_TRUE(table != last);
     last = table;
-    host.buddy[0]->leave(host.now);
-    host.run(1000);
-    host.buddy[0]->back(host.now);
+    v.buddy[0]->leave(v.now);
+    v.run(1000);
+    v.buddy[0]->back(v.now);
   }
 }
 
 void test_a_friend_that_has_eaten_remembers_it_at_home() {
-  Shore v(1, 4);
+  Shore& v = shore(1, 4);
   v.player.setLeaf(v.now);
   v.untilHere(2);
   v.supper.start(v.now);
@@ -281,7 +293,7 @@ void test_a_friend_that_has_eaten_remembers_it_at_home() {
 
 void test_a_silent_friend_is_in_the_mist_then_lost_then_back() {
   for (uint8_t host = 0; host < 2; ++host) {
-    Shore v(2, 6);
+    Shore& v = shore(2, 6);
     if (host == 0) {
       v.player.setLeaf(v.now);
     } else {
@@ -301,7 +313,7 @@ void test_a_silent_friend_is_in_the_mist_then_lost_then_back() {
 }
 
 void test_a_friend_changes_its_card() {
-  Shore v(1, 7);
+  Shore& v = shore(1, 7);
   v.player.setLeaf(v.now);
   v.untilHere(2);
   v.run(500);
@@ -323,7 +335,7 @@ void test_a_friend_changes_its_card() {
 }
 
 void test_a_friend_from_another_time() {
-  Shore v(1, 8);
+  Shore& v = shore(1, 8);
   v.buddy[0]->setOldVersion(true);
   v.buddy[0]->setsLeaf(false);
   v.player.setLeaf(v.now);  // it does not understand my leaf, and sets one itself
@@ -334,15 +346,17 @@ void test_a_friend_from_another_time() {
   TEST_ASSERT_EQUAL_UINT8(1, v.player.hereCount());
   v.buddy[0]->setOldVersion(false);
   v.untilHere(2);
+}
 
-  Shore two(2, 8);  // two of them understand each other
-  two.buddy[0]->setOldVersion(true);
-  two.buddy[1]->setOldVersion(true);
-  two.until(20000, [&two] { return two.buddy[0]->party().hereCount() == 2; });
+void test_two_friends_from_another_time_understand_each_other() {
+  Shore& v = shore(2, 8);
+  v.buddy[0]->setOldVersion(true);
+  v.buddy[1]->setOldVersion(true);
+  v.until(20000, [&v] { return v.buddy[0]->party().hereCount() == 2; });
 }
 
 void test_a_friend_with_other_game_rules() {
-  Shore v(2, 8);
+  Shore& v = shore(2, 8);
   v.player.setLeaf(v.now);
   v.untilHere(3);
   v.run(1000);
@@ -383,14 +397,17 @@ void run_friend_tests() {
   RUN_TEST(test_friends_come_to_my_leaf_and_have_supper);
   RUN_TEST(test_a_friend_thinks_for_1_to_3_s);
   RUN_TEST(test_the_first_friend_sets_a_leaf_when_there_is_none);
+  RUN_TEST(test_a_friend_that_sets_no_leaf_waits_for_one);
   RUN_TEST(test_a_friend_that_sits_alone_joins_my_leaf);
   RUN_TEST(test_friends_that_all_set_a_leaf_end_up_at_one);
   RUN_TEST(test_friends_wave_and_glow_around_the_leaf);
   RUN_TEST(test_a_friend_goes_home_and_comes_back);
   RUN_TEST(test_a_friend_never_comes_back_under_an_old_number);
+  RUN_TEST(test_a_friend_sets_a_new_table_each_time);
   RUN_TEST(test_a_friend_that_has_eaten_remembers_it_at_home);
   RUN_TEST(test_a_silent_friend_is_in_the_mist_then_lost_then_back);
   RUN_TEST(test_a_friend_changes_its_card);
   RUN_TEST(test_a_friend_from_another_time);
+  RUN_TEST(test_two_friends_from_another_time_understand_each_other);
   RUN_TEST(test_a_friend_with_other_game_rules);
 }

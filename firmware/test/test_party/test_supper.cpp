@@ -29,16 +29,20 @@ void test_the_time_of_each_course() {
   expectTime(Course::Serve, 4, 14000, 24000);
 }
 
-void test_only_a_host_with_a_friend_starts_a_supper() {
-  Dinner alone;
-  TEST_ASSERT_FALSE(alone.supper.start(alone.now));
-  alone.host();
-  TEST_ASSERT_FALSE(alone.supper.start(alone.now));
+void test_nobody_starts_a_supper_alone() {
+  Dinner d;
+  TEST_ASSERT_FALSE(d.supper.start(d.now));
+  d.host();
+  TEST_ASSERT_FALSE(d.supper.start(d.now));
+}
 
-  Dinner guest;
-  guest.visit(tableOf({kFern, kMe}));
-  TEST_ASSERT_FALSE(guest.supper.start(guest.now));
+void test_a_guest_starts_no_supper() {
+  Dinner d;
+  d.visit(tableOf({kFern, kMe}));
+  TEST_ASSERT_FALSE(d.supper.start(d.now));
+}
 
+void test_a_host_with_a_friend_starts_a_supper() {
   Dinner d;
   d.invite({kFern});
   TEST_ASSERT_TRUE(d.supper.start(d.now));
@@ -240,7 +244,9 @@ void test_that_my_pet_has_eaten_today_is_told_at_once() {
 void run_supper_tests() {
   UnitySetTestFile(__FILE__);
   RUN_TEST(test_the_time_of_each_course);
-  RUN_TEST(test_only_a_host_with_a_friend_starts_a_supper);
+  RUN_TEST(test_nobody_starts_a_supper_alone);
+  RUN_TEST(test_a_guest_starts_no_supper);
+  RUN_TEST(test_a_host_with_a_friend_starts_a_supper);
   RUN_TEST(test_a_table_that_does_nothing_gets_the_longest_time);
   RUN_TEST(test_when_everybody_has_acted_a_course_is_over);
   RUN_TEST(test_my_pet_acts_by_itself);

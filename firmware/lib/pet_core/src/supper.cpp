@@ -94,7 +94,6 @@ void Supper::followSeats(uint32_t now) {
       plates_[i] = {};
       noted_[i] = 0;
       heard_ &= uint8_t(~bit(i));
-      choosing_ &= uint8_t(~bit(i));
       if ((mine.servedMask & bit(i)) != 0) party_->touch();
       mine.servedMask &= uint8_t(~bit(i));
     }

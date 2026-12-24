@@ -11,8 +11,8 @@ using namespace bench;
 // The loop of the board stops for `ms`.
 void stall(Bench& b, uint32_t ms) { b.now += ms; }
 
-void test_after_a_stall_i_let_nobody_go() {
-  Bench b;  // as a host
+void test_after_a_stall_a_host_lets_nobody_go() {
+  Bench b;
   b.host({kFern, kPip});
   stall(b, 10000);
   b.run(1000);
@@ -20,26 +20,32 @@ void test_after_a_stall_i_let_nobody_go() {
   TEST_ASSERT_EQUAL_UINT8(3, b.party.hereCount());
   b.run(7000);
   TEST_ASSERT_EQUAL_UINT8(1, b.party.hereCount());  // now they had their time
+}
 
-  Bench c;  // as a guest
-  c.sitWithFern(tableOf({kFern, kMe, kPip}));
-  stall(c, 10000);
-  c.run(1000);
-  TEST_ASSERT_TRUE(c.party.state() == PartyState::Seated);
-  TEST_ASSERT_TRUE(c.at(0).state == SeatState::Here);
-  c.run(7100);
-  TEST_ASSERT_TRUE(c.party.hosting());
+void test_after_a_stall_a_guest_lets_nobody_go() {
+  Bench b;
+  b.sitWithFern(tableOf({kFern, kMe, kPip}));
+  stall(b, 10000);
+  b.run(1000);
+  TEST_ASSERT_TRUE(b.party.state() == PartyState::Seated);
+  TEST_ASSERT_TRUE(b.at(0).state == SeatState::Here);
+  b.run(7100);
+  TEST_ASSERT_TRUE(b.party.hosting());
+}
 
-  Bench d;  // and the leaves of the list are still there
-  d.hear(kFern, tableOf({kFern}));
-  stall(d, 4000);
-  d.run(500);
-  TEST_ASSERT_EQUAL_UINT8(1, d.party.leaves().size());
+void test_after_a_stall_the_leaves_are_still_there() {
+  Bench b;
+  b.hear(kFern, tableOf({kFern}));
+  stall(b, 4000);
+  b.run(500);
+  TEST_ASSERT_EQUAL_UINT8(1, b.party.leaves().size());
+}
 
-  Bench e;  // a gap that is not mine to explain
-  e.host({kFern});
-  e.run(2500, 500);
-  TEST_ASSERT_TRUE(e.at(1).state == SeatState::Away);
+void test_short_gaps_are_no_stall() {
+  Bench b;
+  b.host({kFern});
+  b.run(2500, 500);
+  TEST_ASSERT_TRUE(b.at(1).state == SeatState::Away);
 }
 
 // The ring kept the oldest frames of the stall. They must not take back what the stall rule gave.
@@ -86,50 +92,63 @@ void test_a_guest_heard_right_after_the_stall_is_there() {
   TEST_ASSERT_EQUAL_UINT8(1, b.party.confirmedFriends(b.now));
 }
 
-void test_a_stall_ends_no_wait() {
-  Bench b;  // for an answer
+void test_a_stall_does_not_end_my_wait_for_an_answer() {
+  Bench b;
   b.joinFern(tableOf({kFern}));
   stall(b, 6000);
   b.run(4000);
   TEST_ASSERT_TRUE(b.party.state() == PartyState::Joining);
   b.run(1000);
   TEST_ASSERT_TRUE(b.party.state() == PartyState::Looking);
+}
 
-  Bench c;  // for PIP, who comes before me when FERN goes
+// PIP comes before me when FERN goes.
+void test_a_stall_does_not_end_my_place_in_the_line() {
+  Bench b;
   const TableFrame t = tableOf({kFern, kPip, kMe});
-  c.sitWithFern(t);
-  c.hear(kFern, goodbye(t));
-  c.run(100);
-  stall(c, 3000);
-  c.run(1400);
-  TEST_ASSERT_FALSE(c.party.hosting());
-  c.run(110);
-  TEST_ASSERT_TRUE(c.party.hosting());
+  b.sitWithFern(t);
+  b.hear(kFern, goodbye(t));
+  b.run(100);
+  stall(b, 3000);
+  b.run(1400);
+  TEST_ASSERT_FALSE(b.party.hosting());
+  b.run(110);
+  TEST_ASSERT_TRUE(b.party.hosting());
+}
 
-  Bench d;  // for the old nonce of a board that comes with a new one
-  d.host({kPip});
-  stall(d, 4000);
-  SeatFrame s = seatOf(kPip, SeatWant::Knock, kMyNonce, d.party.table().head.table);
+void test_after_a_stall_a_new_nonce_waits_for_the_old_one() {
+  Bench b;
+  b.host({kPip});
+  stall(b, 4000);
+  SeatFrame s = seatOf(kPip, SeatWant::Knock, kMyNonce, b.party.table().head.table);
   s.head.from = 0x3FF;
-  d.hear(kPip, s);
-  TEST_ASSERT_EQUAL_UINT32(nonceOf(kPip), d.at(1).nonce);
-  d.run(2500);
-  d.hear(kPip, s);
-  TEST_ASSERT_EQUAL_UINT32(0x3FF, d.at(1).nonce);
+  b.hear(kPip, s);
+  TEST_ASSERT_EQUAL_UINT32(nonceOf(kPip), b.at(1).nonce);
+  b.run(2500);
+  b.hear(kPip, s);
+  TEST_ASSERT_EQUAL_UINT32(0x3FF, b.at(1).nonce);
+}
 
-  Bench e;  // for the host of a guest that I hear
-  e.hear(kPip, seatOf(kPip, SeatWant::Sit, nonceOf(kFern)));
-  stall(e, 4000);
-  e.run(1000);
-  TEST_ASSERT_TRUE(e.party.leafNear(e.now));
+void test_after_a_stall_there_is_still_a_leaf_near() {
+  Bench b;  // I heard a guest of FERN
+  b.hear(kPip, seatOf(kPip, SeatWant::Sit, nonceOf(kFern)));
+  stall(b, 4000);
+  b.run(1000);
+  TEST_ASSERT_TRUE(b.party.leafNear(b.now));
 }
 
 }  // namespace
 
 void run_stall_tests() {
   UnitySetTestFile(__FILE__);
-  RUN_TEST(test_after_a_stall_i_let_nobody_go);
+  RUN_TEST(test_after_a_stall_a_host_lets_nobody_go);
+  RUN_TEST(test_after_a_stall_a_guest_lets_nobody_go);
+  RUN_TEST(test_after_a_stall_the_leaves_are_still_there);
+  RUN_TEST(test_short_gaps_are_no_stall);
   RUN_TEST(test_old_frames_from_the_ring_let_nobody_fade);
   RUN_TEST(test_a_guest_heard_right_after_the_stall_is_there);
-  RUN_TEST(test_a_stall_ends_no_wait);
+  RUN_TEST(test_a_stall_does_not_end_my_wait_for_an_answer);
+  RUN_TEST(test_a_stall_does_not_end_my_place_in_the_line);
+  RUN_TEST(test_after_a_stall_a_new_nonce_waits_for_the_old_one);
+  RUN_TEST(test_after_a_stall_there_is_still_a_leaf_near);
 }

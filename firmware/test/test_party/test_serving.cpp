@@ -296,6 +296,19 @@ void test_a_serve_counts_as_soon_as_its_guest_eats() {
   expectPlate(d, 2, Dish::Cracker);
 }
 
+// PIP served OLGA. Then both seats change hands between two frames, and the new pet serves the new one: that is news.
+void test_the_serves_of_a_new_friend_are_its_own() {
+  Dinner d;
+  TableFrame t = supperOf(tableOf({kFern, kMe, kPip, kOlga}), Course::Serve);
+  t.seats[2].live.servedMask = bit(3);
+  d.visit(t);
+  d.fern.seats[2].nonce = nonceOf(6);
+  d.fern.seats[2].live.setBrought(Dish::Berry);
+  d.fern.seats[3].nonce = nonceOf(7);
+  d.fernSays(Course::Serve, 15000);
+  expectPlate(d, 3, Dish::Berry);
+}
+
 // PIP served OLGA, vanished for a while, and still says so when he is back. Meanwhile another pet sits on her seat.
 void test_who_comes_back_has_not_served_the_new_friend() {
   Dinner d;
@@ -425,6 +438,7 @@ void run_supper_serving_tests() {
   RUN_TEST(test_a_sick_pet_gets_tea);
   RUN_TEST(test_a_late_sick_pet_gets_no_tea_of_the_one_before_it);
   RUN_TEST(test_a_serve_counts_as_soon_as_its_guest_eats);
+  RUN_TEST(test_the_serves_of_a_new_friend_are_its_own);
   RUN_TEST(test_who_comes_back_has_not_served_the_new_friend);
   RUN_TEST(test_a_new_friend_on_an_old_seat_gets_its_own_plate);
   RUN_TEST(test_i_never_sit_on_a_seat_that_i_served);

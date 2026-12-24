@@ -119,6 +119,15 @@ void test_my_own_standstill_does_not_count() {
   TEST_ASSERT_EQUAL_INT(1, more.settledBy(10300));
 }
 
+void test_a_standstill_at_the_leaf_of_a_friend_does_not_count() {
+  AtFerns d(10000);
+  d.go(390 - d.now % 200);
+  d.now += 15000;
+  TEST_ASSERT_EQUAL_INT(0, d.settled(10));
+  TEST_ASSERT_TRUE(d.party.confirmedFriends(d.now) > 0);  // she is heard in that very step
+  TEST_ASSERT_EQUAL_INT(0, d.settledBy(100));
+}
+
 void test_a_lost_host_settles_too() {
   AtFerns d(21000);
   d.visiting = false;
@@ -128,29 +137,63 @@ void test_a_lost_host_settles_too() {
   TEST_ASSERT_TRUE(d.party.table().phase == PartyPhase::Gather);
 }
 
-void test_another_table_or_supper_settles_too() {
-  AtFerns full(21000);  // somebody else has my seat
-  TableFrame other = full.fern;
-  full.fern = kFullWithoutMe;
-  TEST_ASSERT_EQUAL_INT(1, full.settled(1000));
-  TEST_ASSERT_TRUE(full.party.state() == PartyState::Looking);
+void test_a_lost_seat_settles_too() {
+  AtFerns d(21000);  // somebody else has my seat
+  TableFrame other = d.fern;
+  d.fern = kFullWithoutMe;
+  TEST_ASSERT_EQUAL_INT(1, d.settled(1000));
+  TEST_ASSERT_TRUE(d.party.state() == PartyState::Looking);
   other.head.table = kTable + 1;  // the first supper of another table is a new one
-  full.comeTo(other);
-  TEST_ASSERT_EQUAL_INT(0, full.settled(19000));
-  full.fern.course = Course::Card;
-  TEST_ASSERT_EQUAL_INT(1, full.settled(2000));
+  d.comeTo(other);
+  TEST_ASSERT_EQUAL_INT(0, d.settled(19000));
+  d.fern.course = Course::Card;
+  TEST_ASSERT_EQUAL_INT(1, d.settled(2000));
+}
 
-  AtFerns next(21000);  // I heard nothing between two suppers
-  next.fern.supper = 2;
-  TEST_ASSERT_EQUAL_INT(1, next.settled(19000));
-  TEST_ASSERT_TRUE(next.supper.eating());
-  next.fern.course = Course::Card;
-  TEST_ASSERT_EQUAL_INT(1, next.settled(5000));
+// I heard nothing between the two.
+void test_the_next_supper_settles_the_last_one() {
+  AtFerns d(21000);
+  d.fern.supper = 2;
+  TEST_ASSERT_EQUAL_INT(1, d.settled(19000));
+  TEST_ASSERT_TRUE(d.supper.eating());
+  d.fern.course = Course::Card;
+  TEST_ASSERT_EQUAL_INT(1, d.settled(5000));
+}
 
-  AtFerns behind(21000);  // the new host missed the beginning of this one
-  behind.fern.phase = PartyPhase::Gather;
-  behind.fern.supper = 0;
-  TEST_ASSERT_EQUAL_INT(1, behind.settled(1000));
+void test_a_new_host_that_knows_no_supper_settles_it() {
+  AtFerns d(21000);
+  d.fern.phase = PartyPhase::Gather;
+  d.fern.supper = 0;
+  TEST_ASSERT_EQUAL_INT(1, d.settled(1000));
+}
+
+// 20 s of one supper earn nothing for the next one.
+void test_each_supper_needs_its_own_20_s() {
+  AtFerns d(21000);
+  d.fern.course = Course::Card;
+  TEST_ASSERT_EQUAL_INT(1, d.settled(1000));
+  d.fern.supper = 2;
+  d.fern.course = Course::Hello;
+  d.settled(210);
+  TEST_ASSERT_TRUE(d.supper.eating());
+  TEST_ASSERT_EQUAL_INT(0, d.settledBy(1000));
+}
+
+// After 255 comes 1.
+void test_the_numbers_of_suppers_wrap() {
+  Counted d;
+  TableFrame t = tableOf({kFern, kMe, kPip});
+  t.phase = PartyPhase::Supper;
+  t.supper = 255;
+  d.visit(t);
+  TEST_ASSERT_TRUE(d.supper.eating());
+  TEST_ASSERT_EQUAL_INT(0, d.settled(21000));
+  d.fern.supper = 1;
+  TEST_ASSERT_EQUAL_INT(1, d.settled(210));  // the supper before
+  TEST_ASSERT_TRUE(d.supper.eating());
+  TEST_ASSERT_EQUAL_INT(0, d.settled(21000));
+  d.fern.course = Course::Card;
+  TEST_ASSERT_EQUAL_INT(1, d.settled(210));
 }
 
 // A new host can have an older copy of the table. What counted once never counts again.
@@ -224,41 +267,50 @@ void test_a_board_that_missed_the_card_shows_it_for_6_s() {
   TEST_ASSERT_TRUE(d.supper.cardUp());
   d.go(10);
   TEST_ASSERT_FALSE(d.supper.cardUp());
+}
 
-  AtFerns next(21000);  // the next supper is more important
-  next.fern.supper = 2;
-  next.untilItCounts();
-  TEST_ASSERT_FALSE(next.supper.cardUp());
+void test_the_next_supper_goes_before_a_missed_card() {
+  AtFerns d(21000);
+  d.fern.supper = 2;
+  d.untilItCounts();
+  TEST_ASSERT_FALSE(d.supper.cardUp());
+}
 
-  AtFerns lost(21000);  // it belongs to those who ate with me, and not to the next leaf
-  lost.fern = kFullWithoutMe;
-  lost.untilItCounts();
-  TEST_ASSERT_FALSE(lost.supper.cardUp());
-  lost.visiting = false;
+// It belongs to those who ate with me.
+void test_a_missed_card_is_not_shown_at_the_next_leaf() {
+  AtFerns d(21000);
+  d.fern = kFullWithoutMe;
+  d.untilItCounts();
+  TEST_ASSERT_FALSE(d.supper.cardUp());
+  d.visiting = false;
   TableFrame olga = tableOf({kOlga});
   olga.head.table = kTable + 1;
-  lost.hear(kOlga, olga);
-  TEST_ASSERT_TRUE(lost.party.join(lost.now, 1));  // after the full leaf of FERN
-  lost.go(300);  // first she is told goodbye three times
+  d.hear(kOlga, olga);
+  TEST_ASSERT_TRUE(d.party.join(d.now, 1));  // after the full leaf of FERN
+  d.go(300);  // first she is told goodbye three times
   olga.seats[1] = recordOf(kMe);
-  olga.seats[1].nonce = lost.seat.head.from;
-  lost.hear(kOlga, olga);
-  lost.go(10);
-  TEST_ASSERT_TRUE(lost.party.state() == PartyState::Seated);
-  TEST_ASSERT_FALSE(lost.supper.cardUp());
+  olga.seats[1].nonce = d.seat.head.from;
+  d.hear(kOlga, olga);
+  d.go(10);
+  TEST_ASSERT_TRUE(d.party.state() == PartyState::Seated);
+  TEST_ASSERT_FALSE(d.supper.cardUp());
+}
 
-  AtFerns home(21000);  // and so is the way home
-  home.party.leave(home.now);
-  TEST_ASSERT_EQUAL_INT(1, home.settled(10));
-  TEST_ASSERT_FALSE(home.supper.cardUp());
+void test_who_goes_home_sees_no_card() {
+  AtFerns d(21000);
+  d.party.leave(d.now);
+  TEST_ASSERT_EQUAL_INT(1, d.settled(10));
+  TEST_ASSERT_FALSE(d.supper.cardUp());
+}
 
-  AtFerns away(21000);  // also while it is up
-  away.fern.phase = PartyPhase::Gather;
-  away.untilItCounts();
-  TEST_ASSERT_TRUE(away.supper.cardUp());
-  away.party.leave(away.now);
-  away.go(10);
-  TEST_ASSERT_FALSE(away.supper.cardUp());
+void test_the_way_home_ends_the_card() {
+  AtFerns d(21000);
+  d.fern.phase = PartyPhase::Gather;
+  d.untilItCounts();
+  TEST_ASSERT_TRUE(d.supper.cardUp());
+  d.party.leave(d.now);
+  d.go(10);
+  TEST_ASSERT_FALSE(d.supper.cardUp());
 }
 
 // --- what it gives
@@ -366,11 +418,20 @@ void run_supper_reward_tests() {
   RUN_TEST(test_who_leaves_after_20_s_has_earned_it);
   RUN_TEST(test_time_without_a_friend_does_not_count);
   RUN_TEST(test_my_own_standstill_does_not_count);
+  RUN_TEST(test_a_standstill_at_the_leaf_of_a_friend_does_not_count);
   RUN_TEST(test_a_lost_host_settles_too);
-  RUN_TEST(test_another_table_or_supper_settles_too);
+  RUN_TEST(test_a_lost_seat_settles_too);
+  RUN_TEST(test_the_next_supper_settles_the_last_one);
+  RUN_TEST(test_a_new_host_that_knows_no_supper_settles_it);
+  RUN_TEST(test_each_supper_needs_its_own_20_s);
+  RUN_TEST(test_the_numbers_of_suppers_wrap);
   RUN_TEST(test_the_same_supper_never_counts_twice);
   RUN_TEST(test_the_card_says_what_the_pet_got);
   RUN_TEST(test_a_board_that_missed_the_card_shows_it_for_6_s);
+  RUN_TEST(test_the_next_supper_goes_before_a_missed_card);
+  RUN_TEST(test_a_missed_card_is_not_shown_at_the_next_leaf);
+  RUN_TEST(test_who_goes_home_sees_no_card);
+  RUN_TEST(test_the_way_home_ends_the_card);
   RUN_TEST(test_the_stamp_is_written_before_the_pet_is_paid);
   RUN_TEST(test_one_reward_a_day_also_after_a_restart);
   RUN_TEST(test_no_stamp_no_reward);

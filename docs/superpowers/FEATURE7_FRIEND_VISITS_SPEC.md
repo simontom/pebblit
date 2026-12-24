@@ -228,7 +228,8 @@ Rules of the table:
 - The own plate stays empty until a friend fills it. There is no key to feed yourself.
 - Serve puts the dish you brought on the highlighted friend's plate, once per 900 ms. After each serve the
   highlight jumps to a friend nobody has served yet. Anybody unserved at the end is served by the river
-  (`the river serves MOSS`), so no plate stays empty.
+  (`the river serves MOSS`), so no plate stays empty. A plate shows the first serve that this board heard of, so
+  after a lost frame two boards can show different dishes on the same plate.
 - Its favourite earns `MOSS: a favourite!` and a hop. A berry is nobody's favourite and everybody's treat:
   `MOSS: ooh, a berry!` and a small sparkle.
 - Supper news has **one slot, the newest wins**, shown 1 s and cleared when the course changes. The line is shown only
@@ -253,6 +254,8 @@ Rules of the table:
 | arrived after Serve began | `next supper is yours` |
 | Fullness under 25 | `still a little hungry` follows after 3 s |
 
+If the day stamp cannot be stored, nothing is paid and the card shows `what a lovely evening` too; the next supper
+tries again.
 A board that missed the Card course on the air shows it for 6 s from its own knowledge.
 
 ### Leaving, losing, handing over
@@ -580,7 +583,9 @@ number, are not in a game, and sat down at least 4 s ago; after a takeover the 4
 new host hears. Automatic acts: bring the own favourite, serve the next unserved seat clockwise, thank with Glow.
 With everyone idle each pet then serves its neighbour, so all are served. Each board clears its own brought,
 thanks and served bits when a new supper number starts at Hello. When a seat's nonce changes, every board drops
-that seat's bit from every served mask, so a newcomer in an old seat gets its own plate.
+that seat's bit from every served mask, so a newcomer in an old seat gets its own plate. If the host's loop stands
+still for more than about 5 s, its guests are no longer confirmed, and the course can end before all of them have
+acted; their pets then act by themselves.
 
 ## HAL API and threading
 New `src/hal/net_party.cpp`, declared in `net.h`:
