@@ -88,6 +88,12 @@ PartyText PartyPatience::step(uint32_t now, RadioState radio, const Party& party
   return aloneMs >= kNoGuestMs ? PartyText::CalmRiver : kNoText;
 }
 
+HomeNews nextHomeNews(const HomeView& view, bool grew, bool found) {
+  if (view.reading) return HomeNews::None;
+  if (grew && !view.visiting && !view.dormant) return HomeNews::Growth;
+  return found && view.onHome ? HomeNews::Find : HomeNews::None;
+}
+
 void NewsLine::step(uint32_t now, Party& party, const PartyPage& page) {
   if (!showing() || elapsed(now, since_) >= (knock_ ? kKnockNewsMs : kNewsMs)) takeNext(now, party);
   const bool aboutLeaf = page.leaf != kNoLeaf || page.key != LeafKey{};

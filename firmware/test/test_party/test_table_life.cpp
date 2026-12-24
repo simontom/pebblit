@@ -160,6 +160,37 @@ void test_the_host_waits_again_from_when_the_last_friend_left() {
   TEST_ASSERT_TRUE(p.words == T::CalmRiver);
 }
 
+void expectHomeNews(HomeNews expected, HomeView view, bool grew, bool found) {
+  TEST_ASSERT_EQUAL_INT(int(expected), int(nextHomeNews(view, grew, found)));
+}
+
+constexpr HomeView kHome = {false, false, false, true};
+constexpr HomeView kReading = {true, false, false, true};
+constexpr HomeView kVisiting = {false, true, false, false};
+constexpr HomeView kDormant = {false, false, true, true};
+constexpr HomeView kInAMenu = {false, false, false, false};
+
+void test_growing_up_is_shown_before_a_find() {
+  expectHomeNews(HomeNews::Growth, kHome, true, true);
+  expectHomeNews(HomeNews::Find, kHome, false, true);
+  expectHomeNews(HomeNews::None, kHome, false, false);
+}
+
+void test_growing_up_waits_for_the_way_home_and_its_goodbye() {
+  expectHomeNews(HomeNews::None, kVisiting, true, false);
+  expectHomeNews(HomeNews::None, kReading, true, true);
+  expectHomeNews(HomeNews::Growth, kInAMenu, true, false);
+}
+
+void test_growing_up_is_not_shown_over_a_deep_sleep() {
+  expectHomeNews(HomeNews::None, kDormant, true, false);
+}
+
+void test_a_find_waits_for_home() {
+  expectHomeNews(HomeNews::None, kInAMenu, false, true);
+  expectHomeNews(HomeNews::None, kReading, false, true);
+}
+
 struct Reader : Bench {
   void step(uint32_t ms) {
     run(ms);
@@ -300,6 +331,10 @@ void run_table_life_tests() {
   RUN_TEST(test_the_three_minutes_begin_when_the_leaf_is_set);
   RUN_TEST(test_a_guest_that_does_nothing_drifts_home_after_five_minutes);
   RUN_TEST(test_the_host_waits_again_from_when_the_last_friend_left);
+  RUN_TEST(test_growing_up_is_shown_before_a_find);
+  RUN_TEST(test_growing_up_waits_for_the_way_home_and_its_goodbye);
+  RUN_TEST(test_growing_up_is_not_shown_over_a_deep_sleep);
+  RUN_TEST(test_a_find_waits_for_home);
   RUN_TEST(test_news_are_read_one_after_the_other);
   RUN_TEST(test_news_of_my_own_pet_take_their_turn);
   RUN_TEST(test_a_knock_that_came_to_nothing_is_told_in_the_box);

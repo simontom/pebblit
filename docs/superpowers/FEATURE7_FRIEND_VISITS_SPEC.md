@@ -276,7 +276,9 @@ A board that missed the Card course on the air shows it for 6 s from its own kno
 - Afterwards it counts as woken, so it goes to bed after the usual 20 idle minutes, and naps on Home if it is worn
   out.
 - A pet that grows up at the leaf changes form for everyone at once. The growing-up animation and its message wait
-  and play on Home.
+  and play on Home, after the goodbye toast has been read and before the message of a find; in deep sleep they wait
+  until the pet has been revived. A power cut before that loses this celebration (accepted): the new form, the dew
+  and the souvenir are saved when they come.
 - A pet that falls into deep sleep at the leaf (Health 0) goes Home with a normal goodbye. No reward, and no tea
   from a friend can count as gentle care.
 

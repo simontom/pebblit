@@ -55,6 +55,17 @@ class PartyPatience {
   bool hosting_ = false;
 };
 
+// What my own pet has for its player, one at a time: it grew up, or it found something. Growing up comes first. It
+// waits until the friends are gone and their goodbye has been read, and while the pet is in its deep sleep.
+enum class HomeNews : uint8_t { None, Growth, Find };
+struct HomeView {
+  bool reading;   // a toast is on the screen
+  bool visiting;  // Friends is open
+  bool dormant;
+  bool onHome;
+};
+HomeNews nextHomeNews(const HomeView& view, bool grew, bool found);
+
 // The news of the leaf, one at a time. How a knock ended stands in the box, over the first line of the page. So it goes
 // away as soon as that line would name another leaf, and when a key acts: no key means something that cannot be read.
 class NewsLine {
