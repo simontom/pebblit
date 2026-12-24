@@ -55,7 +55,7 @@ PartyPage joiningPage(const Party& party) {
 PartyPage tablePage(uint32_t now, const Party& party) {
   PartyPage page;
   page.strip = T::AtTheLeaf;
-  page.n = party.hereCount();
+  page.n = uint8_t(party.hereCount() + (party.mySeat() == kNoSeat ? 1 : 0));  // my pet stays while it knocks again
   if (party.hosting()) {
     setKeys(page, T::KeyWave, page.n > 1 ? T::KeySupper : kNoText, T::KeyGlow);
   } else {
@@ -66,6 +66,25 @@ PartyPage tablePage(uint32_t now, const Party& party) {
 }
 
 }  // namespace
+
+bool atLeaf(const Party& party) {
+  return party.state() > PartyState::Joining && party.state() < PartyState::Parting;
+}
+
+bool LeaveBox::ask(const Party& party) {
+  open_ = atLeaf(party);
+  return open_;
+}
+
+void LeaveBox::cover(PartyPage& page, const Party& party) {
+  if (!atLeaf(party)) open_ = false;
+  if (!open_) return;
+  page.line1 = T::LeaveAsk;
+  page.line2 = kNoText;
+  setKeys(page, T::KeyStay, T::KeyHome, T::KeyStay);
+  page.leaf = kNoLeaf;
+  page.key = {};
+}
 
 uint8_t PartyLobby::chosen(const LeafList& leaves) {
   if (choice_ == Choice::Own) return leaves.size();
@@ -133,6 +152,7 @@ PartyPage PartyLobby::page(uint32_t now, RadioState radio, const Party& party) {
   if (radio != RadioState::Ready) return radioPage(radio);
   switch (party.state()) {
     case PartyState::Off:
+    case PartyState::Parting: return radioPage(RadioState::Starting);  // the goodbye of the last visit goes out first
     case PartyState::Looking: return lookingPage(now, party);
     case PartyState::Joining: return joiningPage(party);
     default: return party.hosting() && party.alone() ? lonelyHostPage(party) : tablePage(now, party);

@@ -25,6 +25,21 @@ struct PartyPage {
   TextArgs args() const { return {name, "", n, m}; }
 };
 
+// Is my pet at the leaf, on the screen? Also while it knocks for a seat that it has lost.
+bool atLeaf(const Party& party);
+
+// The box "leave the leaf?" over the page of the leaf. It closes by itself when my pet is there no more.
+class LeaveBox {
+ public:
+  bool ask(const Party& party);  // false: my pet is at no leaf
+  void close() { open_ = false; }
+  bool open() const { return open_; }
+  void cover(PartyPage& page, const Party& party);  // each loop
+
+ private:
+  bool open_ = false;
+};
+
 // The player's side of the search for a leaf: since when it listens, and which leaf it looks at. That is the first of
 // the list until Next is pressed; then the choice stays on its leaf when the list is sorted anew.
 class PartyLobby {

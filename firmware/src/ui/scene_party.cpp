@@ -93,42 +93,37 @@ void goHome(AppContext& c, uint32_t now, T words) {
 }
 
 // ---------------------------------------------------------------- what the screen says
-bool atLeaf() { return ui.party.mySeat() != pet::kNoSeat && ui.party.state() > PartyState::Joining; }
-
-void askLeavePage(pet::PartyPage& page) {
-  page.line1 = T::LeaveAsk;
-  page.line2 = pet::kNoText;
-  page.keys[0] = page.keys[2] = T::KeyStay;
-  page.keys[1] = T::KeyHome;
-}
-
 void preparePage(AppContext& c, uint32_t now) {
   if (ui.show.on()) ui.page = ui.show.page(ui.party, ui.supper);
   else ui.page = ui.lobby.page(now, radioState(now), ui.party);
-  if (!atLeaf()) ui.askLeave = false;
-  if (ui.askLeave) askLeavePage(ui.page);
+  ui.leaveBox.cover(ui.page, ui.party);
   if (ui.guard.follow(now, ui.page)) swallowHeldButtons(c);
-  if (!ui.toldLate && atLeaf() && c.pet->inQuietHours(nowEpoch())) {
+  if (!ui.toldLate && atLeaf(ui.party) && c.pet->inQuietHours(nowEpoch())) {
     ui.toldLate = true;
     ui.news.say(T::StayingUp);
   }
   ui.news.step(now, ui.party);
 }
 
+void addGestures(PartyMember& member, uint8_t seat, uint32_t now) {
+  member.acts.wave = msSince(now, ui.moves.of(seat).waveAt);
+  member.acts.glow = msSince(now, glowStart(seat));
+}
+
 void addPets(uint32_t now) {
-  if (!atLeaf()) {
-    ui.view.add(0, ui.card).own = true;
-    return;
+  const bool friends = atLeaf(ui.party);
+  if (!friends || ui.party.mySeat() == pet::kNoSeat) {
+    PartyMember& own = ui.view.add(0, ui.card);
+    own.own = true;
+    addGestures(own, pet::kNoSeat, now);
   }
-  for (uint8_t i = 0; i < pet::kPartyMax; ++i) {
+  for (uint8_t i = 0; friends && i < pet::kPartyMax; ++i) {
     const pet::SeatRecord* seat = ui.party.seat(i);
     if (seat == nullptr) continue;
     PartyMember& member = ui.view.add(i, seat->card);
-    const pet::SeatMoves& moves = ui.moves.of(i);
     member.own = i == ui.party.mySeat();
     member.mist = ui.moves.mist(now, i);
-    member.acts.wave = msSince(now, moves.waveAt);
-    member.acts.glow = msSince(now, glowStart(i));
+    addGestures(member, i, now);
     if (ui.show.on()) addPlate(member, member.own ? ui.party.live() : seat->live, now);
   }
 }
@@ -141,7 +136,7 @@ void writeWords(uint32_t now) {
   if (page.line2 != pet::kNoText) say(ui.view.box[1], page.line2, page.args());
   for (int i = 0; i < 3; ++i)
     if (keys[i] != pet::kNoText) say(ui.view.keys[i], keys[i]);
-  if (ui.askLeave) return;
+  if (ui.leaveBox.open()) return;
   if (!ui.news.showing()) {
     if (ui.show.on() && ui.show.telling(now)) ui.show.text(now, ui.view.strip, sizeof(ui.view.strip));
     return;
@@ -179,7 +174,7 @@ void press(AppContext& c, T key, uint32_t now) {
     case T::KeyJoin: ui.party.join(now, ui.page.leaf); break;
     case T::KeyNext: ui.guard.chose(ui.lobby.next(ui.party.leaves())); break;
     case T::KeyHome: goHome(c, now, T::Bye); break;
-    case T::KeyStay: ui.askLeave = false; break;
+    case T::KeyStay: ui.leaveBox.close(); break;
     case T::KeyWave: wave(); break;
     case T::KeyGlow: glow(); break;
     default: break;
@@ -193,7 +188,7 @@ PartyUi& partyUi() { return ui; }
 bool partyOpen() { return ui.open; }
 
 bool partyGlows(const AppContext& c, uint32_t now) {
-  return c.scene == Scene::Party && atLeaf() &&
+  return c.scene == Scene::Party && atLeaf(ui.party) &&
          pet::motifAt(ui.card.motif, msSince(now, glowStart(ui.party.mySeat()))).on;
 }
 
@@ -205,7 +200,8 @@ void openFriends(AppContext& c, uint32_t now) {
     return;
   }
   ui.open = true;
-  ui.drawn = ui.met = ui.askLeave = ui.toldLate = false;
+  ui.drawn = ui.met = ui.toldLate = false;
+  ui.leaveBox.close();
   ui.card = pet::cardFor(*c.pet, playableGames(c));
   ui.lobby = pet::PartyLobby(now);
   ui.patience = pet::PartyPatience(now);
@@ -237,8 +233,7 @@ void handleParty(AppContext& c, const Ev& e, uint32_t now) {
     return;
   }
   if (e.b == Btn::M && e.k == Kind::Long) {
-    if (atLeaf()) ui.askLeave = true;
-    else goHome(c, now, pet::kNoText);
+    if (!ui.leaveBox.ask(ui.party)) goHome(c, now, pet::kNoText);
     return;
   }
   // The side keys act at once. MIDDLE waits for the release, because holding it means leaving.
@@ -247,7 +242,7 @@ void handleParty(AppContext& c, const Ev& e, uint32_t now) {
 
 void drawFriends(AppContext& c, uint32_t now) {
   ui.view.clear();
-  ui.view.leafOut = atLeaf();
+  ui.view.leafOut = atLeaf(ui.party);
   ui.view.need = c.pet->topNeed();
   ui.view.wornOut = c.pet->s.energy == 0;
   addPets(now);

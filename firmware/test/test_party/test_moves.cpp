@@ -43,6 +43,62 @@ void test_a_wave_begins_when_the_count_goes_up() {
   TEST_ASSERT_EQUAL_UINT32(w.now, w.moves.of(1).glowAt);
 }
 
+// A new host knows only what it heard last: it says 5 again after 6, until the friend itself has spoken to it.
+void test_an_older_count_replays_nothing() {
+  Watcher w;
+  w.host({kFern});
+  w.says(kFern, 5, 14);
+  w.step(10);
+  w.says(kFern, 6, 0);
+  w.step(10);
+  TEST_ASSERT_EQUAL_UINT32(w.now, w.moves.of(1).waveAt);
+  TEST_ASSERT_EQUAL_UINT32(w.now, w.moves.of(1).glowAt);  // 14, 15, 0: the count wraps
+  const uint32_t played = w.now;
+  w.says(kFern, 5, 14);
+  w.step(10);
+  w.says(kFern, 6, 0);
+  w.step(10);
+  TEST_ASSERT_EQUAL_UINT32(played, w.moves.of(1).waveAt);
+  TEST_ASSERT_EQUAL_UINT32(played, w.moves.of(1).glowAt);
+  w.says(kFern, 7, 1);
+  w.step(10);
+  TEST_ASSERT_EQUAL_UINT32(w.now, w.moves.of(1).waveAt);
+  TEST_ASSERT_EQUAL_UINT32(w.now, w.moves.of(1).glowAt);
+}
+
+// It waved ten times in the mist. That looks like an older count, but its next wave is one.
+void test_a_friend_out_of_the_mist_waves_again() {
+  Watcher w;
+  w.host({kFern});
+  w.says(kFern, 5, 0);
+  w.step(10);
+  w.says(kFern, 15, 0);
+  w.step(10);
+  TEST_ASSERT_EQUAL_UINT32(0, w.moves.of(1).waveAt);
+  w.says(kFern, 0, 0);
+  w.step(10);
+  TEST_ASSERT_EQUAL_UINT32(w.now, w.moves.of(1).waveAt);
+}
+
+// My host freed my seat because it does not hear me. My pet still does what I press.
+void test_my_pet_moves_without_a_seat() {
+  Watcher w;
+  w.sitWithFern(tableOf({kFern, kMe}));
+  w.step(10);
+  w.hear(kFern, tableOf({kFern}));
+  w.step(10);
+  TEST_ASSERT_TRUE(w.party.state() == PartyState::Rejoining && w.party.mySeat() == kNoSeat);
+  TEST_ASSERT_EQUAL_UINT32(0, w.moves.of(kNoSeat).waveAt);
+  w.party.live().setWave(1);
+  w.step(10);
+  const uint32_t waved = w.now;
+  TEST_ASSERT_EQUAL_UINT32(waved, w.moves.of(kNoSeat).waveAt);
+  w.hear(kFern, tableOf({kFern, kMe}));  // seated again: the wave goes on
+  w.step(10);
+  TEST_ASSERT_NOT_EQUAL(kNoSeat, w.party.mySeat());
+  TEST_ASSERT_EQUAL_UINT32(waved, w.moves.of(w.party.mySeat()).waveAt);
+}
+
 void test_my_own_wave_shows_at_once() {
   Watcher w;
   w.host();
@@ -155,6 +211,9 @@ void test_a_radio_that_comes_free_ends_the_asking() {
 void run_moves_tests() {
   UnitySetTestFile(__FILE__);
   RUN_TEST(test_a_wave_begins_when_the_count_goes_up);
+  RUN_TEST(test_an_older_count_replays_nothing);
+  RUN_TEST(test_a_friend_out_of_the_mist_waves_again);
+  RUN_TEST(test_my_pet_moves_without_a_seat);
   RUN_TEST(test_my_own_wave_shows_at_once);
   RUN_TEST(test_a_new_pet_on_an_old_seat_starts_afresh);
   RUN_TEST(test_the_mist_grows_thicker_until_the_friend_is_let_go);

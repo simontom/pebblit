@@ -51,7 +51,8 @@ pet::SupperGain stepSupper(AppContext& c, uint32_t now) {
 }
 
 uint32_t glowStart(uint8_t seat) {
-  const uint32_t greeted = partyUi().moves.of(seat).glowAt, thanked = partyUi().show.of(seat).glowAt;
+  const uint32_t greeted = partyUi().moves.of(seat).glowAt;
+  const uint32_t thanked = seat == pet::kNoSeat ? 0 : partyUi().show.of(seat).glowAt;
   if (greeted == 0 || thanked == 0) return greeted | thanked;
   return pet::timeReached(greeted, thanked) ? greeted : thanked;
 }

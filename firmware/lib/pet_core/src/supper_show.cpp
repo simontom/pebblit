@@ -10,9 +10,7 @@ using T = PartyText;
 
 constexpr uint8_t bit(uint8_t seat) { return uint8_t(1u << seat); }
 
-bool atTable(const Party& party) {
-  return party.mySeat() != kNoSeat && party.state() > PartyState::Joining && party.state() < PartyState::Parting;
-}
+bool atTable(const Party& party) { return atLeaf(party) && party.mySeat() != kNoSeat; }
 
 const PartyLive& liveOf(Party& party, uint8_t seat, const SeatRecord& record) {
   return seat == party.mySeat() ? party.live() : record.live;  // mine is newer than the host's word

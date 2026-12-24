@@ -251,6 +251,76 @@ void test_a_guest_is_told_now_and_then_how_to_go_home() {
   TEST_ASSERT_INT_WITHIN(6, 15, home);
 }
 
+struct Guest : Player {
+  // My host does not hear me and frees my seat. I knock, and stay at the leaf.
+  void loseSeat() {
+    sitWithFern(tableOf({kFern, kMe, kPip}));
+    hear(kFern, tableOf({kFern, kPip}));
+    TEST_ASSERT_TRUE(party.state() == PartyState::Rejoining);
+  }
+  PartyPage covered() {
+    PartyPage p = page();
+    box.cover(p, party);
+    return p;
+  }
+  LeaveBox box;
+};
+
+void test_a_pet_that_lost_its_seat_is_still_at_the_leaf() {
+  Guest g;
+  g.loseSeat();
+  TEST_ASSERT_TRUE(atLeaf(g.party));
+  g.expectPage(T::AtTheLeaf, kNo, kNo, T::KeyWave, kNo, T::KeyGlow);
+  TEST_ASSERT_EQUAL_UINT8(3, g.page().n);  // the two that the host names, and mine
+}
+
+void test_leaving_is_asked_only_at_the_leaf() {
+  Guest g;
+  TEST_ASSERT_FALSE(g.box.ask(g.party));
+  g.hear(kFern, tableOf({kFern}));
+  TEST_ASSERT_TRUE(g.party.join(g.now, 0));
+  TEST_ASSERT_FALSE(g.box.ask(g.party));  // still on its way
+  TEST_ASSERT_TRUE(g.covered().line1 == T::Reaching);
+}
+
+void test_the_question_stays_while_the_pet_knocks_again() {
+  Guest g;
+  g.loseSeat();
+  TEST_ASSERT_TRUE(g.box.ask(g.party));
+  const PartyPage p = g.covered();
+  TEST_ASSERT_TRUE(p.line1 == T::LeaveAsk && p.strip == T::AtTheLeaf);
+  TEST_ASSERT_TRUE(p.keys[0] == T::KeyStay && p.keys[1] == T::KeyHome && p.keys[2] == T::KeyStay);
+  g.box.close();
+  TEST_ASSERT_TRUE(g.covered().keys[0] == T::KeyWave);
+}
+
+// Everybody is gone and the pet looks for a leaf again: a question from before does not come back at the next one.
+void test_the_question_goes_with_the_leaf() {
+  Guest g;
+  g.loseSeat();
+  TEST_ASSERT_TRUE(g.box.ask(g.party));
+  for (int i = 0; i < 100 && g.party.state() == PartyState::Rejoining; ++i) {
+    g.hear(kFern, tableOf({kFern, kPip}));
+    g.run(100);
+  }
+  TEST_ASSERT_TRUE(g.party.state() == PartyState::Looking);
+  g.covered();
+  TEST_ASSERT_FALSE(g.box.open());
+}
+
+// The goodbye of the last visit is still going out.
+void test_a_visit_that_waits_for_the_goodbye_listens() {
+  Player p;
+  p.host({kFern});
+  p.party.leave(p.now);
+  p.party.open(p.now, Player::identity(0x900), cardOf(kMe));
+  TEST_ASSERT_TRUE(p.party.state() == PartyState::Parting);
+  p.expectPage(kNo, T::Listening, kNo, T::KeyBack, kNo, kNo);
+  TEST_ASSERT_FALSE(atLeaf(p.party));
+  p.run(300);
+  p.expectPage(kNo, T::Listening, kNo, T::KeyBack, T::KeySetLeaf, kNo);
+}
+
 }  // namespace
 
 void run_page_tests() {
@@ -273,4 +343,9 @@ void run_page_tests() {
   RUN_TEST(test_a_host_with_friends_can_start_the_supper);
   RUN_TEST(test_there_is_no_supper_while_the_only_friend_is_in_the_mist);
   RUN_TEST(test_a_guest_is_told_now_and_then_how_to_go_home);
+  RUN_TEST(test_a_pet_that_lost_its_seat_is_still_at_the_leaf);
+  RUN_TEST(test_leaving_is_asked_only_at_the_leaf);
+  RUN_TEST(test_the_question_stays_while_the_pet_knocks_again);
+  RUN_TEST(test_the_question_goes_with_the_leaf);
+  RUN_TEST(test_a_visit_that_waits_for_the_goodbye_listens);
 }
