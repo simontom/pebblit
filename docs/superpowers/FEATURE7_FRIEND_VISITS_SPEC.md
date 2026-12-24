@@ -264,16 +264,18 @@ the title is `one leaf, one stone`.
 If the day stamp cannot be stored, nothing is paid and the card shows `what a lovely evening` too; the next supper
 tries again.
 A board that missed the Card course on the air shows it for 6 s from its own knowledge.
-The card, or the toast on the way home, says what the pet has gained. When neither does, the strip says it once, as
-news: `+8 joy from the supper`. That is so when my seat is lost and nobody gives me another one, when the next supper has
-begun already, when OK closed the card before the 20 s were full, and when the card says something else at that moment:
+The card says what the pet has gained, or the toast on the way home, whatever the reason to go home is. When neither
+does, the strip says it once, as news: `+8 joy from the supper`. That is so when my seat is lost and nobody gives me
+another one, when the next supper has begun already, when OK closed the card before the 20 s were full, and when the card
+says something else at that moment:
 `next supper is yours` (it belongs to a supper that my pet did not eat) or `still a little hungry`. When Joy was full,
 the toast and the strip name the dew: `+3 dew, bye for now!`, `+3 dew from the supper`.
 
 ### Leaving, losing, handing over
 - Hold MIDDLE: box `leave the leaf?`, keys Stay / Home / Stay. Then Home with the toast `bye for now!`, or
   `+8 joy, bye for now!` if leaving settled the supper.
-- No press for 5 minutes outside a game: Home with the toast `the leaf drifts on`, as if chosen.
+- No press for 5 minutes outside a game: Home with the toast `the leaf drifts on`, as if chosen. When that settles a
+  supper the toast is `+8 joy, bye for now!` here too.
 - A friend that falls silent fades into mist after 2.5 s and is let go after 8 s. It finds its seat again by
   itself if it returns. A guest whose host is silent sees the host fade in the same way.
 - **The host leaves or is unplugged**: the lowest remaining seat takes over. The others see `MOSS waves goodbye` (or

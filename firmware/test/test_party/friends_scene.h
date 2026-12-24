@@ -118,9 +118,8 @@ class FriendsScene {
     player_.leave(now_);
     const SupperGain gain = stepSupper();
     char line[kBoxChars + 1];
-    goodbyeLine(gain, line, sizeof(line));
-    if (words == T::Bye) noteLine(line);
-    else if (words != kNoText) note(words);
+    goodbyeLine(words, gain, line, sizeof(line));
+    if (line[0] != '\0') noteLine(line);
     while (player_.state() != PartyState::Off) player_.step(now_ += kLoopMs);
   }
 
@@ -160,7 +159,8 @@ class FriendsScene {
   void noteLine(const char* line) {
     for (T what : {T::Joins, T::WavesGoodbye, T::MistHides, T::IsBack, T::LostSight, T::GrewUp, T::KeepsLeaf,
                    T::YouKeepLeaf, T::StayingUp, T::LeafFull, T::NoAnswer, T::Feeds, T::RiverServes, T::FavouriteDish,
-                   T::BerryTreat, T::TeaFor, T::SupperJoy, T::SupperDew, T::Bye, T::ByeWithJoy, T::ByeWithDew}) {
+                   T::BerryTreat, T::TeaFor, T::SupperJoy, T::SupperDew, T::Bye, T::ByeWithJoy, T::ByeWithDew,
+                   T::CalmRiver, T::DriftsOn, T::WifiStillBusy, T::RadioFailed}) {
       const bool dew = what == T::SupperDew || what == T::ByeWithDew;
       for (const char* a : kNames) {
         for (const char* b : kNames) {

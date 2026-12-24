@@ -51,7 +51,8 @@ void partyText(PartyText what, const TextArgs& args, char* out, size_t cap);  //
 void friendName(const PartyCard& card, char out[kCardNameLen + 1]);  // its name, its form, or `a friend`
 void ownName(const PartyCard& card, char out[kCardNameLen + 1]);     // on my own screen: its name, or `Pebblit`
 void gainLine(const SupperGain& gain, char* out, size_t cap);         // `+8 joy  +3 dew`, without what is 0
-void goodbyeLine(const SupperGain& gain, char* out, size_t cap);      // for leaving, when that settled a supper
+// The toast on the way home: what a supper that ended by it gave, else these words. kNoText: none.
+void goodbyeLine(PartyText words, const SupperGain& gain, char* out, size_t cap);
 PartyText lookText(uint8_t kindsOfDish);
 const char* unitName(Game game);  // what its score counts
 

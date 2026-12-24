@@ -203,11 +203,12 @@ void gainLine(const SupperGain& gain, char* out, size_t cap) {
   }
 }
 
-void goodbyeLine(const SupperGain& gain, char* out, size_t cap) {
+void goodbyeLine(PartyText words, const SupperGain& gain, char* out, size_t cap) {
   TextArgs args;
   args.n = gain.joy ? gain.joy : gain.dew;
-  const PartyText words = gain.joy ? PartyText::ByeWithJoy : gain.dew ? PartyText::ByeWithDew : PartyText::Bye;
-  partyText(words, args, out, cap);
+  if (args.n != 0) words = gain.joy ? PartyText::ByeWithJoy : PartyText::ByeWithDew;
+  if (cap != 0) out[0] = '\0';
+  if (words != kNoText) partyText(words, args, out, cap);
 }
 
 PartyText lookText(uint8_t kindsOfDish) {
