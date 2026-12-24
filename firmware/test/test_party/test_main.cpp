@@ -35,6 +35,7 @@ PET_TEST_MAIN {
   run_round_air_tests();
   run_round_crowd_tests();
   run_page_tests();
+  run_supper_show_tests();
   run_moves_tests();
   run_table_life_tests();
   run_news_tests();
@@ -43,6 +44,7 @@ PET_TEST_MAIN {
   run_supper_host_tests();
   run_supper_table_tests();
   run_supper_reward_tests();
+  run_friend_tests();
   run_wire_tests();
   run_wire_check_tests();
   run_wire_random_tests();

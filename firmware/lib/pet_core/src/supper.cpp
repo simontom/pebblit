@@ -38,12 +38,14 @@ void Supper::step(uint32_t now) {
     party_->touch();
   }
   followSeats(now);
-  countTime(now);  // of the last supper, before the next one starts
+  countTime(now);
+  settle(now);  // the last supper, before the next one starts
   followCourse(now);
   noteServes();
   actAlone(now);
   if (party_->hereCount() >= 2) companyAt_ = now;
   if (party_->hosting()) hostStep(now);
+  settle(now);  // so the first picture of the card already knows what the pet got
 }
 
 // --- what the table says
@@ -192,6 +194,9 @@ void Supper::countTime(uint32_t now) {
   steppedAt_ = now;
   if (eating() && gap <= kStallMs && party_->confirmedFriends(now) > 0) sharedMs_ += gap;
   if (elapsed(now, settledAt_) >= kCardMs) cardMissed_ = false;
+}
+
+void Supper::settle(uint32_t now) {
   const bool over = !eating() || in(Course::Card);
   if (!over || settled_ || sharedMs_ < kSharedSupperMs) return;
   settled_ = settlementWaits_ = true;

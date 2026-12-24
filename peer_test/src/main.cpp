@@ -4,11 +4,14 @@
 //   ping [s] [how] counts what the other boards send, and sends 20 frames a second itself (default 20 s).
 //                  how: random (default) | fixed (every 50 ms: boards may stay in step) | listen
 //   stats          radio counters and heap
+//   restart        as if the power had failed
+//   friend ...     a scripted friend that comes to the leaf: see friend_bench.h
 #include <Arduino.h>
 
 #include <cstdlib>
 #include <cstring>
 
+#include "friend_bench.h"
 #include "net.h"
 #include "party_wire.h"
 #include "time_math.h"
@@ -154,13 +157,18 @@ void run(char* line) {
   const char* cmd = strtok_r(line, " ", &save);
   const char* arg = strtok_r(nullptr, " ", &save);
   const char* how = strtok_r(nullptr, " ", &save);
-  if (!cmd) return;
+  if (!cmd || bench::friendCommand(cmd, arg, how)) return;
+  if (!std::strcmp(cmd, "restart")) ESP.restart();
+  if (bench::friendRuns()) {
+    Serial.println("a friend runs here: friend off");
+    return;
+  }
   if (!std::strcmp(cmd, "open")) Serial.println(openRadio() ? "open: ready" : "open: failed");
   else if (!std::strcmp(cmd, "close")) net::stopParty(), Serial.println("close: ok");
   else if (!std::strcmp(cmd, "cycle")) cycle(arg ? std::atoi(arg) : 20);
   else if (!std::strcmp(cmd, "ping")) ping(arg ? uint32_t(std::atoi(arg)) : 20, paceOf(how));
   else if (!std::strcmp(cmd, "stats")) printStats();
-  else Serial.println("open | close | cycle [n] | ping [s] [random|fixed|listen] | stats");
+  else Serial.println("open | close | cycle [n] | ping [s] [random|fixed|listen] | stats | restart | friend <0-2> [leaf]");
 }
 
 void readConsole() {
@@ -187,8 +195,6 @@ void setup() {
 
 void loop() {
   readConsole();
-  net::PartyFrame frame;
-  while (net::partyReceive(frame)) {
-  }
+  if (bench::friendRuns()) bench::friendStep(millis());
   delay(2);
 }
