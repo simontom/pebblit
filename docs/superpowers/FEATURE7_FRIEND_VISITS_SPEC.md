@@ -172,8 +172,8 @@ the one I knocked at, and when a key acts: no key ever means something that the 
 | Situation | Line 1 / line 2 | Keys | Notes |
 |---|---|---|---|
 | radio taken by a sync | `WiFi busy, one moment` | Back / - / - | the sync is told to stop; asks again every 250 ms for 25 s |
-| still taken after 25 s | `WiFi is still busy` / `please try again` | Back / Retry / - | |
-| the start failed | `the radio did not start` / `please try again` | Back / Retry / - | |
+| still taken after 25 s | `WiFi is still busy` / `please try again` | Back / Retry / - | 60 s without a press: Home with the toast `WiFi is still busy` |
+| the start failed | `the radio did not start` / `please try again` | Back / Retry / - | 60 s without a press: Home with the toast `the radio did not start` |
 | first 1.5 s | `listening...` | Back / Set leaf / - | drawn before the radio is started |
 | nothing heard | `no leaf out yet` / `set one, friends can join` | Back / Set leaf / - | 60 s without a press: Home with the toast `a calm river today` |
 | only a guest is heard | `a leaf is near...` / `one moment` | Back / Set leaf / - | its host will be heard soon |
@@ -182,6 +182,9 @@ the one I knocked at, and when a key acts: no key ever means something that the 
 | it is full | `MOSS set a leaf` / `the leaf is full` | Back / - / Next | |
 | other version | `a leaf from another time` / `needs the same version` | Back / - / Next | update the older board |
 | joining | `reaching MOSS...` | Back / - / - | usually under a second; after 5 s `no answer from MOSS`, back to the list |
+
+Without a radio the board has not listened, so it never calls the river calm: the toast says why it could not listen.
+The 60 s of `nothing heard` start when the radio is ready.
 
 ### Around the leaf
 The top strip becomes one centred line with a 2 px time bar under it (y 10-11).
@@ -269,6 +272,8 @@ A board that missed the Card course on the air shows it for 6 s from its own kno
   itself if it returns. A guest whose host is silent sees the host fade in the same way.
 - **The host leaves or is unplugged**: the lowest remaining seat takes over. The others see `MOSS waves goodbye` (or
   `lost sight of MOSS`), then `FERN keeps the leaf`. A supper continues in the same course.
+- A pet that lost its seat, because its host did not hear it, stays at the leaf on its own screen while its board
+  knocks again: the strip still counts it, it still waves and glows, and hold MIDDLE still asks `leave the leaf?`.
 - A board that hears its host but gets no seat for 8 s goes back to the list with `lost sight of MOSS`.
 - The last one left simply has a leaf of its own and may wait or go home.
 
