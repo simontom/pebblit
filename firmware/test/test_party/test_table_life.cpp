@@ -1,4 +1,4 @@
-// Feature 7: when a press counts, when the board goes home by itself, and how news are read.
+// Feature 7: when a press counts, when the board goes home by itself, and what waits for the player there.
 #include "../pet_test_helpers.h"
 #include "party_bench.h"
 #include "party_life.h"
@@ -34,6 +34,28 @@ void test_presses_wait_until_new_labels_have_been_read() {
   }
 }
 
+void test_each_of_the_three_labels_is_watched() {
+  const PartyPage others[] = {withKeys(T::KeyWave, T::KeySetLeaf, kNoText),
+                              withKeys(T::KeyBack, T::KeyJoin, kNoText),
+                              withKeys(T::KeyBack, T::KeySetLeaf, T::KeyNext)};
+  for (const PartyPage& other : others) {
+    KeyGuard guard;
+    guard.follow(1000, withKeys(T::KeyBack, T::KeySetLeaf, kNoText));
+    TEST_ASSERT_TRUE(guard.follow(2000, other));
+  }
+}
+
+// Somebody can sit at the leaf for weeks and wave now and then.
+void test_labels_that_have_been_read_stay_open() {
+  KeyGuard guard;
+  const PartyPage page = withKeys(T::KeyWave, kNoText, T::KeyGlow);
+  const uint32_t later = 1000 + 0x80000001u;  // 24.9 days: the clock takes the change for one of the future
+  guard.follow(1000, page);
+  guard.follow(1400, page);
+  guard.follow(later, page);
+  TEST_ASSERT_TRUE(guard.open(later));
+}
+
 void test_a_guard_that_has_seen_no_page_is_closed() {
   KeyGuard guard;
   TEST_ASSERT_FALSE(guard.open(5000));
@@ -53,6 +75,18 @@ void test_a_press_that_began_too_early_does_not_count() {
   TEST_ASSERT_TRUE(guard.takes(1700, Button::Mid, false));  // the console sends only the release
 }
 
+// The end of a press can get lost, and the console sends no beginning. The next press counts all the same, also for
+// MIDDLE, which acts when it ends.
+void test_only_the_press_that_was_too_early_is_lost() {
+  KeyGuard guard;
+  guard.follow(1000, withKeys(T::KeyBack, T::KeyJoin, T::KeyNext));
+  TEST_ASSERT_FALSE(guard.takes(1250, Button::Mid, true));
+  TEST_ASSERT_FALSE(guard.takes(1300, Button::Left, false));
+  TEST_ASSERT_TRUE(guard.takes(1500, Button::Mid, true));
+  TEST_ASSERT_TRUE(guard.takes(1600, Button::Mid, false));
+  TEST_ASSERT_TRUE(guard.takes(1600, Button::Left, false));
+}
+
 // The buttons that are down at a change are let go of, so no release of theirs comes any more.
 void test_a_change_forgets_the_presses_before_it() {
   KeyGuard guard;
@@ -64,10 +98,12 @@ void test_a_change_forgets_the_presses_before_it() {
 
 struct Player : Bench {
   // Runs until the board wants to go home, for at most `ms`. Returns when that was.
-  uint32_t waitsFor(uint32_t ms, uint8_t neighbour = 0, const TableFrame* says = nullptr) {
+  uint32_t waitsFor(uint32_t ms) { return waitsFor(ms, [] {}); }
+  template <class Neighbour>
+  uint32_t waitsFor(uint32_t ms, Neighbour speaks) {  // twice a second
     const uint32_t start = now;
     while (now - start < ms) {
-      if (says && (now - start) % 500 == 0) hear(neighbour, *says);
+      if ((now - start) % 500 == 0) speaks();
       run(100, 100);
       words = patience.step(now, radio, party);
       if (words != kNoText) break;
@@ -93,12 +129,14 @@ void test_a_press_starts_the_minute_again() {
 }
 
 void test_the_minute_begins_when_the_board_can_listen() {
-  Player p;
-  p.radio = RadioState::Busy;
-  p.waitsFor(25000);
-  p.radio = RadioState::Ready;
-  TEST_ASSERT_UINT32_WITHIN(200, 60000, p.waitsFor(100000));
-  TEST_ASSERT_TRUE(p.words == T::CalmRiver);
+  for (const RadioState before : {RadioState::Busy, RadioState::Starting}) {
+    Player p;
+    p.radio = before;
+    p.waitsFor(25000);
+    p.radio = RadioState::Ready;
+    TEST_ASSERT_UINT32_WITHIN(200, 60000, p.waitsFor(100000));
+    TEST_ASSERT_TRUE(p.words == T::CalmRiver);
+  }
 }
 
 void checkWithoutRadio(RadioState radio, T words) {
@@ -116,8 +154,22 @@ void test_a_board_without_radio_goes_home_and_says_why() {
 
 void test_a_listed_leaf_gives_five_minutes() {
   Player p;
-  const TableFrame fern = tableOf({kFern});
-  TEST_ASSERT_UINT32_WITHIN(200, 300000, p.waitsFor(400000, kFern, &fern));
+  TEST_ASSERT_UINT32_WITHIN(200, 300000, p.waitsFor(400000, [&p] { p.hear(kFern, tableOf({kFern})); }));
+  TEST_ASSERT_TRUE(p.words == T::DriftsOn);
+}
+
+// Its page is on the screen, and tells the player what to do about it.
+void test_a_leaf_from_another_time_gives_five_minutes_too() {
+  Player p;
+  TEST_ASSERT_UINT32_WITHIN(200, 300000, p.waitsFor(400000, [&p] { p.hearOtherVersion(); }));
+  TEST_ASSERT_TRUE(p.words == T::DriftsOn);
+}
+
+// Only a guest of some leaf is in range. Its host may be heard any moment.
+void test_a_guest_in_range_gives_five_minutes_too() {
+  Player p;
+  const SeatFrame pip = seatOf(kPip, SeatWant::Sit, nonceOf(kFern));
+  TEST_ASSERT_UINT32_WITHIN(200, 300000, p.waitsFor(400000, [&] { p.hear(kPip, pip); }));
   TEST_ASSERT_TRUE(p.words == T::DriftsOn);
 }
 
@@ -146,7 +198,7 @@ void test_a_guest_that_does_nothing_drifts_home_after_five_minutes() {
   Player p;
   const TableFrame ours = tableOf({kFern, kMe});
   p.sitWithFern(ours);
-  TEST_ASSERT_UINT32_WITHIN(200, 300000, p.waitsFor(400000, kFern, &ours));
+  TEST_ASSERT_UINT32_WITHIN(200, 300000, p.waitsFor(400000, [&] { p.hear(kFern, ours); }));
   TEST_ASSERT_TRUE(p.words == T::DriftsOn);
 }
 
@@ -184,6 +236,7 @@ void test_growing_up_waits_for_the_way_home_and_its_goodbye() {
 
 void test_growing_up_is_not_shown_over_a_deep_sleep() {
   expectHomeNews(HomeNews::None, kDormant, true, false);
+  expectHomeNews(HomeNews::Find, kDormant, true, true);  // a find does not wait for that
 }
 
 void test_a_find_waits_for_home() {
@@ -191,142 +244,24 @@ void test_a_find_waits_for_home() {
   expectHomeNews(HomeNews::None, kReading, false, true);
 }
 
-struct Reader : Bench {
-  void step(uint32_t ms) {
-    run(ms);
-    news.step(now, party, lobby.page(now, RadioState::Ready, party));
-  }
-  // I knock at the leaf of FERN in vain. She is heard until then, but she never speaks to me.
-  void knockInVain() {
-    const TableFrame leaf = tableOf({kFern});
-    joinFern(leaf);
-    while (party.state() == PartyState::Joining) {
-      hear(kFern, leaf);
-      step(100);
-    }
-  }
-  void expectLine(const char* line) {
-    char text[kStripChars + 1] = "";
-    TEST_ASSERT_TRUE_MESSAGE(news.showing(), line);
-    news.text(text, sizeof(text));
-    TEST_ASSERT_EQUAL_STRING(line, text);
-  }
-  NewsLine news;
-  PartyLobby lobby{now};
-};
-
-void test_news_are_read_one_after_the_other() {
-  Reader r;
-  r.host({kFern, kPip});
-  r.step(10);
-  r.expectLine("FERN joins the leaf!");
-  r.step(2400);
-  r.expectLine("FERN joins the leaf!");
-  r.step(110);
-  r.expectLine("PIP joins the leaf!");
-}
-
-void test_news_of_my_own_pet_take_their_turn() {
-  Reader r;
-  r.news.say(T::StayingUp);
-  r.step(10);
-  r.expectLine("staying up for friends");
-  TEST_ASSERT_FALSE(r.news.aboutMyKnock());
-  r.step(2510);
-  TEST_ASSERT_FALSE(r.news.showing());
-}
-
-void test_a_knock_that_came_to_nothing_is_told_in_the_box() {
-  Reader r;
-  r.joinFern(tableOf({kFern}));
-  r.step(kJoinMs + 100);
-  r.expectLine("no answer from FERN");
-  TEST_ASSERT_TRUE(r.news.aboutMyKnock());
-  r.step(1900);
-  TEST_ASSERT_TRUE(r.news.showing());
-  r.step(110);
-  TEST_ASSERT_FALSE(r.news.showing());
-}
-
-TableFrame leafOfPip() {
-  TableFrame t = tableOf({kPip});
-  t.head.table = kTable + 1;
-  return t;
-}
-
-// It would stand over the name of that leaf, and Join means that one.
-void test_the_end_of_a_knock_never_hides_another_leaf() {
-  Reader r;
-  r.knockInVain();
-  r.expectLine("no answer from FERN");
-  r.hear(kPip, leafOfPip());
-  r.step(10);
-  r.expectLine("no answer from FERN");  // her leaf is still the one on the page
-  r.hear(kFern, goodbye(tableOf({kFern})));
-  r.step(10);
-  TEST_ASSERT_FALSE(r.news.showing());
-}
-
-void test_the_end_of_a_knock_is_not_told_over_another_leaf() {
-  Reader r;
-  r.joinFern(tableOf({kFern}));
-  r.run(kJoinMs - 100);
-  r.hear(kPip, leafOfPip());
-  r.step(200);
-  TEST_ASSERT_TRUE(r.party.state() == PartyState::Looking);
-  TEST_ASSERT_FALSE(r.news.showing());
-}
-
-void test_the_end_of_a_knock_goes_when_a_key_acts() {
-  Reader r;
-  r.knockInVain();
-  r.news.keyActs();
-  TEST_ASSERT_FALSE(r.news.showing());
-}
-
-void test_other_news_stay_when_a_key_acts() {
-  Reader r;
-  r.host({kFern});
-  r.step(10);
-  r.news.keyActs();
-  r.expectLine("FERN joins the leaf!");
-}
-
-void test_a_full_leaf_is_not_told_twice() {
-  Reader r;
-  r.joinFern(tableOf({kFern}));
-  r.hear(kFern, tableOf({kFern, kPip, kOlga, 5}));
-  r.step(10);
-  TEST_ASSERT_TRUE(r.party.state() == PartyState::Looking);
-  TEST_ASSERT_TRUE(r.lobby.page(r.now, RadioState::Ready, r.party).line2 == T::LeafFull);
-  TEST_ASSERT_FALSE(r.news.showing());
-}
-
-void test_a_friend_without_a_name_is_told_by_its_form() {
-  Reader r;
-  SeatFrame knock = seatOf(kFern, SeatWant::Knock);
-  r.party.setLeaf(r.now);
-  r.run(10);
-  knock.head.table = r.party.table().head.table;
-  knock.card.name[0] = '\0';
-  r.hear(kFern, knock);
-  r.step(100);
-  r.expectLine("Cobble joins the leaf!");
-}
-
 }  // namespace
 
 void run_table_life_tests() {
   UnitySetTestFile(__FILE__);
   RUN_TEST(test_presses_wait_until_new_labels_have_been_read);
+  RUN_TEST(test_each_of_the_three_labels_is_watched);
+  RUN_TEST(test_labels_that_have_been_read_stay_open);
   RUN_TEST(test_a_guard_that_has_seen_no_page_is_closed);
   RUN_TEST(test_a_press_that_began_too_early_does_not_count);
+  RUN_TEST(test_only_the_press_that_was_too_early_is_lost);
   RUN_TEST(test_a_change_forgets_the_presses_before_it);
   RUN_TEST(test_nobody_heard_for_a_minute_means_a_calm_river);
   RUN_TEST(test_a_press_starts_the_minute_again);
   RUN_TEST(test_the_minute_begins_when_the_board_can_listen);
   RUN_TEST(test_a_board_without_radio_goes_home_and_says_why);
   RUN_TEST(test_a_listed_leaf_gives_five_minutes);
+  RUN_TEST(test_a_leaf_from_another_time_gives_five_minutes_too);
+  RUN_TEST(test_a_guest_in_range_gives_five_minutes_too);
   RUN_TEST(test_a_host_waits_three_minutes_for_the_first_guest);
   RUN_TEST(test_the_three_minutes_begin_when_the_leaf_is_set);
   RUN_TEST(test_a_guest_that_does_nothing_drifts_home_after_five_minutes);
@@ -335,13 +270,4 @@ void run_table_life_tests() {
   RUN_TEST(test_growing_up_waits_for_the_way_home_and_its_goodbye);
   RUN_TEST(test_growing_up_is_not_shown_over_a_deep_sleep);
   RUN_TEST(test_a_find_waits_for_home);
-  RUN_TEST(test_news_are_read_one_after_the_other);
-  RUN_TEST(test_news_of_my_own_pet_take_their_turn);
-  RUN_TEST(test_a_knock_that_came_to_nothing_is_told_in_the_box);
-  RUN_TEST(test_the_end_of_a_knock_never_hides_another_leaf);
-  RUN_TEST(test_the_end_of_a_knock_is_not_told_over_another_leaf);
-  RUN_TEST(test_the_end_of_a_knock_goes_when_a_key_acts);
-  RUN_TEST(test_other_news_stay_when_a_key_acts);
-  RUN_TEST(test_a_full_leaf_is_not_told_twice);
-  RUN_TEST(test_a_friend_without_a_name_is_told_by_its_form);
 }

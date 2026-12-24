@@ -14,6 +14,7 @@ void run_leaving_tests();
 void run_link_tests();
 void run_looking_tests();
 void run_news_tests();
+void run_news_line_tests();
 void run_moves_tests();
 void run_page_tests();
 void run_supper_show_tests();

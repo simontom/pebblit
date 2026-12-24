@@ -79,8 +79,8 @@ class FriendsScene {
     }
     if (crowd_) {
       crowd_->step(now_);
-      AirFrame f;
-      while (crowd_->receive(now_, f)) player_.onFrame(now_, f.rxMs, f.mac, f.rssi, f.data, f.len);
+      AirFrame frame;
+      takeFrames(now_, player_, frame, [this](AirFrame& next) { return crowd_->receive(now_, next); });
     }
     player_.step(now_);
     round_.step(now_);
