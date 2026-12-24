@@ -135,7 +135,9 @@ void test_bot_friends_do_not_disturb_each_other() {
     RoundBot bots[3];
     for (uint8_t i = 0; i < 3; ++i) {
       bots[i].start(Game(game), 11u, 500u, uint8_t(30 * i + 20), false);
-      for (uint32_t now = 500u; bots[i].step(now); now += 33u) {}
+      for (uint32_t now = 500u; bots[i].step(now); now += 33u) {
+        TEST_ASSERT_LESS_THAN_UINT32_MESSAGE(tape::kNeverEndsMs, now, pet::gameName(Game(game)));
+      }
       alone[i] = bots[i].score();
     }
 #ifdef PET_NATIVE
@@ -162,6 +164,7 @@ void test_bot_first_throw_survives_a_late_first_frame() {
   bot.start(Game::Skip, 5u, 1000u, 100, false);
   for (uint32_t now = 1300u; bot.step(now); now += 20u) {
     if (bot.playing<SkipGame>()->phase() == 1) break;
+    TEST_ASSERT_LESS_THAN_UINT32(tape::kNeverEndsMs, now);
   }
   TEST_ASSERT_EQUAL_UINT8(5, bot.score());
 }

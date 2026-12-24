@@ -17,6 +17,8 @@ namespace tape {
 
 using namespace pet::games;
 
+constexpr uint32_t kNeverEndsMs = 600000;  // no round lasts 10 minutes: a test fails then instead of hanging
+
 // The frame times of one board. Stalls: about every 13 s it stands still for up to 4 s.
 enum class Pace : uint8_t { Steady, Uneven, Stalls };
 class Frames {

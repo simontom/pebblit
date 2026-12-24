@@ -42,16 +42,17 @@ template <class G>
 std::vector<uint32_t> botRound(Game game, uint32_t seed, const Player& who, bool slowDance) {
   RoundBot bot;
   bot.start(game, seed, who.start, who.skill, slowDance);
-  Tape tape(who.start);
+  Tape seen(who.start);
   Frames frames(who.start, who.pace, seed + who.skill);
-  tape.look(*bot.playing<G>(), who.start);
+  seen.look(*bot.playing<G>(), who.start);
   bool running = true;
   while (running) {
     const uint32_t now = frames.next();
+    TEST_ASSERT_LESS_THAN_UINT32_MESSAGE(tape::kNeverEndsMs, now - who.start, pet::gameName(game));
     running = bot.step(now);
-    tape.look(*bot.playing<G>(), now);
+    seen.look(*bot.playing<G>(), now);
   }
-  return tape.seen();
+  return seen.seen();
 }
 
 // The same round as the player's own board runs it, without a bot: MIDDLE goes down every 600 ms, come what may.
