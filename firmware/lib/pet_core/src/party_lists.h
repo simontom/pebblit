@@ -14,6 +14,12 @@ constexpr uint32_t kSeqMemoryMs = 600000;  // a frame counter is compared with o
 
 inline bool sameMac(const uint8_t a[6], const uint8_t b[6]) { return std::memcmp(a, b, 6) == 0; }
 
+// How well I hear somebody.
+struct Reception {
+  int8_t rssi = 0;  // of the newest frame; 0: not heard
+  uint8_t lossPercent = 0;
+};
+
 // The last senders. Every valid frame passes it before any other rule, so a duplicate, a late frame or a replay
 // never reaches the session.
 class SenderList {
@@ -26,6 +32,8 @@ class SenderList {
   void markGone(uint32_t nonce);
   bool gone(uint32_t nonce) const;
   uint8_t lossPercent(uint32_t nonce) const;  // from the gaps in its frame counter
+  void noteSignal(uint32_t nonce, int8_t rssi);  // of a frame that was accepted
+  Reception reception(uint32_t nonce) const;
 
  private:
   struct Sender {
@@ -35,6 +43,7 @@ class SenderList {
     bool gone = false;
     uint32_t heard = 0;
     uint32_t received = 0, missed = 0;
+    int8_t rssi = 0;
   };
   const Sender* find(uint32_t nonce) const;
   Sender* find(uint32_t nonce) { return const_cast<Sender*>(std::as_const(*this).find(nonce)); }

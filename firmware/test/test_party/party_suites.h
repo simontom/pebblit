@@ -2,6 +2,7 @@
 
 void run_layout_tests();
 void run_pet_rule_tests();
+void run_reception_tests();
 void run_ring_tests();
 void run_text_tests();
 void run_air_tests();

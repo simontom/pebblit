@@ -121,7 +121,7 @@ struct Bench : IPartyAir {
     frame.head.seq = ++seqOf[board];
     uint8_t bytes[kFrameMax];
     const size_t len = encode(frame, bytes, sizeof(bytes));
-    party.onFrame(now, rxMs, Mac(board).bytes, -50, bytes, len);
+    party.onFrame(now, rxMs, Mac(board).bytes, rssi, bytes, len);
   }
 
   // What the player sees on that seat; an empty record when nobody is there.
@@ -177,6 +177,7 @@ struct Bench : IPartyAir {
   }
 
   uint32_t now = 5000;
+  int8_t rssi = -50;  // of the frames that it hears
   uint32_t sent = 0, sentAt = 0;
   uint16_t seqOf[16] = {};
   uint32_t leaves = 0, leaver = 0;

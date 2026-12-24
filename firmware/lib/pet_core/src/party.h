@@ -77,6 +77,7 @@ class Party {
   // Friends whose own frames I heard just now: a host counts its guests, a guest only its host.
   uint8_t confirmedFriends(uint32_t now) const;
   bool confirmed(uint8_t seat) const;            // as the host: it is me, or a guest here that has spoken to me
+  Reception reception(uint8_t seat) const;       // of the pet there; my own and an empty seat: not heard
   bool deadline(uint32_t& at) const;             // false: the phase has no limit
   bool pollEvent(PartyEvent& event) { return news_.poll(event); }  // false: no news
 

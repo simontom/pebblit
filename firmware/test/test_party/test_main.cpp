@@ -15,6 +15,7 @@ PET_TEST_MAIN {
   run_ring_tests();
   run_text_tests();
   run_sender_tests();
+  run_reception_tests();
   run_leaf_tests();
   run_air_tests();
   run_looking_tests();

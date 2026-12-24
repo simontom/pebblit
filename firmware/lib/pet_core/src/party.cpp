@@ -62,6 +62,11 @@ uint8_t Party::confirmedFriends(uint32_t now) const {
   return state_ == PartyState::Seated && !host_.gone && elapsed(now, host_.heard) < kAwayMs ? 1 : 0;
 }
 
+Reception Party::reception(uint8_t index) const {
+  const SeatRecord* record = seat(index);
+  return record == nullptr ? Reception{} : senders_.reception(record->nonce);
+}
+
 bool Party::deadline(uint32_t& at) const {
   at = deadline_;
   return timed_;
@@ -85,6 +90,7 @@ void Party::onFrame(uint32_t now, uint32_t rxMs, const uint8_t mac[6], int8_t rs
   const FrameHeader head = kind == FrameKind::Seat ? s.head : t.head;
   if (sameMac(mac, me_.mac) || head.from == me_.nonce) return;  // an echo or a replay of my own
   if (!senders_.accept(now, rxMs, mac, head, table_.seats)) return;
+  senders_.noteSignal(head.from, rssi);
   const Rx rx = {now, rxMs, mac};
   if (kind == FrameKind::Seat) {
     if (s.want == SeatWant::Leave) {
