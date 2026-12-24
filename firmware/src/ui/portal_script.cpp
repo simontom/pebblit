@@ -88,13 +88,19 @@ function show(o){if(o.status===2){say('Pebblit could not do that. Try again.');r
   if(o.status===1){var u=URL.createObjectURL(new Blob([o.content],{type:'application/octet-stream'})),
   a=document.createElement('a');a.href=u;a.download='pebblit.pblt';document.body.appendChild(a);a.click();a.remove();
   setTimeout(function(){URL.revokeObjectURL(u);},5000);return;}
-  m.innerHTML=new TextDecoder().decode(o.content);scanPoll();}
+  // A pet's name being typed survives the redraw (another button, a poll that was already out).
+  var q=document.getElementById('nm'),v=q?q.value:'',f=q&&document.activeElement===q;
+  m.innerHTML=new TextDecoder().decode(o.content);
+  q=document.getElementById('nm');if(q){q.value=v;if(f)q.focus();}
+  scanPoll();}
 // While the board searches for networks (#scan), ask again shortly (one timer, at most 6 asks). It waits
 // while a form is half filled or another request is out, so it never replaces what the user did.
 function scanPoll(){clearTimeout(poll);if(!document.getElementById('scan')){polls=0;return;}if(polls>=6)return;
-  poll=setTimeout(function(){var n=document.getElementById('ws'),p=document.getElementById('wp');
+  poll=setTimeout(function(){var n=document.getElementById('ws'),p=document.getElementById('wp'),
+      q=document.getElementById('nm');
     if(!document.getElementById('scan'))return;
-    if(busy||pending||(n&&n.value)||(p&&p.value))return scanPoll();polls++;go('/page\n');},2500);}
+    if(busy||pending||(n&&n.value)||(p&&p.value)||(q&&q.value))return scanPoll();
+    polls++;go('/page\n');},2500);}
 // One request at a time; a newer one waits (e.g. a new key from a QR scan while a request is out).
 // Answers for a key that has been replaced meanwhile are ignored.
 function go(inner){if(!keys)return;

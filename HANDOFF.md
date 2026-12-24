@@ -89,7 +89,7 @@ Other projects in the repo: `board_test/` (hardware test sketch, Adafruit lib), 
 | `art/preview.png` | Picture of every sprite/scene; `art/PROVENANCE.txt` (all art made from scratch by Claude) |
 
 ## 4. What works today (v0.9 "desk pet on USB")
-- Dewstone hatch: waits for Nudge/Listen/Wait (user likes that), then ~4 min with a countdown; hold Wait (R) = Settings → name picker → Pebbling (24 h lived) → Pebblit child (48 h) → **Shingle** teen (48 h) → adult
+- Dewstone hatch: waits for Nudge/Listen/Wait (user likes that), then ~4 min with a countdown; hold Wait (R) = Settings → name picker (or `[phone]`: the name typed on the portal page; `Pet::needsName()` brings the picker back until a name is given, `giveName()` works once per pet, no renaming) → Pebbling (24 h lived) → Pebblit child (48 h) → **Shingle** teen (48 h) → adult
   **Brightstone** (attentive) or **Cobble** (uneven) with an evolution flash; the child dreams of the teen, the teen dreams of its leaning adult form.
 - Home: need bubble (priority sick > hungry > tired > burrs > bored, "+" when more), mood dot +
   glow-seam colour/pulse, posture by mood, burrs in the fluff, night palette in quiet hours.
@@ -145,7 +145,7 @@ Other projects in the repo: `board_test/` (hardware test sketch, Adafruit lib), 
 
 ## 6. Serial console (115200, `help`)
 `stat`, `set full|joy|clean|energy|health|bond|dew|sick|dormant|wander|stage|adultdays|bed|beds|souvenirs|forms <v>` (forms = 6-bit mask, 63 = all; stage 5 = Elder, 8 = Teen, 9 = Glint, 10 = Puddingstone), `warp <min>` (alias `ff`),
-`heap`, `perf` (frame timing since the last `perf`: fps, draw/push, late frames, busy share), `time <epoch>`, `led on|need|sick|off`, `save`, `save dump`, `hatch`, `reset` (erases the pet!),
+`heap`, `perf` (frame timing since the last `perf`: fps, draw/push, late frames, busy share), `time <epoch>`, `led on|need|sick|off`, `save`, `save dump`, `hatch`, `name <letters>` (only a hatched pet without a name; an unnamed one shows the picker instead of Home), `reset` (erases the pet!),
 `imu`, `temp` (MPU9250 die temperature: °C and raw; inside the case, no offset; screen must be on), `wifi` (list) / `wifi <ssid> [pass]` / `wifi forget <ssid|all>`, `ntp` (prints "busy" while the portal is open), `portal [open]` (opens WiFi & phone / prints the page URL with the pairing key: USB = physical access), `weather [clear|mist|rain|storm|snow|auto]`, `season [spring|summer|autumn|winter|auto]`, `moment [solstice|feast|yearsend|spring|midsummer|autumn|none|auto|reset]` (scene only, no gift; `reset` clears this year's gifts; the real gift: `time <epoch>` on the date), `go forms`,
 **test driving:** `btn l|m|r [long|hold|repeat|release]` (virtual buttons), `go home|bed|lift|dance|drip|skip|lamb|echo|leaves|status|settings|shop`, `rng <seed>`,
 `do nuzzle|pat|brush|tea|cracker|rain|read|bed`, `visit sheep|dino|none|auto`, `taplog on|off`, `shot` (framebuffer dump). There is no real `help`: any unknown word prints the (shortened) usage line.

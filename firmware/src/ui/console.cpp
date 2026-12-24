@@ -187,6 +187,15 @@ void cmdWifi(const char* line) {
   std::memset(b, 0, sizeof(b));
 }
 
+// name <letters>: names a hatched pet that has no name yet (scripts need no picker); never renames.
+void cmdName(AppContext& c, const char* line) {
+  const char* typed = std::strchr(line, ' ');
+  if (!c.pet->giveName(typed)) return (void)Serial.println("name: refused (1-8 letters, once, after the hatch)");
+  markDirty(true);
+  if (c.scene == Scene::Name) landNamed(c);
+  Serial.printf("name: %s\n", c.pet->s.name);
+}
+
 void cmdTemp(const AppContext& c) {
   int16_t raw = 0;
   float degC = 0.0f;
@@ -287,8 +296,10 @@ void consoleLine(const char* line) {
     cmdTemp(c);
   } else if (!std::strcmp(cmd, "hatch")) {
     c.pet->hatch();
-    if (c.scene == Scene::Hatch) c.scene = Scene::Home;
+    if (c.scene == Scene::Hatch) c.scene = Scene::Home;  // which asks for the name, like a real hatch
     markDirty(true);
+  } else if (!std::strcmp(cmd, "name")) {
+    cmdName(c, line);
   } else if (!std::strcmp(cmd, "weather")) {
     cmdWeather(c, arg, n);
   } else if (!std::strcmp(cmd, "season")) {
@@ -304,7 +315,7 @@ void consoleLine(const char* line) {
     ESP.restart();
   } else {
     Serial.println("commands: stat | set <stat> <v> | warp <min> | heap | perf | time <epoch> | led on|need|sick|off |"
-                   " save [dump] | hatch | reset | visit sheep|dino|none|auto | imu | temp | taplog on|off | wifi [<ssid> <pass>|forget <ssid|all>] | ntp | portal [open] |"
+                   " save [dump] | hatch | name <letters> | reset | visit sheep|dino|none|auto | imu | temp | taplog on|off | wifi [<ssid> <pass>|forget <ssid|all>] | ntp | portal [open] |"
                    " weather [clear|mist|rain|storm|snow|auto] | season [spring|summer|autumn|winter|auto] | moment [<name>|none|auto|reset] | rng <seed>");
   }
 }

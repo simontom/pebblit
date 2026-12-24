@@ -355,6 +355,10 @@ void update(uint32_t now) {
   motionStep(g_ctx, now);
   netStep(g_ctx, now);
   drainEvents(now);
+  // A pet without a name asks for one whenever it would be Home (after a reboot, a restore, a console jump).
+  // At once, also during the greeting: Home would offer the menu and the send-off. A farewell runs to its end.
+  if (g_ctx.scene == Scene::Home && g_ctx.anim != Anim::Farewell && g_ctx.pet->needsName())
+    setScene(g_ctx, Scene::Name, now, true);
 
   const SceneTraits tr = sceneTraits(g_ctx.scene);
   if (tr.isGame) g_ctx.pet->input();
@@ -365,7 +369,8 @@ void update(uint32_t now) {
   if (busy) g_ctx.lastInputMs = now;
   if (g_ctx.scene == Scene::PhonePortal && !g_ctx.screenOn) wakeScreenNow(g_ctx, now, false);  // QR must show
   if (g_ctx.screenOn && !busy && now - g_ctx.lastInputMs > kScreenOffMs) {
-    g_ctx.scene = g_ctx.scene == Scene::Hatch ? Scene::Hatch : Scene::Home;
+    // the hatch and the name picker (with the letters so far) are still there after waking
+    if (g_ctx.scene != Scene::Hatch && g_ctx.scene != Scene::Name) g_ctx.scene = Scene::Home;
     sleepScreenNow(g_ctx);
   }
   syncScreenOn(g_ctx, g_ctx.screenOn);

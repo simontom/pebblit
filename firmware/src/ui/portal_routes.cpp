@@ -7,6 +7,7 @@
 
 #include "hal/net.h"
 #include "hal/save.h"
+#include "name_rules.h"
 #include "portal_internal.h"
 #include "ui_internal.h"
 #include "web_text.h"
@@ -18,6 +19,7 @@ namespace {
 
 using Form = pet::FormFields;
 
+constexpr uint32_t kNameCloseMs = 2000;
 
 void sendPage() {
   AppContext& c = ctx();
@@ -33,6 +35,7 @@ void sendPage() {
   pg.notice = g->notice;
   pg.wifiNotice = g->wifiNotice;
   pg.home = g->home;
+  pg.naming = c.pet->needsName() && !g->staged;
   SealWriter w(Reply::Page);
   sendPortalPage(w, c, pg);
   w.end();
@@ -63,6 +66,26 @@ void postRestore(const Form& f) {
     g->notice = PortalNotice::Staged;
   }
   sendPage();
+}
+
+void postName(const Form& f) {
+  AppContext& c = ctx();
+  if (g->staged) return sendPage();  // the page asks for the restore's answer first
+  const char* typed = f.get("name");
+  char clean[sizeof(c.pet->s.name)] = {};
+  if (!c.pet->needsName()) {
+    // The same name again is a double tap or a retry; another one came from a slower phone.
+    const bool again = c.phoneNamed && typed && pet::cleanName(typed, clean) && !std::strcmp(clean, c.pet->s.name);
+    g->notice = again ? PortalNotice::Named : PortalNotice::HasName;
+  } else if (c.pet->giveName(typed)) {
+    c.phoneNamed = true;
+    markDirty(true);
+    g->notice = PortalNotice::Named;
+  } else {
+    g->notice = PortalNotice::BadName;
+  }
+  sendPage();
+  if (c.phoneNamed) c.nameCloseMs = millis() + kNameCloseMs;  // counted from the reply, which may be slow
 }
 
 void postWifiAdd(const Form& f) {
@@ -101,6 +124,7 @@ void handleSealed(char* inner) {
   if (!std::strcmp(inner, "/page")) sendPage();
   else if (!std::strcmp(inner, "/backup")) sendBackup();
   else if (!std::strcmp(inner, "/restore")) postRestore(f);
+  else if (!std::strcmp(inner, "/name")) postName(f);
   else if (!std::strcmp(inner, "/wifi/add")) postWifiAdd(f);
   else if (!std::strcmp(inner, "/wifi/forget")) postWifiForget(f);
   else if (!std::strcmp(inner, "/wifi/scan")) postWifiScan();

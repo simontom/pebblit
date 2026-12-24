@@ -68,7 +68,7 @@ function makePage({ hash = '', storage = {}, fetchImpl }) {
     get innerHTML() { return html; },
     set innerHTML(v) { if (throwOnce) { throwOnce = false; throw new Error('render'); } html = v; renders.push(v);
       delete els.note; this.children = [];
-      for (const id of ['scan', 'ws', 'wp']) { if (v.includes(`id=${id}`)) els[id] = mk(id); else delete els[id]; }
+      for (const id of ['scan', 'ws', 'wp', 'nm']) { if (v.includes(`id=${id}`)) els[id] = mk(id); else delete els[id]; }
       if (v === 'KEYCARD') keyCard(); else { delete els.msg; delete els.kt; delete els.kb; } },
     insertBefore(ch) { this.children.unshift(ch); if (ch.id) els[ch.id] = ch; } };
   els.kt0 = { id: 'kt0', innerHTML: 'KEYCARD' };
@@ -82,11 +82,10 @@ function makePage({ hash = '', storage = {}, fetchImpl }) {
     URL: { createObjectURL: () => 'blob:x', revokeObjectURL: () => {} },
     history: { replaceState: (a, b, url) => { replaced.push(url); location.hash = ''; } },
     window: { sessionStorage: ss, addEventListener: (t, f) => { winListeners[t] = f; } },
-    document: { getElementById: (id) => els[id] || null, addEventListener: (t, f) => { docListeners[t] = f; },
+    document: { getElementById: (id) => els[id] || null, get activeElement() { return els[page.active] || null; }, addEventListener: (t, f) => { docListeners[t] = f; },
       createElement: (tag) => mk(tag), body: { appendChild() {} } } });
-  vm.runInContext(SCRIPT, ctx);
   const page = {
-    els, store, clicks, replaced, location, renders,
+    active: '', els, store, clicks, replaced, location, renders,
     msg: () => (els.msg || els.note || { textContent: '' }).textContent,
     html: () => els.m.innerHTML,
     type(text) { els.kt.value = text; docListeners.submit({ preventDefault() {}, target: { id: 'kf' } }); },
@@ -100,6 +99,7 @@ function makePage({ hash = '', storage = {}, fetchImpl }) {
       docListeners.click({ preventDefault() {}, target: b }); },
     focused,
   };
+  vm.runInContext(SCRIPT, ctx);
   return page;
 }
 
@@ -286,6 +286,28 @@ await run('network list', async () => {
   check('pick of an open network hints no password', /open network/.test(p.els.wp.placeholder), p.els.wp.placeholder);
   check('pick sends nothing', f.calls.length === 1, f.calls.length);
 });
+// 11b. Naming: the form goes out sealed; what is typed (and the focus) survives a redraw; no field, no trouble.
+await run('name form', async () => {
+  const board = new SimBoard(KEY), f = simFetch(board);
+  let named = false;
+  board.override = (inner, nonce, tag) => {
+    if (inner.startsWith('/name')) named = true;
+    return board.reply(0, enc.encode(named ? '<p>Name saved.</p>' : '<input id=nm>'), nonce, tag);
+  };
+  const p = makePage({ storage: { pbk: KEY }, fetchImpl: f });
+  await until(() => p.els.nm);
+  const before = p.els.nm;
+  before.value = 'Moss';
+  p.active = 'nm';
+  p.submit('/wifi/forget', [['ssid', 'Old']]);
+  await until(() => p.renders.length === 2);
+  check('typed name survives a redraw', p.els.nm !== before && p.els.nm.value === 'Moss', p.els.nm.value);
+  check('focus returns to the name field', p.focused.at(-1) === 'nm', p.focused);
+  p.submit('/name', [['name', 'Moss Bay']]);
+  await until(() => p.renders.length === 3);
+  check('name sent sealed', board.log.at(-1) === '/name\nname=Moss+Bay', board.log);
+  check('page without a name field shown', p.html().includes('Name saved') && !p.els.nm, p.html());
+});
 // 12. While the board searches (#scan) the page asks again, stops once the list is there, and never
 // reloads over a half-typed form.
 const scanPolling = run('scan polling', async () => {
@@ -305,6 +327,19 @@ const scanPolling = run('scan polling', async () => {
   q.els.ws.value = 'typing';
   await settle(3000);
   check('no reload over a half-typed form', f.calls.length === n, [n, f.calls.length]);
+});
+// 12a. A name being typed also holds the poll back; an empty name field does not.
+const nameDuringPoll = run('name typed during a scan', async () => {
+  const board = new SimBoard(KEY), f = simFetch(board);
+  board.override = (inner, nonce, tag) => (inner.startsWith('/page')
+    ? board.reply(0, enc.encode('<p id=scan>Looking</p><input id=nm>'), nonce, tag) : null);
+  const p = makePage({ storage: { pbk: KEY }, fetchImpl: f });
+  await until(() => p.renders.length >= 2, 20000);
+  check('an empty name field does not stop the poll', p.renders.length >= 2, p.renders.length);
+  p.els.nm.value = 'MOS';
+  const n = f.calls.length;
+  await settle(3000);
+  check('no reload over a half-typed name', f.calls.length === n, [n, f.calls.length]);
 });
 // 12b. A tap made while a slow poll is out is sent once the poll has been answered.
 const tapDuringPoll = run('tap during a poll', async () => {
@@ -335,7 +370,7 @@ const tapBeforePoll = run('tap waiting when a poll is due', async () => {
   await until(() => f.calls.length > 2);
   check('waiting tap sent next, not a poll', board.log[2] === '/wifi/forget\nssid=Old', board.log);
 });
-await Promise.all([scanPolling, tapDuringPoll, tapBeforePoll]);  // the slow ones share the wait
+await Promise.all([scanPolling, nameDuringPoll, tapDuringPoll, tapBeforePoll]);  // the slow ones share the wait
 
 // 13. Optional: the real board, with the key typed by hand (lower case, grouped).
 const live = process.argv[2];

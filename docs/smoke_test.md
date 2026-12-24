@@ -14,7 +14,7 @@ Useful: `stat`, `set full 10`, `set clean 15`, `set joy 10`, `set dormant 1`, `w
 |---|---|---|
 | 1 | Power on (brand-new board only) | Clock screen pre-filled with 5 fields (hour, minute, day, month, year); MIDDLE x5 accepts. MIDDLE long = skip ("~" clock). |
 | 2 | First boot only | Dewstone in the shallows; any press = nudge + ripple; seam brightens over ~4 min; it rises, opens its eyes; name picker. |
-| 3 | Name picker | LEFT/RIGHT letters, MIDDLE adds, MIDDLE long deletes, `[done]` finishes. |
+| 3 | Name picker | LEFT/RIGHT letters, MIDDLE adds, MIDDLE long deletes, `[done]` finishes. `[phone]` opens the portal with a name field: Close returns to the picker; saving a name closes the portal and goes Home. Left alone, the screen turns off; a press shows the picker again with the letters so far. Unplugged before naming, it asks again after the restart. Once named, the portal page (from Settings) has no name field. |
 | 4 | Menu > Pantry > cracker | Eat animation, crumbs. Feed again when nearly full -> refuses, "too full". |
 | 5 | `set clean 30` | Burrs appear in the fluff; bubble shows the brush; MIDDLE opens Brush; alternate L/R sweeps; burrs go. |
 | 6 | `set full 10` then `set joy 10` | Bubble shows hungry first (priority), "+" dot; LED pulses softly while the screen is off. |

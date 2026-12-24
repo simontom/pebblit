@@ -10,7 +10,7 @@ namespace app {
 
 struct AppContext;
 
-enum class PortalNotice : uint8_t { None, Staged, Cancelled, Failed, NoConfirm, BadBackup };
+enum class PortalNotice : uint8_t { None, Staged, Cancelled, Failed, NoConfirm, BadBackup, Named, BadName, HasName };
 enum class WifiNotice : uint8_t { None, Added, Forgotten, Full, Invalid };
 
 // Where page bytes go (the sealed response writer).
@@ -31,6 +31,7 @@ struct PortalPage {
   PortalNotice notice = PortalNotice::None;
   WifiNotice wifiNotice = WifiNotice::None;
   bool home = false;                     // served over a home network (else direct mode)
+  bool naming = false;                   // the pet has no name yet: ask for one
 };
 
 // The page body (no <head>): sent sealed through `sink`.

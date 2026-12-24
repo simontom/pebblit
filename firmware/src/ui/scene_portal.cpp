@@ -73,7 +73,8 @@ void closePortal(AppContext& c, uint32_t now, const char* toast) {
   bool added = portalTakeWifiChanged();
   portalStop();
   forgetQr();
-  c.scene = Scene::Settings;
+  c.scene = c.pet->needsName() ? Scene::Name : Scene::Settings;  // back to where it was opened
+  if (c.phoneNamed) landNamed(c);
   if (toast) showToast(c, toast, now, 2500);
   bool stale = c.pet->s.settings.clock != pet::ClockState::Known || !net::lastSyncMs() ||
                now - net::lastSyncMs() > kResyncAfterPortalMs;
@@ -92,6 +93,7 @@ void finishRestore(AppContext& c, uint32_t now) {
   c.nuzzling = false;
   c.peekUntilMs = 0;
   c.sendOffAsked = false;
+  clearNamePicker(c);
   c.rollPos = c.rollVel = 0.0f;
   c.rollX = 0;
   c.bankSplashFrames = 0;
@@ -165,6 +167,7 @@ void openPhonePortal(AppContext& c, uint32_t now) {
     return;
   }
   c.scene = Scene::PhonePortal;
+  c.phoneNamed = false;
   g_directUrl = false;
 }
 
@@ -173,7 +176,9 @@ void phonePortalStep(AppContext& c, uint32_t now) {
   if (!net::busy()) return closePortal(c, now, "WiFi failed");  // the link died (e.g. fallback refused)
   if (net::takeFellBack()) showToast(c, "no saved WiFi here: direct", now, 3000);
   if (portalTakeAlert()) showToast(c, "wrong key (old tab?)", now, 3000);
-  if (portalTimedOut(now)) closePortal(c, now, "phone portal closed");
+  if (portalTimedOut(now)) return closePortal(c, now, "phone portal closed");
+  // A backup waiting for its answer keeps the portal open.
+  if (c.phoneNamed && !portalStaged() && pet::timeReached(now, c.nameCloseMs)) closePortal(c, now, "named!");
 }
 
 void drawPhonePortal(AppContext& c, uint32_t now) {

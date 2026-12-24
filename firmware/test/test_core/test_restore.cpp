@@ -1,6 +1,8 @@
 // Feature 4 (phone portal): hex codec, sanitize() and Pet::restoreState().
 #include <unity.h>
 
+#include "name_rules.h"
+
 #include <cstdio>
 #include <cstring>
 
@@ -249,10 +251,23 @@ void test_restore_accepts_older_schema_backup() {
   TEST_ASSERT_EQUAL_HEX8(0x01, p.s.ownedBeds);
 }
 
+void test_clean_typed_name() {
+  char name[9] = "PIP";
+  TEST_ASSERT_TRUE(pet::cleanName("  Moss  ", name));
+  TEST_ASSERT_EQUAL_STRING("Moss", name);
+  TEST_ASSERT_TRUE(pet::cleanName("AB CD EF", name));
+  TEST_ASSERT_EQUAL_STRING("AB CD EF", name);
+  for (const char* bad : {"", "   ", "ABCDEFGHI", "R2D2", "A<B", "Ren\xc3\xa9"}) {
+    TEST_ASSERT_FALSE(pet::cleanName(bad, name));
+    TEST_ASSERT_EQUAL_STRING("AB CD EF", name);
+  }
+}
+
 }  // namespace
 
 void run_restore_tests() {
   UnitySetTestFile(__FILE__);
+  RUN_TEST(test_clean_typed_name);
   RUN_TEST(test_hex_roundtrip_through_decode_save);
   RUN_TEST(test_to_hex_cap_boundaries);
   RUN_TEST(test_from_hex_whitespace_case_and_rejects);
