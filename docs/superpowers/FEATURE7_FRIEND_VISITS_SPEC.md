@@ -575,7 +575,7 @@ bool partyReceive(PartyFrame& out);     // false: nothing waiting
 void stopParty();                       // no-op unless State::Party; radio off, then Idle
 void partyMac(uint8_t out[6]);
 PartyStats partyStats();                // a snapshot
-bool startSync();                       // was void: false = no network saved, or the radio is taken
+bool startSync();                       // was void: true = a sync runs now; false = no network saved, or the radio is taken
 bool syncOwed();                        // a sync was cancelled for a party and has not run since
 ```
 
@@ -656,8 +656,8 @@ frame or two is lost and the next snapshot repairs it.
   sets `stayUp_`.
 - `grewUpPending`: while a party is open `stepSimulation()` records the new form instead of starting `Anim::Evolve`;
   the first Home frame afterwards plays it. `c.anim` is never started inside the party.
-- **LEFT fix** (an existing bug, own commit): the swallow flag is set only when Home used the hold as a nuzzle,
-  and the next LEFT Down clears it. In `Scene::Party` LEFT and RIGHT act on Down, MIDDLE on Short.
+- **LEFT fix** (an existing bug, own commit): the swallow flag is gone. Home says that it used the hold as a nuzzle
+  (`InputGestures::useHold()`), and only then its release is not a tap as well. In `Scene::Party` LEFT and RIGHT act on Down, MIDDLE on Short.
 - Cosmetic randomness comes from `esp_random()` or the session's own generator, never from `PetState::rngState`.
 - The UI reads one `PartyView` (seats in order, own seat, phase, course, time left) and a fixed queue of 8 session
   events, plus the one-slot supper news. It never touches frames.

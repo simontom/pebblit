@@ -106,6 +106,18 @@ Facts verified on this exact board. Every pin-dependent decision goes through
   APB stays at 80 MHz from 80 MHz up, so SPI, LEDC and UART are unaffected). The prebuilt Arduino core has
   `CONFIG_PM_ENABLE` off, so IDF automatic frequency scaling (`esp_pm_configure`) is not available.
 
+## ESP-NOW between two ESP32-S3 Super Minis (2026-12-24, `peer_test/`)
+- Both boards on one desk (-31 to -40 dBm), broadcasts of 176 bytes on channel 1, 20 a second each, no modem sleep.
+- Radio on: 15 ms, the first time after a boot up to 62 ms. Off: 9 ms. 20 times on and off: no failure, and the heap
+  came back to within 12 bytes. The radio takes about 42 KB of heap while it is on.
+- Loss, 26 runs of 4 s per channel, both directions: channel 1 0.09 % (worst run 1.2 %), channel 6 1.1 % (3.8 %),
+  channel 11 0.4 % (one run 11 %).
+- **Bursts of heavy loss happen.** The first run of 20 s lost 64 and 70 %, two later ones 21 and 26 % in one
+  direction; the same program lost nothing in the runs after that. Not the cause: the time between the WiFi start and
+  `esp_now_init()`, a missing send callback, 20 starts in a row, frames sent at the same moment (offsets of -5 to
+  +5 ms in steps of 0.5 ms: 40 of 40 heard each). Other traffic on the channel is likely, not proven.
+- Not measured: range, walls, the old ESP32 of the Pebblit, more than two boards.
+
 ## Backlight - final (2026-12-12, extended 2026-12-14)
 - A minimal sketch that only blinks GPIO22 (no display init, no other pin touched) still has the backlight lit: it is powered by the board, not switched by any pin.
 - Probed both levels on 27, 4, 14, 21, 26, 32, 33 (MPU INT set to open-drain first for the HIGH probe): no effect.
