@@ -355,6 +355,8 @@ void update(uint32_t now) {
   motionStep(g_ctx, now);
   netStep(g_ctx, now);
   drainEvents(now);
+  // A Dewstone hatches only in its own scene, never on Home (after a reboot, or Settings left to time out).
+  if (g_ctx.scene == Scene::Home && g_ctx.pet->s.stage == Stage::Dewstone) setScene(g_ctx, Scene::Hatch, now, true);
   // A pet without a name asks for one whenever it would be Home (after a reboot, a restore, a console jump).
   // At once, also during the greeting: Home would offer the menu and the send-off. A farewell runs to its end.
   if (g_ctx.scene == Scene::Home && g_ctx.anim != Anim::Farewell && g_ctx.pet->needsName())
