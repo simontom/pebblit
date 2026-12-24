@@ -23,6 +23,9 @@ constexpr uint32_t kConfirmMs = 1000;  // a new host waits that long for its gue
 constexpr uint32_t kStallMs = 500;  // a longer gap between two calls is my own deafness, nobody else's silence
 constexpr uint32_t kPartMs = 250;  // from leave() until the radio may stop, if all goodbyes are out
 constexpr uint8_t kGoodbyes = 3, kNoSeat = 0xFF;
+// A round or supper number counts when it is at most that far ahead. My host may be further, because I can come back
+// after a long evening. From anybody else it is a broken number, and after it all that the others know would look newer.
+constexpr uint8_t kNumbersAhead = 16, kHostAhead = 127;
 
 // Where a session sends its frames: the radio of the board, or a simulated one.
 class IPartyAir {
@@ -124,7 +127,7 @@ class Party {
   template <class Frame>
   void send(Frame& frame);
   SeatFrame seatFrame(SeatWant want) const;
-  void noteNumbers(uint32_t table, uint8_t round, uint8_t supper);
+  void noteNumbers(uint32_t table, uint8_t round, uint8_t supper, uint8_t ahead = kNumbersAhead);
   uint8_t newestRound(uint32_t table) const { return newest_.table == table ? newest_.round : uint8_t(0); }
 
   // party_guest.cpp

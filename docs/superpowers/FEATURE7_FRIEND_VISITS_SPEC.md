@@ -516,7 +516,9 @@ When the list is full the sender heard longest ago is replaced, never one at my 
 - Unconfirmed seats turn Away after 2.5 s and Empty after 8 s. Only confirmed Here seats count as guests heard,
   for the reward clock and for `everyoneActed()`. For a guest the one confirmed friend is its host, while it is heard.
 - A new host starts no supper and no offer until every Here seat was heard once, or 1 s has passed. It then raises
-  the round and supper number to the newest any guest reports.
+  the round and supper number to the newest any guest reports. From a guest or a rival host a number counts only when
+  it is at most 16 ahead, so one broken frame cannot make everything that the others know look newer. My own host may
+  be further ahead: I can come back after a long evening.
 
 ### Two hosts of one table
 Checked in this order when a host hears a rival TABLE of its own table id, not a goodbye:
@@ -524,7 +526,7 @@ Checked in this order when a host hears a rival TABLE of its own table id, not a
 2. Same epoch, lists me, higher seat: ignore it, it will come to me.
 3. I took over less than 2.5 s ago: ignore it, so my guests have time to follow.
 4. It is full without me: ignore it.
-5. Heard twice within 3 s, at least 150 ms apart, else ignore it.
+5. Heard twice within 3 s, at least 150 ms apart, else ignore it. From here on its round and supper numbers count.
 6. **More guests heard wins, then the higher epoch, then the lower nonce.** (Two equal nonces never meet: a frame with
    my own is dropped.) If the winner still has my seat I sit down there with my nonce: with a new one my own old
    seat could fill the table and keep me out. Else I move to Rejoining there, and if I hear guests of my own I say

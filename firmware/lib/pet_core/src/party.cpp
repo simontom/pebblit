@@ -119,7 +119,6 @@ void Party::onFrame(uint32_t now, uint32_t rxMs, const uint8_t mac[6], int8_t rs
   }
   leaves_.note(now, rxMs, mac, rssi, t, table_.head.table);
   if (!speaking() || head.table != (hosting() ? table_.head.table : host_.table)) return;
-  noteNumbers(head.table, t.round, t.supper);
   if (hosting()) onRival(rx, t);
   else onTableAsGuest(rx, t);
 }
@@ -158,9 +157,12 @@ void Party::wake(uint32_t now) {
   confirmed_ = 0;
 }
 
-void Party::noteNumbers(uint32_t table, uint8_t round, uint8_t supper) {
+void Party::noteNumbers(uint32_t table, uint8_t round, uint8_t supper, uint8_t ahead) {
   // They wrap, and 0 is older than any other: "none yet".
-  const auto newer = [](uint8_t a, uint8_t b) { return a != 0 && (b == 0 || int8_t(a - b) > 0); };
+  const auto newer = [ahead](uint8_t a, uint8_t b) {
+    const uint8_t step = uint8_t(a - b);
+    return a != 0 && step != 0 && (b == 0 || step <= ahead);
+  };
   if (table != newest_.table) {
     if (newest_.table == own_.table) own_.numbers = newest_;  // I may come back to my leaf
     newest_ = table == own_.table ? own_.numbers : Numbers{};

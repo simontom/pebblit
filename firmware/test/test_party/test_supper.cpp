@@ -208,6 +208,20 @@ void test_there_is_no_supper_number_0() {
   TEST_ASSERT_TRUE_MESSAGE(d.sent - before <= 11, "it sends without a pause");
 }
 
+// A broken number in one frame, and still everybody eats the next supper.
+void test_one_wrong_number_spoils_no_supper() {
+  Dinner d;
+  d.invite({kFern});
+  d.supper.start(d.now);
+  while (d.party.table().phase == PartyPhase::Supper) d.supper.skip(d.now);
+  d.liveOf(kFern).supper = 128;
+  d.go(300);
+  TEST_ASSERT_TRUE(d.supper.start(d.now));
+  d.go(300);
+  TEST_ASSERT_EQUAL_UINT8(2, d.party.table().supper);
+  TEST_ASSERT_TRUE(d.supper.eating() && d.supper.eats(1));
+}
+
 // The host has to know it when the next supper is due, so it is told at once and not only with the next beacon.
 void test_that_my_pet_has_eaten_today_is_told_at_once() {
   Dinner d;
@@ -235,5 +249,6 @@ void run_supper_tests() {
   RUN_TEST(test_without_a_seat_nobody_eats);
   RUN_TEST(test_nobody_eats_an_older_supper_again);
   RUN_TEST(test_there_is_no_supper_number_0);
+  RUN_TEST(test_one_wrong_number_spoils_no_supper);
   RUN_TEST(test_that_my_pet_has_eaten_today_is_told_at_once);
 }
