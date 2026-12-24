@@ -241,6 +241,24 @@ void test_one_wrong_number_spoils_no_supper() {
   TEST_ASSERT_TRUE(d.supper.eating() && d.supper.eats(1));
 }
 
+void expectLine(const Supper& supper, CardLine line, bool fedBefore) {
+  TEST_ASSERT_EQUAL_INT(int(line), int(supper.cardLine(fedBefore, {})));
+}
+
+// I sat down just before Serve, and everybody acts at once: the card comes before my 20 s are full.
+void test_the_card_says_nothing_before_the_supper_counts() {
+  Dinner d;
+  d.visit(supperOf(tableOf({kFern, kMe, kPip}), Course::Look));
+  d.go(19000);
+  d.fernSays(Course::Card, 6000);
+  TEST_ASSERT_TRUE(d.supper.cardUp());
+  expectLine(d.supper, CardLine::NotYet, false);
+  expectLine(d.supper, CardLine::HappyAgain, true);  // that is certain already
+  d.go(1000);
+  TEST_ASSERT_TRUE(d.supper.takeSettlement());
+  expectLine(d.supper, CardLine::LovelyEvening, false);
+}
+
 // The host has to know it when the next supper is due, so it is told at once and not only with the next beacon.
 void test_that_my_pet_has_eaten_today_is_told_at_once() {
   Dinner d;
@@ -272,5 +290,6 @@ void run_supper_tests() {
   RUN_TEST(test_nobody_eats_an_older_supper_again);
   RUN_TEST(test_there_is_no_supper_number_0);
   RUN_TEST(test_one_wrong_number_spoils_no_supper);
+  RUN_TEST(test_the_card_says_nothing_before_the_supper_counts);
   RUN_TEST(test_that_my_pet_has_eaten_today_is_told_at_once);
 }

@@ -236,6 +236,18 @@ void test_news_of_my_own_pet_take_their_turn() {
   TEST_ASSERT_FALSE(r.news.showing());
 }
 
+void test_news_can_name_a_number() {
+  Reader r;
+  r.news.say(T::SupperJoy, 8);
+  r.step(10);
+  r.expectLine("+8 joy from the supper");
+  r.news.say(T::SupperJoy, 5);  // the next one waits for its turn
+  r.step(1000);
+  r.expectLine("+8 joy from the supper");
+  r.step(1510);
+  r.expectLine("+5 joy from the supper");
+}
+
 void test_a_knock_that_came_to_nothing_is_told_in_the_box() {
   Reader r;
   r.joinFern(tableOf({kFern}));
@@ -337,6 +349,7 @@ void run_table_life_tests() {
   RUN_TEST(test_a_find_waits_for_home);
   RUN_TEST(test_news_are_read_one_after_the_other);
   RUN_TEST(test_news_of_my_own_pet_take_their_turn);
+  RUN_TEST(test_news_can_name_a_number);
   RUN_TEST(test_a_knock_that_came_to_nothing_is_told_in_the_box);
   RUN_TEST(test_the_end_of_a_knock_never_hides_another_leaf);
   RUN_TEST(test_the_end_of_a_knock_is_not_told_over_another_leaf);

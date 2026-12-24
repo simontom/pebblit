@@ -15,6 +15,7 @@ T textOf(pet::CardLine line) {
   switch (line) {
     case pet::CardLine::HappyAgain: return T::HappyAgain;
     case pet::CardLine::NextIsYours: return T::NextIsYours;
+    case pet::CardLine::NotYet: return pet::kNoText;
     default: return T::LovelyEvening;
   }
 }
@@ -24,13 +25,12 @@ bool keepNoStamp(const pet::Pals&) { return false; }  // and without the stamp t
 void writeCard(const AppContext& c, uint32_t now) {
   PartyUi& ui = partyUi();
   const pet::CardLine line = ui.supper.cardLine(ui.pay.fedBefore, ui.pay.gain);
-  if (c.pet->s.full < pet::rules::kCallBelow && pet::elapsed(now, ui.show.courseAt()) >= kHungryLineMs) {
-    say(ui.view.cardLine, T::StillHungry);
-  } else if (line == pet::CardLine::Gain) {
-    pet::gainLine(ui.pay.gain, ui.view.cardLine, sizeof(ui.view.cardLine));
-  } else {
-    say(ui.view.cardLine, textOf(line));
+  const bool hungry = c.pet->s.full < pet::rules::kCallBelow && pet::elapsed(now, ui.show.courseAt()) >= kHungryLineMs;
+  if (!hungry && line == pet::CardLine::Gain) {
+    return pet::gainLine(ui.pay.gain, ui.view.cardLine, sizeof(ui.view.cardLine));
   }
+  const T words = hungry ? T::StillHungry : textOf(line);
+  if (words != pet::kNoText) say(ui.view.cardLine, words);
 }
 
 }  // namespace
@@ -49,6 +49,8 @@ pet::SupperGain stepSupper(AppContext& c, uint32_t now) {
     if (ui.pay.paid) forceSave();  // the stamp is stored already: a power cut from here on costs at most the reward
   }
   ui.show.step(now, ui.party, ui.supper);
+  const bool card = ui.show.on() && ui.show.course() == pet::Course::Card;
+  if (ui.open && !card && gain.joy != 0) ui.news.say(T::SupperJoy, gain.joy);  // else the card or the goodbye says it
   return gain;
 }
 

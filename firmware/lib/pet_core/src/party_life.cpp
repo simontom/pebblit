@@ -108,6 +108,7 @@ void NewsLine::keyActs() {
 void NewsLine::takeNext(uint32_t now, Party& party) {
   since_ = now;
   what_ = own_;
+  number_ = ownNumber_;
   own_ = kNoText;
   knock_ = false;
   PartyEvent event;
@@ -118,6 +119,6 @@ void NewsLine::takeNext(uint32_t now, Party& party) {
   leaf_ = event.leaf;
 }
 
-void NewsLine::text(char* out, size_t cap) const { partyText(what_, {name_, "", 0, 0}, out, cap); }
+void NewsLine::text(char* out, size_t cap) const { partyText(what_, {name_, "", number_, 0}, out, cap); }
 
 }  // namespace pet

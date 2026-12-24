@@ -219,7 +219,8 @@ bool Supper::cardUp() const {
 CardLine Supper::cardLine(bool fedBefore, const SupperGain& gain) const {
   if (in(Course::Card) && !eating()) return CardLine::NextIsYours;
   if (fedBefore) return CardLine::HappyAgain;
-  return gain.joy != 0 || gain.dew != 0 ? CardLine::Gain : CardLine::LovelyEvening;
+  if (gain.joy != 0 || gain.dew != 0) return CardLine::Gain;
+  return settled_ ? CardLine::LovelyEvening : CardLine::NotYet;
 }
 
 // --- what my pet does

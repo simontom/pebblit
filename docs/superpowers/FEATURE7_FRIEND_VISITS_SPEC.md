@@ -256,10 +256,14 @@ Rules of the table:
 | later supper that day | `happy all over again` |
 | arrived after Serve began | `next supper is yours` |
 | Fullness under 25 | `still a little hungry` follows after 3 s |
+| first supper today, but its 20 s with a friend are not full yet | no line; the right one follows, usually within 2 s |
 
 If the day stamp cannot be stored, nothing is paid and the card shows `what a lovely evening` too; the next supper
 tries again.
 A board that missed the Card course on the air shows it for 6 s from its own knowledge.
+The card, or the toast on the way home, says what the pet has gained. When neither can, the strip says it once, as news:
+`+8 joy from the supper`. That is so when my seat is lost and nobody gives me another one, when the next supper has
+begun already, and when OK closed the card before the 20 s were full.
 
 ### Leaving, losing, handing over
 - Hold MIDDLE: box `leave the leaf?`, keys Stay / Home / Stay. Then Home with the toast `bye for now!`, or

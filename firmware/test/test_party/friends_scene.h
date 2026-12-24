@@ -96,6 +96,8 @@ class FriendsScene {
       gain = pay_.gain;
     }
     show_.step(now_, player_, supper_);
+    const bool card = show_.on() && show_.course() == Course::Card;
+    if (open_ && !card && gain.joy != 0) news_.say(T::SupperJoy, gain.joy);
     return gain;
   }
   void goHome(T words) {
@@ -139,7 +141,8 @@ class FriendsScene {
   void readCard() {
     if (pet_.s.full < rules::kCallBelow && elapsed(now_, show_.courseAt()) >= 3000) return note(T::StillHungry);
     switch (supper_.cardLine(pay_.fedBefore, pay_.gain)) {
-      case CardLine::Gain: return;
+      case CardLine::Gain:
+      case CardLine::NotYet: return;
       case CardLine::HappyAgain: return note(T::HappyAgain);
       case CardLine::NextIsYours: return note(T::NextIsYours);
       default: return note(T::LovelyEvening);
@@ -152,11 +155,11 @@ class FriendsScene {
   void noteLine(const char* line) {
     for (T what : {T::Joins, T::WavesGoodbye, T::MistHides, T::IsBack, T::LostSight, T::GrewUp, T::KeepsLeaf,
                    T::YouKeepLeaf, T::StayingUp, T::LeafFull, T::NoAnswer, T::Feeds, T::RiverServes, T::FavouriteDish,
-                   T::BerryTreat, T::TeaFor}) {
+                   T::BerryTreat, T::TeaFor, T::SupperJoy}) {
       for (const char* a : kNames) {
         for (const char* b : kNames) {
           char text[40];
-          partyText(what, {a, b, 0, 0}, text, sizeof(text));
+          partyText(what, {a, b, rules::kSupperJoy, 0}, text, sizeof(text));
           if (std::strcmp(text, line) == 0) return note(what);
         }
       }
@@ -212,6 +215,7 @@ class FriendsScene {
       case T::KeyDrop: supper_.bring(now_, Dish::Raindrop); break;
       case T::KeyBerry: supper_.bring(now_, Dish::Berry); break;
       case T::KeyServe: supper_.serve(now_, show_.picked()); break;
+      case T::KeyOk: show_.closeCard(); break;
       default: TEST_FAIL_MESSAGE("the table needs no such key");
     }
   }
