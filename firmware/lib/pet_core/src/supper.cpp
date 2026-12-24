@@ -156,8 +156,10 @@ void Supper::noteServes() {
   }
 }
 
+bool Supper::served(uint8_t seat) const { return eats(seat) && plates_[seat].dish != Dish::None; }
+
 bool Supper::hungry(uint8_t seat) const {
-  return eats(seat) && party_->seat(seat)->state == SeatState::Here && plates_[seat].dish == Dish::None;
+  return eats(seat) && party_->seat(seat)->state == SeatState::Here && !served(seat);
 }
 
 uint8_t Supper::nextUnserved(uint8_t from) const {
@@ -171,7 +173,7 @@ uint8_t Supper::nextUnserved(uint8_t from) const {
 Dish Supper::plateOf(uint8_t seat, bool& tea) const {
   tea = false;
   if (!eats(seat)) return Dish::None;
-  if (plates_[seat].dish == Dish::None) return party_->table().course > Course::Serve ? Dish::Berry : Dish::None;
+  if (!served(seat)) return party_->table().course > Course::Serve ? Dish::Berry : Dish::None;
   tea = plates_[seat].tea;
   return plates_[seat].dish;
 }

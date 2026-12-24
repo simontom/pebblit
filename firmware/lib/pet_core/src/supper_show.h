@@ -55,10 +55,8 @@ class SupperShow {
 
   bool on_ = false, card_ = false, closed_ = false;
   Course course_ = Course::Hello;
-  uint8_t supper_ = 0;
   uint32_t courseAt_ = 0;
   uint32_t lengthMs_ = 0;
-  uint8_t fed_ = 0;  // one bit per seat that somebody has served
   uint8_t picked_ = kNoSeat;
   uint8_t myServes_ = 0;
   SupperActs acts_[kPartyMax] = {};

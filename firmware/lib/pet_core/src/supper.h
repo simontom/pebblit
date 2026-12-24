@@ -45,6 +45,7 @@ class Supper {
   // What the table shows.
   bool eating() const;            // my pet eats along; else it came too late and watches
   bool eats(uint8_t seat) const;  // so does the pet on that seat
+  bool served(uint8_t seat) const;              // by a friend. Whoever is not when Serve ends gets a berry of the river
   uint8_t nextUnserved(uint8_t from) const;     // the next friend round the table whose plate is empty, or kNoSeat
   Dish plateOf(uint8_t seat, bool& tea) const;  // None: it is empty. With `tea` a cup stands there instead of the dish
   bool takeTea();                               // true once per supper: a friend brought tea, give it to my sick pet

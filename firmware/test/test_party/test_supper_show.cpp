@@ -284,6 +284,31 @@ void test_the_river_serves_whoever_was_forgotten() {
   TEST_ASSERT_EQUAL_UINT32(t.show.courseAt(), t.show.of(0).chewAt);
 }
 
+// FERN and PIP have served each other before I look: when I come late, and when PIP's seat was gone for a moment.
+void test_the_river_serves_nobody_that_a_friend_has_served() {
+  for (int look = 0; look < 3; ++look) {
+    Theatre t;
+    TableFrame fern = supperOf(tableOf({kFern, kPip, kMe}), look == 0 ? Course::Thanks : Course::Serve);
+    fern.seats[0].live.servedMask = 0b010;
+    fern.seats[1].live.servedMask = 0b001;
+    t.visit(fern);
+    t.go(10);
+    if (look == 2) {
+      t.fern.seats[1] = {};
+      t.fernSays(Course::Serve, 9000);
+      t.go(10);
+      t.fern.seats[1] = fern.seats[1];
+      t.fernSays(Course::Serve, 8900);
+      t.go(10);
+    }
+    t.fernSays(Course::Thanks, 9000);
+    t.go(10);
+    TEST_ASSERT_TRUE(t.show.course() == Course::Thanks);
+    TEST_ASSERT_FALSE_MESSAGE(t.show.telling(t.now), "somebody has served all of them");
+    for (uint8_t seat : {0, 1}) TEST_ASSERT_EQUAL_UINT32(0, t.show.of(seat).chewAt);
+  }
+}
+
 void test_the_words_of_a_course_end_with_it() {
   Theatre t;
   t.begin({kFern});
@@ -351,6 +376,7 @@ void run_supper_show_tests() {
   RUN_TEST(test_the_same_two_are_told_once_but_seen_every_time);
   RUN_TEST(test_tea_for_a_sick_friend);
   RUN_TEST(test_the_river_serves_whoever_was_forgotten);
+  RUN_TEST(test_the_river_serves_nobody_that_a_friend_has_served);
   RUN_TEST(test_the_words_of_a_course_end_with_it);
   RUN_TEST(test_pets_hop_at_hello_and_show_their_thanks);
   RUN_TEST(test_the_bar_runs_down_with_the_course);
