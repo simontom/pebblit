@@ -47,6 +47,7 @@ TextPlace placeOf(PartyText what);
 void partyText(PartyText what, const TextArgs& args, char* out, size_t cap);  // cut to cap - 1 letters
 
 void friendName(const PartyCard& card, char out[kCardNameLen + 1]);  // its name, its form, or `a friend`
+void ownName(const PartyCard& card, char out[kCardNameLen + 1]);     // on my own screen: its name, or `Pebblit`
 void gainLine(const SupperGain& gain, char* out, size_t cap);         // `+8 joy  +3 dew`, without what is 0
 void goodbyeLine(const SupperGain& gain, char* out, size_t cap);      // for leaving, when that settled a supper
 PartyText lookText(uint8_t kindsOfDish);

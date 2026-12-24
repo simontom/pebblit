@@ -180,6 +180,10 @@ void friendName(const PartyCard& card, char out[kCardNameLen + 1]) {
   Line(out, kCardNameLen + 1).add(name);
 }
 
+void ownName(const PartyCard& card, char out[kCardNameLen + 1]) {
+  Line(out, kCardNameLen + 1).add(card.name[0] ? card.name : "Pebblit");
+}
+
 void gainLine(const SupperGain& gain, char* out, size_t cap) {
   Line line(out, cap);
   if (gain.joy) {

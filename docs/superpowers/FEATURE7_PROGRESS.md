@@ -2,16 +2,22 @@
 
 For whoever goes on with this on another computer. The rules are in [the spec](FEATURE7_FRIEND_VISITS_SPEC.md), the
 tasks T1-T10 in [the plan](plans/2026-12-23-friend-visits.md). This file says what is done, what is not, and what was
-found on the way. Last update: 2026-12-24, 07:30.
+found on the way. Last update: 2026-12-24, 17:45.
 
-**You cannot play a party yet.** The parts below exist and are tested, but the supper, the scene and the console are
-not written.
+**The supper works, the games together do not yet.** On `feature/friend-visits-b` friends find each other, sit down,
+eat the leaf supper and are paid. The complete firmware played it with two other boards over ESP-NOW, on a board without
+a display. The Pebblit itself runs an older state: the menu item and the table, without the supper.
 
 ## Go on from here
 1. `git clone`, then `powershell -ExecutionPolicy Bypass -File setup.ps1` (checks), with `-Install` (installs).
-2. `git switch feature/friend-visits-b`: the most complete branch until T2 is committed. See the table of branches.
+2. `git switch feature/friend-visits-b`: the most complete branch. The others below are parts that are being built.
 3. `powershell -ExecutionPolicy Bypass -File firmware/tools/gate.ps1` must end with `GATE GREEN`.
 4. Tell Claude: "Continue Feature 7 from docs/superpowers/FEATURE7_PROGRESS.md".
+
+**To see it:** flash the Pebblit (`pio run -d firmware -e ttgo -t upload`) and open Menu, Friends. A second board as the
+friend: flash `peer_test/` on any ESP32-S3 and send it `friend 1`, or `friend 1 leaf` to let it set the leaf. Without any
+Pebblit: `headless/` runs the whole firmware on a bare ESP32-S3, and `headless/party.py` presses the keys and saves the
+screens.
 
 Not on GitHub: `backups/` with the full copy of the Pebblit's flash of 2026-12-23. It is ignored on purpose, because it
 holds the saved WiFi passwords and this repository is public. Copy it by hand before you flash the Pebblit elsewhere.
@@ -19,44 +25,41 @@ holds the saved WiFi passwords and this repository is public. Copy it by hand be
 ## Branches
 | Branch | Holds |
 |---|---|
-| `feature/friend-visits` | the target: T1, the lists and the simulated radio of T2 |
-| `feature/friend-visits-b` | T1, T3, T5, the party texts, old bugs fixed, docs. To be merged into the target |
-| `feature/friend-visits-radio` | T5 alone, merged into `-b` |
-| `feature/friend-visits-view` | T6, drawing only: layout, table, supper, card |
-| `feature/friend-visits-bot` | T8, first half: the virtual friend that really plays, one seed = one round |
+| `feature/friend-visits` | the target: T1 and the finished session T2 with the fixes of its review |
+| `feature/friend-visits-b` | the integration: T1-T6, bench, headless build, docs. To be merged into the target |
+| `feature/friend-visits-fixes` | being built: the findings on the Friends scene (SC, W), then into `-b` |
+| `feature/friend-visits-supper` | being built: the findings on the supper (SL), then into `-b` |
+| `feature/friend-visits-bot` | T8: `RoundBot`, `PartyRound`. Being built: `RoundShow`, `RoundPlayer`, the pure half of T9 |
+| `feature/friend-visits-games` | T9: the solo games split into parts (done), the screen of the games together (next) |
+| `feature/friend-visits-sim` | being built: T7, virtual friends for the console |
+| `feature/friend-visits-radio`, `-view` | T5 and T6, merged into `-b` |
 | `wip/...` | snapshots of files that were not committed yet: **not reviewed, may not build**. Useful only if the branch of the same name does not hold that work yet |
 
 ## Tasks
 | Task | State |
 |---|---|
 | T1 wire format, frame ring, `elapsed()` | done, reviewed, fixed |
-| T2 session: seats, handover, stalls, news | code and tests written, being checked. Still to do: an independent review |
+| T2 session: seats, handover, stalls, news | done, reviewed, fixed. A second review of the fixes is running |
 | T3 pet rules, `contract_supper` | done, reviewed twice, fixed |
-| T4 supper, texts, `PartyFriend` | texts done. The supper and the scripted friend are not started: they need T2 |
-| T5 radio, sync that gives way, `pals` stamp, `peer_test/` | done, measured between two ESP32-S3 boards; the review is running. Missing: the scripted friend in `peer_test`, which needs T4 |
-| T6 dinner on the screen | the LEFT bug is fixed, the drawing is being built. Missing: `scene_party.cpp`, menu, keys, `partyStep()` |
-| T7 console, virtual friends, manual, checks on the board | world bible and originality text done, the rest not started |
-| T8 rounds of the shared games | the bot is being built; `PartyRound` not started |
-| T9 games on the screen | not started |
+| T4 supper, texts, `PartyFriend` | done and reviewed, the findings are being fixed |
+| T5 radio, sync that gives way, `pals` stamp, `peer_test/` | done, reviewed, fixed, measured between boards |
+| T6 dinner on the screen | done and reviewed, the findings are being fixed |
+| T7 console, virtual friends, manual, checks on the board | world bible and originality text done, virtual friends being built, manual not started |
+| T8 rounds of the shared games | done, the review is running |
+| T9 games on the screen | first commit (no change in play) done, the rest is being built |
 | T10 docs, "As built" | not started |
 | Last review of the whole branch | not started |
 
-Order from here: T2 commit and review; merge `-b`; T4; merge `-view`, then T6; T7; merge `-bot`, then T8; T9; T10.
-
-Things the next tasks must not forget:
-- T6 calls `keepCompany(a party is open)` every loop, not in pairs, so the flag cannot be left on. `partyStep()` runs in
-  `netStep()` after the portal guard.
-- `startParty()` returns false only when the radio is taken. A start that fails returns true, and then the link is
-  `Failed`.
-- After T4, `peer_test` gets a `PartyFriend` and the `party` commands, and the three-board check becomes possible.
+Order from here: merge `-fixes`, `-supper`, `-bot`, `-games`, `-sim` into `-b`, each with a green gate; finish T9 and try
+it on the boards; T7 manual; T10; the last review; `-b` into the target.
 
 ## Boards
-- The Pebblit still runs its old firmware. The owner agreed to flash the new one after the backup, which is made.
-- Two ESP32-S3 Super Minis were used for the radio tests. They carry a throwaway sketch: flash `peer_test` again.
-- `python peer_test/bench.py` sends a command to several boards at the same moment.
-- Measured, in `docs/hw_findings.md`: start and stop times, heap, loss per channel between the two S3 boards.
-- **Never tested:** ESP-NOW on the Pebblit's own ESP32, range, walls, three boards, frame time, heat, a real time sync
-  that is cancelled.
+- The Pebblit runs 735a495 since 2026-12-24, 08:13. Its start was not watched, and it needs one more flash.
+- Three ESP32-S3 Super Minis: one runs `headless/`, two run `peer_test/`. None has a display or a sensor.
+- `peer_test/table.py` sends commands to several boards on one clock and logs all of them.
+- Measured, in `docs/hw_findings.md`: start and stop times, heap, loss per channel, and a supper of three boards.
+- **Never tested:** ESP-NOW on the Pebblit's own ESP32, range, walls, four boards, frame time, heat, the real colours, a
+  real time sync that is cancelled.
 
 ## Review findings
 Every finding is listed, nits included. The owner decides about the open ones.
@@ -161,3 +164,67 @@ rests on a single seed (open).
 
 **Not explained:** the radio sometimes loses many frames for a while: 64 and 70 % in the first run, 21 and 26 % in one
 direction in two later ones, close to nothing otherwise. Four causes in the own code were tested and ruled out.
+
+**T4 and T6, 49 findings, all confirmed by a second reviewer.** SC and W: the Friends scene (735a495), SL: the supper
+(1ad1ceb). Severity as the second reviewer sees it.
+
+**Scene logic**
+| | Severity | Finding | State |
+|---|---|---|---|
+| SC-1 | important | The 3 minutes that a host waits for its first guest are counted from opening Friends (or from the last leaf heard), not from Set leaf | being fixed |
+| SC-2 | important | The key guard compares only the labels, so 'Join' can change which leaf it means under the thumb | being fixed |
+| SC-3 | minor | In PartyState::Rejoining after the host dropped my seat, mySeat() is kNoSeat, so atLeaf() is false while PartyLobby::page() still returns the table page | being fixed |
+| SC-4 | minor | A wave or glow plays on any change of its counter, also backwards | being fixed |
+| SC-5 | minor | A MIDDLE press that begins inside the 400 ms after a label change still counts if it is released after them | being fixed |
+| SC-6 | minor | The reset 'if (leaves.size() == 0) own_ = false' never runs from the page, because lookingPage() returns nobodyPage() before it calls chosen() | being fixed |
+| SC-7 | minor | The first choice, which the player never made, sticks to whatever was heard first | being fixed |
+| SC-8 | minor | The leaf shows the need icon but never calls Pet::markShown() | being fixed |
+| SC-9 | minor | The message about a failed knock covers whatever page comes next for its whole 2 s | being fixed |
+| SC-10 | nit | All waiting frames are taken in a loop without a limit | being fixed |
+| SC-18 | minor | Several rules can be removed without a failing test | being fixed |
+| SC-11 | nit | The list of leaves of the last visit is still there when Friends is opened again | being fixed |
+| SC-12 | nit | The 60 s for 'nothing heard' also run while the radio is busy or has failed, and end with 'a calm river today' although the board never listened | being fixed |
+| SC-13 | nit | openFriends() does not reset ui.page, and `drawn` is set by any frame | being fixed |
+| SC-14 | nit | atLeaf() and the table page are also true during Parting | being fixed |
+| SC-15 | nit | keepCompany(true) is first called in the next partyStep(), but stepSimulation() runs in the same update() right after the key press | being fixed |
+| SC-16 | nit | Waking the pet for Friends does not mark the save as due | being fixed |
+| SC-17 | nit | A refused Dewstone gets no words, although ui_internal.h says of openFriends() 'refused: it says why on Home': react() has no case for Reaction::Refused | being fixed |
+| SC-19 | nit | While looking for a leaf the own pet is drawn from ui.card, which is refreshed only in stepSession(), that is only while the radio is Ready | being fixed |
+
+**Wiring**
+| | Severity | Finding | State |
+|---|---|---|---|
+| W-1 | nit | stepSimulation() looks for a waiting souvenir before it calls showGrownUp() | being fixed |
+| W-2 | minor | The need icon is drawn at the leaf, but drawFriends() never calls Pet::markShown() | the same as SC-8 |
+| W-3 | nit | A growth that is held back lives only in RAM (AppContext::grewUp), while the new stage is saved at once by markDirty(true) | accepted, to be said in the spec |
+| W-4 | nit | showGrownUp() does not check whether the pet has gone dormant since it grew | being fixed |
+| W-5 | nit | A growth released on the way home overwrites the goodbye toast in the same update, so 'bye for now!', 'the leaf drifts on' or 'a calm river today' is never seen | being fixed |
+| W-6 | nit | openFriends() resets everything of the visit except ui.page | the same as SC-13 |
+| W-7 | nit | keepCompany(true) is set only by the next loop's partyStep(). openFriends() runs from drainEvents(), and stepSimulation() follows in the same update, so one minute tick can still send the pet to bed after Friends has opened. keepCompany() does not end a Bedtime that has begun | the same as SC-15 |
+| W-8 | nit | The owed or daily sync is held off for only one second after the party's last request, not while the Friends screen is open | being fixed |
+| W-9 | nit | 'Yes' to 'Wake it up?' on the way to Friends wakes the pet without markDirty() | the same as SC-16 |
+| W-10 | nit | A Dewstone is refused without a word, although ui_internal.h says 'refused: it says why on Home': react() has no text for Reaction::Refused | the same as SC-17 |
+| W-11 | nit | `set stage` still calls startAnim(Anim::Evolve) while Friends is open | being fixed |
+| W-12 | nit | kNames[] and kSeat[] are indexed with int(PartyState) and int(SeatState) without a static_assert or a range check. clean_code.md point 3 asks for a static_assert on such parallel tables | being fixed |
+| W-13 | nit | The commit edits this hand-over file but leaves it saying that the scene and the console are not written (lines 7-8), and that scene_party.cpp, the menu, the keys and partyStep() are missing (T6 row, line 37) | fixed here |
+| W-14 | nit | The commit also changes the ping report of peer_test (first and last frame heard) | left: only the history |
+
+**Supper**
+| | Severity | Finding | State |
+|---|---|---|---|
+| SL-1 | minor | A sick pet that sits down during or after Serve, on a seat whose last pet was already served, gets real tea although nobody served it and it only watches. noteServes() has no eats(i) check for the tea | being fixed |
+| SL-2 | minor | Supper numbers repeat at the same table after a Join that comes to nothing. keepTable() calls noteNumbers(table, 0, 0), but newest_ holds only one table and was overwritten by the leaf I knocked at | fixed in d5c3572 |
+| SL-3 | minor | One forged or broken frame can stop every pet at a table from eating, for about 127 suppers. noteNumbers() accepts any number up to 127 ahead, from any TABLE that names my table id (even a stranger's) and from any guest's live.supper | being fixed |
+| SL-4 | nit | A table in phase Supper with supper number 0 is accepted, though 0 means 'none yet'. newer(0, 0) is true, so joinSupper() runs in every step and wipes what I brought, and the time shared so far. eats() is also true for every pet whose live.supper is 0, late arrivals included | being fixed |
+| SL-5 | nit | noted_[server] is set to 0 whenever that server is not at the table for a moment | being fixed |
+| SL-6 | nit | After a standstill of the host's loop the course can end at once, although guests are still choosing | accepted, to be said in the spec |
+| SL-7 | minor | The test for 'my own standstill does not count' does not notice when that rule is removed | being fixed |
+| SL-8 | minor | test_the_same_supper_never_counts_twice ignores the return value of d.settled(21000), and that is the step in which a second settlement would show | being fixed |
+| SL-9 | minor | More rules can be removed without any supper test failing | being fixed |
+| SL-10 | minor | test_deaf_over_each_course_boundary does not cover each boundary, although its comment and the commit message say so | being fixed |
+| SL-11 | minor | Five new test functions need more stack than the 8 KB loop task has, because each holds three Dinner objects | being fixed |
+| SL-12 | nit | A friend whose list of games is open and who goes into the mist and comes back counts as a new press of Play. choosing_ forgets seats that are not Here, so the 60 s start again | being fixed |
+| SL-13 | nit | The card of a missed supper can come up at another leaf. cardMissed_ is not bound to the table where the supper was | being fixed |
+| SL-14 | nit | Boards can show different dishes on the same plate | accepted, to be said in the spec |
+| SL-15 | nit | A new host takes over the old host's time limit without a bound of its own | being fixed |
+| SL-16 | nit | When the stamp cannot be stored, the card says 'what a lovely evening' | accepted, to be said in the spec |
