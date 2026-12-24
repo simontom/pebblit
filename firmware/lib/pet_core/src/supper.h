@@ -23,9 +23,9 @@ struct CourseTime {
 };
 CourseTime courseTime(Course course, uint8_t pets);
 
-// The line about the own pet. `still a little hungry` may follow: that is not for the table to know. NotYet: it has
-// eaten along for less than 20 s, so nobody can say yet what it gets.
-enum class CardLine : uint8_t { Gain, LovelyEvening, HappyAgain, NextIsYours, NotYet };
+// The line about the own pet. NotYet: it has eaten along for less than 20 s, so nobody can say yet what it gets.
+// StillHungry may follow (SupperShow::cardLine()): that is not for the table to know.
+enum class CardLine : uint8_t { Gain, LovelyEvening, HappyAgain, NextIsYours, NotYet, StillHungry };
 
 class Supper {
  public:

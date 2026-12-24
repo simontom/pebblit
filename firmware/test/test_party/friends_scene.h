@@ -36,6 +36,17 @@ class FriendsScene {
     else party(line);
     run(100);
   }
+  // Several lines, with `;` between them.
+  void play(const char* lines) {
+    char line[80];
+    while (*lines != '\0') {
+      const size_t length = std::strcspn(lines, ";");
+      std::snprintf(line, sizeof(line), "%.*s", int(length), lines);
+      say(line);
+      lines += length;
+      lines += std::strspn(lines, "; ");
+    }
+  }
   void run(uint32_t ms) {
     for (const uint32_t since = now_; now_ - since < ms;) tick();
   }
@@ -131,23 +142,14 @@ class FriendsScene {
       note(page_.line1);
       note(page_.line2);
     }
-    if (show_.on() && show_.course() == Course::Card) readCard();
+    note(cardText(cardLine()));
     if (leaveBox_.open()) return;
     char line[40] = "";
     if (news_.showing()) news_.text(line, sizeof(line));
     else if (telling) show_.text(now_, line, sizeof(line));
     if (line[0] != '\0') noteLine(line);
   }
-  void readCard() {
-    if (pet_.s.full < rules::kCallBelow && elapsed(now_, show_.courseAt()) >= 3000) return note(T::StillHungry);
-    switch (supper_.cardLine(pay_.fedBefore, pay_.gain)) {
-      case CardLine::Gain:
-      case CardLine::NotYet: return;
-      case CardLine::HappyAgain: return note(T::HappyAgain);
-      case CardLine::NextIsYours: return note(T::NextIsYours);
-      default: return note(T::LovelyEvening);
-    }
-  }
+  CardLine cardLine() const { return show_.cardLine(now_, supper_, pay_, pet_.s.full < rules::kCallBelow); }
   void note(T what) {
     if (what != kNoText) shown_[unsigned(what)] = true;
   }

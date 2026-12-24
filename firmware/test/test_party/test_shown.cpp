@@ -1,7 +1,5 @@
 // Feature 7: every text of a party can be brought to the screen of a single board. The table says how, and the test
 // does it.
-#include <cstdio>
-#include <cstring>
 #include <optional>
 
 #include "friends_scene.h"
@@ -133,17 +131,6 @@ void test_every_text_has_its_line_in_the_table() {
   TEST_ASSERT_EQUAL_UINT32(kWayCount, line);
 }
 
-void follow(const char* how, scene::FriendsScene& s) {
-  char line[80];
-  while (*how != '\0') {
-    const size_t length = std::strcspn(how, ";");
-    std::snprintf(line, sizeof(line), "%.*s", int(length), how);
-    s.say(line);
-    how += length;
-    how += std::strspn(how, "; ");
-  }
-}
-
 constexpr uint32_t kEvenings = 10;
 
 // What the friends bring is their own choice, and nobody knows it beforehand: a tester may need another evening.
@@ -156,8 +143,8 @@ void test_the_way_in_the_table_shows_the_text() {
       partyText(way.what, {}, text, sizeof(text));
       TEST_ASSERT_TRUE_MESSAGE(++evenings <= kEvenings, text);
       s.emplace(evenings);
-      follow(way.start, *s);
-      follow(way.how, *s);
+      s->play(way.start);
+      s->play(way.how);
     } while (!s->shown(way.what));
   }
 }

@@ -9,28 +9,18 @@ namespace {
 
 using T = pet::PartyText;
 
-constexpr uint32_t kHungryLineMs = 3000;  // the card first says what the supper has brought
-
-T textOf(pet::CardLine line) {
-  switch (line) {
-    case pet::CardLine::HappyAgain: return T::HappyAgain;
-    case pet::CardLine::NextIsYours: return T::NextIsYours;
-    case pet::CardLine::NotYet: return pet::kNoText;
-    default: return T::LovelyEvening;
-  }
-}
-
 bool keepNoStamp(const pet::Pals&) { return false; }  // and without the stamp there is no reward
+
+pet::CardLine cardLine(const AppContext& c, uint32_t now) {
+  const PartyUi& ui = partyUi();
+  return ui.show.cardLine(now, ui.supper, ui.pay, c.pet->s.full < pet::rules::kCallBelow);
+}
 
 void writeCard(const AppContext& c, uint32_t now) {
   PartyUi& ui = partyUi();
-  const pet::CardLine line = ui.supper.cardLine(ui.pay.fedBefore, ui.pay.gain);
-  const bool hungry = c.pet->s.full < pet::rules::kCallBelow && pet::elapsed(now, ui.show.courseAt()) >= kHungryLineMs;
-  if (!hungry && line == pet::CardLine::Gain) {
-    return pet::gainLine(ui.pay.gain, ui.view.cardLine, sizeof(ui.view.cardLine));
-  }
-  const T words = hungry ? T::StillHungry : textOf(line);
-  if (words != pet::kNoText) say(ui.view.cardLine, words);
+  const pet::CardLine line = cardLine(c, now);
+  if (line == pet::CardLine::Gain) pet::gainLine(ui.pay.gain, ui.view.cardLine, sizeof(ui.view.cardLine));
+  else if (pet::cardText(line) != pet::kNoText) say(ui.view.cardLine, pet::cardText(line));
 }
 
 }  // namespace

@@ -283,6 +283,27 @@ void test_the_title_of_the_card_counts_my_pet_without_a_seat() {
   }
 }
 
+void expectCardLine(const Theatre& t, CardLine line, const SupperPay& pay, bool hungry) {
+  TEST_ASSERT_EQUAL_INT(int(line), int(t.show.cardLine(t.now, t.supper, pay, hungry)));
+}
+
+void test_a_hungry_pet_first_reads_what_it_got() {
+  Theatre t;
+  const SupperPay paid = {true, false, {8, 3}};
+  t.begin({kFern});
+  expectCardLine(t, CardLine::NotYet, paid, true);  // no card is up
+  t.reach(Course::Card);
+  t.go(2990);
+  expectCardLine(t, CardLine::Gain, paid, true);
+  t.go(10);
+  expectCardLine(t, CardLine::StillHungry, paid, true);
+  expectCardLine(t, CardLine::Gain, paid, false);
+  t.show.closeCard();
+  t.go(10);
+  TEST_ASSERT_TRUE(t.supper.cardUp());
+  expectCardLine(t, CardLine::NotYet, paid, true);
+}
+
 // FERN is lost after her 24th second. The supper ends early, and it counts.
 void test_the_card_of_a_pet_that_is_left_alone() {
   Theatre t;
@@ -367,6 +388,7 @@ void run_supper_show_tests() {
   RUN_TEST(test_the_bar_goes_by_the_word_of_the_host);
   RUN_TEST(test_the_title_of_the_card_counts_its_portraits);
   RUN_TEST(test_the_title_of_the_card_counts_my_pet_without_a_seat);
+  RUN_TEST(test_a_hungry_pet_first_reads_what_it_got);
   RUN_TEST(test_the_card_of_a_pet_that_is_left_alone);
   RUN_TEST(test_ok_closes_the_card_of_one_supper);
   RUN_TEST(test_the_next_visit_does_not_begin_with_the_last_card);

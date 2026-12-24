@@ -9,6 +9,7 @@ namespace {
 using T = PartyText;
 
 constexpr uint8_t kServeCounts = 32;  // the counter of serves starts again after so many
+constexpr uint32_t kHungryLineMs = 3000;  // the card first says what the supper has brought
 
 constexpr uint8_t bit(uint8_t seat) { return uint8_t(1u << seat); }
 
@@ -243,6 +244,24 @@ uint16_t SupperShow::timeLeft(uint32_t now, const Party& party) const {
 void SupperShow::text(uint32_t now, char* out, size_t cap) const {
   const Line& line = said_[elapsed(now, saidAt_) < kLineMs ? 0 : 1];
   partyText(line.what, {line.a, line.b, 0, 0}, out, cap);
+}
+
+CardLine SupperShow::cardLine(uint32_t now, const Supper& supper, const SupperPay& pay, bool hungry) const {
+  if (!on_ || course_ != Course::Card) return CardLine::NotYet;
+  if (hungry && elapsed(now, courseAt_) >= kHungryLineMs) return CardLine::StillHungry;
+  return supper.cardLine(pay.fedBefore, pay.gain);
+}
+
+PartyText cardText(CardLine line) {
+  switch (line) {
+    case CardLine::LovelyEvening: return T::LovelyEvening;
+    case CardLine::HappyAgain: return T::HappyAgain;
+    case CardLine::NextIsYours: return T::NextIsYours;
+    case CardLine::StillHungry: return T::StillHungry;
+    case CardLine::Gain:
+    case CardLine::NotYet: break;
+  }
+  return kNoText;
 }
 
 }  // namespace pet

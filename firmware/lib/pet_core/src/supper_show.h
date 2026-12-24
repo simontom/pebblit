@@ -7,6 +7,7 @@
 #include "party_moves.h"
 #include "party_page.h"
 #include "supper.h"
+#include "supper_pay.h"
 
 namespace pet {
 
@@ -29,6 +30,8 @@ class SupperShow {
   uint8_t picked() const { return picked_; }  // the friend that Serve would feed, or kNoSeat
   void pick(const Party& party, const Supper& supper, int step);  // -1: the one before it, +1: the next
   void closeCard() { closed_ = true; }
+  // What the card says about my pet. NotYet: nothing, also while no card is on the screen.
+  CardLine cardLine(uint32_t now, const Supper& supper, const SupperPay& pay, bool hungry) const;
 
   bool telling(uint32_t now) const { return said_[0].what != kNoText && elapsed(now, saidAt_) < kLineMs * lines(); }
   void text(uint32_t now, char* out, size_t cap) const;  // who feeds whom, and how it tastes
@@ -65,5 +68,7 @@ class SupperShow {
   Line said_[2];
   uint32_t saidAt_ = 0;
 };
+
+PartyText cardText(CardLine line);  // kNoText for NotYet, and for Gain: that is a gainLine()
 
 }  // namespace pet
