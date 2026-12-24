@@ -214,6 +214,7 @@ void test_a_visit_past_7_in_the_morning_leaves_the_next_bedtime_alone() {
   g_pet.advanceTo(localAt(1, 18, 59));
   g_pet.s.sleep = Sleep::Awake;
   g_pet.s.energy = 100;  // or it would nap
+  g_pet.input();         // or it would go to bed for being idle
   g_pet.advanceTo(localAt(1, 19, 0));
   TEST_ASSERT_TRUE(g_pet.s.sleep == Sleep::Bedtime);
 }
@@ -242,6 +243,18 @@ void test_a_restored_pet_keeps_nobody_company() {
   g_pet.keepCompany(true);
   TEST_ASSERT_TRUE(g_pet.restoreState(backup, kStart));
   TEST_ASSERT_FALSE(g_pet.keepingCompany());
+}
+
+void test_a_restored_pet_has_no_late_evening_behind_it() {
+  freshPet(g_pet);
+  g_pet.advanceTo(localAt(0, 18, 59));
+  const PetState backup = g_pet.s;
+  g_pet.keepCompany(true);
+  g_pet.keepCompany(false);  // now it may stay up
+  TEST_ASSERT_TRUE(g_pet.restoreState(backup, localAt(0, 18, 59)));
+  g_pet.input();
+  g_pet.advanceTo(localAt(0, 19, 0));
+  TEST_ASSERT_TRUE(g_pet.s.sleep == Sleep::Bedtime);
 }
 
 void test_without_a_visit_there_is_nothing_to_stay_up_for() {
@@ -356,6 +369,7 @@ void run_pet_rule_tests() {
   RUN_TEST(test_company_does_not_keep_a_pet_in_bed);
   RUN_TEST(test_time_with_friends_is_no_rest);
   RUN_TEST(test_a_restored_pet_keeps_nobody_company);
+  RUN_TEST(test_a_restored_pet_has_no_late_evening_behind_it);
   RUN_TEST(test_without_a_visit_there_is_nothing_to_stay_up_for);
   RUN_TEST(test_it_naps_only_after_the_visit_when_it_is_worn_out);
   RUN_TEST(test_a_call_does_not_age_while_it_keeps_company);

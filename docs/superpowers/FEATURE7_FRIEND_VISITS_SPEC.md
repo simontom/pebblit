@@ -333,11 +333,14 @@ A board that missed the Card course on the air shows it for 6 s from its own kno
   One style visits by day and one across 19:00. A pet that stays well without visits stays well with them: no sniffle,
   no deep sleep, no new unanswered call, and Dew stays within 16 a day. More than half of the twins without visits must
   stay well, or the check would mean nothing.
-- **What it does not promise.** Pets that fall ill anyway (only answered calls, only weekends, one late look a day)
-  can fall ill once more: counted as events over 40 seeds, 16 pets of the player who only answers calls had one more
-  deep sleep and 4 one more sniffle. A nuzzle in place of the supper does the same to 13, so it is the visit, not the
-  reward. **Long visits after bedtime cost Joy**, which does not fall during sleep: up to 90 minutes harmed nobody,
-  after 2 hours without a game or a press 27 of 200 pets had a sniffle that their twin did not have.
+- **What it does not promise.** The visitor also answers what Home shows afterwards; its twin has no such extra look. A
+  pet that falls ill anyway can do so once more: over 40 seeds 13 pets of the weekend player had one more deep sleep.
+  A nuzzle instead of the supper, or only waking the pet and answering Home without any visit, gives the same 13, so
+  the look does it and neither the friends nor the reward. A player who sees the calls on Home and ignores them does
+  get unanswered calls, as after any look.
+- **Long visits cost Joy**, which does not fall during a nap or at night. Up to 30 minutes harmed nobody, up to 2 hours
+  at most 10 pets of 600, and after 2.5 hours without a single game 134 of 600 (fed 3 times, brushed once a day) had a
+  sniffle or deep sleep that their twin never had.
 - **A look just before the care** is not in the contract. A press breaks a nap, and during a nap Joy does not fall at
   all: of 600 pets fed 3 times and brushed once a day, 16 get a sniffle in their first week, 88 with one extra look
   5 minutes before the last care, and 57 if that look is a visit with a supper.
@@ -656,8 +659,8 @@ frame or two is lost and the next snapshot repairs it.
 
 - 62 ms per frame (16 fps): smooth enough for hops, at two thirds of a game's frame rate.
 - `Pet::keepCompany(bool)` is a runtime flag, not saved. While set, `updateSleep()` starts neither Nap nor
-  Bedtime, `updateCalls()` does not age calls and `markShown()` counts none as seen. Cleared in quiet hours it
-  sets `stayUp_`.
+  Bedtime, `updateCalls()` does not age calls. Clearing it sets `stayUp_`, which the next minute by day forgets.
+  The UI sets it every loop from what is on screen, so it can never be left on.
 - `grewUpPending`: while a party is open `stepSimulation()` records the new form instead of starting `Anim::Evolve`;
   the first Home frame afterwards plays it. `c.anim` is never started inside the party.
 - **LEFT fix** (an existing bug, own commit): the swallow flag is set only when Home used the hold as a nuzzle,
@@ -701,8 +704,8 @@ allocated per frame.
   bytes, through `bool save::loadPals(pet::Pals&)` and `bool save::storePals(const pet::Pals&)`. Append-only, as
   Feature 6 asks of every NVS format: a longer blob is read and its tail ignored. A blob that does not decode
   counts as "no supper yet".
-- `supperKey = dayKey() = (tick / 1440) ^ motifSeed`, with 0 mapped to 0xFFFFFFFF (no neighbouring day has that key). It follows the pet's own day, so
-  a wrong clock changes nothing, and a new pet starts fresh.
+- `supperKey = dayKey() = (tick / 1440) ^ motifSeed`, with 0 mapped to 0xFFFFFFFF, which no neighbouring day has. It
+  follows the pet's own day, so a wrong clock changes nothing, and a new pet starts fresh.
 - Order: write the stamp, then pay, then save the pet at once. If the stamp cannot be written there is no reward
   now and the next supper tries again. Power lost in between costs a reward at worst, never pays twice.
 - Restoring an old backup can bring an earlier day back and with it one more supper. Accepted; Dew's daily cap
