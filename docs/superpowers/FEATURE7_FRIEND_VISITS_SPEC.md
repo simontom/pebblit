@@ -465,7 +465,8 @@ gone or not). It is dropped if
 - `from` or the MAC is my own (another board's copy of my frame, or a replay);
 - the nonce is known with another MAC;
 - the nonce is **gone**: it said goodbye, or its board came back with a new nonce. A gone nonce is never seated again;
-- `seq` is not newer (`int16(seq - last) > 0`). The list outlives seats and role changes;
+- `seq` is not newer (`int16(seq - last) > 0`). The list outlives seats and role changes. A sender that was
+  silent for 10 minutes (`kSeqMemoryMs`) may start anywhere, or a friend back from a long walk would read as older;
 - it is a new nonce of a MAC whose old nonce was heard less than 2.5 s ago.
 
 When the list is full the sender heard longest ago is replaced, never one at my table.
@@ -489,7 +490,7 @@ When the list is full the sender heard longest ago is replaced, never one at my 
 | Seated | same table, same epoch, claimer with a lower seat lists me | Seated | follow it |
 | Rejoining | host audible, 8 s without a seat | Looking | event `LostSight` |
 | Rejoining | table full without me | Looking | event `LeafFull` |
-| Rejoining | host silent 8 s + 1.5 s x pets I last saw there | Hosting | keep the table alive, epoch + 1; but if another host of it is audible: knock there |
+| Rejoining | host silent 8 s, or 100 ms after its goodbye, + 1.5 s x pets I last saw there | Hosting | keep the table alive, epoch + 1; but if another host of it is audible: knock there |
 | Hosting | Knock or Sit for my nonce | Hosting | lowest free seat; a full table ignores it |
 | Hosting | known MAC with a new nonce | Hosting | that board restarted: clear its seat, seat it anew |
 | Hosting | guest silent 2.5 s / 8 s | Hosting | Away / Empty (Held during a round, see Part B) |
@@ -505,9 +506,11 @@ When the list is full the sender heard longest ago is replaced, never one at my 
 - *Rank* = number of seats below mine that are Here **or Away**, not counting the old host and gone nonces.
 - **Takeover**: epoch + 1, the old host's seat and all gone seats empty (Held during a round, see Part B), course,
   supper number and time left kept, round number = the newest it ever saw. Every guest gets a fresh 8 s but is
-  **unconfirmed** until its first Sit.
+  **unconfirmed** until its first Sit. Each guest counts the silence from the last frame it heard itself. At 30 %
+  loss the second in line can be 1.5 s ahead of the first (simulated: 2 of 1000 host losses), and then both take over;
+  the lower seat wins as soon as they hear each other.
 - Unconfirmed seats turn Away after 2.5 s and Empty after 8 s. Only confirmed Here seats count as guests heard,
-  for the reward clock and for `everyoneActed()`.
+  for the reward clock and for `everyoneActed()`. For a guest the one confirmed friend is its host, while it is heard.
 - A new host starts no supper and no offer until every Here seat was heard once, or 1 s has passed. It then raises
   the round and supper number to the newest any guest reports.
 
@@ -518,14 +521,17 @@ Checked in this order when a host hears a rival TABLE of its own table id, not a
 3. I took over less than 2.5 s ago: ignore it, so my guests have time to follow.
 4. It is full without me: ignore it.
 5. Heard twice within 3 s, at least 150 ms apart, else ignore it.
-6. **More guests heard wins, then the higher epoch, then the lower (nonce, MAC).** The loser moves to Rejoining at the
-   winner. If it had guests it says goodbye first and takes a new nonce, so they follow without waiting 8 s.
+6. **More guests heard wins, then the higher epoch, then the lower nonce.** (Two equal nonces never meet: a frame with
+   my own is dropped.) If the winner still has my seat I sit down there with my nonce: with a new one my own old
+   seat could fill the table and keep me out. Else I move to Rejoining there, and if I hear guests of my own I say
+   goodbye first and take a new nonce, so they follow without waiting 8 s.
 
 Two people who both press Set leaf get two tables. Each sees `MOSS has a leaf too` and can press Join while alone.
 
 ### The list of leaves
 Up to 4 entries, keyed by table id **and** host nonce, dropped after 3 s of silence. Only TABLE frames are listed.
-When it is full, a stronger signal replaces the weakest. Order: most guests first.
+When it is full, a stronger signal replaces the weakest, but a host of my own table always finds a place, or a
+split table might never be noticed. Order: most guests first, other versions last.
 
 **Consent, tested as an invariant:** no received frame opens the radio, seats this board at a table its player
 did not choose, or starts a game its player did not accept. Automatic knocks go only to the table id the player
@@ -538,10 +544,12 @@ joined or set.
 | `kAwayMs` | 2500 | mist; also: a guest or host counts as audible |
 | `kQuietMs` | 5000 | my host may be replaced by a claimer |
 | `kLostMs` | 8000 | let go; also covers the console `shot`, which stalls a board about 3.7 s |
-| `kClaimGapMs`, `kConfirmMs` | 1500, 1000 | per rank; wait of a new host |
+| `kClaimMs`, `kClaimGapMs`, `kConfirmMs` | 100, 1500, 1000 | after a goodbye; per rank; wait of a new host |
+| `kRivalMs` | 150 | a second host counts when it was heard twice, that far apart |
 | `kLobbyExpiryMs` | 3000 | list of leaves |
 | `kJoinMs`, `kRingMs` | 5000, 1000 | give up knocking; ring of Joins |
 | `kStallMs` | 500 | a longer gap between two steps is my own deafness |
+| `kPartMs` | 250 | from `leave()` until the radio may stop |
 | `kLoneHostMs`, `kLookMs`, `kIdleMs` | 180000, 60000, 300000 | go home |
 | `kAutoSupperMs`, `kChoosingMs` | 60000, 20000 | supper starts by itself; extra wait while somebody chooses a game |
 | `kSharedSupperMs` | 20000 | earns the reward |
@@ -551,7 +559,8 @@ returns 0 then. Plain `now - heard` is forbidden here: it would read as 49 days 
 
 **Stalls.** Each loop first takes all waiting frames, then checks timers. The ring holds about 16 frames and drops the
 newest, so it covers only short stalls. After a gap above `kStallMs` every last-heard time therefore moves forward by
-the gap, and a host counts its guests as unconfirmed until it hears them again.
+the gap, and a host counts its guests as unconfirmed until it hears them again. The frames that waited in the ring
+are as old as their stamps say: they never move a last-heard time back, and one older than 2.5 s confirms nobody.
 
 **Deadlines.** `left` counts from the moment the callback received the frame (`rxMs + left x 10`). For the same
 (host nonce, phase, course, round, supper) a board keeps the earliest deadline it has computed, because delay can only
@@ -639,8 +648,10 @@ frame or two is lost and the next snapshot repairs it.
 |---|---|---|---|
 | `lib/pet_core/src/party_wire.{h,cpp}` | new | structs, encode, decode, all checks | 300 |
 | `lib/pet_core/src/spsc_ring.h` | new | ring | 50 |
-| `lib/pet_core/src/party.{h,cpp}` | new | `Party`: states, guest side, timers, events | 400 |
+| `lib/pet_core/src/party.{h,cpp}` | new | `Party`: which frames count, the clock, sending | 450 |
+| `lib/pet_core/src/party_guest.cpp` | new | guest side: knocking, sitting, following a new host | 250 |
 | `lib/pet_core/src/party_host.cpp` | new | host side: seats, takeover, two hosts, phases | 300 |
+| `lib/pet_core/src/party_news.{h,cpp}` | new | the events, from what changed at the table | 150 |
 | `lib/pet_core/src/party_lists.{h,cpp}` | new | recent senders with loss counters; list of leaves | 200 |
 | `lib/pet_core/src/party_air.{h,cpp}` | new | `FakeAir` (loss, duplicates, delay, stalls, cut links) | 150 |
 | `lib/pet_core/src/supper.{h,cpp}` | new | courses, automatic acts, settlement | 300 |
@@ -844,7 +855,7 @@ session objects are static (the loop stack is 8 KB); the million-frame and many-
 | ring | order, full, empty, index wrap; a producer and a consumer thread on the PC, and on the board with the tasks pinned to core 0 and core 1 |
 | senders | duplicates, wrap of `seq`, own echo, gone nonce, two MACs with one nonce, restarted board, list full; loss % counted |
 | session | 2, 3, 4 boards seated at 0 / 30 / 60 % loss with duplicates, reordering and stamps up to 100 ms ahead; fifth guest at a full table; no answer; Back racing a seat; both press Set leaf; both press Join; a ring of three Joins; a third board joins one of two leaves; Join while the host goes home |
-| leaving | guest leaves (never a ghost), guest cut, guest back, guest restarted; host goodbye, host cut, host back as a guest, host leaves while the lowest guest is Away (one takeover); two losses in a row; everybody but one gone; `open()` during Parting |
+| leaving | guest leaves (never a ghost), guest cut, guest back, guest restarted; host goodbye, host cut and back, host back as a guest, host leaves while the lowest guest is Away (one takeover); two losses in a row; everybody but one gone; `open()` during Parting |
 | links | guest deaf, host deaf, guest never heard: at most one takeover and the right end state; a displaced guest at a full table goes to the list; 4 s and 10 s stalls of guest and host, nobody shown in mist by the stalled board after 4 s; replayed frames; clock starting at 0xFFFFF000 |
 | consent | random valid frames never seat an idle board or start a game |
 | supper | every course ends at minimum, maximum and by automatic acts, for 2, 3 and 4 pets; nobody unserved; arrival in each course and each second of Serve; friends vanishing in each course down to one pet; handover in each course; a claimer one supper behind; a new friend in an old seat gets a plate; 6-7.9 s deaf over every course boundary; automatic start; second supper |

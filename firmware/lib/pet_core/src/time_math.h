@@ -27,6 +27,14 @@ constexpr uint32_t elapsed(uint32_t now, uint32_t since) {
   return timeReached(now, since) ? now - since : 0u;
 }
 
+// The later of two stamps.
+constexpr uint32_t laterOf(uint32_t a, uint32_t b) { return timeReached(a, b) ? a : b; }
+
+// The stamp `since` after `gapMs` that shall not count: moved up, but never past `now`.
+constexpr uint32_t movedUp(uint32_t now, uint32_t since, uint32_t gapMs) {
+  return elapsed(now, since) > gapMs ? since + gapMs : now;
+}
+
 // Days since 1970-01-01 for civil date (year, month 1..12, day 1..31) — Howard Hinnant's algorithm.
 constexpr int32_t daysFromCivil(int y, unsigned m, unsigned d) {
   y -= m <= 2;
