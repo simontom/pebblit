@@ -3,6 +3,7 @@
 void run_air_tests();
 void run_consent_tests();
 void run_handover_tests();
+void run_two_host_tests();
 void run_leaf_tests();
 void run_leaving_tests();
 void run_link_tests();

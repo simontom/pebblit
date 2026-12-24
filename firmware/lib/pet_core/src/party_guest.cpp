@@ -75,8 +75,8 @@ void Party::giveUp(uint32_t now, PartyEventKind why) {
 }
 
 void Party::noteKnockAtMyLeaf(const SeatFrame& s) {
-  const bool forMe = ownLeafWaits_ && s.head.table == own_.table && s.to == me_.nonce;
-  if (forMe && (lowestKnocker_ == 0 || s.head.from < lowestKnocker_)) lowestKnocker_ = s.head.from;
+  if (s.head.table != own_.table) return;
+  if (lowestKnocker_ == 0 || s.head.from < lowestKnocker_) lowestKnocker_ = s.head.from;
 }
 
 void Party::knockingStep(uint32_t now) {

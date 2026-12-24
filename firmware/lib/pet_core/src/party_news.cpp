@@ -65,8 +65,7 @@ void PartyNews::compare(const TableFrame& t, const uint8_t me[6], const SenderLi
   if (host.state != SeatState::Empty && !sameMac(host.mac, host_)) {
     tell(sameMac(host.mac, me) ? PartyEventKind::YouHost : PartyEventKind::NewHost, host.card);
   }
-  std::copy(t.seats, t.seats + kPartyMax, seats_);
-  if (host.state != SeatState::Empty) std::copy(std::begin(host.mac), std::end(host.mac), host_);
+  begin(t);
 }
 
 }  // namespace pet

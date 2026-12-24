@@ -279,7 +279,8 @@ void test_the_host_knows_which_guests_have_spoken_to_it() {
   Bench b;
   const TableFrame t = tableOf({kFern, kMe, kPip, kOlga});
   b.sitWithFern(t);
-  TEST_ASSERT_FALSE(b.party.confirmed(2));  // no guest can know that
+  TEST_ASSERT_FALSE(b.party.confirmed(1));  // no guest can know that, not even of itself
+  TEST_ASSERT_FALSE(b.party.confirmed(2));
   b.hear(kFern, goodbye(t));
   b.run(100);
   b.guest(kPip, SeatWant::Sit);
@@ -307,6 +308,29 @@ void test_a_host_that_went_home_may_come_back_at_once() {
   TEST_ASSERT_EQUAL_STRING("FERN", b.at(0).card.name);
 }
 
+// Three guests speak 15 times a second. If each of these was news, the host would send as often.
+void test_a_guest_that_says_the_same_makes_no_frame() {
+  Bench b;
+  b.host({kFern});
+  b.run(300);
+  const uint32_t before = b.sent;
+  for (int i = 0; i < 20; ++i) {
+    b.guest(kFern, SeatWant::Sit);
+    b.run(50);
+  }
+  TEST_ASSERT_UINT32_WITHIN(1, before + 4, b.sent);
+}
+
+// The UI made a mistake: I served myself. The others would drop my whole table.
+void test_a_live_of_my_own_that_does_not_fit_stays_here() {
+  Bench b;
+  b.host({kFern});
+  b.party.live().servedMask = 1;
+  b.party.touch();
+  b.run(100);  // the bench checks every frame
+  TEST_ASSERT_EQUAL_UINT8(0, b.table.seats[0].live.servedMask);
+}
+
 }  // namespace
 
 void run_leaving_tests() {
@@ -328,4 +352,6 @@ void run_leaving_tests() {
   RUN_TEST(test_a_guest_is_with_friends_while_it_hears_the_host);
   RUN_TEST(test_the_host_knows_which_guests_have_spoken_to_it);
   RUN_TEST(test_a_host_that_went_home_may_come_back_at_once);
+  RUN_TEST(test_a_guest_that_says_the_same_makes_no_frame);
+  RUN_TEST(test_a_live_of_my_own_that_does_not_fit_stays_here);
 }

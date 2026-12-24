@@ -27,6 +27,7 @@ void test_everybody_finds_a_seat() {
         TEST_ASSERT_TRUE_MESSAGE(took != world::kNever, w.label("not seated"));
         times.add(took);
       }
+      if (world::kRuns < 100) continue;  // the middle of two runs on the board says nothing
       TEST_ASSERT_LESS_OR_EQUAL_UINT32(limit.medianMs, times.median());
     }
   }

@@ -58,7 +58,7 @@ uint8_t Party::hereCount() const {
 }
 
 uint8_t Party::confirmedFriends(uint32_t now) const {
-  if (hosting()) return guestsHeard(now);
+  if (hosting()) return guestsHeard();
   return state_ == PartyState::Seated && !host_.gone && elapsed(now, host_.heard) < kAwayMs ? 1 : 0;
 }
 

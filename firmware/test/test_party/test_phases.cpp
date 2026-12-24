@@ -15,10 +15,17 @@ void test_only_a_host_sets_the_phase() {
   TEST_ASSERT_FALSE(b.party.setPhase(b.now, PartyPhase::Supper, 4000));
   TEST_ASSERT_FALSE(b.party.setCourse(b.now, Course::Bring, 4000));
   TEST_ASSERT_FALSE(b.party.readyToStart(b.now));
-  b.sitWithFern(tableOf({kFern, kMe}));
+  TableFrame t = tableOf({kFern, kMe});
+  b.sitWithFern(t);
   TEST_ASSERT_FALSE(b.party.setPhase(b.now, PartyPhase::Supper, 4000));
   TEST_ASSERT_FALSE(b.party.readyToStart(b.now));
   TEST_ASSERT_TRUE(b.party.table().phase == PartyPhase::Gather);
+  t.phase = PartyPhase::Supper;
+  b.hear(kFern, t);
+  TEST_ASSERT_FALSE(b.party.setCourse(b.now, Course::Bring, 4000));
+  TEST_ASSERT_FALSE(b.party.setPhase(b.now, PartyPhase::Gather, 0));
+  TEST_ASSERT_TRUE(b.party.table().phase == PartyPhase::Supper);
+  TEST_ASSERT_TRUE(b.party.table().course == Course::Hello);
 }
 
 void test_a_supper_and_its_courses() {
@@ -51,6 +58,9 @@ void test_a_supper_and_its_courses() {
   b.run(70);
   TEST_ASSERT_EQUAL_UINT8(2, b.table.supper);
   TEST_ASSERT_TRUE(b.table.course == Course::Hello);
+  TEST_ASSERT_TRUE(b.party.setCourse(b.now, Course::Bring, 3600000));  // longer than a frame can say
+  b.run(70);
+  TEST_ASSERT_EQUAL_UINT16(kNoLimit - 1, b.table.left10ms);
 }
 
 // --- after a handover

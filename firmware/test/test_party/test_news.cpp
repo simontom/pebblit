@@ -34,6 +34,13 @@ void test_a_host_hears_who_comes_and_goes() {
   b.guest(kPip, SeatWant::Leave);
   b.run(10);
   b.expect(PartyEventKind::Left, "PIP");
+  b.guest(kOlga, SeatWant::Knock);
+  b.run(2500);
+  b.expect(PartyEventKind::Joined, "OLGA");
+  b.expect(PartyEventKind::Mist, "OLGA");
+  b.guest(kOlga, SeatWant::Leave);  // out of the mist, but it is a goodbye
+  b.run(10);
+  b.expect(PartyEventKind::Left, "OLGA");
   b.expectNoNews();
 }
 
@@ -60,6 +67,14 @@ void test_a_guest_hears_the_same_from_the_table() {
   b.hear(kFern, t);
   b.run(10);
   b.expect(PartyEventKind::Back, "FERN");
+  t.seats[2] = recordOf(kPip);
+  b.hear(kFern, t);
+  b.run(10);
+  b.expect(PartyEventKind::Joined, "PIP");
+  t.seats[2].state = SeatState::Held;  // he left in the middle of a game: only his points are still there
+  b.hear(kFern, t);
+  b.run(10);
+  b.expect(PartyEventKind::Left, "PIP");
   b.expectNoNews();
 }
 

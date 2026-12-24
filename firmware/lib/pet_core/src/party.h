@@ -144,7 +144,7 @@ class Party {
   // party_host.cpp
   void keepTable(uint32_t table, uint8_t epoch);
   void takeOver(uint32_t now);
-  bool outranks(uint32_t now, const TableFrame& t) const;
+  bool outranks(const TableFrame& t) const;
   void onRival(const Rx& rx, const TableFrame& t);
   void becomeHost();
   void onGuest(const Rx& rx, const SeatFrame& s);
@@ -152,7 +152,7 @@ class Party {
   void clearSeat(uint8_t seat);
   bool alone() const;
   void hostStep(uint32_t now);
-  uint8_t guestsHeard(uint32_t now) const;
+  uint8_t guestsHeard() const;
   void setEnd(uint32_t now, uint32_t lengthMs);
   void refreshMySeat();
   void refreshTable(uint32_t now);
