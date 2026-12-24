@@ -1,9 +1,12 @@
 # Feature 7 — Friend visits: the leaf supper and games together (ESP-NOW)
 
-Status: **reviewed, not implemented** (2026-12-23). Three independent reviews (protocol and security, ESP32 and
-radio, player rules) gave 78 findings; each was checked and is listed under Review amendments at the end. Nothing
-here has run on a board: the session rules were simulated on a PC, the layouts were rendered on a PC with the
-real sprites, and no two boards have talked yet. Add an **As built** section when it is built.
+Status: **built** (2026-12-24), both parts. Tried with bare ESP32-S3 boards over ESP-NOW and with virtual friends, **not yet
+on a Pebblit with its display**. What differs from the plan, the known limits and what was never tested are in the section
+[As built](#as-built-2026-12-24); the state of the branches and the open findings are in
+[FEATURE7_PROGRESS.md](FEATURE7_PROGRESS.md). Before it was built, three independent reviews (protocol and security, ESP32
+and radio, player rules) gave 78 findings; each was checked and is listed under Review amendments at the end. The rules above
+"As built" were kept in step with the code while it was written; where the text speaks of a prototype, a render or a
+simulation, it means the time before.
 
 Names: **party** in code and console, **Friends** in the menu, **the leaf supper** in the world.
 
@@ -978,6 +981,72 @@ Each can be overturned without rebuilding the rest.
 - A small keepsake for the first supper with a new friend (six souvenir bits are free).
 - The mood light: breathing while a leaf waits, the finale's lights in turn.
 - Longer v2 frames, if a table ever needs more than 250 bytes.
+
+## As built (2026-12-24)
+### Different from the plan, or decided on the way
+**Session and radio**
+- **Rule 6 of "Two hosts of one table" is new.** A friend that finished a round out of range came back with a newer epoch and
+  ended the round of the friend that still played. Now a running game counts before results, results before any other
+  phase, and only then the epoch.
+- **Whoever was out of range brings its points back.** A board says its result until it hears of another round. A player that
+  kept the other half of a split table gets its Held seat back and stays a player.
+- **A new host does not cancel a start that is closer than 0.5 s**, because some boards would not hear of it in time.
+- A number of a round or a supper counts only when it is at most 16 ahead, and that of a rival host only after it was heard
+  twice. Before, one wrong frame could keep a whole table from eating. The own host may be further ahead.
+- The round and supper numbers of an own leaf go on after a Join that came to nothing: a friend may have seen them already.
+- A guest whose host said goodbye waits 100 ms and its turn before it keeps the table, not 8 s.
+- At most 16 frames are taken out of the ring per loop, so a flood cannot hold up the screen.
+- An owed or daily time sync is held off while Friends asks for the radio or uses it.
+
+**Screen**
+- The two counts for going home by itself begin when the board can listen, and the three minutes of a host at its Set leaf.
+  A board that never gets the radio goes Home after 60 s and says why.
+- The strip of the pages of a round (invitation, countdown, card) is the usual status strip.
+- **Again is hidden** when nobody else is free to play, and a newcomer on the seat of the friend that asked is not named as the
+  one who asks.
+- The messages of a knock keep line 2 of the page and give way as soon as a key means something else.
+- Growing up is celebrated on Home in this order: goodbye, growing up, a found souvenir.
+
+**Files.** More and smaller ones than the table under "UI modules". New besides it, in `pet_core`: `party_page` (words and keys
+around the leaf), `party_life` (when a press counts, going home by itself), `party_moves`, `party_layout`, `party_command`,
+`party_crowd` (the virtual friends as a group), `party_round`, `supper_show`, `supper_pay`, `round_show`, `name_rules.h`; in
+`pet_games`: `round_bot`, `round_player`, `crowd_player`, `points.h`, `result_text`; in `src/ui`: `scene_supper`, `party_games`,
+`party_radio` (radio or virtual friends), `party_round_view`, `party_ui.h`, `party_view_parts.h`. No file is above 380 lines.
+
+**Console and benches**
+- `party sim <1-3>` takes a loss and `air` in one command. The commands for games came with Part B: `party offer`, `yes`, `no`,
+  `skill`, `party friend <n> offer|play|watch`.
+- `peer_test/` is a friend that comes to the leaf, eats and plays, and a bench for the radio. **`headless/` was not in the plan:** the
+  whole firmware on a bare ESP32-S3, where the console presses the keys and sends the screens. The pictures of the supper and
+  the games come from it.
+- No new art was drawn.
+
+### Measured
+On bare ESP32-S3 boards on one desk; all figures and how they were taken are in docs/hw_findings.md.
+- Radio on 15 ms (the first time after a boot up to 62 ms), off 9 ms, about 42 KB of heap while it is on.
+- A new host 100 ms after a goodbye, 7.9 s after the old one fell silent. The courses of a supper began on three boards within
+  45 ms.
+- Shared games at 80 MHz: 25.0 fps, 84 to 86 % busy, so within the limits of phase 4. The 160 MHz fallback was not built.
+
+### Known limits
+- **R-4, a round can lose its common card.** On a bad link the next in line can miss the whole countdown of a host that is
+  unplugged just then, and cancels the offer that it knows, while others already play. They play to the end and are paid, but
+  see no card together (see "Host lost" under "Round rules").
+- **Bursts of heavy loss happen** and their cause is not known. The session survives them as mist, or as `lost sight of ...`.
+- Two boards can show different dishes on the same plate after a lost frame.
+- A celebration of growing up that waits for Home is lost in a power cut. The form, the dew and the souvenir are saved.
+- When the day stamp cannot be stored, the card says `what a lovely evening` and nothing is paid.
+- Anyone in range may sit down, and forged frames can do what "Threats and residual risks" lists. Besides the name, form, glow
+  and scores named there, the frames also tell the favourite food, the Sniffles, and what the pet does at the leaf.
+
+### Not tested
+- ESP-NOW on the Pebblit's own ESP32, and any screen of a visit on its display. So the four seat colours were never seen on
+  the panel, and the frame time is that of another chip.
+- Range and walls: "a few rooms" under "Threats" is an assumption.
+- Four real boards. Four pets were only seen with virtual friends and in the tests.
+- Heat with the receiver always on.
+- A real time sync that is cancelled by a visit, and how long the lookup of a time server can block.
+- The assumptions above are still the user's to confirm.
 
 ## Review amendments
 78 findings, all checked against the source, the installed core or the prototype. "Applied" means the text above
