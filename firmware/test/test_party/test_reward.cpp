@@ -230,6 +230,23 @@ void test_a_board_that_missed_the_card_shows_it_for_6_s() {
   next.untilItCounts();
   TEST_ASSERT_FALSE(next.supper.cardUp());
 
+  AtFerns lost(21000);  // it belongs to those who ate with me, and not to the next leaf
+  lost.fern = kFullWithoutMe;
+  lost.untilItCounts();
+  TEST_ASSERT_FALSE(lost.supper.cardUp());
+  lost.visiting = false;
+  TableFrame olga = tableOf({kOlga});
+  olga.head.table = kTable + 1;
+  lost.hear(kOlga, olga);
+  TEST_ASSERT_TRUE(lost.party.join(lost.now, 1));  // after the full leaf of FERN
+  lost.go(300);  // first she is told goodbye three times
+  olga.seats[1] = recordOf(kMe);
+  olga.seats[1].nonce = lost.seat.head.from;
+  lost.hear(kOlga, olga);
+  lost.go(10);
+  TEST_ASSERT_TRUE(lost.party.state() == PartyState::Seated);
+  TEST_ASSERT_FALSE(lost.supper.cardUp());
+
   AtFerns home(21000);  // and so is the way home
   home.party.leave(home.now);
   TEST_ASSERT_EQUAL_INT(1, home.settled(10));

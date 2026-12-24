@@ -193,6 +193,21 @@ void test_nobody_eats_an_older_supper_again() {
   TEST_ASSERT_TRUE(d.supper.eating());
 }
 
+// Suppers count from 1. A host that serves number 0 is broken, and nobody eats there.
+void test_there_is_no_supper_number_0() {
+  Dinner d;
+  TableFrame t = tableOf({kFern, kMe, kPip});
+  t.phase = PartyPhase::Supper;
+  t.course = Course::Bring;
+  d.visit(t);
+  TEST_ASSERT_FALSE(d.supper.eating());
+  TEST_ASSERT_FALSE(d.supper.eats(0));
+  TEST_ASSERT_FALSE(d.supper.bring(d.now, Dish::Raindrop));
+  const uint32_t before = d.sent;
+  d.go(2000);
+  TEST_ASSERT_TRUE_MESSAGE(d.sent - before <= 11, "it sends without a pause");
+}
+
 // The host has to know it when the next supper is due, so it is told at once and not only with the next beacon.
 void test_that_my_pet_has_eaten_today_is_told_at_once() {
   Dinner d;
@@ -219,5 +234,6 @@ void run_supper_tests() {
   RUN_TEST(test_what_i_ate_elsewhere_does_not_count_here);
   RUN_TEST(test_without_a_seat_nobody_eats);
   RUN_TEST(test_nobody_eats_an_older_supper_again);
+  RUN_TEST(test_there_is_no_supper_number_0);
   RUN_TEST(test_that_my_pet_has_eaten_today_is_told_at_once);
 }

@@ -5,6 +5,9 @@
 
 namespace bench {
 
+constexpr uint32_t kNoEndMs = kNoLimit * 10u;
+inline uint16_t left10(uint32_t ms) { return uint16_t(std::min<uint32_t>(ms / 10, kNoLimit)); }
+
 struct Dinner : Bench {
   // These friends sit at my leaf, for long enough that nobody is new.
   void invite(std::initializer_list<uint8_t> boards) {
@@ -24,7 +27,7 @@ struct Dinner : Bench {
   void fernSays(Course course, uint32_t leftMs) {
     fern.phase = PartyPhase::Supper;
     fern.course = course;
-    fern.left10ms = uint16_t(leftMs / 10);
+    fern.left10ms = left10(leftMs);
     hear(kFern, fern);
     go(10);
   }

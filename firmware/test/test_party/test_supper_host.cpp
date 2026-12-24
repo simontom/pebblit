@@ -93,7 +93,7 @@ void takeOverIn(Dinner& d, Course course, uint32_t intoCourse, uint32_t leftMs) 
   d.visit(t);
   d.fernSays(course, intoCourse + leftMs);
   d.go(intoCourse - 10);
-  d.fern.left10ms = uint16_t(leftMs / 10);
+  d.fern.left10ms = left10(leftMs);
   d.hear(kFern, goodbye(d.fern));
   d.visiting = false;
   d.friends[kPip] = seatOf(kPip, SeatWant::Sit);
@@ -119,6 +119,15 @@ void test_a_new_host_goes_on_in_the_same_course() {
   Dinner over;  // the time ran out while nobody kept the table
   takeOverIn(over, Course::Look, 2450, 50);
   TEST_ASSERT_TRUE(over.in(Course::Serve));
+}
+
+// The old host has sent no end, and PIP talks but never picks a dish.
+void test_a_course_without_an_end_has_one_under_a_new_host() {
+  Dinner d;
+  takeOverIn(d, Course::Bring, 1000, kNoEndMs);
+  uint32_t end = 0;
+  TEST_ASSERT_FALSE(d.party.deadline(end));
+  TEST_ASSERT_UINT32_WITHIN(20, 10900, d.lasts(Course::Bring));
 }
 
 // --- too few
@@ -201,6 +210,12 @@ void test_a_supper_waits_for_one_that_chooses_a_game() {
   TEST_ASSERT_UINT32_WITHIN(200, 90000, startsAfter(d, 190000, [&d](uint32_t ms) {
                               if (ms == 10000) d.liveOf(kFern).setChoosing(true);
                             }));
+  Dinner mist;  // she vanishes for 4 s meanwhile: that is no new press
+  TEST_ASSERT_UINT32_WITHIN(200, 90000, startsAfter(mist, 190000, [&mist](uint32_t ms) {
+                              if (ms == 10000) mist.liveOf(kFern).setChoosing(true);
+                              if (ms == 60000) mist.friends[kFern].want = SeatWant::Knock;
+                              if (ms == 64000) mist.friends[kFern].want = SeatWant::Sit;
+                            }));
   Dinner done;  // closed before
   TEST_ASSERT_UINT32_WITHIN(200, 75000, startsAfter(done, 190000, [&done](uint32_t ms) {
                               if (ms == 10000) done.party.live().setChoosing(true);
@@ -265,6 +280,7 @@ void run_supper_host_tests() {
   RUN_TEST(test_a_late_guest_does_not_make_serve_longer);
   RUN_TEST(test_serve_is_over_when_nobody_is_left_to_serve);
   RUN_TEST(test_a_new_host_goes_on_in_the_same_course);
+  RUN_TEST(test_a_course_without_an_end_has_one_under_a_new_host);
   RUN_TEST(test_a_supper_ends_when_fewer_than_two_are_here_for_8_s);
   RUN_TEST(test_a_supper_starts_60_s_after_the_last_guest_came);
   RUN_TEST(test_no_supper_starts_when_everybody_had_one_today);

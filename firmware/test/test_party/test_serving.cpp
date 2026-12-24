@@ -265,6 +265,59 @@ void test_a_sick_pet_gets_tea() {
   TEST_ASSERT_TRUE(d.supper.takeTea());  // and one at the next supper
 }
 
+// Somebody was served on this seat and went home. My sick pet gets the seat and only watches: that was not its tea,
+// though FERN still says that she served me, until she has heard who I am.
+void test_a_late_sick_pet_gets_no_tea_of_the_one_before_it() {
+  for (Course course : {Course::Serve, Course::Thanks, Course::Finale, Course::Card}) {
+    Dinner d;
+    PartyCard card = cardOf(kMe);
+    card.sick = true;
+    d.party.setCard(card);
+    TableFrame t = supperOf(tableOf({kFern, kMe, kPip}), course);
+    t.seats[1].card = card;
+    t.seats[0].live.servedMask = bit(1);
+    d.visit(t);
+    d.go(1000);
+    TEST_ASSERT_FALSE(d.supper.eating());
+    TEST_ASSERT_FALSE(d.supper.takeTea());
+  }
+}
+
+// A new host may hear that FERN has served PIP before it hears that he eats.
+void test_a_serve_counts_as_soon_as_its_guest_eats() {
+  Dinner d;
+  TableFrame t = supperOf(tableOf({kFern, kMe, kPip}), Course::Serve);
+  t.seats[0].live.servedMask = bit(2);
+  t.seats[2].live.supper = 0;
+  d.visit(t);
+  expectPlate(d, 2, Dish::None);
+  d.fern.seats[2].live.supper = 1;
+  d.fernSays(Course::Serve, 15000);
+  expectPlate(d, 2, Dish::Cracker);
+}
+
+// PIP served OLGA, vanished for a while, and still says so when he is back. Meanwhile another pet sits on her seat.
+void test_who_comes_back_has_not_served_the_new_friend() {
+  Dinner d;
+  TableFrame t = supperOf(tableOf({kFern, kMe, kPip, kOlga}), Course::Serve);
+  t.seats[2].live.servedMask = bit(3);
+  d.visit(t);
+  expectPlate(d, 3, Dish::Cracker);
+  const SeatRecord pip = d.fern.seats[2];
+  d.fern.seats[2] = {};
+  d.fern.seats[3].nonce = nonceOf(6);  // she eats along: only her board has started again
+  d.fernSays(Course::Serve, 15000);
+  expectPlate(d, 3, Dish::None);
+  d.fern.seats[2] = pip;
+  d.fernSays(Course::Serve, 14000);
+  expectPlate(d, 3, Dish::None);
+  d.fern.seats[2].live.servedMask = 0;  // he has heard of her now, and really serves her
+  d.fernSays(Course::Serve, 13000);
+  d.fern.seats[2].live.servedMask = bit(3);
+  d.fernSays(Course::Serve, 12000);
+  expectPlate(d, 3, Dish::Cracker);
+}
+
 // PIP leaves and OLGA gets his seat. She has her supper from another table of the same leaf.
 void test_a_new_friend_on_an_old_seat_gets_its_own_plate() {
   Dinner d;
@@ -370,6 +423,9 @@ void run_supper_serving_tests() {
   RUN_TEST(test_a_plate_shows_the_first_dish_it_got);
   RUN_TEST(test_the_river_serves_who_got_nothing);
   RUN_TEST(test_a_sick_pet_gets_tea);
+  RUN_TEST(test_a_late_sick_pet_gets_no_tea_of_the_one_before_it);
+  RUN_TEST(test_a_serve_counts_as_soon_as_its_guest_eats);
+  RUN_TEST(test_who_comes_back_has_not_served_the_new_friend);
   RUN_TEST(test_a_new_friend_on_an_old_seat_gets_its_own_plate);
   RUN_TEST(test_i_never_sit_on_a_seat_that_i_served);
   RUN_TEST(test_what_i_served_elsewhere_does_not_count_here);
