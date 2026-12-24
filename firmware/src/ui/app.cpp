@@ -76,7 +76,7 @@ bool popEvent(Ev& e) {
 // ---------------------------------------------------------------- scenes: input
 void handle(const Ev& e, uint32_t now) {
   bool inGame = sceneTraits(g_ctx.scene).isGame;
-  if (e.k == Kind::Down && !inGame) return;
+  if (e.k == Kind::Down && !inGame && g_ctx.scene != Scene::Party) return;
   if (e.k != Kind::Down) {
     if (g_ctx.pet->s.sleep == pet::Sleep::Nap) markDirty();  // input ends a nap
     g_ctx.pet->input();
@@ -119,6 +119,9 @@ void handle(const Ev& e, uint32_t now) {
       break;
     case Scene::PhonePortal:
       handlePhonePortal(g_ctx, e, now);
+      break;
+    case Scene::Party:
+      handleParty(g_ctx, e, now);
       break;
   }
 }
@@ -166,6 +169,15 @@ void drainEvents(uint32_t now) {
   }
 }
 
+// Growing up is a big moment: it wakes the screen. With friends around it waits until the pet is home again.
+void showGrownUp(uint32_t now) {
+  if (!g_ctx.grewUp[0] || partyOpen()) return;
+  startAnim(g_ctx, Anim::Evolve);
+  showToast(g_ctx, g_ctx.grewUp, now, 4000);
+  g_ctx.grewUp[0] = '\0';
+  if (!g_ctx.screenOn) wakeScreenNow(g_ctx, now, false);
+}
+
 void stepSimulation(uint32_t now) {
   // the sim follows the wall clock (catch-up included); paused or no change -> nothing runs
   bool wasSick = g_ctx.pet->s.sick, wasDormant = g_ctx.pet->s.dormant;
@@ -182,14 +194,11 @@ void stepSimulation(uint32_t now) {
   }
   if (g_ctx.pet->s.weatherSeenMask != wasWMask || g_ctx.pet->s.seasonSeenMask != wasSMask) markDirty();
   if (g_ctx.pet->s.stage != wasStage && wasStage != Stage::Dewstone) {  // grew up
-    char t[28];
+    auto& t = g_ctx.grewUp;
     if (wasForms < pet::rules::kAdultFormCount && g_ctx.pet->formsRaisedCount() == pet::rules::kAdultFormCount)
       snprintf(t, sizeof(t), "%s! 6/6 +%u dew", pet::stageName(g_ctx.pet->s.stage), unsigned(pet::rules::kAllFormsDew));
     else
       snprintf(t, sizeof(t), "grew into %s!", pet::stageName(g_ctx.pet->s.stage));
-    startAnim(g_ctx, Anim::Evolve);
-    showToast(g_ctx, t, now, 4000);
-    if (!g_ctx.screenOn) wakeScreenNow(g_ctx, now, false);  // a big moment: wake the screen for it
   } else if (g_ctx.pet->newSouvenir >= 0 && g_ctx.scene == Scene::Home &&
              !activeDeadline(now, g_ctx.toastUntilMs)) {
     // a find waits on Home until the toast on screen (say "grew into X!") has been read
@@ -198,6 +207,7 @@ void stepSimulation(uint32_t now) {
     snprintf(t, sizeof(t), "found: %s!", pet::souvenirName(sv));
     showFindToast(g_ctx, sv, t, now, 3500);
   }
+  showGrownUp(now);
 }
 
 void drawCurrentScene(uint32_t now) {
@@ -240,6 +250,9 @@ void drawCurrentScene(uint32_t now) {
     case Scene::PhonePortal:
       drawPhonePortal(g_ctx, now);
       break;
+    case Scene::Party:
+      drawFriends(g_ctx, now);
+      break;
   }
 }
 
@@ -265,7 +278,7 @@ void renderFrame(uint32_t now, bool tick, uint32_t lateMs) {
   if (tick) tickFrame(now);
   rollStep(g_ctx, now);  // time-based physics: steps on every redraw
   drawCurrentScene(now);
-  if (g_ctx.scene != Scene::Hatch && !gameSuppressesSeam(g_ctx)) animateSeam(g_ctx, now);
+  if (g_ctx.scene != Scene::Hatch && !gameSuppressesSeam(g_ctx) && !partyGlows(g_ctx, now)) animateSeam(g_ctx, now);
   const uint32_t drawUs = micros() - t0;
   frameStatsFrame(lateMs, drawUs, display::push());
 }
@@ -364,7 +377,8 @@ void update(uint32_t now) {
   // screen power: off after 30 s without input (never during the hatch or a game)
   bool busy = tr.alwaysKeepAwake || (g_ctx.scene == Scene::Hatch && g_ctx.hatchPhase >= 1);
   if (busy) g_ctx.lastInputMs = now;
-  if (g_ctx.scene == Scene::PhonePortal && !g_ctx.screenOn) wakeScreenNow(g_ctx, now, false);  // QR must show
+  const bool mustShow = g_ctx.scene == Scene::PhonePortal || g_ctx.scene == Scene::Party;  // the QR; the friends
+  if (mustShow && !g_ctx.screenOn) wakeScreenNow(g_ctx, now, false);
   if (g_ctx.screenOn && !busy && now - g_ctx.lastInputMs > kScreenOffMs) {
     g_ctx.scene = g_ctx.scene == Scene::Hatch ? Scene::Hatch : Scene::Home;
     sleepScreenNow(g_ctx);

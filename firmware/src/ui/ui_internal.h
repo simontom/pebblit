@@ -30,7 +30,7 @@ constexpr uint8_t W_PETAL = 48, W_LEAF = 49;
 constexpr uint8_t C_SEAM = 32 + 10;
 constexpr uint8_t C_OUTLINE = 32 + 1;
 
-constexpr uint32_t kIdleFrameMs = 125, kGameFrameMs = 40, kScreenOffMs = 30000;
+constexpr uint32_t kIdleFrameMs = 125, kPartyFrameMs = 62, kGameFrameMs = 40, kScreenOffMs = 30000;
 constexpr int PET_LX = 20, PET_LY = 16;
 constexpr int stagePy(int ly) { return gfx::STAGE_Y + ly * 2; }
 
@@ -51,11 +51,11 @@ inline bool activeDeadline(uint32_t now, uint32_t& untilMs) {
 enum class Scene : uint8_t {
   Hatch, Name, ClockSet, Home, Carousel, Pantry, Brush, Status, Settings,
   Leaves, WakeAsk, SendOff, MotionSetup, PlayPick, Echo, Lift,
-  Dance, ResetAsk, Drip, Shop, Skip, Bed, PhonePortal, Lamb
+  Dance, ResetAsk, Drip, Shop, Skip, Bed, PhonePortal, Lamb, Party
 };
 
 enum ItemId : int {
-  kItPantry, kItBrush, kItPlay, kItRead, kItBed, kItMend, kItStatus, kItSettings, kItShop, kItCount
+  kItPantry, kItBrush, kItPlay, kItRead, kItBed, kItMend, kItStatus, kItSettings, kItShop, kItFriends, kItCount
 };
 
 enum class Anim : uint8_t {
@@ -98,6 +98,8 @@ constexpr SceneTraits sceneTraits(Scene sc) {
       return {uint8_t(kGameFrameMs), true, true};
     case Scene::Bed:
       return {uint8_t(kGameFrameMs), false, true};
+    case Scene::Party:
+      return {uint8_t(kPartyFrameMs), false, true};
     case Scene::ClockSet:
     case Scene::MotionSetup:
     case Scene::PhonePortal:
@@ -137,6 +139,8 @@ struct AppContext {
   uint32_t greetStartMs = 0, greetEndMs = 0, lastCheckInMs = 0;
   uint32_t sweatyUntil = 0, nuzzleGlowUntil = 0;
   bool sendOffAsked = false;
+  bool wakeForFriends = false;  // Yes to "Wake it up?" goes on to Friends
+  char grewUp[28] = {};         // it grew up; told and shown once no party is open
   char toast[40] = {};
   int8_t toastIcon = -1;  // souvenir picture shown left of the toast (-1 none)
   uint32_t greetedVisitSlot = 0;  // the visit already greeted with Hi!
@@ -291,6 +295,7 @@ void stepGameScene(AppContext& c, uint32_t now);
 void drawGameScene(AppContext& c, uint32_t now);
 void handleGameScene(AppContext& c, const Ev& e, uint32_t now);
 bool gameSuppressesSeam(const AppContext& c);
+uint8_t playableGames(const AppContext& c);  // one bit per pet::Game
 void drawLeaves(AppContext& c, uint32_t now);
 void drawEcho(AppContext& c);
 void drawDrip(AppContext& c, uint32_t now);
@@ -330,6 +335,17 @@ void openPhonePortal(AppContext& c, uint32_t now);
 void phonePortalStep(AppContext& c, uint32_t now);
 void drawPhonePortal(AppContext& c, uint32_t now);
 void handlePhonePortal(AppContext& c, const Ev& e, uint32_t now);
+
+// scene_party.cpp (Friends, Feature 7)
+void openFriends(AppContext& c, uint32_t now);  // refused: it says why on Home
+void partyStep(AppContext& c, uint32_t now);    // every loop, also after the way home: the goodbye takes a moment
+void handleParty(AppContext& c, const Ev& e, uint32_t now);
+void drawFriends(AppContext& c, uint32_t now);
+bool partyOpen();
+bool partyGlows(const AppContext& c, uint32_t now);  // the own motif plays at the leaf and sets the seam
+
+// console_party.cpp (console `party`)
+void cmdParty(AppContext& c, const char* arg, int n);
 
 // console.cpp
 void printStat(const AppContext& c);
