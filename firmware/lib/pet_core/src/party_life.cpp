@@ -1,6 +1,8 @@
 #include "party_life.h"
 
+#include <algorithm>
 #include <cstring>
+#include <iterator>
 
 namespace pet {
 namespace {
@@ -94,6 +96,11 @@ HomeNews nextHomeNews(const HomeView& view, bool grew, bool found) {
   return found && view.onHome ? HomeNews::Find : HomeNews::None;
 }
 
+void NewsLine::say(PartyText own, uint8_t number) {
+  Own* const last = std::end(own_) - 1;
+  *std::find_if(own_, last, [own](const Own& o) { return o.what == kNoText || o.what == own; }) = {own, number};
+}
+
 void NewsLine::step(uint32_t now, Party& party, const PartyPage& page) {
   if (!showing() || elapsed(now, since_) >= (knock_ ? kKnockNewsMs : kNewsMs)) takeNext(now, party);
   const bool aboutLeaf = page.leaf != kNoLeaf || page.key != LeafKey{};
@@ -107,9 +114,9 @@ void NewsLine::keyActs() {
 
 void NewsLine::takeNext(uint32_t now, Party& party) {
   since_ = now;
-  what_ = own_;
-  number_ = ownNumber_;
-  own_ = kNoText;
+  what_ = own_[0].what;
+  number_ = own_[0].number;
+  *std::move(own_ + 1, std::end(own_), own_) = {};
   knock_ = false;
   PartyEvent event;
   if (showing() || !party.pollEvent(event)) return;

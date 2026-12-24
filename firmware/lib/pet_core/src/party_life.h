@@ -70,10 +70,8 @@ HomeNews nextHomeNews(const HomeView& view, bool grew, bool found);
 // away as soon as that line would name another leaf, and when a key acts: no key means something that cannot be read.
 class NewsLine {
  public:
-  void say(PartyText own, uint8_t number = 0) {  // news of my own pet, next in turn
-    own_ = own;
-    ownNumber_ = number;
-  }
+  // News of my own pet wait in a row, before those of the friends. When it is full, the last one gives way.
+  void say(PartyText own, uint8_t number = 0);
   void step(uint32_t now, Party& party, const PartyPage& page);  // each loop, with the page of this loop
   void keyActs();
   bool showing() const { return what_ != kNoText; }
@@ -81,10 +79,16 @@ class NewsLine {
   void text(char* out, size_t cap) const;
 
  private:
+  struct Own {
+    PartyText what = kNoText;
+    uint8_t number = 0;
+  };
+
   void takeNext(uint32_t now, Party& party);
 
-  PartyText what_ = kNoText, own_ = kNoText;
-  uint8_t number_ = 0, ownNumber_ = 0;
+  Own own_[3];
+  PartyText what_ = kNoText;
+  uint8_t number_ = 0;
   char name_[kCardNameLen + 1] = "";
   bool knock_ = false;
   LeafKey leaf_;  // of that knock

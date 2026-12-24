@@ -202,6 +202,7 @@ With Part B built, RIGHT becomes **Play** for everybody and guests find Glow on 
   Who vanishes out of the mist is lost, everybody else waves. But a new host may not know all friends yet, and a host
   that goes to the other half of a split table says goodbye too. Who vanishes that way is only missing: no news if it
   sits down at the new host within 8 s, and after that `waves goodbye` if it said so, else `lost sight of`.
+  News of the own pet (`staying up for friends`, `+8 joy from the supper`) go before these, one after the other.
 - **Needs stay visible**: the pet's need icon shows beside it around the leaf, not during courses and games. Calls
   do not age while friends are here. The icon at the leaf is a look like any other: what the supper cures counts as
   answered, and what is still open when Home shows the pet again waits there for its player, as after any look.
