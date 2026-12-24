@@ -33,6 +33,7 @@ class PartyFriend final : private IPartyAir {
   void back(uint32_t now);
   void mute(uint32_t now, uint32_t ms);  // out of range for so long: it is not heard and hears nothing
 
+  void setCard(const PartyCard& card);
   void setStage(Stage stage);
   void setName(const char* name);  // letters and spaces, cut to 8; "" = unnamed
   void setSick(bool sick);

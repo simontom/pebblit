@@ -67,6 +67,11 @@ void PartyFriend::mute(uint32_t now, uint32_t ms) {
   mutedUntil_ = now + ms;
 }
 
+void PartyFriend::setCard(const PartyCard& card) {
+  card_ = card;
+  party_.setCard(card_);
+}
+
 void PartyFriend::setStage(Stage stage) {
   card_.stage = stage;
   party_.setCard(card_);
