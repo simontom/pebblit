@@ -293,6 +293,7 @@ class Pet {
   void bedtimeCalm();  // the first bed of the day: Calm +4, later ones +1
   uint8_t tossToday_ = 0;
   uint32_t epochAtTick() const { return s.lastSimEpoch; }
+  uint32_t day() const { return s.tick / 1440; }  // of its own life
   void decay();
   void updateCalls();
   void updateHealthStates();
