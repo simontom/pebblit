@@ -16,6 +16,10 @@ struct Theatre : Dinner {
     for (int i = 0; i < 9000 && !in(course); ++i) go(10);
     TEST_ASSERT_TRUE_MESSAGE(in(course), "never reached that course");
   }
+  void reach(PartyPhase phase) {
+    for (int i = 0; i < 9000 && party.table().phase != phase; ++i) go(10);
+    TEST_ASSERT_TRUE_MESSAGE(party.table().phase == phase, "never reached that phase");
+  }
   void begin(std::initializer_list<uint8_t> boards) {
     invite(boards);
     show.step(now, party, supper);

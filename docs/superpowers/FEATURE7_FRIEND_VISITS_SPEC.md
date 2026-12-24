@@ -247,7 +247,8 @@ Rules of the table:
 - Light *i* of the finale takes motif step `(i / n) % 5` of member `i % n`, ringed in that seat's colour.
 - **Fewer than two pets Here for 8 s** ends the supper: what was earned is settled, and the table is back in Gather.
 
-**Card**: `one leaf, 4 stones`, a portrait and name per member, then one line about the own pet:
+**Card**: `one leaf, 4 stones`, a portrait and name per member, then one line about the own pet. A friend in the mist
+still counts as a member. When everybody else is gone the title is `one leaf, one stone`.
 
 | Case | Line |
 |---|---|

@@ -133,6 +133,33 @@ void test_the_bar_runs_down_with_the_course() {
   TEST_ASSERT_EQUAL_UINT16(0xFFFF, quiet.show.timeLeft(quiet.now, quiet.party));
 }
 
+// The card shows a portrait of everybody at the table, also of a friend in the mist, and its title counts them.
+void test_the_title_of_the_card_counts_its_portraits() {
+  Theatre t;
+  TableFrame fern = supperOf(tableOf({kFern, kMe, kPip}), Course::Card);
+  fern.seats[2].state = SeatState::Away;
+  t.visit(fern);
+  t.go(10);
+  TEST_ASSERT_EQUAL_UINT8(2, t.party.hereCount());
+  t.expectPage(T::CardTitle, kNoText, T::KeyOk, kNoText);
+  TEST_ASSERT_EQUAL_UINT8(3, t.show.page(t.party, t.supper).n);
+  t.fern.seats[2] = {};
+  t.fernSays(Course::Card, 5000);
+  t.go(10);
+  TEST_ASSERT_EQUAL_UINT8(2, t.show.page(t.party, t.supper).n);
+}
+
+// FERN is lost after her 24th second. The supper ends early, and it counts.
+void test_the_card_of_a_pet_that_is_left_alone() {
+  Theatre t;
+  t.begin({kFern});
+  t.go(24000);
+  t.friends[kFern].want = SeatWant::Knock;
+  t.reach(PartyPhase::Gather);
+  TEST_ASSERT_TRUE(t.cardShown());
+  t.expectPage(T::CardAlone, kNoText, T::KeyOk, kNoText);
+}
+
 void test_the_leaf_is_back_after_the_card() {
   Theatre t;
   t.begin({kFern});
@@ -155,5 +182,7 @@ void run_supper_show_tests() {
   RUN_TEST(test_after_a_serve_the_choice_jumps_to_a_hungry_friend);
   RUN_TEST(test_the_choice_leaves_a_friend_that_goes);
   RUN_TEST(test_the_bar_runs_down_with_the_course);
+  RUN_TEST(test_the_title_of_the_card_counts_its_portraits);
+  RUN_TEST(test_the_card_of_a_pet_that_is_left_alone);
   RUN_TEST(test_the_leaf_is_back_after_the_card);
 }

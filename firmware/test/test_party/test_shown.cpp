@@ -79,6 +79,7 @@ constexpr Way kWays[] = {
     {T::Thanks, kServe, "party skip; wait 5"},
     {T::Finale, kServe, "party skip; party skip"},
     {T::CardTitle, kServe, "party skip; party skip; party skip"},
+    {T::CardAlone, kServe, "party skip; party skip; party skip; party friend 1 leave; wait 5"},
     {T::LovelyEvening, kMyLeaf, "party pay off; party supper; wait 60"},
     {T::HappyAgain, kMyLeaf, "party supper; wait 60; party supper; wait 60"},
     {T::NextIsYours, "party sim 2", "party open; wait 38; party join; wait 35"},  // they are serving by then

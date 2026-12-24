@@ -47,6 +47,12 @@ uint8_t kindsBrought(const Supper& supper) {
   return kinds;
 }
 
+uint8_t petsAtTable(const Party& party) {  // also in the mist
+  uint8_t pets = 0;
+  for (uint8_t i = 0; i < kPartyMax; ++i) pets += party.seat(i) != nullptr;
+  return pets;
+}
+
 void nameOf(const Party& party, uint8_t seat, const SeatRecord& record, char out[kCardNameLen + 1]) {
   if (seat == party.mySeat()) ownName(record.card, out);
   else friendName(record.card, out);
@@ -218,7 +224,11 @@ PartyPage SupperShow::page(Party& party, const Supper& supper) const {
       if (eating && party.live().thanks() == ThankYou::None) setKeys(page, T::KeySplash, T::KeyGlow, T::KeyHop);
       break;
     case Course::Finale: setKeys(page, kNoText, kNoText, kNoText); break;
-    case Course::Card: setKeys(page, kNoText, T::KeyOk, kNoText); break;
+    case Course::Card:
+      page.n = petsAtTable(party);  // the card has a portrait of each
+      if (page.n == 1) page.strip = T::CardAlone;
+      setKeys(page, kNoText, T::KeyOk, kNoText);
+      break;
     default: break;
   }
   return page;
