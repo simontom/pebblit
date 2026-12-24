@@ -100,6 +100,7 @@ Elsewhere: LEFT/RIGHT move, MIDDLE chooses, **MIDDLE hold = back**.
 | **Lamb Crossing** | Help a lamb over the river on five stepping stones that bob under and back up, each on its own rhythm. **MIDDLE** hops forward, **LEFT** hops back. Ripples mean a stone is about to sink: landing on a sunk stone, or standing on one as it sinks, is a splash and the lamb paddles back to the start (only time is lost). Each crossing scores 1 and makes the stones a little quicker. 45 seconds; **2 crossings win**. Nudges **Calm**. | always |
 
 All games give **Joy** and **Bond**. Its **favourite game** gives extra Joy. **Hold MIDDLE** quits a game (in Pebble Lift only before the first lift; quitting gives nothing).
+Friends can play all seven together, each on their own board (see section 10).
 
 **Exercise** (Lift and Dance) also makes it **hungrier**, **dirtier** (dancing splashes mud: Clean −10,
 lifting −6) and more tired. The first **2 workouts each day also make it healthier** (Health +3, not while it has the Sniffles).
@@ -246,22 +247,25 @@ editing, LEFT/RIGHT change it, MIDDLE saves. Summer time, Pause and Rotate switc
 
 Some days the river lays one broad leaf across several bends at once. Whoever sits at its edge can see the others across
 the water and pass them a dish. Nobody leaves home: every Pebblit stays on its own board, and **two to four boards** meet
-over the air. No WiFi, no phone and no account are needed; the boards only have to be close to each other, for example in
-the same room, and run the same firmware version.
+over the air. No WiFi, no phone and no account are needed. The boards have to be near each other (it was tried on one
+table; how far it reaches, and through walls, has not been measured yet) and run the same firmware version.
 
 **Meeting:** everybody opens **Menu → Friends**.
 - One player presses **Set leaf**. The others see `MOSS set a leaf` and press **Join** (**Next** shows further leaves).
-- Your friends appear on the water with their real look, glow and name. The small icon beside your own pet shows what it needs.
-- **Wave** makes your Pebblit rock and splash, **Glow** plays its own glow pattern.
+- Your friends appear on the water with their own form and name. The small icon beside your own pet shows what it needs.
+- **Wave** makes your Pebblit rock and splash, **Glow** plays its own glow pattern. The keys change with the moment: while
+  friends are here, the one who keeps the leaf has **Supper** where the others have **Glow**.
 - **Hold MIDDLE** and choose **Home** to leave. If the one who set the leaf goes, another friend keeps it: the evening
-  goes on. A friend out of reach fades into mist and comes back to its place by itself.
+  goes on. A friend out of reach fades into mist, and most of the time it finds its place again by itself. If you read
+  `lost sight of MOSS` and see the list of leaves, press **Join** again.
 
-**The leaf supper:** the one who keeps the leaf presses **Supper**, or it starts by itself after a minute.
+**The leaf supper:** the one who keeps the leaf presses **Supper**. It also starts by itself after a minute, if somebody at
+the leaf has not had its supper of the day. It takes about a minute, and ends with a card that shows what it brought.
 
 | Course | What you do |
 |---|---|
 | **Bring** | Put a dish on the leaf: **Cracker**, **Drop** or **Berry**. A bubble shows each friend's favourite. The dishes are free: nothing leaves your pantry |
-| **Serve** | Choose a friend with the arrows and press **Serve**. Your own plate stays empty until a friend fills it, and nobody goes without: the river serves whoever is left |
+| **Serve** | Choose a friend with **<** and **>** and press **Serve** (with one friend there is nothing to choose). Your own plate stays empty until a friend fills it, and nobody goes without: the river serves whoever is left |
 | **Thanks** | **Splash**, **Glow** or **Hop** |
 | **Finale** | Lights in the colours of all pets rise over the leaf |
 
@@ -269,22 +273,27 @@ Nobody has to hurry and nobody can hold it up: after 7 seconds without a press y
 down after serving has begun watches, and eats with the others next time. A friend with the Sniffles is served **tea**,
 which helps like the tea from your own menu (it still needs its rest).
 
-The **first supper of its day** gives +8 Joy, +2 Bond and +3 Dew (inside the daily 16) and makes it a little less shy. More
-suppers on the same day are just for fun. A supper is no meal: it does not fill it up.
+The **first supper of its day** gives +8 Joy, +2 Bond and +3 Dew (inside the daily 16) and makes it a little less shy. Its
+day is 24 hours of its own life, not the date on the clock. More suppers on the same day are just for fun. A supper is no
+meal: it does not fill it up.
 
 **Games together:** at the leaf press **Play** and choose a game; the friends are asked and answer **Play!** or **Watch**.
-Everybody plays the same round at the same time on their own board, by the rules of section 4. The strip at the top shows
-all points and how close you are to the **shared goal**, which grows with the number of players. Afterwards a card shows
-what you have together. There is no loser. Each game is paid as if you had played it alone, and so it costs the same Energy.
+No answer within 15 seconds means Watch. Everybody plays the same round at the same time on their own board, by the rules
+of section 4; only in Three Leaves and Echo Glow everybody has their own answers. The strip at the top shows all points and
+how close you are to the **shared goal**, which grows with the number of players. Afterwards a card shows what you have
+together, and **Again** asks for the same game once more. There is no loser. Each game is paid as if you had played it
+alone, and so it costs the same Energy: a Pebblit that is too sleepy to play (below 15) watches. Echo Glow is not on the
+list while a Pebbling is at the leaf.
 
 **Good to know about visits**
 - After its bedtime it stays up for its friends, and goes to bed after 20 quiet minutes as usual.
 - With nobody around, Friends closes by itself: after a minute without a leaf, or after 3 minutes with your own leaf out.
-  After 5 minutes without a press it goes home too.
+  With friends it closes after 5 minutes without a press. Until then the screen stays on.
 - The board gets its exact time by WiFi later if Friends is open just then: both use the same radio.
 - While Friends is open, anybody nearby can see its name, form, glow pattern, favourite food, whether it has the Sniffles,
-  and what it does at the leaf; anybody with a Pebblit could sit down there. WiFi networks, passwords and the Journal are
-  never sent. All a visit can do to your Pebblit is the supper of the day, the tea and the games you choose to play.
+  and what it does at the leaf, with its points; anybody with a Pebblit could sit down there. WiFi networks, passwords and
+  the Journal are never sent. All that friends can do to your Pebblit is the supper of the day and the tea. A game starts
+  only when you choose it.
 
 ## 11. Good to know
 

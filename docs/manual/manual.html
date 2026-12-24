@@ -33,8 +33,8 @@
     body {
       margin: 0;
       font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif;
-      font-size: 8.8pt;
-      line-height: 1.4;
+      font-size: 8.7pt;
+      line-height: 1.36;
       color: var(--text);
       -webkit-print-color-adjust: exact;
       print-color-adjust: exact;
@@ -234,7 +234,7 @@
       width: 100%;
       border-collapse: collapse;
       margin: 5px 0 8px 0;
-      font-size: 8.2pt;
+      font-size: 8.1pt;
     }
 
     thead {
@@ -269,7 +269,7 @@
     figure {
       margin: 6px auto 8px auto;
       padding: 4px;
-      width: 62%;
+      width: 50%;
       background: #f4f6fc;
       border: 1px solid var(--border);
       border-radius: 8px;
@@ -301,7 +301,7 @@
     }
 
     .fig-row figure {
-      width: 48%;
+      width: 44%;
       margin: 0;
     }
 
@@ -364,7 +364,8 @@
       <li><a href="#sec7">Personality</a></li>
       <li><a href="#sec8">Settings &amp; the phone portal</a></li>
       <li><a href="#sec9">Motion tricks</a></li>
-      <li><a href="#sec10">Good to know</a></li>
+      <li><a href="#sec10">Friends</a></li>
+      <li><a href="#sec11">Good to know</a></li>
       <li><a href="#appA">Appendix A: Getting started</a></li>
       <li><a href="#appB">Appendix B: Quick reference</a></li>
     </ol>
@@ -399,7 +400,7 @@
       </tr>
       <tr>
         <td><strong>RIGHT</strong> (click)</td>
-        <td><strong>Menu</strong>. While it sleeps this is a <strong>quiet menu</strong> with only Status and Settings, so you can check on it or change settings without waking it. To wake it, use the middle button (<strong>Wake</strong>) and confirm <strong>Yes</strong>. (A daytime nap ends with any button press, a little groggy.)</td>
+        <td><strong>Menu</strong>. While it sleeps this is a <strong>quiet menu</strong> with only Status, Settings and Friends, so you can check on it or change settings without waking it (Friends asks whether to wake it). To wake it, use the middle button (<strong>Wake</strong>) and confirm <strong>Yes</strong>. (A daytime nap ends with any button press, a little groggy.)</td>
       </tr>
       <tr>
         <td><strong>RIGHT</strong> (hold)</td>
@@ -414,10 +415,16 @@
 
   <p>Elsewhere: LEFT/RIGHT move, MIDDLE chooses, <strong>MIDDLE hold = back</strong>.</p>
 
-  <figure>
-    <img src="../shots/05_awake.png" alt="Home screen showing Look, Hi!, and Menu labels">
-    <figcaption>Home screen: the bottom row shows what each button does.</figcaption>
-  </figure>
+  <div class="fig-row">
+    <figure>
+      <img src="../shots/05_awake.png" alt="Home screen showing Look, Hi!, and Menu labels">
+      <figcaption>Home screen: the bottom row shows what each button does.</figcaption>
+    </figure>
+    <figure>
+      <img src="../shots/41_clean15.png" alt="Dirty Pebblit with mud spots, dust puff, smell lines, and brush thought bubble">
+      <figcaption>Low cleanliness: muddy spots, a dust puff, and a brush icon in its thought bubble.</figcaption>
+    </figure>
+  </div>
 
   <!-- SECTION 2 -->
   <h2 id="sec2">2. Reading your Pebblit</h2>
@@ -479,18 +486,13 @@
       <strong>23.9. Harvest Moon</strong> (a big moon at night; +3 Joy, +3 Dew). Dew counts toward the daily 16; with a full berry jar the feast gives +3 Dew instead; no gifts while paused, dormant or a Dewstone.</li>
   </ul>
 
-  <figure>
-    <img src="../shots/41_clean15.png" alt="Dirty Pebblit with mud spots, dust puff, smell lines, and brush thought bubble">
-    <figcaption>Low cleanliness: muddy spots, a dust puff, and a brush icon in its thought bubble.</figcaption>
-  </figure>
-
   <!-- SECTION 3 -->
   <h2 id="sec3">3. The menu (RIGHT)</h2>
   <table>
     <thead>
       <tr>
-        <th style="width: 22%;">Icon</th>
-        <th style="width: 15%;">Item</th>
+        <th style="width: 16%;">Icon</th>
+        <th style="width: 11%;">Item</th>
         <th>How</th>
       </tr>
     </thead>
@@ -558,6 +560,11 @@
           The top list buys River Berries and Mystery Pebbles right away; <strong>Riverbank themes &gt;</strong> and <strong>Beds &gt;</strong> open their own short lists (with how many you own). Pick an owned theme or bed to use it again. <strong>&lt; Back</strong> returns; hold MIDDLE for Home.
         </td>
       </tr>
+      <tr>
+        <td>Leaf note</td>
+        <td><strong>Friends</strong></td>
+        <td>Meet other Pebblits nearby for a supper and games together (see section 10).</td>
+      </tr>
     </tbody>
   </table>
 
@@ -624,6 +631,7 @@
   <p>
     All games give <strong>Joy</strong> and <strong>Bond</strong>. Its <strong>favourite game</strong> gives extra Joy.
     <strong>Hold MIDDLE</strong> quits a game (in Pebble Lift only before the first lift; quitting gives nothing).
+    Friends can play all seven together, each on their own board (see section 10).
   </p>
   <p>
     <strong>Exercise</strong> (Lift and Dance) also makes it <strong>hungrier</strong>, <strong>dirtier</strong> (dancing splashes mud: Clean &minus;10,
@@ -886,8 +894,64 @@
     <li><strong>Rock-to-sleep</strong> (Menu &rarr; Bed, after Motion setup): gently rock the board side-to-side to fill the drowsiness bar for a once-a-day cozy bonus (or tap <strong>RIGHT</strong> rhythmically on a desk).</li>
   </ul>
 
-  <!-- SECTION 10 -->
-  <h2 id="sec10">10. Good to know</h2>
+  <!-- SECTION 10 (MANUAL.md has the longer text) -->
+  <h2 id="sec10">10. Friends</h2>
+  <p>
+    Some days the river lays one broad leaf across several bends at once. Whoever sits at its edge can see the others across
+    the water and pass them a dish. Nobody leaves home: every Pebblit stays on its own board, and <strong>two to four boards</strong>
+    meet over the air, without WiFi, phone or account. They have to be near each other (tried on one table; range and walls
+    are not measured yet) and run the same firmware version.
+  </p>
+
+  <h3>Meeting (Menu &rarr; Friends, on every board)</h3>
+  <ul>
+    <li>One player presses <strong>Set leaf</strong>. The others see <code>MOSS set a leaf</code> and press <strong>Join</strong> (<strong>Next</strong> shows further leaves). Friends appear with their own form and name; the icon beside your own pet shows what it needs.</li>
+    <li><strong>Wave</strong> rocks and splashes, <strong>Glow</strong> plays its own glow pattern. While friends are here, the one who keeps the leaf has <strong>Supper</strong> instead of Glow.</li>
+    <li><strong>Hold MIDDLE</strong> and choose <strong>Home</strong> to leave. If the one who set the leaf goes, another friend keeps it. A friend out of reach fades into mist and mostly comes back by itself. After <code>lost sight of MOSS</code> press <strong>Join</strong> again.</li>
+  </ul>
+
+  <h3>The leaf supper</h3>
+  <p>
+    The one who keeps the leaf presses <strong>Supper</strong>, or it starts by itself after a minute if somebody has not had its
+    supper of the day. It takes about a minute, and a card shows what it brought.
+  </p>
+  <table>
+    <thead>
+      <tr>
+        <th style="width: 14%;">Course</th>
+        <th>What you do</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr><td><strong>Bring</strong></td><td>Put a <strong>Cracker</strong>, <strong>Drop</strong> or <strong>Berry</strong> on the leaf. A bubble shows each friend's favourite. The dishes are free: nothing leaves your pantry.</td></tr>
+      <tr><td><strong>Serve</strong></td><td>Choose a friend with <strong>&lt;</strong> and <strong>&gt;</strong> and press <strong>Serve</strong> (one friend: just Serve). A friend fills your plate, and the river serves whoever is left.</td></tr>
+      <tr><td><strong>Thanks</strong></td><td><strong>Splash</strong>, <strong>Glow</strong> or <strong>Hop</strong>. Then lights in the colours of all pets rise over the leaf.</td></tr>
+    </tbody>
+  </table>
+  <ul>
+    <li>After 7 seconds without a press your Pebblit chooses by itself. Who sits down after serving has begun watches, and eats next time.</li>
+    <li>A friend with the Sniffles is served <strong>tea</strong>, which helps like your own (it still needs its rest).</li>
+    <li>The <strong>first supper of its day</strong> (24 hours of its own life, not the date) gives +8 Joy, +2 Bond, +3 Dew (inside the daily 16) and makes it a little less shy. Further suppers are just for fun. A supper does not fill it up.</li>
+  </ul>
+
+  <h3>Games together</h3>
+  <p>
+    Press <strong>Play</strong> and choose a game; the friends answer <strong>Play!</strong> or <strong>Watch</strong> (no answer in
+    15 seconds means Watch). Everybody plays the same round at the same time by the rules of section 4; only in Three Leaves and Echo
+    Glow the answers differ. The strip at the top shows all points and the <strong>shared goal</strong>, which grows with the number
+    of players. There is no loser: a card shows what you have together, and <strong>Again</strong> asks for one more. A game pays and
+    costs the same as alone; below 15 Energy your Pebblit watches. Echo Glow is not on the list while a Pebbling is there.
+  </p>
+
+  <h3>Good to know about visits</h3>
+  <ul>
+    <li>After its bedtime it stays up for its friends, and goes to bed after 20 quiet minutes as usual.</li>
+    <li>Friends closes by itself: after a minute without a leaf, after 3 minutes alone at your own leaf, or after 5 minutes without a press. Until then the screen stays on. A WiFi time sync waits until then.</li>
+    <li>While Friends is open, anybody nearby can see its name, form, glow pattern, favourite food, the Sniffles, and what it does at the leaf, with its points; anybody with a Pebblit could sit down there. WiFi networks, passwords and the Journal are never sent. Friends can only give it the supper of the day and the tea; a game starts only when you choose it.</li>
+  </ul>
+
+  <!-- SECTION 11 -->
+  <h2 id="sec11">11. Good to know</h2>
   <ul>
     <li>Pebblit saves itself to flash; unplugging is safe. Important moments are saved right away, everyday changes every 10 minutes, so at worst about 10 minutes of getting hungry or tired are forgotten (a little more in the middle of a game).</li>
     <li>The screen turns black after 30 seconds without activity (button presses, tilting, or reactions). (The backlight of this board cannot be switched off, so "off" is a black screen.)</li>
@@ -962,7 +1026,7 @@ pio device monitor                           # serial console 115200 (help)</pre
       </tr>
       <tr>
         <td><strong>RIGHT</strong> (click / hold)</td>
-        <td><strong>Menu</strong> (while sleeping: <strong>quiet menu</strong> with Status &amp; Settings only) &nbsp;/&nbsp; <strong>Screen off</strong></td>
+        <td><strong>Menu</strong> (while sleeping: <strong>quiet menu</strong> with Status, Settings &amp; Friends only) &nbsp;/&nbsp; <strong>Screen off</strong></td>
       </tr>
       <tr>
         <td><strong>In deep sleep</strong></td>
