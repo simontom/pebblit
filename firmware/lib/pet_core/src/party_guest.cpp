@@ -4,11 +4,6 @@
 #include "party.h"
 
 namespace pet {
-namespace {
-
-bool present(const SeatRecord& seat) { return seat.state == SeatState::Here || seat.state == SeatState::Away; }
-
-}  // namespace
 
 bool Party::join(uint32_t now, uint8_t listIndex) {
   const Leaf* leaf = leaves_.at(listIndex);

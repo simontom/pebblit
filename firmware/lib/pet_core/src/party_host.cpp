@@ -14,7 +14,12 @@ bool same(const T& a, const T& b) {
   return std::memcmp(&a, &b, sizeof(T)) == 0;
 }
 
-bool present(const SeatRecord& seat) { return seat.state == SeatState::Here || seat.state == SeatState::Away; }
+// What seat `index` shows of a pet that says `live` about itself. A pet may have changed its seat since it served
+// somebody, and nobody serves itself: that bit goes. If the rest does not fit either, the last one stays.
+PartyLive fitted(PartyLive live, const TableFrame& t, uint8_t index) {
+  live.servedMask &= uint8_t(~(1u << index));
+  return liveFits(live, index, t.seatCount) ? live : t.seats[index].live;
+}
 
 // Numbers of suppers and rounds count from 1 and skip 0, which means "none yet".
 uint8_t next(uint8_t number) { return number == 255 ? 1 : uint8_t(number + 1); }
@@ -146,7 +151,7 @@ void Party::onGuest(const Rx& rx, const SeatFrame& s) {
     return;  // it restarted, and this is an old frame: nobody sits there twice
   }
   SeatRecord& seat = table_.seats[i];
-  const PartyLive& live = liveFits(s.live, i, table_.seatCount) ? s.live : seat.live;
+  const PartyLive live = fitted(s.live, table_, i);
   PartyCard card = s.card;
   if (s.gamesRev != gamesRev_) card.games = 0;  // its games have other rules: there is none that all of us can play
   if (seat.state != SeatState::Here || !same(seat.card, card) || !same(seat.live, live)) touch();
@@ -197,7 +202,7 @@ void Party::refreshMySeat() {
   std::memcpy(me.mac, me_.mac, sizeof(me.mac));
   me.nonce = me_.nonce;
   me.card = card_;
-  if (liveFits(live_, mySeat_, table_.seatCount)) me.live = live_;
+  me.live = fitted(live_, table_, mySeat_);
 }
 
 void Party::setEnd(uint32_t now, uint32_t lengthMs) {

@@ -177,13 +177,19 @@ void test_what_a_guest_says_about_itself_reaches_everybody() {
   TEST_ASSERT_TRUE(b.table.seats[1].card.stage == Stage::Elder);
   TEST_ASSERT_EQUAL_UINT8(7, b.table.seats[1].live.glow());
 
-  // She served "seat 1" at the table of another host. Here that is herself: everybody would drop my whole table.
-  s.live.servedMask = 0x02;
+  // She served "seat 1" and "seat 2" before she changed her own. Here seat 1 is herself: everybody would drop my whole
+  // table for that one bit.
+  s.live.servedMask = 0x06;
   s.live.setGlow(8);
   b.hear(kFern, s);
   b.run(300);
-  TEST_ASSERT_EQUAL_UINT8(0, b.table.seats[1].live.servedMask);
-  TEST_ASSERT_EQUAL_UINT8(7, b.table.seats[1].live.glow());
+  TEST_ASSERT_EQUAL_UINT8(0x04, b.table.seats[1].live.servedMask);
+  TEST_ASSERT_EQUAL_UINT8(8, b.table.seats[1].live.glow());
+  s.live.servedMask = 0x10;  // a seat that my table does not have: she means another one
+  s.live.setGlow(9);
+  b.hear(kFern, s);
+  b.run(300);
+  TEST_ASSERT_EQUAL_UINT8(8, b.table.seats[1].live.glow());
 }
 
 // --- a knock that comes to nothing. Every way out says three Leaves and takes a new nonce, so that a seat given
