@@ -38,6 +38,90 @@ void test_my_pet_without_a_name_is_no_stranger() {
   t.expectLine("Pebblit: ooh, a berry!");
 }
 
+// The board of the host does not know yet what I do. I see it at once, and each time.
+void test_what_i_do_is_seen_at_once() {
+  Theatre t;
+  t.visit(supperOf(tableOf({kFern, kMe, kPip}), Course::Bring));
+  TEST_ASSERT_TRUE(t.supper.bring(t.now, Dish::Raindrop));
+  t.fernSays(Course::Serve, 12000);
+  t.go(10);
+  for (int serve = 0; serve < 2; ++serve) {
+    TEST_ASSERT_TRUE(t.supper.serve(t.now, 0));
+    t.go(10);
+    TEST_ASSERT_EQUAL_UINT32(t.now, t.show.of(0).chewAt);
+    t.expectLine("MOSS feeds FERN!");
+    t.go(1500);
+    TEST_ASSERT_FALSE(t.show.telling(t.now));
+  }
+  t.fernSays(Course::Thanks, 10000);
+  t.go(10);
+  TEST_ASSERT_TRUE(t.supper.thank(t.now, ThankYou::Hop));
+  t.go(10);
+  TEST_ASSERT_EQUAL_UINT32(t.now, t.show.of(1).hopAt);
+}
+
+// I sit down late. FERN has served PIP three times and has said thank you.
+void test_what_was_done_before_i_came_is_no_news() {
+  Theatre t;
+  TableFrame fern = supperOf(tableOf({kFern, kMe, kPip}), Course::Thanks);
+  PartyLive& live = fern.seats[0].live;
+  live.servedMask = 0b100;
+  live.setServes(3);
+  live.setServedSeat(2);
+  live.setThanks(ThankYou::Splash);
+  t.visit(fern);
+  t.go(500);
+  TEST_ASSERT_EQUAL_UINT32(0, t.show.of(2).chewAt);
+  TEST_ASSERT_EQUAL_UINT32(0, t.show.of(0).splashAt);
+}
+
+// OLGA gets the seat of PIP. She served somebody at her last supper, and he never did.
+void test_a_new_pet_brings_no_old_serves() {
+  Theatre t;
+  t.visit(supperOf(tableOf({kFern, kMe, kPip}), Course::Hello));
+  t.go(10);
+  SeatRecord olga = recordOf(kOlga);
+  olga.live.supper = 1;
+  olga.live.setServes(3);
+  olga.live.setServedSeat(1);
+  t.fern.seats[2] = olga;
+  t.fernSays(Course::Hello, 3000);
+  t.go(10);
+  TEST_ASSERT_EQUAL_UINT32(0, t.show.of(1).chewAt);
+  TEST_ASSERT_FALSE(t.show.telling(t.now));
+}
+
+// PIP came too late. What his board says about serves and thanks belongs to another supper.
+void test_whoever_watches_does_nothing() {
+  Theatre t;
+  TableFrame fern = supperOf(tableOf({kFern, kMe, kPip}), Course::Serve);
+  fern.seats[2].live.supper = 0;
+  t.visit(fern);
+  t.go(10);
+  t.fern.seats[2].live.servedMask = 0b001;
+  t.fern.seats[2].live.setServes(1);
+  t.fern.seats[2].live.setThanks(ThankYou::Splash);
+  t.fernSays(Course::Serve, 9000);
+  t.go(10);
+  TEST_ASSERT_EQUAL_UINT32(0, t.show.of(0).chewAt);
+  TEST_ASSERT_EQUAL_UINT32(0, t.show.of(2).splashAt);
+  TEST_ASSERT_FALSE(t.show.telling(t.now));
+}
+
+// FERN serves PIP and he goes, and I hear of both in the same frame.
+void test_a_serve_for_a_pet_that_is_gone() {
+  Theatre t;
+  t.visit(supperOf(tableOf({kFern, kMe, kPip}), Course::Serve));
+  t.go(10);
+  t.fern.seats[0].live.servedMask = 0b100;
+  t.fern.seats[0].live.setServes(1);
+  t.fern.seats[0].live.setServedSeat(2);
+  t.fern.seats[2] = {};
+  t.fernSays(Course::Serve, 9000);
+  t.go(10);
+  TEST_ASSERT_FALSE(t.show.telling(t.now));
+}
+
 // A new host knows only what it heard last, until the friend itself has spoken to it.
 void test_an_older_copy_serves_and_thanks_nobody_again() {
   Theatre t;
@@ -45,14 +129,18 @@ void test_an_older_copy_serves_and_thanks_nobody_again() {
   t.reach(Course::Serve);
   t.go(500);
   const SeatFrame before = t.friends[kFern];
-  t.serves(kFern, 0, Dish::Berry);
+  for (int serve = 0; serve < 10; ++serve) t.serves(kFern, 0, Dish::Berry);
   const uint32_t served = t.show.of(0).chewAt;
   TEST_ASSERT_EQUAL_UINT32(t.now, served);
   const SeatFrame after = t.friends[kFern];
-  for (const SeatFrame& copy : {before, after}) {
+  const auto says = [&t](const SeatFrame& copy) {  // and nothing newer: the bench lets her repeat it
+    t.friends[kFern] = copy;
     t.hear(kFern, copy);
     t.go(10);
-  }
+  };
+  says(before);
+  TEST_ASSERT_EQUAL_UINT8(0, t.at(1).live.serves());
+  says(after);
   TEST_ASSERT_EQUAL_UINT32(served, t.show.of(0).chewAt);
 
   t.reach(Course::Thanks);
@@ -62,10 +150,10 @@ void test_an_older_copy_serves_and_thanks_nobody_again() {
   t.go(10);
   const uint32_t thanked = t.show.of(1).splashAt;
   TEST_ASSERT_EQUAL_UINT32(t.now, thanked);
-  for (const SeatFrame& copy : {quiet, t.friends[kFern]}) {
-    t.hear(kFern, copy);
-    t.go(10);
-  }
+  const SeatFrame thankful = t.friends[kFern];
+  says(quiet);
+  TEST_ASSERT_TRUE(t.at(1).live.thanks() == ThankYou::None);
+  says(thankful);
   TEST_ASSERT_EQUAL_UINT32(thanked, t.show.of(1).splashAt);
 }
 
@@ -87,7 +175,22 @@ void test_a_dish_that_is_no_favourite_gets_no_second_line() {
   t.serves(kFern, 2, Dish::Raindrop);
   const uint32_t hopped = t.show.of(2).hopAt;
   TEST_ASSERT_NOT_EQUAL(t.now, hopped);
+  TEST_ASSERT_EQUAL_UINT32(0, t.show.of(2).sparkleAt);
   t.go(1010);
+  TEST_ASSERT_FALSE(t.show.telling(t.now));
+}
+
+void test_some_like_raindrops_best() {
+  Theatre t;
+  t.begin({kFern, kPip});
+  for (uint8_t board : {kFern, kPip}) t.friends[board].card.favourite = Food::Raindrop;
+  t.reach(Course::Serve);
+  t.serves(kFern, 2, Dish::Raindrop);
+  TEST_ASSERT_EQUAL_UINT32(t.now, t.show.of(2).hopAt);
+  t.go(1000);
+  t.expectLine("PIP: a favourite!");
+  t.serves(kPip, 1, Dish::Cracker);
+  t.go(1000);
   TEST_ASSERT_FALSE(t.show.telling(t.now));
 }
 
@@ -129,12 +232,15 @@ void test_the_river_serves_whoever_was_forgotten() {
   Theatre t;
   t.begin({kFern, kPip});
   t.reach(Course::Serve);
-  t.serves(kFern, 2, Dish::Raindrop);
-  t.serves(kPip, 1, Dish::Raindrop);
   TEST_ASSERT_TRUE(t.supper.serve(t.now, 2));
+  t.serves(kFern, 2, Dish::Raindrop);
+  t.serves(kPip, 1, Dish::Cracker);
   t.reach(Course::Thanks);
   t.expectLine("the river serves MOSS");
   TEST_ASSERT_EQUAL_UINT32(t.show.courseAt(), t.show.of(0).chewAt);
+  TEST_ASSERT_EQUAL_UINT32(t.show.courseAt(), t.show.of(0).sparkleAt);
+  t.go(1000);
+  TEST_ASSERT_FALSE(t.show.telling(t.now));  // that FERN liked hers is old
 }
 
 // FERN and PIP have served each other before I look: when I come late, and when PIP's seat was gone for a moment.
@@ -178,6 +284,8 @@ void test_pets_hop_at_hello_and_show_their_thanks() {
   t.begin({kFern, kPip});
   TEST_ASSERT_EQUAL_UINT32(t.now, t.show.of(0).hopAt);
   TEST_ASSERT_EQUAL_UINT32(t.now, t.show.of(2).hopAt);
+  t.reach(Course::Bring);
+  TEST_ASSERT_NOT_EQUAL(t.now, t.show.of(0).hopAt);  // once
   t.reach(Course::Thanks);
   t.liveOf(kFern).setThanks(ThankYou::Splash);
   t.liveOf(kPip).setThanks(ThankYou::Glow);
@@ -187,6 +295,14 @@ void test_pets_hop_at_hello_and_show_their_thanks() {
   TEST_ASSERT_EQUAL_UINT32(t.now, t.show.of(0).hopAt);
   TEST_ASSERT_TRUE(t.show.of(1).splashAt >= t.show.courseAt() && t.show.of(1).glowAt == 0);
   TEST_ASSERT_TRUE(t.show.of(2).glowAt >= t.show.courseAt() && t.show.of(2).splashAt == 0);
+}
+
+// I sit down in Hello, so I hear of the supper and of the pets at once.
+void test_whoever_comes_in_hello_sees_the_hops() {
+  Theatre t;
+  t.visit(supperOf(tableOf({kFern, kMe, kPip}), Course::Hello));
+  t.go(10);
+  for (uint8_t seat : {0, 1, 2}) TEST_ASSERT_EQUAL_UINT32(t.now, t.show.of(seat).hopAt);
 }
 
 // A board hears that the supper begins, and only then that a friend eats along: that is still the same pet.
@@ -250,9 +366,15 @@ void run_supper_told_tests() {
   UnitySetTestFile(__FILE__);
   RUN_TEST(test_a_serve_is_told_and_then_how_it_tastes);
   RUN_TEST(test_my_pet_without_a_name_is_no_stranger);
+  RUN_TEST(test_what_i_do_is_seen_at_once);
+  RUN_TEST(test_what_was_done_before_i_came_is_no_news);
+  RUN_TEST(test_a_new_pet_brings_no_old_serves);
+  RUN_TEST(test_whoever_watches_does_nothing);
+  RUN_TEST(test_a_serve_for_a_pet_that_is_gone);
   RUN_TEST(test_an_older_copy_serves_and_thanks_nobody_again);
   RUN_TEST(test_a_berry_sparkles);
   RUN_TEST(test_a_dish_that_is_no_favourite_gets_no_second_line);
+  RUN_TEST(test_some_like_raindrops_best);
   RUN_TEST(test_the_newest_serve_is_told);
   RUN_TEST(test_the_same_two_are_told_once_but_seen_every_time);
   RUN_TEST(test_tea_for_a_sick_friend);
@@ -260,6 +382,7 @@ void run_supper_told_tests() {
   RUN_TEST(test_the_river_serves_nobody_that_a_friend_has_served);
   RUN_TEST(test_the_words_of_a_course_end_with_it);
   RUN_TEST(test_pets_hop_at_hello_and_show_their_thanks);
+  RUN_TEST(test_whoever_comes_in_hello_sees_the_hops);
   RUN_TEST(test_the_hop_of_hello_goes_on);
   RUN_TEST(test_a_new_pet_does_not_go_on_with_the_moves_of_the_last_one);
   RUN_TEST(test_what_begins_at_0_ms_is_shown_too);

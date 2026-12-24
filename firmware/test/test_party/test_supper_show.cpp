@@ -62,18 +62,44 @@ void test_with_one_friend_there_is_nobody_to_choose() {
 
 void test_whoever_came_too_late_watches() {
   Theatre t;
-  TableFrame fern = tableOf({kFern, kMe});
-  fern.phase = PartyPhase::Supper;
-  fern.supper = 1;
-  fern.course = Course::Serve;
-  fern.left10ms = 500;
-  t.visit(fern);
+  t.visit(supperOf(tableOf({kFern, kMe, kPip}), Course::Serve));
   t.go(10);
   t.expectPage(T::Serve, T::KeyWave, kNoText, T::KeyGlow);
+  TEST_ASSERT_EQUAL_UINT8(kNoSeat, t.show.picked());
+  t.show.pick(t.party, t.supper, 1);
   TEST_ASSERT_EQUAL_UINT8(kNoSeat, t.show.picked());
   t.fernSays(Course::Thanks, 5000);
   t.go(10);
   t.expectPage(T::Thanks, T::KeyWave, kNoText, T::KeyGlow);
+}
+
+// I ate supper 2, and a new host that is behind begins with number 1 again.
+void test_whoever_does_not_eat_brings_nothing() {
+  Theatre t;
+  TableFrame fern = supperOf(tableOf({kFern, kMe, kPip}), Course::Hello);
+  fern.supper = 2;
+  t.visit(fern);
+  t.fern.supper = 1;
+  t.fernSays(Course::Bring, 9000);
+  t.go(10);
+  TEST_ASSERT_FALSE(t.supper.eating());
+  t.expectPage(T::Bring, T::KeyWave, kNoText, T::KeyGlow);
+}
+
+// FERN lost my seat, and I knock again.
+void test_without_a_seat_no_supper_is_shown() {
+  Theatre t;
+  t.visit(supperOf(tableOf({kFern, kMe, kPip}), Course::Look));
+  t.fernSays(Course::Serve, 12000);
+  t.go(10);
+  TEST_ASSERT_TRUE(t.show.on() && t.show.picked() != kNoSeat);
+  t.fern.seats[1] = {};
+  t.fernSays(Course::Serve, 11000);
+  t.go(10);
+  TEST_ASSERT_TRUE(t.party.state() == PartyState::Rejoining);
+  TEST_ASSERT_FALSE(t.show.on());
+  TEST_ASSERT_EQUAL_UINT8(kNoSeat, t.show.picked());
+  t.expectPage(kNoText, kNoText, kNoText, kNoText);
 }
 
 // FERN and I eat, and PIP only watches. The host gives Serve the time of two pets, and I can serve one.
@@ -112,10 +138,68 @@ void test_after_a_serve_the_choice_jumps_to_a_hungry_friend() {
   TEST_ASSERT_EQUAL_UINT8(3, t.show.picked());  // 1 has just been served by me, 2 by FERN
 }
 
+// I serve PIP, then nobody, then all the others.
+void test_the_choice_stays_until_i_serve() {
+  Theatre t;
+  t.begin({kFern, kPip, kOlga});
+  t.reach(Course::Serve);
+  t.show.pick(t.party, t.supper, 1);
+  const auto serveNow = [&t](uint8_t seat, uint8_t next) {
+    TEST_ASSERT_EQUAL_UINT8(seat, t.show.picked());
+    TEST_ASSERT_TRUE(t.supper.serve(t.now, seat));
+    t.go(10);
+    TEST_ASSERT_EQUAL_UINT8(next, t.show.picked());
+    t.go(kServeGapMs);
+  };
+  serveNow(2, 3);  // the next one from there
+  t.show.pick(t.party, t.supper, -1);
+  t.go(10);
+  TEST_ASSERT_EQUAL_UINT8(2, t.show.picked());  // PIP can have more
+  serveNow(2, 3);
+  serveNow(3, 1);
+  serveNow(1, 1);  // now everybody has something
+  serveNow(1, 1);
+  t.reach(Course::Thanks);
+  TEST_ASSERT_EQUAL_UINT8(kNoSeat, t.show.picked());
+}
+
+void test_nobody_can_choose_a_friend_in_the_mist() {
+  Theatre t;
+  t.begin({kFern, kPip});
+  t.reach(Course::Serve);
+  t.serves(kPip, 1, Dish::Berry);
+  t.serves(kFern, 2, Dish::Berry);
+  t.friends[kFern].want = SeatWant::Knock;  // says nothing
+  t.go(2600);
+  TEST_ASSERT_TRUE(t.at(1).state == SeatState::Away);
+  t.expectPage(T::Serve, kNoText, T::KeyServe, kNoText);
+  TEST_ASSERT_EQUAL_UINT8(2, t.show.picked());
+  t.friends[kPip].want = SeatWant::Knock;
+  t.go(2600);
+  t.expectPage(T::Serve, T::KeyWave, kNoText, T::KeyGlow);
+  TEST_ASSERT_EQUAL_UINT8(kNoSeat, t.show.picked());
+  t.friends[kPip].want = SeatWant::Sit;
+  t.go(200);
+  TEST_ASSERT_EQUAL_UINT8(2, t.show.picked());  // also when he has got something already
+}
+
 void test_the_choice_leaves_a_friend_that_goes() {
   Theatre t;
   t.begin({kFern, kPip});
   t.reach(Course::Serve);
+  t.friends[kFern].want = SeatWant::Leave;
+  t.guest(kFern, SeatWant::Leave);
+  t.go(10);
+  TEST_ASSERT_EQUAL_UINT8(2, t.show.picked());
+}
+
+void test_the_choice_leaves_a_friend_that_goes_when_all_are_served() {
+  Theatre t;
+  t.begin({kFern, kPip});
+  t.reach(Course::Serve);
+  t.serves(kPip, 1, Dish::Berry);
+  t.serves(kFern, 2, Dish::Berry);
+  TEST_ASSERT_EQUAL_UINT8(1, t.show.picked());
   t.friends[kFern].want = SeatWant::Leave;
   t.guest(kFern, SeatWant::Leave);
   t.go(10);
@@ -131,6 +215,42 @@ void test_the_bar_runs_down_with_the_course() {
   Theatre quiet;
   quiet.invite({kFern});
   TEST_ASSERT_EQUAL_UINT16(0xFFFF, quiet.show.timeLeft(quiet.now, quiet.party));
+}
+
+void test_who_comes_in_the_middle_of_a_course_sees_that() {
+  Theatre t;
+  TableFrame fern = supperOf(tableOf({kFern, kMe}), Course::Thanks);
+  fern.left10ms = 500;  // of 10 s
+  t.visit(fern);
+  t.go(10);
+  TEST_ASSERT_UINT16_WITHIN(5, 500, t.show.timeLeft(t.now, t.party));
+}
+
+// The host says when a course ends, and it may give more time than I know of. So may PIP, who takes the table over.
+void test_the_bar_goes_by_the_word_of_the_host() {
+  Theatre t;
+  t.visit(supperOf(tableOf({kFern, kMe, kPip}), Course::Look));
+  t.fernSays(Course::Thanks, 20000);
+  t.go(10);
+  TEST_ASSERT_UINT16_WITHIN(5, 1000, t.show.timeLeft(t.now, t.party));
+  t.fernSays(Course::Thanks, 10000);
+  t.go(10);
+  TEST_ASSERT_UINT16_WITHIN(5, 500, t.show.timeLeft(t.now, t.party));
+  t.visiting = false;
+  t.hear(kFern, goodbye(t.fern));
+  TableFrame pip = t.fern;
+  pip.seats[0] = {};
+  pip.head.from = nonceOf(kPip);
+  pip.hostSeat = 2;
+  ++pip.epoch;
+  pip.left10ms = left10(30000);
+  t.hear(kPip, pip);
+  t.go(10);
+  TEST_ASSERT_EQUAL_UINT16(1000, t.show.timeLeft(t.now, t.party));  // never more than full
+  pip.left10ms = left10(kNoEndMs);
+  t.hear(kPip, pip);
+  t.go(10);
+  TEST_ASSERT_EQUAL_UINT16(0xFFFF, t.show.timeLeft(t.now, t.party));
 }
 
 // The card shows a portrait of everybody at the table, also of a friend in the mist, and its title counts them.
@@ -160,6 +280,23 @@ void test_the_card_of_a_pet_that_is_left_alone() {
   t.expectPage(T::CardAlone, kNoText, T::KeyOk, kNoText);
 }
 
+void test_ok_closes_the_card_of_one_supper() {
+  Theatre t;
+  t.begin({kFern});
+  t.reach(Course::Card);
+  t.show.closeCard();
+  t.go(10);
+  TEST_ASSERT_TRUE(t.in(Course::Card));
+  TEST_ASSERT_FALSE(t.show.on());
+  t.expectPage(kNoText, kNoText, kNoText, kNoText);
+  TEST_ASSERT_EQUAL_UINT16(0xFFFF, t.show.timeLeft(t.now, t.party));
+  t.reach(PartyPhase::Gather);
+  TEST_ASSERT_TRUE(t.supper.start(t.now));
+  t.go(10);
+  t.reach(Course::Card);
+  TEST_ASSERT_TRUE(t.cardShown());
+}
+
 void test_the_leaf_is_back_after_the_card() {
   Theatre t;
   t.begin({kFern});
@@ -177,12 +314,20 @@ void run_supper_show_tests() {
   RUN_TEST(test_the_leaf_shows_how_many_kinds_were_brought);
   RUN_TEST(test_with_one_friend_there_is_nobody_to_choose);
   RUN_TEST(test_whoever_came_too_late_watches);
+  RUN_TEST(test_whoever_does_not_eat_brings_nothing);
+  RUN_TEST(test_without_a_seat_no_supper_is_shown);
   RUN_TEST(test_whoever_watches_is_nobody_to_serve_and_takes_no_time);
   RUN_TEST(test_the_choice_goes_round_the_table);
   RUN_TEST(test_after_a_serve_the_choice_jumps_to_a_hungry_friend);
+  RUN_TEST(test_the_choice_stays_until_i_serve);
+  RUN_TEST(test_nobody_can_choose_a_friend_in_the_mist);
   RUN_TEST(test_the_choice_leaves_a_friend_that_goes);
+  RUN_TEST(test_the_choice_leaves_a_friend_that_goes_when_all_are_served);
   RUN_TEST(test_the_bar_runs_down_with_the_course);
+  RUN_TEST(test_who_comes_in_the_middle_of_a_course_sees_that);
+  RUN_TEST(test_the_bar_goes_by_the_word_of_the_host);
   RUN_TEST(test_the_title_of_the_card_counts_its_portraits);
   RUN_TEST(test_the_card_of_a_pet_that_is_left_alone);
+  RUN_TEST(test_ok_closes_the_card_of_one_supper);
   RUN_TEST(test_the_leaf_is_back_after_the_card);
 }
