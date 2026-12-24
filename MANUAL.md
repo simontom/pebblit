@@ -17,7 +17,7 @@ always shows what each button does right now.
 | **LEFT** (click) | **Look**: quick peek at the four need meters (food, joy, clean, energy); click again to hide (label shows **Hide**), or it hides by itself after 4 s |
 | **LEFT** (hold) | **Nuzzle**: it presses against the glass and warm glows float up; gives Joy and Bond (the first 5 nuzzles a day count). While it sleeps, holding LEFT asks whether to wake it |
 | **MIDDLE** (short) | **Do what it wants**: the label changes (Feed, Brush, Play, Bed, Tea, Wake). With no wish it says **Hi!**: it hops and shows its glow pattern |
-| **RIGHT** (click) | **Menu**. While it sleeps this is a **quiet menu** with only Status and Settings, so you can check on it or change settings without waking it. To wake it, use the middle button (**Wake**) and confirm **Yes**. (A daytime nap ends with any button press, a little groggy.) |
+| **RIGHT** (click) | **Menu**. While it sleeps this is a **quiet menu** with only Status, Settings and Friends, so you can check on it or change settings without waking it (Friends asks whether to wake it). To wake it, use the middle button (**Wake**) and confirm **Yes**. (A daytime nap ends with any button press, a little groggy.) |
 | **RIGHT** (hold) | Screen off (black) right away. Any button turns it back on |
 | **In deep sleep (Dormant)** | Short presses only: **LEFT = Nuzzle**, **MIDDLE = Tea**, **RIGHT = Brush** (no menu; see section 6). |
 
@@ -85,6 +85,7 @@ Elsewhere: LEFT/RIGHT move, MIDDLE chooses, **MIDDLE hold = back**.
 | Book | **Status** | 7 pages (LEFT/RIGHT): Needs, Life (form, **age** in lived days and hours, **dew**, **season & weather** or today's calendar moment, warmth, answered/unanswered calls, the date it hatched; an Elder shows what it was), Personality, Journal (past stones and a row of small souvenir pictures), **Souvenirs** (the shelf: every souvenir as a picture, missing ones as dim outlines; the highlight walks through the ones you have and names each), **Memories** (game bests, seasons seen x/4, weather seen x/5), **Forms** (the six adults: the ones you have raised as pictures, the rest as dark shapes with a hint of what grows them). Today's date (dd.mm.) shows at the top. |
 | Cog | **Settings** | See section 8. |
 | Dewdrop stall | **Shop** | Spend **Dew** (from answered wishes, routine check-ins, games, reading, rocking to sleep, rain drops in the rain, snow puffs and tilting/rolling; up to 16 a day) on **River Berries** (6 Dew, up to 9), new **riverbank themes** (Dawn Mist 25, Autumn Gold 35, Moonlit Cove 45 Dew; Dusk is always yours), new **beds** (Driftwood Bed 20, Flat Fern Bed 30, Wool Bed 40 Dew: a soft cushion of sheep's wool; the Moss Bed is always yours), and **Mystery Pebbles** (25 Dew, a souvenir; "all found" once you have the 8 they can hold). The top list buys River Berries and Mystery Pebbles right away; **Riverbank themes >** and **Beds >** open their own short lists (with how many you own). Pick an owned theme or bed to use it again. **< Back** returns; hold MIDDLE for Home. |
+| Leaf note | **Friends** | Meet other Pebblits nearby for a supper and games together (see section 10). |
 
 ## 4. Games and exercise (Menu → Play)
 
@@ -241,7 +242,51 @@ editing, LEFT/RIGHT change it, MIDDLE saves. Summer time, Pause and Rotate switc
 - **Toss and catch**: a tiny toss (or quick drop) and a firm catch makes it splash happily (no Motion setup needed; Joy, a little more Playful; up to 5 times a day, at most every 10 seconds, always kind).
 - **Rock-to-sleep** (Menu → Bed, after Motion setup): gently rock the board side-to-side to fill the drowsiness bar for a once-a-day cozy bonus (or tap **RIGHT** rhythmically on a desk).
 
-## 10. Good to know
+## 10. Friends
+
+Some days the river lays one broad leaf across several bends at once. Whoever sits at its edge can see the others across
+the water and pass them a dish. Nobody leaves home: every Pebblit stays on its own board, and **two to four boards** meet
+over the air. No WiFi, no phone and no account are needed; the boards only have to be close to each other, for example in
+the same room, and run the same firmware version.
+
+**Meeting:** everybody opens **Menu → Friends**.
+- One player presses **Set leaf**. The others see `MOSS set a leaf` and press **Join** (**Next** shows further leaves).
+- Your friends appear on the water with their real look, glow and name. The small icon beside your own pet shows what it needs.
+- **Wave** makes your Pebblit rock and splash, **Glow** plays its own glow pattern.
+- **Hold MIDDLE** and choose **Home** to leave. If the one who set the leaf goes, another friend keeps it: the evening
+  goes on. A friend out of reach fades into mist and comes back to its place by itself.
+
+**The leaf supper:** the one who keeps the leaf presses **Supper**, or it starts by itself after a minute.
+
+| Course | What you do |
+|---|---|
+| **Bring** | Put a dish on the leaf: **Cracker**, **Drop** or **Berry**. A bubble shows each friend's favourite. The dishes are free: nothing leaves your pantry |
+| **Serve** | Choose a friend with the arrows and press **Serve**. Your own plate stays empty until a friend fills it, and nobody goes without: the river serves whoever is left |
+| **Thanks** | **Splash**, **Glow** or **Hop** |
+| **Finale** | Lights in the colours of all pets rise over the leaf |
+
+Nobody has to hurry and nobody can hold it up: after 7 seconds without a press your Pebblit chooses by itself. Who sits
+down after serving has begun watches, and eats with the others next time. A friend with the Sniffles is served **tea**,
+which helps like the tea from your own menu (it still needs its rest).
+
+The **first supper of its day** gives +8 Joy, +2 Bond and +3 Dew (inside the daily 16) and makes it a little less shy. More
+suppers on the same day are just for fun. A supper is no meal: it does not fill it up.
+
+**Games together:** at the leaf press **Play** and choose a game; the friends are asked and answer **Play!** or **Watch**.
+Everybody plays the same round at the same time on their own board, by the rules of section 4. The strip at the top shows
+all points and how close you are to the **shared goal**, which grows with the number of players. Afterwards a card shows
+what you have together. There is no loser. Each game is paid as if you had played it alone, and so it costs the same Energy.
+
+**Good to know about visits**
+- After its bedtime it stays up for its friends, and goes to bed after 20 quiet minutes as usual.
+- With nobody around, Friends closes by itself: after a minute without a leaf, or after 3 minutes with your own leaf out.
+  After 5 minutes without a press it goes home too.
+- The board gets its exact time by WiFi later if Friends is open just then: both use the same radio.
+- While Friends is open, anybody nearby can see its name, form, glow pattern, favourite food, whether it has the Sniffles,
+  and what it does at the leaf; anybody with a Pebblit could sit down there. WiFi networks, passwords and the Journal are
+  never sent. All a visit can do to your Pebblit is the supper of the day, the tea and the games you choose to play.
+
+## 11. Good to know
 
 - Pebblit saves itself to flash; unplugging is safe. Important moments are saved right away, everyday changes every
   10 minutes, so at worst about 10 minutes of getting hungry or tired are forgotten (a little more in the middle of a game).
