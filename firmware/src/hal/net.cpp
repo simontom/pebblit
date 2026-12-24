@@ -16,6 +16,16 @@ namespace detail {
 
 std::atomic<State> g_state{State::Idle};
 
+namespace {
+std::atomic<bool> g_syncCancel{false};  // loop thread -> sync task: a party wants the radio
+bool g_syncOwed = false;                // loop thread only
+}  // namespace
+
+void cancelSync() {
+  g_syncOwed = true;
+  g_syncCancel.store(true, std::memory_order_release);
+}
+
 void radioOff() {
   WiFi.disconnect(true, false);
   WiFi.mode(WIFI_OFF);
@@ -34,6 +44,8 @@ uint32_t g_lastTryMs = 0;  // loop thread only
 char g_mac[18] = "";
 pet::WifiList g_syncList;  // the task's own copy, taken on the loop thread at start
 
+bool cancelled() { return detail::g_syncCancel.load(std::memory_order_acquire); }
+
 // One NTP query (RFC 5905 client mode). Returns the server transmit time as a UNIX epoch, or 0.
 uint32_t ntpQuery(const char* host) {
   WiFiUDP udp;
@@ -46,7 +58,7 @@ uint32_t ntpQuery(const char* host) {
   udp.write(pkt, sizeof(pkt));
   udp.endPacket();
   uint32_t t0 = millis();
-  while (millis() - t0 < 1500) {
+  while (millis() - t0 < 1500 && !cancelled()) {
     if (udp.parsePacket() >= 48) {
       udp.read(pkt, 48);
       udp.stop();
@@ -60,9 +72,16 @@ uint32_t ntpQuery(const char* host) {
   return 0;
 }
 
-// Strongest visible saved network; none visible -> the most recent one (it may be hidden).
+// A scan that can be given up half-way. Returns the number of networks found (0 after a failure).
+int scanAround() {
+  WiFi.scanNetworks(true);
+  while (WiFi.scanComplete() == WIFI_SCAN_RUNNING && !cancelled()) delay(50);
+  return max(int(WiFi.scanComplete()), 0);
+}
+
+// Strongest visible saved network, or -1.
 int chooseNetwork() {
-  int n = WiFi.scanNetworks(false);
+  const int n = scanAround();
   int best = -1;
   int32_t bestRssi = -128;
   for (int i = 0; i < n; ++i) {  // every result: a saved network may be far down a crowded list
@@ -70,17 +89,22 @@ int chooseNetwork() {
     g_syncList.consider(pet::ScanEntry{name.c_str(), WiFi.RSSI(i)}, best, bestRssi);
   }
   WiFi.scanDelete();
-  return best >= 0 ? best : 0;
+  return best;
 }
 
 uint32_t connectAndQuery() {
-  const pet::WifiCred& c = g_syncList.items[chooseNetwork()];
+  constexpr uint32_t kJoinMs = 12000, kHiddenJoinMs = 4000;
+  const int seen = chooseNetwork();
+  if (cancelled()) return 0;
+  const pet::WifiCred& c = g_syncList.items[seen >= 0 ? seen : 0];  // none visible: the most recent one may be hidden
+  const uint32_t patience = seen >= 0 ? kJoinMs : kHiddenJoinMs;
   WiFi.begin(c.ssid, c.pass);
   uint32_t t0 = millis();
-  while (WiFi.status() != WL_CONNECTED && millis() - t0 < 12000) delay(100);
+  while (WiFi.status() != WL_CONNECTED && millis() - t0 < patience && !cancelled()) delay(100);
   if (WiFi.status() != WL_CONNECTED) return 0;
   const char* hosts[] = {"pool.ntp.org", "time.google.com", "time.cloudflare.com"};
   for (const char* h : hosts) {
+    if (cancelled()) return 0;
     uint32_t e = ntpQuery(h);
     if (e) return e;
   }
@@ -98,6 +122,8 @@ void syncTask(void*) {
     g_epoch.store(e, std::memory_order_relaxed);
     g_lastOkMs.store(rx ? rx : 1u, std::memory_order_relaxed);
     g_state.store(State::Done, std::memory_order_release);
+  } else if (cancelled()) {
+    g_state.store(State::Idle, std::memory_order_release);  // gave way to a party: no failure to report
   } else {
     g_state.store(State::Failed, std::memory_order_release);
   }
@@ -115,10 +141,14 @@ void begin() {
   WiFi.mode(WIFI_OFF);
 }
 
-void startSync() {
-  if (!haveCreds()) return;
+bool startSync() {
+  if (!haveCreds()) return false;
   State expected = State::Idle;
-  if (!g_state.compare_exchange_strong(expected, State::Syncing, std::memory_order_acq_rel)) return;
+  if (!g_state.compare_exchange_strong(expected, State::Syncing, std::memory_order_acq_rel)) {
+    return expected == State::Syncing && !cancelled();
+  }
+  detail::g_syncCancel.store(false, std::memory_order_relaxed);  // the new task has not started yet
+  detail::g_syncOwed = false;
   uint32_t now = millis();
   g_lastTryMs = now ? now : 1u;
   g_syncList = detail::creds();
@@ -126,12 +156,15 @@ void startSync() {
     g_syncList.clear();
     g_state.store(State::Failed, std::memory_order_release);
   }
+  return true;
 }
 
+bool syncOwed() { return detail::g_syncOwed; }
 State state() { return g_state.load(std::memory_order_acquire); }
 uint32_t syncedEpochNow() { return g_epoch.load(std::memory_order_relaxed) + (millis() - g_rxMs.load(std::memory_order_relaxed)) / 1000; }
 void ack() {
   State cur = g_state.load(std::memory_order_acquire);
+  if (cur == State::Done) detail::g_syncOwed = false;  // it was quicker than the party's request
   if (cur == State::Done || cur == State::Failed) g_state.store(State::Idle, std::memory_order_release);
 }
 uint32_t lastSyncMs() { return g_lastOkMs.load(std::memory_order_acquire); }

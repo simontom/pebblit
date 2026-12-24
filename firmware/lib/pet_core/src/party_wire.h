@@ -7,6 +7,7 @@
 
 namespace pet {
 
+constexpr uint8_t kWireMagic[3] = {'P', 'b', 'G'};     // every frame starts with it, in every version
 constexpr uint8_t kWireVersion = 1;
 constexpr uint8_t kPartyMax = 4;                       // seats at a table of this version
 constexpr uint8_t kWireSeatsMin = 2, kWireSeats = 6;   // seats that a frame can carry
