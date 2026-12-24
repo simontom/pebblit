@@ -121,8 +121,25 @@ Facts verified on this exact board. Every pin-dependent decision goes through
 - The start and stop times, the heap and the bursts come from `peer_test/`. The loss per channel, the offsets and the
   other causes were measured with throwaway sketches. The boards ran at their default clock, not at the 80 MHz of the
   Pebblit.
-- Not measured: range, walls, the old ESP32 of the Pebblit, more than two boards, and how long the lookup of a time
+- Not measured: range, walls, the old ESP32 of the Pebblit, and how long the lookup of a time
   server blocks when the DNS server is dead (about 14 s for two of them, by reading the library).
+
+## A leaf supper of three ESP32-S3 Super Minis (2026-12-24, `peer_test/`, commands `friend`, script `table.py`)
+Each board runs one `PartyFriend`: the session, the supper and the radio code of the firmware, with a script that
+presses the keys. All three lay on one desk. The times are those of the lines on the PC, so they are good to about 20 ms.
+- **A whole supper:** Join to seat 10-60 ms. Each course began on all three boards within 45 ms, most within 20 ms.
+  The host heard 798 of the 800 frames that its guests sent in 92 s, and one guest 821 of 822.
+- **The host goes home:** the next pet keeps the leaf 100 ms after the first goodbye, at the table and in the middle of
+  Serve. That supper went on in the same course and reached its card.
+- **The host falls silent** (`mute`): mist after 2.4 s, a new host after 7.9 s. When the old host was heard again it sat
+  as a guest after 60 ms.
+- **A guest restarts:** mist for the others, and after Join its old seat, without a second one.
+- **All three set a leaf at the same moment:** the first to do so got the other two, since a friend looks for a leaf
+  again just before it sets its own.
+- **7.5 minutes with 25 random leaves, silences of 1 to 14 s and restarts:** in 18 of 18 checks, each after 12 s of
+  calm, all three boards named the same table, epoch and host, and three pets here. Nothing refused, nothing dropped, no
+  heap lost, longest gap between two loops 4 ms.
+- Not measured: four boards, range, walls, a Pebblit among them, other WiFi traffic on the channel.
 
 ## Backlight - final (2026-12-12, extended 2026-12-14)
 - A minimal sketch that only blinks GPIO22 (no display init, no other pin touched) still has the backlight lit: it is powered by the board, not switched by any pin.
