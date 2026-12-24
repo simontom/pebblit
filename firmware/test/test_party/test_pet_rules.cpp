@@ -46,6 +46,8 @@ void test_the_day_key_is_never_0() {  // in the stored stamp 0 means "no supper 
   freshPet(g_pet);
   g_pet.s.motifSeed = 5;
   g_pet.s.tick = 5 * 1440;
+  TEST_ASSERT_EQUAL_HEX32(0xFFFFFFFFu, g_pet.dayKey());
+  g_pet.s.tick = 4 * 1440;  // the key of the day before is 1
   TEST_ASSERT_EQUAL_HEX32(1u, g_pet.dayKey());
 }
 
@@ -116,6 +118,20 @@ void test_a_pet_in_deep_sleep_earns_nothing() {
   TEST_ASSERT_TRUE(sameState(before, g_pet.s));
 }
 
+void test_a_dewstone_earns_nothing() {
+  g_pet = Pet();
+  const PetState before = g_pet.s;
+  checkGain(0, 0);
+  TEST_ASSERT_TRUE(sameState(before, g_pet.s));
+}
+
+void test_the_bond_of_a_supper_stays_inside_the_daily_limit() {
+  freshPet(g_pet);
+  g_pet.s.bond = g_pet.s.bondToday = 14;  // 15 a day
+  g_pet.supper();
+  TEST_ASSERT_EQUAL_UINT8(15, g_pet.s.bond);
+}
+
 // --- tea from a friend
 
 void test_a_friend_brings_tea_once_to_a_sick_pet() {
@@ -169,11 +185,63 @@ void test_a_visit_that_ends_before_19_does_not_move_bedtime() {
   freshPet(g_pet);
   g_pet.advanceTo(localAt(0, 18, 50));
   g_pet.keepCompany(true);
-  g_pet.advanceTo(localAt(0, 18, 59));
+  g_pet.advanceTo(localAt(0, 18, 58));
   g_pet.input();
   g_pet.keepCompany(false);
   g_pet.advanceTo(localAt(0, 19, 0));
   TEST_ASSERT_TRUE(g_pet.s.sleep == Sleep::Bedtime);
+}
+
+// The simulated minute runs up to 59 s behind the clock: at 19:00:30 it may still be 18:59.
+void test_leaving_right_at_19_leaves_the_20_minutes_too() {
+  freshPet(g_pet);
+  g_pet.advanceTo(localAt(0, 18, 50));
+  g_pet.keepCompany(true);
+  g_pet.advanceTo(localAt(0, 18, 59));
+  g_pet.input();
+  g_pet.keepCompany(false);
+  g_pet.advanceTo(localAt(0, 19, 18));
+  TEST_ASSERT_TRUE(g_pet.s.sleep == Sleep::Awake);
+  g_pet.advanceTo(localAt(0, 19, 19));
+  TEST_ASSERT_TRUE(g_pet.s.sleep == Sleep::Bedtime);
+}
+
+void test_a_visit_past_7_in_the_morning_leaves_the_next_bedtime_alone() {
+  freshPet(g_pet, ClockState::Known, localAt(1, 6, 50));
+  g_pet.keepCompany(true);
+  g_pet.advanceTo(localAt(1, 7, 10));
+  g_pet.keepCompany(false);
+  g_pet.advanceTo(localAt(1, 18, 59));
+  g_pet.s.sleep = Sleep::Awake;
+  g_pet.s.energy = 100;  // or it would nap
+  g_pet.advanceTo(localAt(1, 19, 0));
+  TEST_ASSERT_TRUE(g_pet.s.sleep == Sleep::Bedtime);
+}
+
+void test_company_does_not_keep_a_pet_in_bed() {
+  freshPet(g_pet);
+  g_pet.advanceTo(localAt(0, 12, 0));
+  g_pet.s.energy = 89;
+  g_pet.tuckIntoBed();
+  g_pet.keepCompany(true);
+  g_pet.advanceTo(localAt(0, 14, 0));
+  TEST_ASSERT_TRUE(g_pet.s.sleep == Sleep::Awake);
+}
+
+void test_time_with_friends_is_no_rest() {  // tea cures only with 30 minutes of rest
+  freshPet(g_pet);
+  g_pet.s.restMin = 29;
+  g_pet.keepCompany(true);
+  g_pet.advanceTo(kStart + kMin);
+  TEST_ASSERT_EQUAL_UINT16(0, g_pet.s.restMin);
+}
+
+void test_a_restored_pet_keeps_nobody_company() {
+  freshPet(g_pet);
+  const PetState backup = g_pet.s;
+  g_pet.keepCompany(true);
+  TEST_ASSERT_TRUE(g_pet.restoreState(backup, kStart));
+  TEST_ASSERT_FALSE(g_pet.keepingCompany());
 }
 
 void test_without_a_visit_there_is_nothing_to_stay_up_for() {
@@ -212,17 +280,18 @@ void test_a_call_does_not_age_while_it_keeps_company() {
   TEST_ASSERT_EQUAL_UINT16(1, g_pet.s.ledger.unanswered);
 }
 
-// Or a visit would be the reason that the call starts to age.
-void test_a_call_that_only_the_leaf_showed_was_not_seen() {
+// The need icon beside the leaf is a look like any other: what the supper cures counts as answered.
+void test_a_bored_call_seen_at_the_leaf_is_answered_by_the_supper() {
   freshPet(g_pet);
-  g_pet.s.full = 10;
+  g_pet.s.joy = 19;
   g_pet.advanceTo(kStart + kMin);
   g_pet.setScreenOn(true);
   g_pet.keepCompany(true);
-  g_pet.markShown(Need::Hungry);
-  g_pet.keepCompany(false);
-  g_pet.advanceTo(kStart + 3 * kHour);
-  TEST_ASSERT_EQUAL_UINT16(0, g_pet.s.ledger.unanswered);
+  TEST_ASSERT_TRUE(g_pet.topNeed() == Need::Bored);
+  g_pet.markShown(Need::Bored);
+  g_pet.supper();
+  g_pet.advanceTo(kStart + 2 * kMin);
+  TEST_ASSERT_EQUAL_UINT16(1, g_pet.s.ledger.answered);
 }
 
 // --- the stored day of the last supper
@@ -275,15 +344,22 @@ void run_pet_rule_tests() {
   RUN_TEST(test_the_gain_near_full_joy_is_what_was_missing);
   RUN_TEST(test_the_gain_stays_inside_the_dew_limits);
   RUN_TEST(test_a_pet_in_deep_sleep_earns_nothing);
+  RUN_TEST(test_a_dewstone_earns_nothing);
+  RUN_TEST(test_the_bond_of_a_supper_stays_inside_the_daily_limit);
   RUN_TEST(test_a_friend_brings_tea_once_to_a_sick_pet);
   RUN_TEST(test_a_friends_tea_never_helps_to_wake_a_pet_from_deep_sleep);
   RUN_TEST(test_it_stays_up_past_19_while_it_keeps_company);
   RUN_TEST(test_after_a_late_visit_it_goes_to_bed_20_minutes_after_the_last_press);
   RUN_TEST(test_a_visit_that_ends_before_19_does_not_move_bedtime);
+  RUN_TEST(test_leaving_right_at_19_leaves_the_20_minutes_too);
+  RUN_TEST(test_a_visit_past_7_in_the_morning_leaves_the_next_bedtime_alone);
+  RUN_TEST(test_company_does_not_keep_a_pet_in_bed);
+  RUN_TEST(test_time_with_friends_is_no_rest);
+  RUN_TEST(test_a_restored_pet_keeps_nobody_company);
   RUN_TEST(test_without_a_visit_there_is_nothing_to_stay_up_for);
   RUN_TEST(test_it_naps_only_after_the_visit_when_it_is_worn_out);
   RUN_TEST(test_a_call_does_not_age_while_it_keeps_company);
-  RUN_TEST(test_a_call_that_only_the_leaf_showed_was_not_seen);
+  RUN_TEST(test_a_bored_call_seen_at_the_leaf_is_answered_by_the_supper);
   RUN_TEST(test_the_stamp_is_six_bytes);
   RUN_TEST(test_the_stamp_is_read_back);
   RUN_TEST(test_a_damaged_stamp_means_no_supper_yet);

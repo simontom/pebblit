@@ -95,7 +95,7 @@ No PetState field and no schema change (kSaveSchema stays 14). Match the real fi
 Signatures:
 - `Reaction Pet::canVisit() const;` = blocked() plus Refused for Stage::Dewstone.
 - `void Pet::keepCompany(bool on); bool Pet::keepingCompany() const;` is a runtime flag. While set, updateSleep() starts neither Nap (also not from Energy 0, including the second Energy-0 check in tick()) nor Bedtime, and updateCalls() does not age shown calls. Clearing it in quiet hours sets stayUp_.
-- `uint32_t Pet::dayKey() const;` = (tick / 1440) ^ motifSeed, with 0 mapped to 1. `uint16_t Pet::minutesToNextDay() const;`
+- `uint32_t Pet::dayKey() const;` = (tick / 1440) ^ motifSeed, with 0 mapped to 0xFFFFFFFF. `uint16_t Pet::minutesToNextDay() const;`
 - `struct SupperGain { uint8_t joy; uint8_t dew; }; SupperGain Pet::supper();` gives Joy +8, Bond +2, Dew +3 through addDew (inside the 16 a day cap) and Shy -1. It returns what was really gained, and nothing when dormant.
 - `bool Pet::friendTea();` calls mend() only when sick, not dormant and tea not yet given; true if it was given.
 - `struct Pals { uint32_t supperKey = 0; }; size_t encodePals(const Pals&, uint8_t* out, size_t cap); bool decodePals(const uint8_t*, size_t, Pals&);` 6 bytes: version 1, reserved 0, key u32. Undecodable means no supper yet.

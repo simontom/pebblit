@@ -18,24 +18,26 @@ struct PlayStyle {
   const char* name;
   const Sched& weekdays;
   const Sched& weekend;
-  std::vector<bool Profile::*> otherwise;  // what this player does unlike the plain Profile
+  std::vector<bool Profile::*> flipped;  // habits set opposite to the plain Profile: all on, but answerMossy off
 };
 
 static const Sched kNobody;
 static const Sched kLateOnly = {{21, 0}};
+static const Sched kUpToBedtime = {{7, 30}, {12, 30}, {18, 57}};  // the visit runs over 19:00
 
-static const PlayStyle kStyles[7] = {
+static const PlayStyle kStyles[] = {
     {"attentive", kFour, kFour, {&Profile::proactive, &Profile::wakeAtNight}},
     {"busy worker", kWeekday, kFour,
      {&Profile::mealEvery, &Profile::brushEvery, &Profile::treatEvery, &Profile::wakeAtNight}},
     {"fed 3 times, brushed once", kThree, kThree,
      {&Profile::mealEvery, &Profile::brushMorning, &Profile::answerMossy}},
+    {"visits over bedtime", kUpToBedtime, kUpToBedtime, {&Profile::mealEvery, &Profile::brushEvery}},
     {"answers calls only", kFour, kFour, {}},
     {"weekends only", kNobody, kFour, {}},
     {"meals and treats", kFour, kFour, {&Profile::mealEvery, &Profile::treatEvery}},
     {"one late look a day", kLateOnly, kLateOnly, {}}};
 
-static void visitFriends(Life& L) {
+static void visitFriends(Life& L, const Profile& pr) {
   Pet& p = L.p;
   const bool restsInBed = p.s.sleep == Sleep::Bed;
   p.setScreenOn(true);
@@ -45,28 +47,32 @@ static void visitFriends(Life& L) {
     p.keepCompany(true);
     p.markShown(p.topNeed());  // the leaf shows its need icon
     L.runTo(p.s.lastSimEpoch + kAtTheLeafMin * kMin);
+    TEST_ASSERT_TRUE_MESSAGE(p.s.sleep == Sleep::Awake, "asleep at the leaf");
     p.supper();
     p.keepCompany(false);
-    if (restsInBed) p.tuckIntoBed();  // tea works only with a rest
+    bool wantBed = restsInBed;  // tea works only with a rest
+    answerBubbles(L, pr, wantBed);  // every way out of Friends leads Home, and Home shows its calls
+    if (wantBed) p.tuckIntoBed();
   }
   p.setScreenOn(false);
 }
 
 static void liveWeek(Life& L, const PlayStyle& style, uint32_t seed, bool suppers) {
   Profile pr;
-  for (bool Profile::*habit : style.otherwise) pr.*habit = !(pr.*habit);
+  for (bool Profile::*habit : style.flipped) pr.*habit = !(pr.*habit);
   L = Life();
   startLife(L, ClockState::Known, seed);
   for (uint32_t d = 0; d < 7; ++d) {
     const Sched& looks = d < 5 ? style.weekdays : style.weekend;
     liveDay(L, d, looks, pr);
-    if (suppers && !looks.empty()) visitFriends(L);
+    if (suppers && !looks.empty()) visitFriends(L, pr);
   }
   L.runTo(localAt(7, 7, 0));
 }
 
 static void contract_supper() {
   static Life alone, visiting;
+  unsigned pairs = 0, wellAlone = 0;
   for (const PlayStyle& style : kStyles) {
     uint16_t mostDew = 0;
     for (uint32_t seed = 1; seed <= kSeeds; ++seed) {
@@ -79,9 +85,13 @@ static void contract_supper() {
       TEST_ASSERT_TRUE_MESSAGE(alone.everDormant || !visiting.everDormant, who);
       TEST_ASSERT_LESS_OR_EQUAL_UINT16_MESSAGE(16, visiting.mostDewADay, who);
       if (visiting.mostDewADay > mostDew) mostDew = visiting.mostDewADay;
+      ++pairs;
+      if (!alone.everSick && !alone.everDormant) ++wellAlone;
     }
     std::printf("supper: %s: at most %u Dew a day\n", style.name, unsigned(mostDew));
   }
+  std::printf("supper: %u of %u pets stay well without visits\n", wellAlone, pairs);
+  TEST_ASSERT_TRUE_MESSAGE(wellAlone * 2 > pairs, "too few healthy pets that a visit could harm");
 }
 
 void run_contracts_supper_tests() {

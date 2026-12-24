@@ -278,12 +278,12 @@ void Pet::input() {
 }
 
 void Pet::keepCompany(bool on) {
-  if (company_ && !on && inQuietHours(s.lastSimEpoch)) stayUp_ = true;  // from now on it counts as woken
+  if (company_ && !on) stayUp_ = true;  // in quiet hours it now counts as woken; by day the next minute forgets it
   company_ = on;
 }
 
 void Pet::markShown(Need n) {
-  if (!screenOn_ || company_ || n == Need::None) return;  // a visit is never the reason that a call ages
+  if (!screenOn_ || n == Need::None) return;
   Call& c = s.calls[int(n)];
   if (!c.active) return;
   c.shown = true;

@@ -198,8 +198,8 @@ With Part B built, RIGHT becomes **Play** for everybody and guests find Glow on 
 - **News**, queued and shown 2.5 s each: `MOSS joins the leaf!`, `MOSS waves goodbye`, `mist hides MOSS`,
   `MOSS is back!`, `lost sight of MOSS`, `MOSS grew up!`, `FERN keeps the leaf`, `you keep the leaf now`.
 - **Needs stay visible**: the pet's need icon shows beside it around the leaf, not during courses and games. Calls
-  do not age while friends are here, and a call that only the leaf showed was not seen, so nobody is punished for
-  visiting.
+  do not age while friends are here. The icon at the leaf is a look like any other: what the supper cures counts as
+  answered, and what is still open when Home shows the pet again waits there for its player, as after any look.
 - **Automatic supper**: the host starts one after 60 s in Gather if at least two pets are here and one of them has
   not had its supper today. The 60 s start again on every arrival, every return to Gather and every press of Play.
   While somebody is choosing a game the host waits up to 20 s more.
@@ -328,15 +328,19 @@ A board that missed the Card course on the air shows it for 6 s from its own kno
   not grow with the number). So a supper bends that contract as much as one nuzzle does, and only towards the
   nicer outcome. In 280 paired lives (7 play styles, 40 seeds) it caused no new sniffle, dormancy or unanswered
   call, and Dew peaked at 15 a day; 2 lives grew into another adult form.
-- **What `contract_supper` plays** (7 other styles, 40 seeds): whole visits after each day's care, with waking the pet,
-  5 minutes at the leaf, its need icon, the supper and back to its bed. No pet got a sniffle, a deep sleep or an
-  unanswered call that its twin without visits did not have (nor in 600 seeds), and Dew stayed within 16 a day. 36 of the
-  280 grew into another adult form. 30 of those belong to the player who only answers calls and whose pets all fall
-  ill anyway: 11 became Brightstone, 19 Cobble. With a nuzzle in place of the supper it is 11 and 13, so most of
-  that is the visit, not the reward.
-- **A look just before the care** is not in the contract. A press ends the daydreaming that halves boredom, with or
-  without friends: of 600 pets fed 3 times and brushed once a day, 16 get a sniffle in their first week, 88 with one
-  extra look 5 minutes before the last care, and 57 if that look is a visit with a supper.
+- **What `contract_supper` plays** (8 play styles, 40 seeds): whole visits after each day's care, with waking the pet,
+  5 minutes at the leaf, its need icon, the supper, Home, an answer to the calls that Home shows, and back to its bed.
+  One style visits by day and one across 19:00. A pet that stays well without visits stays well with them: no sniffle,
+  no deep sleep, no new unanswered call, and Dew stays within 16 a day. More than half of the twins without visits must
+  stay well, or the check would mean nothing.
+- **What it does not promise.** Pets that fall ill anyway (only answered calls, only weekends, one late look a day)
+  can fall ill once more: counted as events over 40 seeds, 16 pets of the player who only answers calls had one more
+  deep sleep and 4 one more sniffle. A nuzzle in place of the supper does the same to 13, so it is the visit, not the
+  reward. **Long visits after bedtime cost Joy**, which does not fall during sleep: up to 90 minutes harmed nobody,
+  after 2 hours without a game or a press 27 of 200 pets had a sniffle that their twin did not have.
+- **A look just before the care** is not in the contract. A press breaks a nap, and during a nap Joy does not fall at
+  all: of 600 pets fed 3 times and brushed once a day, 16 get a sniffle in their first week, 88 with one extra look
+  5 minutes before the last care, and 57 if that look is a visit with a supper.
 
 ## Wire protocol
 All frames are ESP-NOW broadcasts on **channel 1**. Integers are little-endian and written byte by byte, never
@@ -697,7 +701,7 @@ allocated per frame.
   bytes, through `bool save::loadPals(pet::Pals&)` and `bool save::storePals(const pet::Pals&)`. Append-only, as
   Feature 6 asks of every NVS format: a longer blob is read and its tail ignored. A blob that does not decode
   counts as "no supper yet".
-- `supperKey = dayKey() = (tick / 1440) ^ motifSeed`, with 0 mapped to 1. It follows the pet's own day, so
+- `supperKey = dayKey() = (tick / 1440) ^ motifSeed`, with 0 mapped to 0xFFFFFFFF (no neighbouring day has that key). It follows the pet's own day, so
   a wrong clock changes nothing, and a new pet starts fresh.
 - Order: write the stamp, then pay, then save the pet at once. If the stamp cannot be written there is no reward
   now and the next supper tries again. Power lost in between costs a reward at worst, never pays twice.
@@ -843,7 +847,7 @@ session objects are static (the loop stack is 8 KB); the million-frame and many-
 | reward | paid once at the card, on leaving, on loss, on a table change; not under 20 s, not alone, not dormant, not when the stamp fails; once per day across a restart; Dew cap; stamp written first |
 | rules | `keepCompany()` across 19:00 in each phase and after; no nap at Energy 0; calls do not age; tea only when sick, not dormant and without tea; `canVisit()` for a Dewstone; `dayKey()` never 0; `elapsed()` never negative |
 | text | every string fits its place with 8-letter names; keys at most 8 characters; every string has a console command that shows it (table in the test) |
-| contracts | the existing 11 stay green unchanged; new `contract_supper`: one supper a day never causes an unanswered call, a sniffle or a dormancy the same life did not have without it (7 play styles, 40 seeds, whole visits after the day's care), and Dew stays within 16 a day |
+| contracts | the existing 11 stay green unchanged; new `contract_supper`: a pet that stays well without visits stays well with one supper a day, and gets no new unanswered call (8 play styles, 40 seeds, whole visits after the day's care), and Dew stays within 16 a day |
 
 The simulated link must drop, duplicate, delay, stall one board **and** cut single directions, with a seed printed on
 failure. The prototype's cases above are the first native tests.

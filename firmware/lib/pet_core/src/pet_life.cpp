@@ -214,13 +214,13 @@ Reaction Pet::canVisit() const { return s.stage == Stage::Dewstone ? Reaction::R
 
 uint32_t Pet::dayKey() const {
   const uint32_t key = (s.tick / 1440) ^ s.motifSeed;
-  return key ? key : 1;
+  return key ? key : 0xFFFFFFFFu;  // no day next to it can have that key
 }
 
 uint16_t Pet::minutesToNextDay() const { return uint16_t(1440 - s.tick % 1440); }
 
 SupperGain Pet::supper() {
-  if (s.dormant) return {};
+  if (s.dormant || s.stage == Stage::Dewstone) return {};
   const uint8_t joyBefore = s.joy;
   const uint16_t dewBefore = s.dew;
   s.joy = clampAdd(s.joy, rules::kSupperJoy);
