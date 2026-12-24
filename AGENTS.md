@@ -27,6 +27,7 @@ Mandatory verification gate before every commit:
 node firmware/tools/portal_js_test.mjs   # phone-portal page script vs the C++/Python seal vectors (needs python)
 node firmware/tools/portal_page_test.mjs # page glue on a fake DOM: typed key, QR fragment, error paths, key changes
 ```
+The same commands side by side: `powershell -ExecutionPolicy Bypass -File firmware/tools/gate.ps1` (must end with `GATE GREEN`).
 
 ## Non-Negotiable Invariants
 - **Hardware:** Never call `Wire.begin()` / `SPI.begin()` without explicit pins from `firmware/include/board_pins.h`. Never sleep the ST7735 TN display (turns white; paint black). Speaker is removed (no sound).
