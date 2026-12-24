@@ -1,4 +1,5 @@
-// What the Friends scene keeps while friends are visited (Feature 7). Only scene_party.cpp and the console look in here.
+// What the Friends scene keeps while friends are visited (Feature 7). Only scene_party.cpp, scene_supper.cpp and the
+// console look in here.
 #pragma once
 #include "hal/net.h"
 #include "party.h"
@@ -6,6 +7,9 @@
 #include "party_moves.h"
 #include "party_page.h"
 #include "party_view.h"
+#include "supper.h"
+#include "supper_pay.h"
+#include "supper_show.h"
 
 namespace app {
 
@@ -25,6 +29,11 @@ struct PartyUi {
   pet::Party party{air};
   pet::PartyCard card;  // as the friends have it
 
+  pet::Supper supper{party};
+  pet::SupperShow show;
+  pet::Pals pals;     // the day of the last paid supper
+  pet::SupperPay pay;  // what the supper on the screen has brought
+
   pet::RadioRequest request;
   pet::PartyLobby lobby;
   pet::PartyPatience patience;
@@ -36,5 +45,13 @@ struct PartyUi {
 };
 
 PartyUi& partyUi();
+
+// --- scene_supper.cpp: the supper in that scene
+// After each Party::step(), and once after Party::leave(). Returns what a supper that ended just now has brought.
+pet::SupperGain stepSupper(AppContext& c, uint32_t now);
+void addSupper(const AppContext& c, uint32_t now);  // its part of the view, apart from the pets
+void addPlate(PartyMember& member, const pet::PartyLive& live, uint32_t now);  // what one pet brought, has and does
+bool pressSupper(pet::PartyText key, uint32_t now);  // false: no key of the supper
+uint32_t glowStart(uint8_t seat);                     // of the newest glow of a pet, 0: none
 
 }  // namespace app

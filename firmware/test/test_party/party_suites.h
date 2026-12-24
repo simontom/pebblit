@@ -14,6 +14,7 @@ void run_looking_tests();
 void run_news_tests();
 void run_moves_tests();
 void run_page_tests();
+void run_supper_show_tests();
 void run_phase_tests();
 void run_table_life_tests();
 void run_seating_tests();
