@@ -40,6 +40,8 @@ struct RoundBench : Bench {
     round.step(now);
     Start s;
     if (!round.takeStart(s.game, s.seed, s.at, s.slowDance)) return;
+    Start second;
+    TEST_ASSERT_FALSE(round.takeStart(second.game, second.seed, second.at, second.slowDance));
     start = s;
     startedAt = now;
     ++starts;

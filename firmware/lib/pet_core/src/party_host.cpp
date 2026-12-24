@@ -88,7 +88,7 @@ void Party::onRival(const Rx& rx, const TableFrame& t) {
   if (seat != kNoSeat && (lowerSeat || newerEpoch(t.epoch, table_.epoch))) return sitDown(rx, t, seat);
   if (seat != kNoSeat && t.epoch == table_.epoch) return;  // it will come to me
   if (tookOver_ && elapsed(rx.now, tookOverAt_) < kAwayMs) return;  // my guests are on their way to me
-  if (seat == kNoSeat && full(t)) return;
+  if (seat == kNoSeat && fullFor(me_.mac, t)) return;
   const Leaf* rival = leaves_.find(t.head.table, t.head.from);
   if (rival == nullptr || elapsed(rx.at, rival->since) < kRivalMs || !outranks(t)) return;
   if (seat != kNoSeat) return sitDown(rx, t, seat);

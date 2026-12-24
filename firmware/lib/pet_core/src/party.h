@@ -148,7 +148,6 @@ class Party {
   void giveUp(uint32_t now, PartyEventKind why);
   uint8_t mySeatAt(const TableFrame& t) const;
   static bool newerEpoch(uint8_t a, uint8_t b) { return int8_t(a - b) > 0; }  // epochs wrap: 0 follows 255
-  bool full(const TableFrame& t) const;
 
   // party_host.cpp
   void keepTable(uint32_t table, uint8_t epoch);

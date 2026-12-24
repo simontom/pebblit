@@ -55,7 +55,7 @@ bool PartyRound::busy(uint8_t seat) const {
   if (live == nullptr || live->roundState() != RoundState::Playing) return false;
   const PartyPhase phase = table().phase;
   const bool together = phase == PartyPhase::Countdown || phase == PartyPhase::Playing;
-  return !together || !of(seat).plays || of(seat).state != RoundState::Playing;
+  return !together || !of(seat).plays;
 }
 
 bool PartyRound::invited(uint8_t seat) const {
@@ -145,7 +145,7 @@ void PartyRound::ask(uint32_t now, Game game) {
 bool PartyRound::again(uint32_t now) {
   const TableFrame& t = table();
   const uint8_t me = party_->mySeat();
-  if (!isHere(me) || busy(me) || t.phase != PartyPhase::Results || party_->live().proposal != 0) return false;
+  if (!isHere(me) || busy(me) || t.phase != PartyPhase::Results) return false;
   if (((commonGames() >> uint8_t(t.game)) & 1u) == 0) return false;
   if (party_->live().round != t.round) forgetRound();  // else my result stays on the card
   ask(now, t.game);
@@ -226,14 +226,15 @@ void PartyRound::followTable() {
   const uint32_t id = atTable() ? table().head.table : 0;
   const bool moved = id != table_;
   table_ = id;
-  const PartyLive& mine = party_->live();
-  const RoundState state = mine.roundState();
+  const RoundState state = party_->live().roundState();
   if (state == RoundState::Playing) return;
-  if (moved) mine_ = {};
-  if (moved && mine.proposal != 0) return forgetRound();
+  if (moved) {
+    mine_ = {};
+    return forgetRound();
+  }
   if (state == RoundState::None) return;
-  const bool otherRound = mine.round == table().round && !(mine_ == thisRound());
-  if (moved || otherRound || table().phase < PartyPhase::Offer) forgetRound();
+  const bool otherRound = party_->live().round == table().round && !(mine_ == thisRound());
+  if (otherRound || table().phase < PartyPhase::Offer) forgetRound();
 }
 
 void PartyRound::followProposal(uint32_t now) {
@@ -241,7 +242,7 @@ void PartyRound::followProposal(uint32_t now) {
   if (mine.proposal == 0) return;
   const TableFrame& t = table();
   const bool takenUp = t.proposer == party_->mySeat() && uint8_t(t.game) + 1 == mine.proposal;
-  if (takenUp && t.round != mine.round && answer(true)) return;
+  if (takenUp && answer(true)) return;
   if (t.phase == proposedIn_ && t.round == mine.round && elapsed(now, proposedAt_) < kProposalMs) return;
   mine.proposal = 0;
   party_->touch();

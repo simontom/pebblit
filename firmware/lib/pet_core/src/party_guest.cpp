@@ -10,13 +10,6 @@ bool present(const SeatRecord& seat) { return seat.state == SeatState::Here || s
 
 }  // namespace
 
-// No seat for me. One that is Held for my board is free: I was lost, or restarted, in the middle of a round.
-bool Party::full(const TableFrame& t) const {
-  return std::none_of(t.seats, t.seats + t.seatCount, [this](const SeatRecord& seat) {
-    return seat.state == SeatState::Empty || (seat.state == SeatState::Held && sameMac(seat.mac, me_.mac));
-  });
-}
-
 bool Party::join(uint32_t now, uint8_t listIndex) {
   const Leaf* leaf = leaves_.at(listIndex);
   const bool free = state_ == PartyState::Looking || (hosting() && alone());
@@ -121,7 +114,7 @@ void Party::stand(const Rx& rx, const TableFrame& t) {
   const bool again = knocking && t.head.from == host_.nonce;
   host_ = linkTo(rx, t);
   if (!again) knockAt(rx.now, host_, state_ == PartyState::Joining ? PartyState::Joining : PartyState::Rejoining);
-  if (full(t) && !t.goodbye) return giveUp(rx.now, PartyEventKind::LeafFull);
+  if (fullFor(me_.mac, t) && !t.goodbye) return giveUp(rx.now, PartyEventKind::LeafFull);
   if (state_ == PartyState::Joining) return;
   table_ = t;  // the others stay in sight
   mySeat_ = kNoSeat;

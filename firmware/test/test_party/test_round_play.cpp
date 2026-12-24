@@ -106,17 +106,46 @@ void test_a_late_yes_only_watches() {
 
 // I said yes to a game. If the table then speaks of another one, that yes does not count for it.
 void test_a_yes_is_for_one_game_and_one_seed() {
-  for (bool otherGame : {true, false}) {
+  for (int other = 0; other < 3; ++other) {
     RoundBench b;
     b.sit({kFern, kMe, kPip}, 7);
     b.accept(7);
-    if (otherGame) b.leaf.game = Game::Lamb;
-    else ++b.leaf.seed;
+    if (other == 0) b.leaf.game = Game::Lamb;
+    if (other == 1) ++b.leaf.seed;
+    if (other == 2) ++b.leaf.round;
     b.tell(PartyPhase::Countdown, 1000);
     b.go(3000);
     TEST_ASSERT_EQUAL_UINT32(0, b.starts);
-    b.expectMine(RoundState::None);
+    TEST_ASSERT_TRUE(b.mine().roundState() != RoundState::Ready);
   }
+}
+
+// I heard nothing from the countdown to the results.
+void test_the_results_start_no_game() {
+  RoundBench b;
+  b.sit({kFern, kMe, kPip}, 7);
+  b.accept(7);
+  b.tell(PartyPhase::Results, 1000);
+  b.expectMine(RoundState::Watch);
+  b.go(1500);
+  TEST_ASSERT_EQUAL_UINT32(0, b.starts);
+}
+
+// The host let me go for a moment. I have my seat again before the start, and my yes still counts.
+void test_a_seat_that_comes_back_in_the_countdown() {
+  RoundBench b;
+  b.sit({kFern, kMe, kPip}, 7);
+  b.accept(7);
+  const SeatRecord mine = b.leaf.seats[1];
+  b.leaf.seats[1] = {};
+  b.leaf.players = 5;
+  b.go(500);
+  TEST_ASSERT_EQUAL_UINT8(kNoSeat, b.party.mySeat());
+  b.expectMine(RoundState::Ready);
+  b.leaf.seats[1] = mine;
+  b.leaf.players = 7;
+  b.go(kCountdownMs - 500);
+  TEST_ASSERT_EQUAL_UINT32(1, b.starts);
 }
 
 // The same round again, though I have played it: a host that does not know.
@@ -219,16 +248,38 @@ void test_a_report_needs_a_game_that_runs() {
   TEST_ASSERT_TRUE(b.seat.live.roundState() == RoundState::Left);
 }
 
+// A score is on the way at once, at whatever moment it comes. While nothing changes there is only the beacon.
+void test_a_new_score_is_told_at_once() {
+  RoundBench b;
+  b.sit({kFern, kMe, kPip}, 7);
+  b.accept(7);
+  b.go(kCountdownMs);
+  for (uint8_t score = 1; score < 9; ++score) {
+    b.go(130);
+    b.round.report(score, RoundState::Playing, false);
+    b.go(kSendGapMs + 10);
+    TEST_ASSERT_EQUAL_UINT8(score, b.seat.live.score);
+  }
+  const uint32_t sent = b.sent;
+  for (int i = 0; i < 100; ++i) {
+    b.go(10);
+    b.round.report(8, RoundState::Playing, false);
+  }
+  TEST_ASSERT_LESS_OR_EQUAL_UINT32(1000 / kSendMs + 1, b.sent - sent);
+}
+
 void test_a_game_without_a_press_is_left() {
   for (uint8_t g = 0; g < kGameCount; ++g) {
     const Game game = Game(g);
     const bool waits = game == Game::Leaves || game == Game::Echo || game == Game::Skip;
     RoundBench b;
+    b.go(kRestMs);  // the last press was long ago
     b.countdown({kFern}, game);
     b.go(kCountdownMs - 40);
     TEST_ASSERT_FALSE(b.round.rested(b.now));
     b.go(40);
     TEST_ASSERT_EQUAL_UINT32(1, b.starts);
+    TEST_ASSERT_FALSE(b.round.rested(b.now));
     b.go(20000);
     b.round.pressed(b.now);
     b.go(kRestMs - 10);
@@ -272,11 +323,14 @@ void run_round_play_tests() {
   RUN_TEST(test_who_said_watch_does_not_start);
   RUN_TEST(test_a_late_yes_only_watches);
   RUN_TEST(test_a_yes_is_for_one_game_and_one_seed);
+  RUN_TEST(test_the_results_start_no_game);
+  RUN_TEST(test_a_seat_that_comes_back_in_the_countdown);
   RUN_TEST(test_no_round_starts_twice);
   RUN_TEST(test_the_scores_are_added_up);
   RUN_TEST(test_whoever_is_gone_leaves_its_points_and_takes_its_share);
   RUN_TEST(test_only_players_count);
   RUN_TEST(test_a_report_needs_a_game_that_runs);
+  RUN_TEST(test_a_new_score_is_told_at_once);
   RUN_TEST(test_a_game_without_a_press_is_left);
   RUN_TEST(test_a_game_goes_on_without_its_table);
 }

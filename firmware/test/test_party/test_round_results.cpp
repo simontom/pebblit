@@ -94,6 +94,42 @@ void test_two_friends_and_one_is_busy_is_too_few() {
 }
 
 // The others have waited long enough: my game goes on, and until it is over I am asked nothing.
+// My loop stood still for the whole game, and FERN only waits. Exactly at its end nothing is left, which is not "for ever".
+void test_a_host_that_sleeps_through_the_game() {
+  for (uint32_t late : {kRoundMs, kRoundMs + 5000}) {
+    RoundBench b;
+    b.countdown({kFern});
+    uint32_t start = 0;
+    TEST_ASSERT_TRUE(b.party.deadline(start));
+    b.now = start + late;
+    b.says(kFern, RoundState::Ready);
+    b.step();
+    b.go(50);
+    b.expectPhase(PartyPhase::Results);
+    TEST_ASSERT_EQUAL_UINT32(0, b.starts);
+  }
+}
+
+// PIP still plays an older round. It stays busy, whatever the others do meanwhile.
+void test_a_busy_friend_during_the_next_round() {
+  RoundBench b;
+  b.keep({kFern, kPip});
+  b.lives[kPip].round = 200;
+  b.lives[kPip].setRoundState(RoundState::Playing);
+  b.speak(kPip);
+  TEST_ASSERT_TRUE(b.round.propose(b.now, Game::Skip));
+  b.go(30);
+  b.says(kFern, RoundState::Ready);
+  b.go(30);
+  for (PartyPhase phase : {PartyPhase::Countdown, PartyPhase::Playing}) {
+    b.expectPhase(phase);
+    TEST_ASSERT_EQUAL_UINT8(3, b.party.table().players);
+    TEST_ASSERT_TRUE(b.round.busy(2));
+    TEST_ASSERT_FALSE(b.round.busy(0));
+    b.go(kCountdownMs);
+  }
+}
+
 void test_i_am_busy_myself() {
   RoundBench b;
   b.sit({kFern, kMe, kPip}, 7);
@@ -110,8 +146,12 @@ void test_i_am_busy_myself() {
   b.tell(PartyPhase::Offer, kOfferMs);
   TEST_ASSERT_FALSE(b.round.asked());
   TEST_ASSERT_FALSE(b.round.answer(true));
+  b.tell(PartyPhase::Gather, 0);
   b.round.report(9, RoundState::Done, false);
-  TEST_ASSERT_TRUE(b.round.asked());
+  TEST_ASSERT_TRUE(b.round.propose(b.now, Game::Lamb));  // in the same loop
+  b.go(100);
+  TEST_ASSERT_EQUAL_UINT8(int(Game::Lamb) + 1, b.seat.live.proposal);
+  TEST_ASSERT_EQUAL_UINT8(0, b.seat.live.score);
 }
 
 void test_a_countdown_ends_when_too_few_are_left() {
@@ -152,6 +192,27 @@ void test_again_is_a_new_round_of_the_same_game() {
   expectSeat(b, 1, false, RoundState::None, 0);  // its result is of the last round
 }
 
+// I heard nothing of the last round: what I still say is about the one before.
+void test_again_after_a_round_without_me() {
+  RoundBench b;
+  b.sit({kFern, kMe, kPip}, 7);
+  b.accept(7);
+  b.go(kCountdownMs);
+  b.round.report(4, RoundState::Done, false);
+  ++b.leaf.round;
+  ++b.leaf.seed;
+  b.tell(PartyPhase::Results, kResultsMs);
+  b.leaf.seats[2].card.games = uint8_t(kAllGames & ~(1u << int(Game::Skip)));
+  b.tell();
+  TEST_ASSERT_FALSE(b.round.again(b.now));  // PIP cannot play it any more
+  b.leaf.seats[2].card.games = kAllGames;
+  b.tell();
+  TEST_ASSERT_TRUE(b.round.again(b.now));
+  b.go(100);
+  TEST_ASSERT_EQUAL_UINT8(int(Game::Skip) + 1, b.seat.live.proposal);
+  expectSeat(b, 1, true, RoundState::None, 0);
+}
+
 void test_a_guest_asks_for_the_same_game_again() {
   RoundBench b;
   b.sit({kFern, kMe, kPip}, 7);  // it came too late for the round, and answered nothing
@@ -185,8 +246,11 @@ void run_round_results_tests() {
   RUN_TEST(test_nobody_waits_for_a_player_that_is_gone_or_never_began);
   RUN_TEST(test_after_ninety_seconds_the_others_go_on);
   RUN_TEST(test_two_friends_and_one_is_busy_is_too_few);
+  RUN_TEST(test_a_host_that_sleeps_through_the_game);
+  RUN_TEST(test_a_busy_friend_during_the_next_round);
   RUN_TEST(test_i_am_busy_myself);
   RUN_TEST(test_a_countdown_ends_when_too_few_are_left);
   RUN_TEST(test_again_is_a_new_round_of_the_same_game);
+  RUN_TEST(test_again_after_a_round_without_me);
   RUN_TEST(test_a_guest_asks_for_the_same_game_again);
 }

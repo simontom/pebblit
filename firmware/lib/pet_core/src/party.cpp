@@ -18,6 +18,7 @@ void Party::start(uint32_t now) {
   rng_ = Pcg32(me_.seed);
   senders_ = {};
   leaves_ = {};
+  leaves_.setMe(me_.mac);
   guestNear_ = false;
   forgetTable();
   own_ = {};

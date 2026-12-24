@@ -147,8 +147,10 @@ void test_a_lost_player_is_held_and_gets_its_seat_back() {
   runWithout(b, kPip, 5100);
   expectSeat(b, 2, SeatState::Held, 6);
   TEST_ASSERT_FALSE(b.party.confirmed(2));
-  runWithout(b, kPip, 9000);  // it stays so, however long it takes
+  const uint32_t sent = b.sent;
+  runWithout(b, kPip, 9000);  // it stays so, however long it takes, and that is no news for the others
   expectSeat(b, 2, SeatState::Held, 6);
+  TEST_ASSERT_LESS_THAN_UINT32(9000 / kSendMs + 1, b.sent - sent);
   plays(b, kPip, 9);
   expectSeat(b, 2, SeatState::Here, 9);
   TEST_ASSERT_EQUAL_UINT8(kAll, b.party.table().players);
@@ -184,6 +186,7 @@ void test_a_restarted_player_at_a_full_table_gives_its_points_up() {
   b.run(3000);
   SeatFrame s = seatOf(kPip, SeatWant::Knock, kMyNonce, b.party.table().head.table);
   s.head.from = 0x999;
+  s.live.servedMask = 1u << kPartyMax;  // from a larger table: that does not fit here, but the old points neither
   b.hear(kPip, s);
   expectSeat(b, 2, SeatState::Here, 0);
   TEST_ASSERT_EQUAL_UINT32(0x999, b.at(2).nonce);
@@ -286,6 +289,31 @@ void test_a_lost_player_knocks_at_a_full_table_that_holds_its_seat() {
   TEST_ASSERT_EQUAL_UINT8(2, b.party.mySeat());
 }
 
+// My board restarted, and the table is full because of me: the host clears my old seat when I knock.
+void test_a_full_table_with_my_old_seat_has_a_place_for_me() {
+  for (SeatState old : {SeatState::Here, SeatState::Away, SeatState::Held}) {
+    Bench b;
+    TableFrame t = tableOf({kFern, kPip, kMe, kOlga});
+    t.phase = PartyPhase::Playing;
+    t.left10ms = 8000;
+    t.players = kAll;
+    t.seats[2].state = old;
+    t.seats[2].nonce = 0x900;
+    b.hear(kFern, t);
+    TEST_ASSERT_FALSE(b.party.leaves().at(0)->full);
+    TEST_ASSERT_TRUE(b.party.join(b.now, 0));
+    b.run(300);
+    b.hear(kFern, t);
+    TEST_ASSERT_TRUE(b.party.state() == PartyState::Joining);
+    t.seats[2] = recordOf(kPip);  // somebody else is on it now
+    t.seats[2].mac[5] = t.seats[2].card.name[0] = 'X';
+    t.seats[2].nonce = 0x901;
+    b.hear(kFern, t);
+    TEST_ASSERT_TRUE(b.party.state() == PartyState::Looking);
+    TEST_ASSERT_TRUE(b.party.leaves().at(0)->full);
+  }
+}
+
 }  // namespace
 
 void run_held_tests() {
@@ -302,4 +330,5 @@ void run_held_tests() {
   RUN_TEST(test_the_points_of_a_lost_host_stay);
   RUN_TEST(test_a_new_host_does_not_rename_the_round_that_runs);
   RUN_TEST(test_a_lost_player_knocks_at_a_full_table_that_holds_its_seat);
+  RUN_TEST(test_a_full_table_with_my_old_seat_has_a_place_for_me);
 }

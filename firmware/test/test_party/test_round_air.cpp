@@ -186,11 +186,17 @@ void test_a_board_restarts_in_the_game() {
     Round4 t(4, run, loss);
     t.countdown(0);
     t.until(t.startsAt + 1000);
+    for (Rounds::Player& p : t.r.player) p.endsAt = t.startsAt + 25000;
     t.r.unplug(2);
     t.r.run(3000);
     t.r.plugIn(2);
     t.w.wish[2] = 0;
     t.r.player[2].starts = 0;
+    t.r.run(12000);  // the table is full, but one of the seats is its own
+    const uint8_t seat = t.r.party(2).mySeat();
+    TEST_ASSERT_TRUE_MESSAGE(t.r.party(2).state() == PartyState::Seated, t.w.label("no seat"));
+    TEST_ASSERT_FALSE_MESSAGE(t.r.round(0).of(seat).plays, t.w.label("still a player"));
+    TEST_ASSERT_EQUAL_UINT16_MESSAGE(3 * winLine(Game::Skip), t.r.round(0).goal(), t.w.label("its share"));
     t.r.until(0, PartyPhase::Results, kLongestGameMs + kLostMs, "somebody is waited for");
     TEST_ASSERT_EQUAL_UINT32_MESSAGE(0, t.r.player[2].starts, t.w.label("plays again"));
     t.expectNextRound(0x0F, "after a restart");
