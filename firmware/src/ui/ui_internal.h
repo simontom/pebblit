@@ -290,12 +290,15 @@ void handleBed(AppContext& c, const Ev& e, uint32_t now);
 
 // scenes_games.cpp & scenes_games_river.cpp
 void openPlay(AppContext& c, uint32_t now);
-void startGameScene(AppContext& c, Scene gameScene, uint32_t now);
+void startSoloGame(AppContext& c, pet::Game game, uint32_t now);
+void startGame(AppContext& c, pet::Game game, uint32_t startMs, bool slowDance);  // startMs: now, or a bit earlier
 void stepGameScene(AppContext& c, uint32_t now);
 void drawGameScene(AppContext& c, uint32_t now);
 void handleGameScene(AppContext& c, const Ev& e, uint32_t now);
 bool gameSuppressesSeam(const AppContext& c);
 uint8_t playableGames(const AppContext& c);  // one bit per pet::Game
+int listGames(uint8_t games, pet::Game (&list)[pet::kGameCount]);  // those of the mask, in order
+void drawGameList(const pet::Game* list, int n, int marked);
 void drawLeaves(AppContext& c, uint32_t now);
 void drawEcho(AppContext& c);
 void drawDrip(AppContext& c, uint32_t now);

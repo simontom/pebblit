@@ -83,13 +83,8 @@ void cmdGo(AppContext& c, const char* line) {
   std::sscanf(line, "%*s %11s", where);
   uint32_t now = millis();
   c.lastInputMs = now;
-  if (!std::strcmp(where, "lift")) startGameScene(c, Scene::Lift, now);
-  else if (!std::strcmp(where, "dance")) startGameScene(c, Scene::Dance, now);
-  else if (!std::strcmp(where, "drip")) startGameScene(c, Scene::Drip, now);
-  else if (!std::strcmp(where, "skip")) startGameScene(c, Scene::Skip, now);
-  else if (!std::strcmp(where, "lamb")) startGameScene(c, Scene::Lamb, now);
-  else if (!std::strcmp(where, "echo")) startGameScene(c, Scene::Echo, now);
-  else if (!std::strcmp(where, "leaves")) startGameScene(c, Scene::Leaves, now);
+  pet::Game game;
+  if (pet::gameByKey(where, game)) startSoloGame(c, game, now);
   else if (!std::strcmp(where, "status")) enterStatus(c);
   else if (!std::strcmp(where, "forms")) { enterStatus(c); c.statusPage = kStatusFormsPage; }
   else if (!std::strcmp(where, "settings")) enterSettings(c);

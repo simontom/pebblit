@@ -320,6 +320,7 @@ int adultFormIndex(Stage st);          // index into kAdultForms, or -1
 const char* formHint(int i);           // what grows kAdultForms[i] ("lots of play"); "" out of range
 uint8_t formsInJournal(const char* past);  // forms named in Journal lines ("name Form 12d"), as a mask
 const char* gameName(Game g);
+bool gameByKey(const char* key, Game& game);  // the short names of the console: `leaves`, `echo`, ...
 // A graduated pet's successor: a fresh PetState that keeps what belongs to the player (settings, Dew,
 // souvenirs, berries, themes, beds, seen masks, the Forms collection) and inherits the motif and trait.
 PetState graduatedState(const PetState& old, uint16_t motifHead, Trait heir);

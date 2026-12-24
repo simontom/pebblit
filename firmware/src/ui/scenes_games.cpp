@@ -5,6 +5,7 @@
 #include "hal/buttons.h"
 #include "hal/display.h"
 #include "hal/imu.h"
+#include "result_text.h"
 
 namespace app {
 
@@ -12,69 +13,35 @@ namespace {
 
 using pet::Stage;
 
-enum PlayId : int { kPlayLeaves, kPlayEcho, kPlayLift, kPlayDance, kPlayDrip, kPlaySkip, kPlayLamb, kPlayCount };
 constexpr const char* kWeights[] = {"acorn", "pebble", "river stone"};
 static_assert(sizeof(kWeights) / sizeof(kWeights[0]) == pet::games::LiftGame::kTiers, "one name per Lift weight");
-constexpr Scene kPlayScenes[] = {Scene::Leaves, Scene::Echo, Scene::Lift, Scene::Dance,
+constexpr Scene kGameScenes[] = {Scene::Leaves, Scene::Echo, Scene::Lift, Scene::Dance,
                                  Scene::Drip,   Scene::Skip, Scene::Lamb};
-static_assert(sizeof(kPlayScenes) / sizeof(kPlayScenes[0]) == kPlayCount, "kPlayScenes size mismatch");
+static_assert(sizeof(kGameScenes) / sizeof(kGameScenes[0]) == pet::kGameCount, "one scene per pet::Game");
 
-void finishGameOutcome(AppContext& c, const pet::games::GameOutcome& out, uint32_t now) {
-  if (out.aborted) {
-    setScene(c, Scene::Home, now, true);
-    return;
-  }
-  if (!out.finished) return;
-  bool newBest = c.pet->gameResult(out.won, out.game, out.score);
+// The game is counted, once, and paid. True: a new best.
+bool payGame(AppContext& c, const pet::games::GameOutcome& out, uint32_t now) {
+  const bool newBest = c.pet->gameResult(out.won, out.game, out.score);
   if (out.workout) { uint32_t sw = now + kSweatyMs; c.sweatyUntil = sw ? sw : 1u; }
+  markDirty(true);
+  return newBest;
+}
+
+void showSoloResult(AppContext& c, const pet::games::GameOutcome& out, bool newBest, uint32_t now) {
   if (out.game == pet::Game::Drip || out.game == pet::Game::Lift) {  // timed rounds: the last press must not reach Home
     swallowHeldButtons(c);
     c.lastInputMs = now;
   }
-  markDirty(true);
   c.scene = Scene::Home;
   startAnim(c, out.won ? Anim::Happy : Anim::None);
-  char msg[32];
-  switch (out.game) {
-    case pet::Game::Leaves:
-      showToast(c, out.won ? "what a game!" : "good try!", now);
-      break;
-    case pet::Game::Echo:
-      snprintf(msg, sizeof(msg), "echoed %u glow%s%s", unsigned(out.score), out.score == 1u ? "" : "s", out.won ? "!" : "");
-      showToast(c, msg, now, 2500);
-      break;
-    case pet::Game::Lift: {
-      const char* lifts = out.score == 1u ? "lift" : "lifts";
-      if (newBest && out.score > 0u) snprintf(msg, sizeof(msg), "%u %s! new best!", unsigned(out.score), lifts);
-      else if (out.won) snprintf(msg, sizeof(msg), "%u %s - so strong!", unsigned(out.score), lifts);
-      else snprintf(msg, sizeof(msg), "%u %s - nice try!", unsigned(out.score), lifts);
-      showToast(c, msg, now, 3000);
-      break;
-    }
-    case pet::Game::Dance:
-      snprintf(msg, sizeof(msg), "danced %u/%d steps%s", unsigned(out.score), pet::games::DanceGame::kNotes,
-               out.won ? "!" : "");
-      showToast(c, msg, now, 2500);
-      break;
-    case pet::Game::Drip:
-      if (newBest && out.score > 0u) snprintf(msg, sizeof(msg), "caught %u! new best!", unsigned(out.score));
-      else if (out.won) snprintf(msg, sizeof(msg), "caught %u drips!", unsigned(out.score));
-      else snprintf(msg, sizeof(msg), "caught %u - nice try!", unsigned(out.score));
-      showToast(c, msg, now, 3000);
-      break;
-    case pet::Game::Skip:
-      if (newBest && out.score > 0u) snprintf(msg, sizeof(msg), "skipped %u! new best!", unsigned(out.score));
-      else if (out.won) snprintf(msg, sizeof(msg), "skipped %u times!", unsigned(out.score));
-      else snprintf(msg, sizeof(msg), "skipped %u - nice try!", unsigned(out.score));
-      showToast(c, msg, now, 3000);
-      break;
-    case pet::Game::Lamb:
-      if (newBest && out.score > 0u) snprintf(msg, sizeof(msg), "%u across! new best!", unsigned(out.score));
-      else if (out.won) snprintf(msg, sizeof(msg), "%u times across!", unsigned(out.score));
-      else snprintf(msg, sizeof(msg), "%u across - nice try!", unsigned(out.score));
-      showToast(c, msg, now, 3000);
-      break;
-  }
+  char text[pet::games::kResultTextLen];
+  pet::games::soloResultText(out, newBest, text, sizeof(text));
+  showToast(c, text, now, pet::games::soloResultMs(out.game));
+}
+
+void finishGameOutcome(AppContext& c, const pet::games::GameOutcome& out, uint32_t now) {
+  if (out.aborted) return setScene(c, Scene::Home, now, true);
+  if (out.finished) showSoloResult(c, out, payGame(c, out, now), now);
 }
 
 void drawLiftBarbellProp(const AppContext& c, int petDx, uint32_t now) {
@@ -172,45 +139,38 @@ void dripStep(AppContext& c, uint32_t now) {
   finishGameOutcome(c, c.drip.step(now, ci, c.gameRng), now);
 }
 
-int playItems(const AppContext& c, int* ids) {
-  int n = 0;
-  ids[n++] = kPlayLeaves;
-  if (c.pet->s.stage != Stage::Pebbling) ids[n++] = kPlayEcho;
-  ids[n++] = kPlayLift;
-  ids[n++] = kPlayDance;
-  ids[n++] = kPlayDrip;
-  ids[n++] = kPlaySkip;
-  ids[n++] = kPlayLamb;
-  return n;
-}
-
 }  // namespace
 
 uint8_t playableGames(const AppContext& c) {
-  static_assert(kPlayLamb == int(pet::Game::Lamb) && kPlayCount == pet::kGameCount, "the list has its own numbers");
-  int ids[kPlayCount];
-  const int n = playItems(c, ids);
-  uint8_t games = 0;
-  for (int i = 0; i < n; ++i) games = uint8_t(games | (1u << ids[i]));
-  return games;
+  constexpr uint8_t kAll = (1u << pet::kGameCount) - 1;
+  return c.pet->s.stage == Stage::Pebbling ? uint8_t(kAll & ~(1u << int(pet::Game::Echo))) : kAll;
+}
+
+int listGames(uint8_t games, pet::Game (&list)[pet::kGameCount]) {
+  int n = 0;
+  for (uint8_t i = 0; i < pet::kGameCount; ++i)
+    if ((games >> i) & 1u) list[n++] = pet::Game(i);
+  return n;
+}
+
+void drawGameList(const pet::Game* list, int n, int marked) {
+  int rowH = 11, h = 17 + n * rowH, y0 = 14;  // 7 games fit above the soft keys
+  gfx::fillRect(24, y0, 112, h, C_STRIP);
+  gfx::frameRect(24, y0, 112, h, C_BORDER);
+  display::text(80, y0 + 3, "Play", C_TEXT, 1);
+  for (int i = 0; i < n; ++i) {
+    if (i == marked) gfx::fillRect(30, y0 + 14 + i * rowH, 100, 10, C_CELL);
+    display::text(80, y0 + 15 + i * rowH, pet::gameName(list[i]), i == marked ? C_TEXT : C_DIM, 1);
+  }
 }
 
 namespace {
 
 void drawPlayPick(AppContext& c, uint32_t now) {
   drawStage(c, now);
-  int ids[kPlayCount], n = playItems(c, ids);
-  int rowH = 11, h = 17 + n * rowH, y0 = 14;  // 7 games fit above the soft keys
-  gfx::fillRect(24, y0, 112, h, C_STRIP);
-  gfx::frameRect(24, y0, 112, h, C_BORDER);
-  display::text(80, y0 + 3, "Play", C_TEXT, 1);
-  static const char* names[] = {"Three Leaves", "Echo Glow",  "Pebble Lift",  "River Dance",
-                                "Drip Catch",   "Stone Skip", "Lamb Crossing"};
-  static_assert(sizeof(names) / sizeof(names[0]) == kPlayCount, "names size mismatch");
-  for (int i = 0; i < n; ++i) {
-    if (i == c.playIdx) gfx::fillRect(30, y0 + 14 + i * rowH, 100, 10, C_CELL);
-    display::text(80, y0 + 15 + i * rowH, names[ids[i]], i == c.playIdx ? C_TEXT : C_DIM, 1);
-  }
+  pet::Game list[pet::kGameCount];
+  const int n = listGames(playableGames(c), list);
+  drawGameList(list, n, c.playIdx);
   statusStrip(c);
   softKeys(c, "Up", "Play", "Down");
 }
@@ -235,17 +195,21 @@ void openPlay(AppContext& c, uint32_t now) {
   c.scene = Scene::PlayPick;
 }
 
-void startGameScene(AppContext& c, Scene gameScene, uint32_t now) {
-  switch (gameScene) {
-    case Scene::Leaves: c.leaves.start(now, c.gameRng); c.scene = Scene::Leaves; break;
-    case Scene::Echo: c.echo.start(now, c.gameRng); c.scene = Scene::Echo; break;
-    case Scene::Lift: c.lift.start(now); c.scene = Scene::Lift; break;
-    case Scene::Dance: c.dance.start(now, c.pet->s.stage == Stage::Pebbling, c.gameRng); c.scene = Scene::Dance; break;
-    case Scene::Drip: c.drip.start(now); c.scene = Scene::Drip; break;
-    case Scene::Skip: c.skip.start(now, c.gameRng); c.scene = Scene::Skip; break;
-    case Scene::Lamb: c.lamb.start(now, c.gameRng); c.scene = Scene::Lamb; break;
-    default: break;
+void startGame(AppContext& c, pet::Game game, uint32_t startMs, bool slowDance) {
+  switch (game) {
+    case pet::Game::Leaves: c.leaves.start(startMs, c.gameRng); break;
+    case pet::Game::Echo: c.echo.start(startMs, c.gameRng); break;
+    case pet::Game::Lift: c.lift.start(startMs); break;
+    case pet::Game::Dance: c.dance.start(startMs, slowDance, c.gameRng); break;
+    case pet::Game::Drip: c.drip.start(startMs); break;
+    case pet::Game::Skip: c.skip.start(startMs, c.gameRng); break;
+    case pet::Game::Lamb: c.lamb.start(startMs, c.gameRng); break;
   }
+  c.scene = kGameScenes[int(game)];
+}
+
+void startSoloGame(AppContext& c, pet::Game game, uint32_t now) {
+  startGame(c, game, now, c.pet->s.stage == Stage::Pebbling);
 }
 
 void stepGameScene(AppContext& c, uint32_t now) {
@@ -279,10 +243,11 @@ void handleGameScene(AppContext& c, const Ev& e, uint32_t now) {
   if (c.scene == Scene::PlayPick) {
     if (e.k != Kind::Short && e.k != Kind::Long) return;
     if (e.b == Btn::M && e.k == Kind::Long) { c.scene = Scene::Home; return; }
-    int ids[kPlayCount], n = playItems(c, ids);
+    pet::Game list[pet::kGameCount];
+    const int n = listGames(playableGames(c), list);
     if (e.b == Btn::L) c.playIdx = (c.playIdx + n - 1) % n;
     else if (e.b == Btn::R) c.playIdx = (c.playIdx + 1) % n;
-    else startGameScene(c, kPlayScenes[ids[c.playIdx]], now);
+    else startSoloGame(c, list[c.playIdx], now);
     return;
   }
   pet::games::PressKind pk;
