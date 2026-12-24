@@ -32,9 +32,10 @@ def board(port, todo):
         try:
             s = s or connect(port)
             while todo and time.time() - start >= todo[0][0]:
-                cmd = todo.pop(0)[1]
-                note(port, '> ' + cmd)
+                cmd = todo[0][1]
                 s.write((cmd + '\n').encode())
+                todo.pop(0)
+                note(port, '> ' + cmd)
             rest += s.read(s.in_waiting or 1)
             *whole, rest = rest.split(b'\n')
             for line in whole:
@@ -47,7 +48,7 @@ def board(port, todo):
     if s: s.close()
 
 
-threads = [threading.Thread(target=board, args=(p, sorted(todo))) for p, todo in plan.items()]
+threads = [threading.Thread(target=board, args=(p, sorted(todo, key=lambda item: item[0]))) for p, todo in plan.items()]
 for t in threads: t.start()
 for t in threads: t.join()
 with open(logfile, 'w', encoding='utf8') as f:

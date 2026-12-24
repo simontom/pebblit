@@ -37,17 +37,6 @@ struct Heard {  // the newest run of one other board
   int32_t rssiSum;
 };
 
-bool openRadio() {
-  if (net::pollParty(millis()) == net::PartyLink::Ready) return true;
-  const uint32_t t0 = millis();
-  while (!net::startParty()) {
-    if (pet::elapsed(millis(), t0) > 15000) return false;
-    delay(5);
-  }
-  while (net::pollParty(millis()) == net::PartyLink::Starting) delay(1);
-  return net::pollParty(millis()) == net::PartyLink::Ready;
-}
-
 void printStats() {
   const net::PartyStats s = net::partyStats();
   Serial.printf("sent %lu refused %lu received %lu dropped %lu foreign %lu | heap %lu largest %lu\n",
@@ -61,7 +50,7 @@ void cycle(int times) {
   int failed = 0;
   for (int i = 0; i < times; ++i) {
     uint32_t t = millis();
-    if (!openRadio()) ++failed;
+    if (!bench::openRadio()) ++failed;
     openMax = max(openMax, uint32_t(millis() - t));
     t = millis();
     net::stopParty();
@@ -121,7 +110,7 @@ uint32_t pause(Pace pace) {
 
 void ping(uint32_t seconds, Pace pace) {
   Heard boards[4] = {};
-  if (!openRadio()) {
+  if (!bench::openRadio()) {
     Serial.println("ping: no radio");
     return;
   }
@@ -163,7 +152,7 @@ void run(char* line) {
     Serial.println("a friend runs here: friend off");
     return;
   }
-  if (!std::strcmp(cmd, "open")) Serial.println(openRadio() ? "open: ready" : "open: failed");
+  if (!std::strcmp(cmd, "open")) Serial.println(bench::openRadio() ? "open: ready" : "open: failed");
   else if (!std::strcmp(cmd, "close")) net::stopParty(), Serial.println("close: ok");
   else if (!std::strcmp(cmd, "cycle")) cycle(arg ? std::atoi(arg) : 20);
   else if (!std::strcmp(cmd, "ping")) ping(arg ? uint32_t(std::atoi(arg)) : 20, paceOf(how));
@@ -195,6 +184,8 @@ void setup() {
 
 void loop() {
   readConsole();
+  net::PartyFrame unread;
   if (bench::friendRuns()) bench::friendStep(millis());
+  else while (net::partyReceive(unread)) {}  // else they would count as lost
   delay(2);
 }

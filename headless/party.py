@@ -14,11 +14,14 @@ def png(path, w, h, rows):
     ch = lambda t, d: struct.pack('>I', len(d)) + t + d + struct.pack('>I', zlib.crc32(t + d) & 0xffffffff)
     open(path, 'wb').write(b'\x89PNG\r\n\x1a\n' + ch(b'IHDR', struct.pack('>IIBBBBB', w, h, 8, 2, 0, 0, 0)) + ch(b'IDAT', zlib.compress(raw, 6)) + ch(b'IEND', b''))
 def shot(name):
-    s.reset_input_buffer(); s.write(b'shot\n'); buf = b''; t = time.time()
+    s.write(b'shot\n'); buf = b''; t = time.time()
     while b'\nEND' not in buf and time.time() - t < 4: buf += s.read(65536)
     L = [l.strip() for l in buf.decode('utf8', 'replace').split('\n')]
     if 'SHOT' not in L: note('NO SHOT ' + name); return
-    i = L.index('SHOT'); lut = bytes.fromhex(L[i+1]); S = 3; rows = []
+    i = L.index('SHOT')
+    for l in L[:i] + (L[L.index('END')+1:] if 'END' in L else []):  # what it said before and after
+        if l: note(l)
+    lut = bytes.fromhex(L[i+1]); S = 3; rows = []
     for y in range(128): rows += [b''.join(lut[3*v:3*v+3] * S for v in bytes.fromhex(L[i+2+y]))] * S
     png(f'{out}/{name}.png', 160*S, 128*S, rows); shots.append((160*S, rows)); note(f'shot {name} ({time.time()-t:.2f} s)')
 def pump(until):
