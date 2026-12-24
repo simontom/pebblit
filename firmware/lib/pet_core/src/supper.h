@@ -38,7 +38,7 @@ class Supper {
   bool serve(uint32_t now, uint8_t seat);
   bool thank(uint32_t now, ThankYou thanks);
   void pressed(uint32_t now) { pressedAt_ = now; }  // any other key: the pet waits for me a little longer
-  void skip(uint32_t now);                          // the console: as the host, ends the course or the wait for one
+  bool skip(uint32_t now);  // the console: as the host, ends the course or the wait for one. false: neither
 
   void setFedToday(bool fed) { fedToday_ = fed; }  // my pet has had its supper of the day; the friends see it
 

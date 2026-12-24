@@ -32,6 +32,7 @@ class PartyFriend final : private IPartyAir {
   void leave(uint32_t now);  // goes home, and stays there until back()
   void back(uint32_t now);
   void mute(uint32_t now, uint32_t ms);  // out of range for so long: it is not heard and hears nothing
+  bool skip(uint32_t now) { return supper_.skip(now); }  // as the host
 
   void setCard(const PartyCard& card);
   void setStage(Stage stage);
@@ -44,6 +45,8 @@ class PartyFriend final : private IPartyAir {
   const Party& party() const { return party_; }
   const Supper& supper() const { return supper_; }
   const PartyCard& card() const { return card_; }
+  bool oldVersion() const { return oldVersion_; }
+  bool otherRules() const { return otherRules_; }
 
  private:
   // It thinks again whenever this changes.

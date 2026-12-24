@@ -360,9 +360,10 @@ void Supper::hostStep(uint32_t now) {
   if (timeIsUp || (elapsed(now, courseAt_) >= minMs && everyoneActed(now))) nextCourse(now);
 }
 
-void Supper::skip(uint32_t now) {
-  if (party_->hosting() && party_->table().phase == PartyPhase::Supper) nextCourse(now);
-  else start(now);
+bool Supper::skip(uint32_t now) {
+  if (!party_->hosting() || party_->table().phase != PartyPhase::Supper) return start(now);
+  nextCourse(now);
+  return true;
 }
 
 }  // namespace pet
