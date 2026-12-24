@@ -40,8 +40,9 @@ class SupperShow {
     char a[kCardNameLen + 1] = "", b[kCardNameLen + 1] = "";
   };
   struct Seen {  // of one pet; an older copy of its Live takes nothing back
-    uint32_t nonce = 0;
-    uint8_t supper = 0, servedMask = 0;
+    uint32_t nonce = 0;  // who sits there, 0: nobody
+    uint8_t supper = 0;  // that it eats, 0: none
+    uint8_t servedMask = 0;
     HeardCount serves;
     ThankYou thanks = ThankYou::None;
   };

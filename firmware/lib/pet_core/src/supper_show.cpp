@@ -70,7 +70,8 @@ void setKeys(PartyPage& page, T left, T middle, T right) {
 
 }  // namespace
 
-void SupperShow::step(uint32_t now, Party& party, const Supper& supper) {
+void SupperShow::step(uint32_t time, Party& party, const Supper& supper) {
+  const uint32_t now = stamp(time);  // 0 means "not yet" in all that it keeps
   for (uint8_t i = 0; i < kPartyMax; ++i) followPet(now, party, supper, i);
   followCourse(now, party, supper);
   keepPick(party, supper);
@@ -99,15 +100,20 @@ void SupperShow::followCourse(uint32_t now, const Party& party, const Supper& su
 
 void SupperShow::followPet(uint32_t now, Party& party, const Supper& supper, uint8_t seat) {
   const SeatRecord* const record = party.seat(seat);
+  const uint32_t nonce = record == nullptr ? 0 : record->nonce;
   Seen& seen = seen_[seat];
-  if (record == nullptr || !supper.eats(seat)) {
-    if (record == nullptr) acts_[seat] = {};
+  if (seen.nonce != nonce) {  // another pet, and it has not moved yet
+    acts_[seat] = {};
     seen = {};
+    seen.nonce = nonce;
+  }
+  if (!supper.eats(seat)) {
+    seen.supper = 0;
     return;
   }
   const PartyLive& live = liveOf(party, seat, *record);
-  if (seen.nonce != record->nonce || seen.supper != live.supper) {
-    seen = {record->nonce, live.supper, live.servedMask, HeardCount(live.serves()), live.thanks()};
+  if (seen.supper != live.supper) {  // what it did before I looked is no news
+    seen = {nonce, live.supper, live.servedMask, HeardCount(live.serves()), live.thanks()};
     return;
   }
   const uint8_t first = uint8_t(live.servedMask & ~seen.servedMask);

@@ -336,6 +336,61 @@ void test_pets_hop_at_hello_and_show_their_thanks() {
   TEST_ASSERT_TRUE(t.show.of(2).glowAt >= t.show.courseAt() && t.show.of(2).splashAt == 0);
 }
 
+// A board hears that the supper begins, and only then that a friend eats along: that is still the same pet.
+void test_the_hop_of_hello_goes_on() {
+  Theatre t;
+  t.visit(tableOf({kFern, kMe, kPip}));
+  t.go(10);
+  t.fern.supper = 1;
+  t.fernSays(Course::Hello, 4000);
+  t.go(10);
+  const uint32_t hopped = t.now;
+  TEST_ASSERT_EQUAL_UINT32(hopped, t.show.of(2).hopAt);
+  t.fern.seats[0].live.supper = t.fern.seats[2].live.supper = 1;
+  t.fernSays(Course::Hello, 3900);
+  t.go(10);
+  for (uint8_t seat : {0, 2}) TEST_ASSERT_EQUAL_UINT32(hopped, t.show.of(seat).hopAt);
+}
+
+// PIP glows as a thank-you and goes home. In the next table that I hear, OLGA has his seat.
+void test_a_new_pet_does_not_go_on_with_the_moves_of_the_last_one() {
+  Theatre t;
+  t.visit(supperOf(tableOf({kFern, kMe, kPip}), Course::Thanks));
+  t.go(10);
+  t.fern.seats[2].live.setThanks(ThankYou::Glow);
+  t.fernSays(Course::Thanks, 9000);
+  t.go(10);
+  TEST_ASSERT_EQUAL_UINT32(t.now, t.show.of(2).glowAt);
+  t.fern.seats[2] = recordOf(kOlga);
+  t.fernSays(Course::Thanks, 8500);
+  t.go(10);
+  TEST_ASSERT_EQUAL_UINT32(0, t.show.of(2).glowAt);
+}
+
+// millis() is 0 again after 49.7 days, and 0 means "not yet". What begins in that millisecond has begun too.
+void test_what_begins_at_0_ms_is_shown_too() {
+  Theatre t;
+  t.invite({kFern, kPip});
+  const auto atZero = [&t] { t.show.step(0, t.party, t.supper); };
+  atZero();
+  TEST_ASSERT_TRUE(t.supper.start(t.now));
+  atZero();
+  TEST_ASSERT_NOT_EQUAL(0, t.show.courseAt());
+  TEST_ASSERT_NOT_EQUAL(0, t.show.of(1).hopAt);
+  t.reach(Course::Serve);
+  t.liveOf(kFern).setBrought(Dish::Berry);
+  t.liveOf(kFern).servedMask = 0b100;
+  t.hear(kFern, t.friends[kFern]);
+  atZero();
+  TEST_ASSERT_NOT_EQUAL(0, t.show.of(2).chewAt);
+  TEST_ASSERT_NOT_EQUAL(0, t.show.of(2).sparkleAt);
+  t.reach(Course::Thanks);
+  t.liveOf(kFern).setThanks(ThankYou::Splash);
+  t.hear(kFern, t.friends[kFern]);
+  atZero();
+  TEST_ASSERT_NOT_EQUAL(0, t.show.of(1).splashAt);
+}
+
 void test_the_bar_runs_down_with_the_course() {
   Theatre t;
   t.begin({kFern});
@@ -379,6 +434,9 @@ void run_supper_show_tests() {
   RUN_TEST(test_the_river_serves_nobody_that_a_friend_has_served);
   RUN_TEST(test_the_words_of_a_course_end_with_it);
   RUN_TEST(test_pets_hop_at_hello_and_show_their_thanks);
+  RUN_TEST(test_the_hop_of_hello_goes_on);
+  RUN_TEST(test_a_new_pet_does_not_go_on_with_the_moves_of_the_last_one);
+  RUN_TEST(test_what_begins_at_0_ms_is_shown_too);
   RUN_TEST(test_the_bar_runs_down_with_the_course);
   RUN_TEST(test_the_leaf_is_back_after_the_card);
 }
