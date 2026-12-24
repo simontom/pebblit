@@ -1,9 +1,12 @@
 # Feature 7 — Friend visits: the leaf supper and games together (ESP-NOW)
 
-Status: **reviewed, not implemented** (2026-12-23). Three independent reviews (protocol and security, ESP32 and
-radio, player rules) gave 78 findings; each was checked and is listed under Review amendments at the end. Nothing
-here has run on a board: the session rules were simulated on a PC, the layouts were rendered on a PC with the
-real sprites, and no two boards have talked yet. Add an **As built** section when it is built.
+Status: **built** (2026-12-24), both parts. Tried with bare ESP32-S3 boards over ESP-NOW and with virtual friends, **not yet
+on a Pebblit with its display**. What differs from the plan, the known limits and what was never tested are in the section
+[As built](#as-built-2026-12-24); the state of the branches and the open findings are in
+[FEATURE7_PROGRESS.md](FEATURE7_PROGRESS.md). Before it was built, three independent reviews (protocol and security, ESP32
+and radio, player rules) gave 78 findings; each was checked and is listed under Review amendments at the end. The rules above
+"As built" were kept in step with the code while it was written; where the text speaks of a prototype, a render or a
+simulation, it means the time before.
 
 Names: **party** in code and console, **Friends** in the menu, **the leaf supper** in the world.
 
@@ -689,7 +692,7 @@ frame or two is lost and the next snapshot repairs it.
 | `src/ui/party_view.cpp` | new | layouts, palettes, pets around the leaf | 350 |
 | `src/ui/party_supper_view.cpp` | new | dishes, bubbles, finale, card | 250 |
 | `src/ui/console_party.cpp` | new | console family below | 200 |
-| `ui_internal.h` | | `Scene::Party`, `kItFriends`, traits `{62, false, true}`, one `PartyUi` and `grewUpPending` in `AppContext` | +25 |
+| `ui_internal.h` | | `Scene::Party`, `kItFriends`, traits `{62, false, true}`, the text `grewUp` in `AppContext` (`PartyUi` got a file of its own, `party_ui.h`) | +25 |
 | `scenes_care.cpp`, `motion_net.cpp`, `scenes_status.cpp`, `scenes_setup.cpp` | | menu item and quiet menu, the step call, sync row | +5 to +15 each |
 | `app.cpp` | | dispatch; a party wakes a dark screen like the portal; `stepSimulation()` holds the growing-up animation back; LEFT fix | +20 |
 | `pet.h`, `pet_life.cpp`, `pet_sim.cpp`, `time_math.h` | | `canVisit()`, `dayKey()`, `supper()`, `keepCompany()`, `elapsed()` | +40 |
@@ -698,8 +701,9 @@ frame or two is lost and the next snapshot repairs it.
 - `Pet::keepCompany(bool)` is a runtime flag, not saved. While set, `updateSleep()` starts neither Nap nor
   Bedtime, `updateCalls()` does not age calls. Clearing it sets `stayUp_`, which the next minute by day forgets.
   The UI sets it every loop from what is on screen, so it can never be left on.
-- `grewUpPending`: while a party is open `stepSimulation()` records the new form instead of starting `Anim::Evolve`;
-  the first Home frame afterwards plays it. `c.anim` is never started inside the party.
+- `grewUp`: when the pet grows up, its message ("grew into ...!") is written into this text. While a party is open that is all;
+  after it, when no other message is on the screen, `Anim::Evolve` starts and this one is shown. `c.anim` is never started
+  inside the party.
 - **LEFT fix** (an existing bug, own commit): the swallow flag is gone. Home says that it used the hold as a nuzzle
   (`InputGestures::useHold()`), and only then its release is not a tap as well. In `Scene::Party` LEFT and RIGHT act on Down, MIDDLE on Short.
 - Cosmetic randomness comes from `esp_random()` or the session's own generator, never from `PetState::rngState`.
@@ -712,12 +716,12 @@ All refuse politely when they make no sense. `tools/drive.py` keeps working unch
 
 | Command | Effect |
 |---|---|
-| `party sim <1-3> [loss %]` / `sim off` | arms 1-3 **virtual friends** for the next visit, the radio stays off / back to the real radio |
-| `party sim <1-3> air` | the same friends, but the real radio also runs and sends, for heat, heap and frame-time checks |
+| `party sim <1-3> [loss %] [air]` / `sim off` | arms 1-3 **virtual friends** for the next visit, the radio stays off / back to the real radio |
+| ... with `air` | the same friends, but the real radio also runs and sends, for heat, heap and frame-time checks |
 | `party open` / `set` / `join` / `supper` / `leave` | as the menu item and the keys; `open` wakes the screen |
 | `party skip` | ends the current course or timer |
 | `party friend <n> back` / `leave` / `mute <s>` | that friend returns / leaves / goes silent: mist, then lost, then back |
-| `party friend <n> sick` / `grow` / `stage <1-10>` / `name <letters or ->` | changes its card (`-` = unnamed) |
+| `party friend <n> sick` / `grow` / `stage <1-10>` / `name <letters or ->` | changes its card (`-` = unnamed). Its form only: a virtual Pebbling still offers Echo Glow, a real one does not |
 | `party friend <n> old` / `rules` | it speaks another wire version / has other game rules |
 | `party table full` / `two` / `four` | extra leaves that only beacon, to see the list and `the leaf is full` |
 | `party radio busy` / `fail` / `ok` | the next start behaves as if the radio were taken / broken |
@@ -729,8 +733,9 @@ All refuse politely when they make no sense. `tools/drive.py` keeps working unch
 | `party skill <n> <0-100>` | how well that friend plays. At first 60, 40 and 75: with the same skill two friends would play alike |
 
 **The virtual friend is not a mock-up.** Each one is a full `pet::Party` with its own card and a small script
-(waits 1-3 s, then presses keys), connected through `FakeAir`. If the player sets no leaf within 3 s, the first
-friend sets one, so both ways in can be tried. The three are MOSS (Cobble), FERN (Pebblit) and WWWWWWWW
+(waits 1-3 s, then presses keys), connected through `FakeAir`. If the player sets no leaf, the first friend sets one after
+3 to 6 s, so both ways in can be tried. As the host it starts its first supper by itself, 8 to 11 s after the last change
+at its leaf (a friend that comes or goes, a new phase). The three are MOSS (Cobble), FERN (Pebblit) and WWWWWWWW
 (Puddingstone, the widest name). They are allocated once by `party sim` and freed by `party sim off`; nothing is
 allocated per frame.
 
@@ -877,8 +882,9 @@ Anyone nearby with an ESP32 can read these frames and send forged ones. The desi
   the oldest strangers out of the sender list, never the pets at the table.
 - **Open invitation**: a stranger with a Pebblit in range can sit down. Range is a few rooms, and it is a pet
   toy; Assumption 3 covers this.
-- **Unmeasured until two boards meet**: real loss and range, behaviour next to busy WiFi on channel 1, the time WiFi
-  start and stop block the loop, frame time with four pets, heap over many visits, heat with the receiver always on.
+- **Measured since then** (bare ESP32-S3 boards on one desk, docs/hw_findings.md): loss, the time WiFi needs to start and to
+  stop, the heap. **Still unmeasured**: range, behaviour next to busy WiFi on channel 1, frame time with four pets and the
+  radio at the same time, heat with the receiver always on.
 
 ## Tests
 New directory `firmware/test/test_party/`, run by `pio test -e native` and also on the board. On the board the
@@ -979,6 +985,85 @@ Each can be overturned without rebuilding the rest.
 - The mood light: breathing while a leaf waits, the finale's lights in turn.
 - Longer v2 frames, if a table ever needs more than 250 bytes.
 
+## As built (2026-12-24)
+### Different from the plan, or decided on the way
+**Session and radio**
+- **Rule 6 of "Two hosts of one table" is new.** A friend that finished a round out of range came back with a newer epoch and
+  ended the round of the friend that still played. Now a running game counts before results, results before any other
+  phase, and only then the epoch.
+- **Whoever was out of range brings its points back.** A board says its result until it hears of another round. A player that
+  kept the other half of a split table gets its Held seat back and stays a player.
+- **A new host does not cancel a start that is closer than 0.5 s**, because some boards would not hear of it in time.
+- A number of a round or a supper counts only when it is at most 16 ahead, and that of a rival host only after it was heard
+  twice. Before, one wrong frame could keep a whole table from eating. The own host may be further ahead.
+- The round and supper numbers of an own leaf go on after a Join that came to nothing: a friend may have seen them already.
+- A guest whose host said goodbye waits 100 ms and its turn before it keeps the table, not 8 s.
+- At most 16 frames are taken out of the ring per loop, so a flood cannot hold up the screen.
+- An owed or daily time sync is held off while Friends asks for the radio or uses it.
+
+**Screen**
+- The two counts for going home by itself begin when the board can listen, and the three minutes of a host at its Set leaf.
+  A board that never gets the radio goes Home after 60 s and says why.
+- The strip of the pages of a round (invitation, countdown, card) is the usual status strip.
+- **Again is hidden** when nobody else is free to play, and a newcomer on the seat of the friend that asked is not named as the
+  one who asks.
+- The messages of a knock keep line 2 of the page and give way as soon as a key means something else.
+- Growing up is celebrated on Home in this order: goodbye, growing up, a found souvenir.
+
+**Files.** More and smaller ones than the table under "UI modules". New besides it, in `pet_core`: `party_page` (words and keys
+around the leaf), `party_life` (when a press counts, going home by itself), `party_moves`, `party_layout`, `party_command`,
+`party_crowd` (the virtual friends as a group), `party_round`, `supper_show`, `supper_pay`, `round_show`, `name_rules.h`,
+`glow_motif.h` (which colour of its glow pattern a pet shows at a given time); in `pet_games`: `round_bot`, `round_player`,
+`crowd_player`, `points.h`, `result_text`; in `src/ui`: `scene_supper`, `party_games`, `party_radio` (radio or virtual
+friends), `party_round_view`, `party_ui.h`, `party_view_parts.h`. No new source file is above 380 lines. `app.cpp` grew from
+395 to 435 lines and `scenes_setup.cpp` from 362 to 388; the longest new test file has 474.
+
+**Console and benches**
+- `party sim <1-3>` takes a loss and `air` in one command. The commands for games came with Part B: `party offer`, `yes`, `no`,
+  `skill`, `party friend <n> offer|play|watch`.
+- `peer_test/` is a friend that comes to the leaf, eats and plays, and a bench for the radio. **`headless/` was not in the plan:** the
+  whole firmware on a bare ESP32-S3, where the console presses the keys and sends the screens. The pictures of the supper and
+  the games come from it.
+- No new art was drawn.
+
+### Measured
+On bare ESP32-S3 boards on one desk; all figures and how they were taken are in docs/hw_findings.md.
+- Radio on 15 ms (the first time after a boot up to 62 ms), off 9 ms, about 42 KB of heap while it is on.
+- A new host 100 ms after a goodbye, 7.9 s after the old one fell silent. The courses of a supper began on three boards within
+  45 ms.
+- Shared games at 80 MHz: 25.0 fps, 84 to 86 % busy. These are Lift and Dance with three boards over the radio, and Lamb
+  Crossing with virtual friends and no radio. The numbers of phase 4 (24 fps, 90 % busy) are kept in these cases, but phase
+  4 asks for `party sim 3 air`, four pets and the radio together, and that was not measured. The 160 MHz fallback was not
+  built.
+
+### Known limits
+- **R-4, a round can lose its common card.** On a bad link the next in line can miss the whole countdown of a host that is
+  unplugged just then, and cancels the offer that it knows, while others already play. They play to the end and are paid, but
+  see no card together (see "Host lost" under "Round rules").
+- **Bursts of heavy loss happen** and their cause is not known. The session survives them as mist, or as `lost sight of ...`.
+- Two boards can show different dishes on the same plate after a lost frame.
+- A celebration of growing up that waits for Home is lost in a power cut. The form, the dew and the souvenir are saved.
+- When the day stamp cannot be stored, the card says `what a lovely evening` and nothing is paid.
+- A virtual friend that is made a Pebbling (`party friend <n> stage 1`) does not take Echo Glow off the list, as a real
+  Pebbling does: the console changes its form and not its games.
+- Anyone in range may sit down, and forged frames can do what "Threats and residual risks" lists. Besides the name, form, glow
+  and scores named there, the frames also tell the favourite food, the Sniffles, and what the pet does at the leaf.
+
+### Not tested
+- ESP-NOW on the Pebblit's own ESP32, and any screen of a visit on its display. So the four seat colours were never seen on
+  the panel, and the frame time is that of another chip.
+- Range and walls: "a few rooms" under "Threats" is an assumption.
+- Four real boards. Four pets were only seen with virtual friends and in the tests.
+- Heat with the receiver always on.
+- A real time sync that is cancelled by a visit, and how long the lookup of a time server can block.
+- **No result is written down** for these checks of "On one board" and "On two boards" under "Tests": `perf` in the supper
+  and in Lift and Dance with `party sim 3 air`; the heap compared with the phone portal open; Friends opened and left 20
+  times (the 20 times in docs/hw_findings.md are the radio alone, in `peer_test/`); `ntp`, `portal`, `go home` and `do bed`
+  during a visit; Friends opened during a boot sync; `party open` with the screen off; the list of games open for 40 s;
+  growing up at the leaf; a supper across 19:00; 30 minutes as host with `temp`; `save` ten times during a supper; a second
+  supper on the same day on real boards.
+- The assumptions above are still the user's to confirm.
+
 ## Review amendments
 78 findings, all checked against the source, the installed core or the prototype. "Applied" means the text above
 now says so; "in part" names what was not taken over. Lens: P = protocol and security, H = ESP32 and radio, U =
@@ -1020,7 +1105,7 @@ player rules.
 | 32 | H | minor | After a stall the ring holds the oldest 16 frames | applied | same as P: stall rule; 4 s and 10 s tests |
 | 33 | H | minor | `PartyStats` counters are shared across cores | applied | relaxed atomics, snapshot, no send callback; `g_accept` named as shared |
 | 34 | H | minor | Frame time and heap are never checked with radio and screen together | applied | `party sim n air`; Part B limits and the 160 MHz fallback |
-| 35 | H | minor | The growing-up animation is used up at the table | applied | `grewUpPending` |
+| 35 | H | minor | The growing-up animation is used up at the table | applied | the text `grewUp` waits for Home |
 | 36 | H | minor | The `pals` stamp has no HAL owner | applied | `save::loadPals()`, `storePals()`; no stamp, no reward |
 | 37 | H | minor | `party open` with the screen off runs on a black screen | applied | a party wakes the screen like the portal |
 | 38 | H | minor | The stand-in is described for a plain ESP32 and leaves out files | applied | files listed, one build per chip including ESP32-S3 |

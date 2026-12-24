@@ -141,6 +141,29 @@ presses the keys. All three lay on one desk. The times are those of the lines on
   heap lost, longest gap between two loops 4 ms.
 - Not measured: four boards, range, walls, a Pebblit among them, other WiFi traffic on the channel.
 
+## Games together on a bare ESP32-S3 (2026-12-24, `headless/`, console `perf`)
+The whole firmware at 80 MHz on an ESP32-S3 Super Mini without buttons or sensors. It draws and sends every frame over SPI as
+the Pebblit does, but to no panel. The friends of the first two rows are two boards with `peer_test/` over ESP-NOW, those
+of the last two are `party sim 3` on the same board, without the radio.
+
+| Game | fps | draw avg | push avg | busy |
+|---|---|---|---|---|
+| Pebble Lift, three boards | 25.0 | 15.4 ms | 13.3 ms | 84.7 % |
+| River Dance, three boards | 25.0 | 16.3 ms | 13.3 ms | 86.1 % |
+| Lamb Crossing, three virtual friends (one of them watched) | 25.0 | 13.0 ms | 13.3 ms | 84.2 % |
+| Echo Glow, a window that includes the result card | 17.8 | 6.8 ms | 13.2 ms | 69.6 % |
+
+- The spec asks for at least 24 fps and at most 90 % busy in Lift and Dance. Both games stay within that here, but with three
+  boards. The spec wants it with `party sim 3 air`, four pets and the radio at the same time, and that was not measured.
+  The CPU stays at 80 MHz; the step up to 160 MHz, which the spec allows if games are too slow, was not built.
+- The lower rate for Echo Glow does not mean that the game is slow: the window includes the result card, and the leaf scene
+  draws 16 frames a second by design.
+- Free heap at the leaf: 209 KB with the radio on and two real friends, unchanged over 6 games; 240 KB with three virtual
+  friends and no radio.
+- Size of the `ttgo` build with all of it: RAM 94680 bytes (28.9 %), flash 1389231 bytes (44.2 %).
+- **Not measured: any of this on the Pebblit itself.** Its ESP32 is another chip, and its panel was not on this SPI bus. Also not
+  measured: a shared game with four boards, and heat with the receiver always on.
+
 ## Backlight - final (2026-12-12, extended 2026-12-14)
 - A minimal sketch that only blinks GPIO22 (no display init, no other pin touched) still has the backlight lit: it is powered by the board, not switched by any pin.
 - Probed both levels on 27, 4, 14, 21, 26, 32, 33 (MPU INT set to open-drain first for the HIGH probe): no effect.

@@ -18,6 +18,7 @@
 - **Growth & personality:** Six life stages (including the *Shingle* teen), six adult forms (*Brightstone*, *Skimmer*, *Driftle*, *Glint*, *Puddingstone*, *Cobble*), each with a small gift, a Forms collection across generations, six calendar moments through the year, five personality traits, and graduation downriver that passes down a glow motif and trait to the next Dewstone.
 - **Seven mini-games:** *Three Leaves*, *Echo Glow*, *Pebble Lift*, *River Dance*, *Drip Catch*, *Stone Skip* and *Lamb Crossing* — plus reading, brushing, feeding, nuzzling, and tilt/shake/face-down/rock-to-sleep/double-tap/toss-and-catch IMU gestures.
 - **A living riverbank:** Calendar-driven seasons and changing weather (*Clear*, *Mist*, *Rain*, *Storm*, *Snow*), riverbank visitors (a little sheep, a river dino), unlockable riverbank themes and beds in the Dew shop, collectible souvenirs on a shelf, and a Memories page.
+- **Friends:** two to four boards find each other over the air (ESP-NOW, no Wi-Fi network and no account) for a leaf supper, where nobody can fill its own plate, and play all seven games together for one shared goal. New: tried between bare ESP32-S3 boards, not yet between two Pebblits; one board alone can have virtual friends from the serial console.
 - **Phone portal:** on demand, Pebblit joins a saved Wi-Fi (up to 5 places) or opens its own, and shows a QR code: scan it and the page opens, paired with a fresh key that never crosses the network (everything after it is encrypted). See the Field Journal, manage saved networks, and back up / restore the pet (restore is confirmed on the device).
 - **Original pixel art & clean architecture:** Custom 4bpp sprite engine and 5×7 bitmap font, with pure C++17 game core and mini-game libraries covered by host-side native unit tests.
 
@@ -28,7 +29,7 @@ Built for the **LilyGO TTGO TS v1.4**:
 - 1.8" ST7735 160×128 TFT display
 - 3 tactile buttons (Left / Middle / Right) + status LED
 - MPU9250 accelerometer (for tilt, shake, face-down bed, rock-to-sleep, pat-pat and toss-and-catch gestures)
-- Wi-Fi (optional: NTP clock sync and the phone portal)
+- Wi-Fi (optional: NTP clock sync, the phone portal, and ESP-NOW for visits between boards)
 
 ## Quick Start
 

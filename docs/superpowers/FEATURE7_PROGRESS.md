@@ -32,6 +32,7 @@ holds the saved WiFi passwords and this repository is public. Copy it by hand be
 | `feature/friend-visits-b` | **everything**: T1-T9, the fixes, and the newer commits of the target. To be merged into the target |
 | `feature/friend-visits-supper` | the open S findings are being fixed there. Then into `-b` |
 | `feature/friend-visits-fixes` | more tests for the Friends scene (SC-18). Then into `-b` |
+| `feature/friend-visits-docs` | T10: the manual with its PDF, the smoke test, the measured figures, the spec "As built". Then into `-b` |
 | `feature/friend-visits-games`, `-bot`, `-sim`, `-radio`, `-view` | done, all in `-b` |
 | `wip/...` | snapshots of files that were not committed yet: **not reviewed, may not build**. Useful only if the branch of the same name does not hold that work yet |
 
@@ -44,13 +45,13 @@ holds the saved WiFi passwords and this repository is public. Copy it by hand be
 | T4 supper, texts, `PartyFriend` | done, reviewed, fixed. A few small findings of the second review are open (S below) |
 | T5 radio, sync that gives way, `pals` stamp, `peer_test/` | done, reviewed, fixed, measured between boards |
 | T6 dinner on the screen | done, reviewed, fixed |
-| T7 console, virtual friends, manual, checks on the board | done, but for the PDF manual (T10) and the checks on a Pebblit with a display |
+| T7 console, virtual friends, manual, checks on the board | done, but for the checks on a Pebblit with a display |
 | T8 rounds of the shared games | done, reviewed, fixed |
 | T9 games on the screen | done: list, invitation, strip, card, console, virtual friends that play. The console part has had no independent review yet |
-| T10 docs, "As built" | not started |
+| T10 docs, "As built" | done on `-docs`; one review with 24 findings, corrected |
 | Last review of the whole branch | not started |
 
-Order from here: `-supper` and `-fixes` into `-b`, each with a green gate; T10; the last review; `-b` into the target.
+Order from here: `-supper` and `-fixes` into `-b`, each with a green gate; `-docs` into `-b`; the last review; `-b` into the target.
 
 ## Boards
 - The Pebblit runs 735a495 since 2026-12-24, 08:13. Its start was not watched, and it needs one more flash.
@@ -99,7 +100,7 @@ Every finding is listed, nits included. The owner decides about the open ones.
 | nit | S-13 | A raw time of 0 where `stamp()` belongs | open |
 | nit | S-14 | A new pet on a seat inherits the movement of the one before | open |
 | nit | S-15 to S-19 | Small things of `peer_test/` and its scripts | fixed |
-| nit | S-20 | Spec and code differ on the seat of a board that restarted | open |
+| nit | S-20 | Spec and code differ on the seat of a board that restarted | fixed: Part B brought the rule of the spec into the code, with tests (`test_held.cpp`) |
 
 **First review of supper, scene and wiring, 49 findings (SL, SC, W, listed below):** all are fixed by now, on `-b` and
 `-fixes`, but for these: SL-2 (more seeds not tried), SL-11 (large stack frames in tests), SC-18 (tests), W-14.
