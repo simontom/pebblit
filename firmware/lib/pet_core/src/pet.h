@@ -26,6 +26,17 @@ enum class Food : uint8_t { Cracker, Raindrop };  // friends get the favourite a
 enum class Game : uint8_t { Leaves, Echo, Lift, Dance, Drip, Skip, Lamb };
 constexpr uint8_t kGameCount = 7;
 static_assert(uint8_t(Game::Lamb) + 1 == kGameCount, "kGameCount counts the games");
+// The score that wins a round: leaves, glows, lifts, steps, drips, skips, crossings. The games in pet_games judge by it,
+// and friends who play together add it up to their goal. 0 for a number that is no game.
+constexpr uint8_t winLine(Game g) {
+  constexpr uint8_t kLines[kGameCount] = {2, 5, 12, 6, 10, 6, 2};
+  return uint8_t(g) < kGameCount ? kLines[uint8_t(g)] : uint8_t(0);
+}
+// No round can score more than this. A friend's score is cut to it.
+constexpr uint8_t scoreCap(Game g) {
+  constexpr uint8_t kCaps[kGameCount] = {3, 9, 50, 12, 60, 15, 20};
+  return uint8_t(g) < kGameCount ? kCaps[uint8_t(g)] : uint8_t(0);
+}
 enum class Season : uint8_t { Spring, Summer, Autumn, Winter };
 // Calendar moments: one-day touches on fixed local dates (saved as bit int(m)-1 of momentMask: append only)
 enum class Moment : uint8_t { None, WinterSolstice, WinterFeast, YearsEnd, SpringEquinox, Midsummer, AutumnEquinox };

@@ -66,7 +66,7 @@ GameOutcome DanceGame::step(uint32_t nowMs) {
   if (int32_t(nowMs - noteTime(kNotes - 1)) > 900) {
     done_ = true;
     out.finished = true;
-    out.won = hits_ >= kNotes / 2;
+    out.won = hits_ >= int(winLine(out.game));
     out.score = uint16_t(hits_);
   }
   return out;

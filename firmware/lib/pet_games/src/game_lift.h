@@ -17,7 +17,7 @@ class LiftGame {
   static constexpr uint32_t kMissHoldMs = 1000u;  // "oof..." wobble after a miss
   static constexpr int kPebbleAt = 5;             // lifts before the pebble
   static constexpr int kStoneAt = 12;             // lifts before the river stone
-  static constexpr int kWinLifts = 12;  // reach the river stone
+  static constexpr int kWinLifts = winLine(pet::Game::Lift);  // reach the river stone
   static constexpr int kTiers = 3;
   static constexpr int kZoneCentre = 65;
 

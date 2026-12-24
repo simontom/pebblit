@@ -10,11 +10,6 @@ bool present(const SeatRecord& seat) { return seat.state == SeatState::Here || s
 
 }  // namespace
 
-bool Party::full(const TableFrame& t) {
-  return std::none_of(t.seats, t.seats + t.seatCount,
-                      [](const SeatRecord& seat) { return seat.state == SeatState::Empty; });
-}
-
 bool Party::join(uint32_t now, uint8_t listIndex) {
   const Leaf* leaf = leaves_.at(listIndex);
   const bool free = state_ == PartyState::Looking || (hosting() && alone());
@@ -109,7 +104,7 @@ void Party::onTableAsGuest(const Rx& rx, const TableFrame& t) {
   if (t.goodbye) {
     host_.gone = true;
     host_.goneSince = rx.now;
-    table_.seats[table_.hostSeat] = {};
+    clearSeat(table_.hostSeat);
   }
 }
 
@@ -119,7 +114,7 @@ void Party::stand(const Rx& rx, const TableFrame& t) {
   const bool again = knocking && t.head.from == host_.nonce;
   host_ = linkTo(rx, t);
   if (!again) knockAt(rx.now, host_, state_ == PartyState::Joining ? PartyState::Joining : PartyState::Rejoining);
-  if (full(t) && !t.goodbye) return giveUp(rx.now, PartyEventKind::LeafFull);
+  if (fullFor(me_.mac, t) && !t.goodbye) return giveUp(rx.now, PartyEventKind::LeafFull);
   if (state_ == PartyState::Joining) return;
   table_ = t;  // the others stay in sight
   mySeat_ = kNoSeat;

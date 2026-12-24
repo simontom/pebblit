@@ -17,5 +17,8 @@ PET_TEST_MAIN {
   run_skip_game_tests();
   run_lamb_tests();
   run_result_text_tests();
+  run_goal_tests();
+  run_round_tests();
+  run_bot_tests();
   return UNITY_END();
 }
