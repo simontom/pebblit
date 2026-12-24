@@ -43,14 +43,16 @@ void stepSession(AppContext& c, uint32_t now) {
   if (ui.open && !ui.met) {
     ui.met = true;
     ui.card = card;
+    ui.radio.comeOut(now);
     ui.party.open(now, newIdentity(), card);
     ui.lobby.open(now);
   } else if (!pet::sameCard(card, ui.card)) {  // it grew up, or a sniffle came
     ui.card = card;
     ui.party.setCard(card);
   }
+  ui.radio.step(now);
   net::PartyFrame frame = {};
-  while (ui.radio.receive(frame)) ui.party.onFrame(now, frame.rxMs, frame.mac, frame.rssi, frame.data, frame.len);
+  while (ui.radio.receive(now, frame)) ui.party.onFrame(now, frame.rxMs, frame.mac, frame.rssi, frame.data, frame.len);
   ui.party.step(now);
   stepSupper(c, now);
   ui.moves.step(now, ui.party);
@@ -217,9 +219,13 @@ void partyStep(AppContext& c, uint32_t now) {
   c.pet->keepCompany(ui.open);
 }
 
-void handleParty(AppContext& c, const Ev& e, uint32_t now) {
+void touchParty(uint32_t now) {
   ui.patience.pressed(now);
   ui.supper.pressed(now);
+}
+
+void handleParty(AppContext& c, const Ev& e, uint32_t now) {
+  touchParty(now);
   if (!ui.guard.open(now)) return;
   if (e.b == Btn::M && e.k == Kind::Long) {
     if (atLeaf()) ui.askLeave = true;

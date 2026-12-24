@@ -27,6 +27,7 @@ struct PartyUi {
   pet::Supper supper{party};
   pet::SupperShow show;
   pet::Pals pals;     // the day of the last paid supper
+  bool pays = true;   // the console can switch the reward off
   pet::SupperPay pay;  // what the supper on the screen has brought
 
   pet::RadioRequest request;
@@ -40,6 +41,7 @@ struct PartyUi {
 };
 
 PartyUi& partyUi();
+void touchParty(uint32_t now);  // somebody is there: a key, or the console in place of one
 
 // --- scene_supper.cpp: the supper in that scene
 // After each Party::step(), and once after Party::leave(). Returns what a supper that ended just now has brought.

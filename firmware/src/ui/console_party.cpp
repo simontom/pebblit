@@ -1,17 +1,35 @@
-// Serial console, friend visits (Feature 7): `party open|leave|stat`. The keys themselves are `btn`.
+// Serial console, friend visits (Feature 7): `party ...`. What the words mean, and what needs nothing but the session
+// and the virtual friends, is in party_command. Here is the rest. The keys themselves are `btn`.
 #include <Arduino.h>
 
-#include <cstring>
-
+#include "hal/save.h"
+#include "party_command.h"
 #include "party_ui.h"
 #include "ui_internal.h"
 
 namespace app {
 namespace {
 
+using pet::PartyVerb;
+
+// --- party stat
 const char* stateName(pet::PartyState state) {
   static const char* const kNames[] = {"off", "looking", "joining", "seated", "rejoining", "hosting", "parting"};
   return kNames[int(state)];
+}
+
+const char* phaseName(const pet::TableFrame& table) {
+  static const char* const kPhases[] = {"gather", "supper", "offer", "countdown", "playing", "results"};
+  static const char* const kCourses[] = {"hello", "bring", "look", "serve", "thanks", "finale", "card"};
+  return table.phase == pet::PartyPhase::Supper ? kCourses[int(table.course)] : kPhases[int(table.phase)];
+}
+
+void printMode(const PartyUi& ui) {
+  static const char* const kPretends[] = {"", ", as if it were taken", ", as if it were broken"};
+  const pet::PartyCrowd* crowd = ui.radio.crowd();
+  Serial.printf("  mode: %s", ui.radio.usesRadio() ? "radio" : "no radio");
+  if (crowd != nullptr) Serial.printf(", %d virtual friends with %d%% loss", crowd->size(), crowd->lossPercent());
+  Serial.printf("%s, pay %s\n", kPretends[int(ui.radio.pretended())], ui.pays ? "on" : "off");
 }
 
 void printSeats(const pet::Party& party) {
@@ -21,40 +39,100 @@ void printSeats(const pet::Party& party) {
     if (seat == nullptr) continue;
     char name[pet::kCardNameLen + 1];
     pet::friendName(seat->card, name);
-    Serial.printf("  seat %d: %s %s ..%02X:%02X%s%s\n", i, name, kSeat[int(seat->state)], seat->mac[4], seat->mac[5],
+    Serial.printf("  seat %d: %s %s ..%02X:%02X%s%s", i, name, kSeat[int(seat->state)], seat->mac[4], seat->mac[5],
                   i == party.mySeat() ? " (me)" : "", i == party.table().hostSeat ? " (host)" : "");
+    const pet::Reception reception = party.reception(i);
+    if (reception.rssi != 0) Serial.printf(" %d dBm, loss %d%%", reception.rssi, reception.lossPercent);
+    Serial.println();
   }
 }
 
-void printParty() {
-  const PartyUi& ui = partyUi();
-  const pet::Party& party = ui.party;
+void printCounters(const PartyUi& ui) {
   const net::PartyStats radio = net::partyStats();
-  Serial.printf("party: %s, radio %s, %s, %d here, epoch %d, %d leaves near\n", ui.open ? "open" : "closed",
-                ui.radio.on() ? "on" : "off", stateName(party.state()), party.hereCount(), party.table().epoch,
-                party.leaves().size());
-  printSeats(party);
   Serial.printf("  sent %lu refused %lu received %lu dropped %lu foreign %lu | heap %lu largest %lu\n",
                 (unsigned long)radio.sent, (unsigned long)radio.sendFailed, (unsigned long)radio.received,
                 (unsigned long)radio.dropped, (unsigned long)radio.foreign, (unsigned long)ESP.getFreeHeap(),
                 (unsigned long)heap_caps_get_largest_free_block(MALLOC_CAP_8BIT));
+  if (ui.radio.crowd() == nullptr) return;
+  const PartyRadio::Counters friends = ui.radio.counters();
+  Serial.printf("  virtual friends: sent %lu received %lu dropped %lu\n", (unsigned long)friends.sent,
+                (unsigned long)friends.heard, (unsigned long)ui.radio.crowd()->dropped());
+}
+
+void printParty(const AppContext& c) {
+  const PartyUi& ui = partyUi();
+  const pet::Party& party = ui.party;
+  Serial.printf("party: %s, radio %s, %s, %d here, epoch %d, %s, %d leaves near\n", ui.open ? "open" : "closed",
+                ui.radio.on() ? "on" : "off", stateName(party.state()), party.hereCount(), party.table().epoch,
+                phaseName(party.table()), party.leaves().size());
+  printMode(ui);
+  printSeats(party);
+  printCounters(ui);
+  pet::Pals stored;
+  save::loadPals(stored);
+  Serial.printf("  supper today: %s, the next day of the pet in %d min\n",
+                pet::fedToday(*c.pet, stored) ? "had it" : "not yet", c.pet->minutesToNextDay());
+}
+
+// --- what only the board can do
+const char* open(AppContext& c, uint32_t now) {
+  if (partyOpen()) return "party: Friends is open already";
+  c.lastInputMs = now;
+  if (c.pet->asleep()) c.pet->wake();
+  openFriends(c, now);
+  return partyOpen() ? "ok" : "refused";
+}
+
+const char* invite(PartyRadio& radio, const pet::PartyCommand& command) {
+  if (partyOpen() || radio.on()) return "party: go home first (party leave)";
+  if (command.verb == PartyVerb::SimOff) radio.sendHome();
+  else if (!radio.invite(uint8_t(command.value), command.lossPercent, command.air)) return "party: not enough memory";
+  return "ok";
+}
+
+const char* clearStamp(PartyUi& ui) {
+  ui.pals = {};
+  return save::storePals(ui.pals) ? "ok" : "party: the stamp could not be stored";
+}
+
+// nullptr: it has printed all there is to say.
+const char* runOnBoard(AppContext& c, const pet::PartyCommand& command, uint32_t now) {
+  PartyUi& ui = partyUi();
+  switch (command.verb) {
+    case PartyVerb::Stat: printParty(c); return nullptr;
+    case PartyVerb::Open: return open(c, now);
+    case PartyVerb::Leave:
+      if (partyOpen()) c.scene = Scene::Home;
+      return "ok";
+    case PartyVerb::Sim:
+    case PartyVerb::SimOff: return invite(ui.radio, command);
+    case PartyVerb::RadioOk: ui.radio.pretend(PartyRadio::Pretend::Nothing); return "ok";
+    case PartyVerb::RadioBusy: ui.radio.pretend(PartyRadio::Pretend::Taken); return "ok";
+    case PartyVerb::RadioFail: ui.radio.pretend(PartyRadio::Pretend::Broken); return "ok";
+    case PartyVerb::StampClear: return clearStamp(ui);
+    case PartyVerb::PayOn: ui.pays = true; return "ok";
+    case PartyVerb::PayOff: ui.pays = false; return "ok";
+    default: return pet::kPartyUsage;
+  }
+}
+
+bool standsForKey(PartyVerb verb) {
+  return verb >= PartyVerb::SetLeaf && verb <= PartyVerb::Supper;
 }
 
 }  // namespace
 
-void cmdParty(AppContext& c, const char* arg, int n) {
+void cmdParty(AppContext& c, const char* line) {
   const uint32_t now = millis();
-  if (n >= 2 && !std::strcmp(arg, "open")) {
+  PartyUi& ui = partyUi();
+  const pet::PartyCommand command = pet::readPartyCommand(line);
+  const char* answer = pet::runPartyCommand(now, command, {ui.party, ui.supper, ui.radio.crowd(), ui.page.leaf});
+  if (standsForKey(command.verb)) {
     c.lastInputMs = now;
-    if (c.pet->asleep()) c.pet->wake();
-    openFriends(c, now);
-    Serial.println(partyOpen() ? "ok" : "refused");
-  } else if (n >= 2 && !std::strcmp(arg, "leave")) {
-    if (partyOpen()) c.scene = Scene::Home;
-    Serial.println("ok");
-  } else {
-    printParty();
+    touchParty(now);
   }
+  if (answer == nullptr) answer = runOnBoard(c, command, now);
+  if (answer != nullptr) Serial.println(answer);
 }
 
 }  // namespace app
