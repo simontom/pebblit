@@ -14,7 +14,7 @@ Useful: `stat`, `set full 10`, `set clean 15`, `set joy 10`, `set dormant 1`, `w
 |---|---|---|
 | 1 | Power on (brand-new board only) | Clock screen pre-filled with 5 fields (hour, minute, day, month, year); MIDDLE x5 accepts. MIDDLE long = skip ("~" clock). |
 | 2 | First boot only | Dewstone in the shallows; any press = nudge + ripple; seam brightens over ~4 min; it rises, opens its eyes; name picker. |
-| 3 | Name picker | LEFT/RIGHT letters, MIDDLE adds, MIDDLE long deletes, `[done]` finishes. |
+| 3 | Name picker | LEFT/RIGHT letters, MIDDLE adds, MIDDLE long deletes, `[done]` finishes. `[phone]` opens the portal with a name field: Close returns to the picker; saving a name closes the portal and goes Home. Left alone, the screen turns off; a press shows the picker again with the letters so far. Unplugged before naming, it asks again after the restart. Once named, the portal page (from Settings) has no name field. |
 | 4 | Menu > Pantry > cracker | Eat animation, crumbs. Feed again when nearly full -> refuses, "too full". |
 | 5 | `set clean 30` | Burrs appear in the fluff; bubble shows the brush; MIDDLE opens Brush; alternate L/R sweeps; burrs go. |
 | 6 | `set full 10` then `set joy 10` | Bubble shows hungry first (priority), "+" dot; LED pulses softly while the screen is off. |
@@ -40,7 +40,7 @@ Useful: `stat`, `set full 10`, `set clean 15`, `set joy 10`, `set dormant 1`, `w
 24. **Exercise:** R → Play → Pebble Lift: M when the white marker is in the green zone, as often as you can in 30 s (counter and seconds top right; the weight grows to a pebble at 5 and a river stone at 12; 12+ lifts win; holding M after a lift does not quit; sparkles on each lift). River Dance: press L/M/R as each note reaches the ring; the pet bounces and turns on the beat. Afterwards Health is a bit higher, Fullness/Clean a bit lower.
 25. **States:** console `set clean 50/30/15` → 1/2/3 mud spots, at 15 dust + smell; `set sick 1` → pale + drip; hungry → rumble; after a workout → sweat beads.
 26. **Reset:** Settings → Reset pet → warning; short press = "nothing was erased"; hold OK = new Dewstone.
-27. **Hatch:** a fresh Dewstone waits; Nudge/Listen/Wait start a 4:00 countdown; hold Wait = Settings. Look and Status show the date; Life shows age + hatch date.
+27. **Hatch:** a fresh Dewstone waits; Nudge/Listen/Wait start a 4:00 countdown; hold Wait = Settings. Let the screen turn off in Settings and wake it: the Dewstone is back. Then restart (the screen-off saved it): it is back again and waits for a press. Look and Status show the date; Life shows age + hatch date.
 28. **Quiet menu:** while it sleeps, R shows only Status and Settings (toast "shh - quiet menu"), no wake question; M (Wake) still asks.
 29. **No clock question:** straight back to the pet, time shown with "~", within about 10 minutes (plus the unplugged time), and the pet resumes from its last save (at most ~10 min old). Both are a power-on for the chip (serial: `clock: from flash`).
 30. **Easier games:** Lift starts slow with a wide green zone; Dance has 12 slow notes; presses count on button-down.

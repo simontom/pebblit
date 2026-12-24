@@ -1,3 +1,6 @@
+#include <cstring>
+
+#include "pet_save.h"
 #include "rules_suites.h"
 
 using namespace pet;
@@ -318,9 +321,51 @@ static void test_visitors_schedule_and_greeting() {
   TEST_ASSERT_EQUAL(-1, P.greetVisitor(Visitor::None));
 }
 
+// A pet is named once: from its hatch on, for as long as it takes, and never again.
+static void test_name_is_given_once() {
+  pet::Pet p;
+  p.seed(7, 9);
+  TEST_ASSERT_FALSE(p.needsName());
+  TEST_ASSERT_FALSE(p.giveName("Moss"));  // still a Dewstone
+  TEST_ASSERT_EQUAL_STRING("", p.s.name);
+  p.hatch();
+  TEST_ASSERT_TRUE(p.needsName());
+  TEST_ASSERT_FALSE(p.giveName(nullptr));
+  TEST_ASSERT_FALSE(p.giveName("  "));
+  TEST_ASSERT_FALSE(p.giveName("R2D2"));
+  TEST_ASSERT_TRUE(p.needsName());  // a refused name does not use up the chance
+  TEST_ASSERT_TRUE(p.giveName(" Moss "));
+  TEST_ASSERT_EQUAL_STRING("Moss", p.s.name);
+  TEST_ASSERT_FALSE(p.needsName());
+  TEST_ASSERT_FALSE(p.giveName("Fern"));
+  TEST_ASSERT_EQUAL_STRING("Moss", p.s.name);
+}
+
+static void test_unnamed_pet_waits_through_a_reboot_and_growing_up() {
+  pet::Pet p;
+  p.seed(7, 9);
+  p.hatch();
+  uint8_t buf[pet::kSaveMaxBytes] = {};
+  const size_t len = pet::encodeSave(p.s, 1, buf, sizeof(buf));
+  pet::Pet after;
+  TEST_ASSERT_TRUE(pet::decodeSave(buf, len, after.s));
+  TEST_ASSERT_TRUE(after.needsName());
+  after.s.stage = pet::Stage::Cobble;
+  TEST_ASSERT_TRUE(after.needsName());
+  std::memcpy(after.s.name, "   ", 4);  // what is left of an unreadable name
+  TEST_ASSERT_TRUE(after.needsName());
+  TEST_ASSERT_TRUE(after.giveName("Fern"));
+  after.s = pet::graduatedState(after.s, 0, pet::Trait::Calm);  // the next generation gets its own name
+  TEST_ASSERT_FALSE(after.needsName());
+  after.hatch();
+  TEST_ASSERT_TRUE(after.needsName());
+}
+
 void run_rules_life_traits_tests() {
   RUN_TEST(test_visitors_schedule_and_greeting);
   UnitySetTestFile(__FILE__);
+  RUN_TEST(test_name_is_given_once);
+  RUN_TEST(test_unnamed_pet_waits_through_a_reboot_and_growing_up);
   RUN_TEST(test_stage_clock);
   RUN_TEST(test_stage_clock_frozen_while_dormant);
   RUN_TEST(test_branching);

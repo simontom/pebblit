@@ -189,6 +189,8 @@ struct AppContext {
   uint32_t csBaseEpoch = 0;
   char nameBuf[9] = {};
   int nameLen = 0, nameChar = 0;
+  bool phoneNamed = false;   // the phone has just given the name: the portal closes at nameCloseMs
+  uint32_t nameCloseMs = 0;  // (the reply gets out first)
   uint32_t hatchStartMs = 0, hatchWobbleUntil = 0, hatchPhaseMs = 0;
   int hatchPhase = 0;
   int msStep = 0, msN = 0;
@@ -323,6 +325,8 @@ void handleStatus(AppContext& c, const Ev& e, uint32_t now);
 // scenes_setup.cpp
 void enterClockSet(AppContext& c);
 void enterSettings(AppContext& c);
+void clearNamePicker(AppContext& c);  // no letters picked
+void landNamed(AppContext& c);        // the pet has just got its name: Home, with a hop
 void hatchStep(AppContext& c, uint32_t now);
 void motionSetupStep(AppContext& c, uint32_t now);
 void drawSetupScene(AppContext& c, uint32_t now);

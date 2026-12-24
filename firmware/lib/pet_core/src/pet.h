@@ -206,6 +206,8 @@ class Pet {
   Reaction tossCatch();          // playful toss-catch splash: Joy +2, Playful +1 (up to 5/day), always kind
   bool shakeOffSnow();           // Snow weather: shake/brush snow puff (+3 Joy, +1 Dew, once per 4h block)
   void hatch();                  // Dewstone -> Pebbling
+  bool needsName() const;        // hatched, and never named: true until giveName() works, also after a reboot
+  bool giveName(const char* typed);  // once per pet, there is no renaming; false (nothing changed) if refused
   void seed(uint64_t seed, uint64_t seq);  // new pet: RNG state + motif seed
   uint32_t rand(uint32_t bound);  // deterministic, from the saved RNG state
   // Phone-portal restore: replaces the pet with a sanitized copy of `loaded`, keeping this board's

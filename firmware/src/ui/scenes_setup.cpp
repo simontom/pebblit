@@ -107,20 +107,26 @@ void drawClockSet(const AppContext& c) {
   softKeys(c, "-", c.csField < 4 ? "Next" : "Done", "+");
 }
 
+// The name wheel: A-Z, then the two ways out.
+constexpr char kPickLetters[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+enum NamePick : int { kPickDone = 26, kPickPhone, kPickCount };
+static_assert(sizeof(kPickLetters) - 1 == kPickDone, "the letters come first on the wheel");
+
 void drawName(AppContext& c, uint32_t now) {
   drawStage(c, now);
   gfx::fillRect(10, 18, 140, 70, C_STRIP);
   gfx::frameRect(10, 18, 140, 70, C_BORDER);
-  display::text(80, 24, "Name your pebble", C_TEXT, 1);
+  if (!activeDeadline(now, c.toastUntilMs)) display::text(80, 24, "Name your pebble", C_TEXT, 1);  // a toast sits here
   char shown[12], ch[8];
   snprintf(shown, sizeof(shown), "%s", c.nameBuf);
   display::text(80, 44, shown, C_TEXT, 1);
-  static const char kChars[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
-  if (c.nameChar == 26) snprintf(ch, sizeof(ch), "[done]");
-  else snprintf(ch, sizeof(ch), "%c", kChars[c.nameChar]);
-  gfx::fillRect(60, 56, 40, 20, C_CELL);
+  if (c.nameChar == kPickDone) snprintf(ch, sizeof(ch), "[done]");
+  else if (c.nameChar == kPickPhone) snprintf(ch, sizeof(ch), "[phone]");
+  else snprintf(ch, sizeof(ch), "%c", kPickLetters[c.nameChar]);
+  gfx::fillRect(56, 56, 48, 20, C_CELL);
   display::text(80, 62, ch, C_ACCENT, 1);
   display::text(80, 80, "M long = delete", C_DIM, 1);
+  drawToast(c, now);
   softKeys(c, "<", "OK", ">");
 }
 
@@ -172,9 +178,9 @@ void drawMotionSetup(AppContext& c, uint32_t now) {
 }
 
 void finishName(AppContext& c) {
-  if (!c.nameLen) snprintf(c.nameBuf, sizeof(c.nameBuf), "PIP");
-  snprintf(c.pet->s.name, sizeof(c.pet->s.name), "%s", c.nameBuf);
-  markDirty(true); c.scene = Scene::Home; startAnim(c, Anim::Happy);
+  c.pet->giveName(c.nameLen ? c.nameBuf : "PIP");
+  markDirty(true);
+  landNamed(c);
 }
 
 void applyClock(AppContext& c, bool skip) {
@@ -257,6 +263,18 @@ void enterClockSet(AppContext& c) {
   c.csField = 0; c.scene = Scene::ClockSet;
 }
 
+void clearNamePicker(AppContext& c) {
+  c.nameLen = 0;
+  c.nameBuf[0] = '\0';
+  c.nameChar = 0;
+}
+
+void landNamed(AppContext& c) {
+  clearNamePicker(c);
+  c.scene = Scene::Home;
+  if (!c.pet->asleep() && !c.pet->s.dormant) startAnim(c, Anim::Happy);  // a late name may find it asleep
+}
+
 void enterSettings(AppContext& c) { c.settingsIdx = 0; c.editing = false; c.scene = Scene::Settings; }
 
 void hatchStep(AppContext& c, uint32_t now) {
@@ -264,7 +282,8 @@ void hatchStep(AppContext& c, uint32_t now) {
   else if (c.hatchPhase == 2 && now - c.hatchPhaseMs > 2000) { c.hatchPhase = 3; c.hatchPhaseMs = now; }
   else if (c.hatchPhase == 3 && now - c.hatchPhaseMs > 1500) {
     c.pet->hatch(); markDirty(true);
-    c.nameLen = 0; c.nameBuf[0] = 0; c.nameChar = 0; c.scene = Scene::Name;
+    clearNamePicker(c);
+    c.scene = Scene::Name;
   }
 }
 
@@ -340,11 +359,17 @@ void handleSetupScene(AppContext& c, const Ev& e, uint32_t now) {
       break;
     }
     case Scene::Name:
-      if (e.b == Btn::L && (e.k == Kind::Short || e.k == Kind::Repeat)) c.nameChar = (c.nameChar + 26) % 27;
-      if (e.b == Btn::R && (e.k == Kind::Short || e.k == Kind::Repeat)) c.nameChar = (c.nameChar + 1) % 27;
+      if (e.b == Btn::L && (e.k == Kind::Short || e.k == Kind::Repeat))
+        c.nameChar = (c.nameChar + kPickCount - 1) % kPickCount;
+      if (e.b == Btn::R && (e.k == Kind::Short || e.k == Kind::Repeat)) c.nameChar = (c.nameChar + 1) % kPickCount;
       if (e.b == Btn::M && e.k == Kind::Short) {
-        if (c.nameChar == 26 || c.nameLen == 8) finishName(c);
-        else { c.nameBuf[c.nameLen++] = char('A' + c.nameChar); c.nameBuf[c.nameLen] = 0; if (c.nameLen == 8) c.nameChar = 26; }
+        if (c.nameChar == kPickPhone) openPhonePortal(c, now);
+        else if (c.nameChar == kPickDone || c.nameLen == 8) finishName(c);
+        else {
+          c.nameBuf[c.nameLen++] = char('A' + c.nameChar);
+          c.nameBuf[c.nameLen] = 0;
+          if (c.nameLen == 8) c.nameChar = kPickDone;
+        }
       }
       if (e.b == Btn::M && e.k == Kind::Long && c.nameLen) c.nameBuf[--c.nameLen] = 0;
       break;

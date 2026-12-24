@@ -1,3 +1,4 @@
+#include "name_rules.h"
 #include "pet_internal.h"
 #include "pcg32.h"
 
@@ -145,6 +146,17 @@ void Pet::hatch() {
   // every pet hatches with a leaning; a graduate's Dewstone inherits its parent's strongest trait
   s.traits[s.inheritedTrait < 5 ? s.inheritedTrait : rand(5)] = 65;
 }
+
+bool Pet::needsName() const {
+  if (s.stage == Stage::Dewstone) return false;
+  for (char ch : s.name) {
+    if (ch == '\0') break;
+    if (ch != ' ') return false;  // a repaired save may hold only spaces: that is no name
+  }
+  return true;
+}
+
+bool Pet::giveName(const char* typed) { return typed && needsName() && cleanName(typed, s.name); }
 
 uint32_t Pet::rand(uint32_t bound) {
   Pcg32 r;

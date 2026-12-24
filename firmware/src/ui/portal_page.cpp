@@ -115,6 +115,12 @@ void sendNotice(Out& o, const PortalPage& pg) {
     o.raw("<div class=n>Nothing was restored.</div>");
   } else if (pg.notice == PortalNotice::Failed) {
     o.raw("<div class=n>The restore did not finish; your pet was not changed.</div>");
+  } else if (pg.notice == PortalNotice::Named) {
+    o.raw("<div class=n>Name saved.</div>");
+  } else if (pg.notice == PortalNotice::BadName) {
+    o.raw("<div class=n>A name is 1 to 8 letters (A-Z); spaces are fine inside it.</div>");
+  } else if (pg.notice == PortalNotice::HasName) {
+    o.raw("<div class=n>That name was not used: your pet already has one.</div>");
   }
 }
 
@@ -132,6 +138,11 @@ void sendIdentity(Out& o, const AppContext& c) {
   }
   o.raw("</p>");
 }
+
+// Only while the pet has no name (Pet::needsName). `nm`: the page script keeps what is typed when the page is redrawn.
+const char kNameForm[] PROGMEM = R"HTML(<div class=c><h2>Name your pebble</h2><form data-x=/name>
+<input name=name id=nm maxlength=8 required pattern="[A-Za-z ]+" autocomplete=off spellcheck=false
+placeholder="Up to 8 letters"><button>Save name</button></form><p class=d>The name is given once.</p></div>)HTML";
 
 void sendNeeds(Out& o, const pet::PetState& s) {
   o.raw("<div class=c><h2>Needs</h2>");
@@ -290,12 +301,14 @@ bool isSaved(const char* ssid) {
 }
 
 // Tapping a row fills the name field (portal_script.cpp, data-pick); names are escaped like all pet text.
-void sendNearby(Out& o, bool home) {
+// `closing`: the portal is about to close, so the page must not ask again (no #scan).
+void sendNearby(Out& o, bool home, bool closing) {
   char esc[200];
   const pet::ScanList& l = net::nearby();
   o.raw("<h3>Add a network</h3>");
   if (net::scanning()) {  // the page asks again by itself; the button is the way out if it stops
-    o.raw("<p class=d id=scan>Looking for networks&hellip;</p><button type=button class=s data-get=/page>"
+    o.raw(closing ? "<p class=d>" : "<p class=d id=scan>");
+    o.raw("Looking for networks&hellip;</p><button type=button class=s data-get=/page>"
           "Show the list</button>");
   }
   else if (!l.count) o.raw("<p class=d>No networks found nearby.</p>");
@@ -327,7 +340,7 @@ void sendWifiCard(Out& o, const PortalPage& pg) {
     o.raw(esc);
     o.raw("\"><button>Forget</button></form>");
   }
-  sendNearby(o, pg.home);
+  sendNearby(o, pg.home, pg.notice == PortalNotice::Named);
   o.raw_P(kWifiAdd);
   o.raw("</div>");
 }
@@ -369,6 +382,7 @@ void sendPortalPage(PageSink& sink, const AppContext& c, const PortalPage& pg) {
   Out o(sink, pg);
   sendNotice(o, pg);
   sendIdentity(o, c);
+  if (pg.naming) o.raw_P(kNameForm);
   sendNeeds(o, c.pet->s);
   sendBond(o, c.pet->s);
   sendPersonality(o, *c.pet);
