@@ -226,6 +226,10 @@ void test_a_tired_pet_watches() {
     b.expectMine(RoundState::Watch);
     b.expectNotice(T::TooSleepy);
     b.expectWords("waiting for FERN");
+    ShowBench c(host);
+    c.friendAsks(kPip, Game::Drip);
+    TEST_ASSERT_TRUE(c.press(T::KeyWatch, false));  // it did not want to play
+    c.expectNotice(kNo);
   });
 }
 

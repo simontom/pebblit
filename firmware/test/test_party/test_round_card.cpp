@@ -95,6 +95,8 @@ void test_leaf_closes_the_card_of_this_round_only() {
       b.friendSays(kPip, RoundState::Done, 5);
       b.results();
       expectResults(b, T::LovelyRound);
+      TEST_ASSERT_FALSE(b.press(T::KeyWave));  // not on this card
+      expectResults(b, T::LovelyRound);
       TEST_ASSERT_TRUE(b.press(T::KeyLeaf));
       b.expectLeaf();
       b.go(1000);

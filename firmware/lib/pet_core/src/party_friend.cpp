@@ -110,6 +110,7 @@ void PartyFriend::onFrame(uint32_t now, uint32_t rxMs, const uint8_t mac[6], int
 void PartyFriend::step(uint32_t now) {
   if (muted_ && timeReached(now, mutedUntil_)) muted_ = false;
   party_.step(now);
+  round_.step(now);
   supper_.step(now);
   if (supper_.takeSettlement()) supper_.setFedToday(true);
   const TableFrame& t = party_.table();
@@ -130,10 +131,12 @@ void PartyFriend::think(uint32_t now) { actAt_ = now + kThinkMinMs + rng_.below(
 void PartyFriend::act(uint32_t now) {
   if (scene_.state == PartyState::Looking) return lookForLeaf(now);
   if (scene_.state != PartyState::Hosting && scene_.state != PartyState::Seated) return;  // the session does it
+  if (round_.playing()) return;  // its hands are busy
   switch (scene_.phase) {
     case PartyPhase::Gather: return gather(now);
     case PartyPhase::Supper: return dine(now);
-    default: return;  // the games of Part B: answer an invitation, play, look at the result
+    case PartyPhase::Offer: round_.answer(playsAlong_); return;
+    default: return;  // it plays, or looks at the result
   }
 }
 

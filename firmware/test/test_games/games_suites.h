@@ -10,3 +10,4 @@ void run_lamb_tests();
 void run_goal_tests();
 void run_round_tests();
 void run_bot_tests();
+void run_round_player_tests();
