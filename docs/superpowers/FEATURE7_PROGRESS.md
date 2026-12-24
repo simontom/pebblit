@@ -2,23 +2,23 @@
 
 For whoever goes on with this on another computer. The rules are in [the spec](FEATURE7_FRIEND_VISITS_SPEC.md), the
 tasks T1-T10 in [the plan](plans/2026-12-23-friend-visits.md). This file says what is done, what is not, and what was
-found on the way. Last update: 2026-12-24, 19:20.
+found on the way. Last update: 2026-12-24, 23:50.
 
-**The supper works, and so do the first games together.** On `feature/friend-visits-games` three boards have played
-Pebble Lift, Stone Skip and Drip Catch over ESP-NOW: the list, the invitation, the countdown, everybody's points while
-playing, the card with what all have together, Again, and each pet paid once by its own board. The other four games are
-tested on the PC, but were not played on boards yet. The Pebblit itself runs an older state: the menu item and the
-table, without the supper and the games.
+**The supper and the games together work, and everything is on one branch now:** `feature/friend-visits-b`. All seven
+games have been played on boards: Pebble Lift, Stone Skip, Drip Catch, Three Leaves and River Dance by three boards over
+ESP-NOW, Echo Glow and Lamb Crossing by one board with three virtual friends. The Pebblit itself still runs an older
+state: the menu item and the table, without the supper and the games.
 
 ## Go on from here
 1. `git clone`, then `powershell -ExecutionPolicy Bypass -File setup.ps1` (checks), with `-Install` (installs).
-2. `git switch feature/friend-visits-games` to play, `feature/friend-visits-b` to go on with the integration (see below).
+2. `git switch feature/friend-visits-b`: to play, and to go on.
 3. `powershell -ExecutionPolicy Bypass -File firmware/tools/gate.ps1` must end with `GATE GREEN`.
 4. Tell Claude: "Continue Feature 7 from docs/superpowers/FEATURE7_PROGRESS.md".
 
 **To see it:** flash the Pebblit (`pio run -d firmware -e ttgo -t upload`) and open Menu, Friends. A second board as the
 friend: flash `peer_test/` on any ESP32-S3 and send it `friend 1`, or `friend 1 leaf` to let it set the leaf. It plays along
-(`skill 0-100`, `offer skip`, `play`, `watch`). With one board alone, on `-b`: `party sim 2` in the console. Without any
+(`skill 0-100`, `offer skip`, `play`, `watch`). With one board alone: `party sim 3` in the console before Friends is
+opened; `party friend 1 offer lift` lets such a friend ask for a game. Without any
 Pebblit: `headless/` runs the whole firmware on a bare ESP32-S3, and `headless/party.py` presses the keys and saves the
 screens.
 
@@ -29,12 +29,10 @@ holds the saved WiFi passwords and this repository is public. Copy it by hand be
 | Branch | Holds |
 |---|---|
 | `feature/friend-visits` | the target: T1 and the finished session T2. Other sessions of the owner work there too |
-| `feature/friend-visits-b` | the integration: T1-T7 without the last fixes. To be merged into the target |
-| `feature/friend-visits-fixes` | done: the findings on the Friends scene (SC, W). **Next: merge into `-b`**, four files conflict |
-| `feature/friend-visits-bot` | done: T8, `RoundShow`, `RoundPlayer`, and the fixes R-1 to R-15. Then into `-games` |
-| `feature/friend-visits-games` | T9: the games on the screen, played on three boards. Then into `-b` |
-| `feature/friend-visits-supper`, `-sim` | done, merged into `-b` |
-| `feature/friend-visits-radio`, `-view` | T5 and T6, merged into `-b` |
+| `feature/friend-visits-b` | **everything**: T1-T9, the fixes, and the newer commits of the target. To be merged into the target |
+| `feature/friend-visits-supper` | the open S findings are being fixed there. Then into `-b` |
+| `feature/friend-visits-fixes` | more tests for the Friends scene (SC-18). Then into `-b` |
+| `feature/friend-visits-games`, `-bot`, `-sim`, `-radio`, `-view` | done, all in `-b` |
 | `wip/...` | snapshots of files that were not committed yet: **not reviewed, may not build**. Useful only if the branch of the same name does not hold that work yet |
 
 ## Tasks
@@ -45,23 +43,26 @@ holds the saved WiFi passwords and this repository is public. Copy it by hand be
 | T3 pet rules, `contract_supper` | done, reviewed twice, fixed |
 | T4 supper, texts, `PartyFriend` | done, reviewed, fixed. A few small findings of the second review are open (S below) |
 | T5 radio, sync that gives way, `pals` stamp, `peer_test/` | done, reviewed, fixed, measured between boards |
-| T6 dinner on the screen | done, reviewed, fixed on `-fixes` |
-| T7 console, virtual friends, manual, checks on the board | virtual friends done (`party sim`); the manual has a draft of its chapter "Friends"; cost and frame time not measured |
+| T6 dinner on the screen | done, reviewed, fixed |
+| T7 console, virtual friends, manual, checks on the board | done, but for the PDF manual (T10) and the checks on a Pebblit with a display |
 | T8 rounds of the shared games | done, reviewed, fixed |
-| T9 games on the screen | works on three boards. Missing: console commands for games, virtual friends that play, four games on boards, frame time |
+| T9 games on the screen | done: list, invitation, strip, card, console, virtual friends that play. The console part has had no independent review yet |
 | T10 docs, "As built" | not started |
 | Last review of the whole branch | not started |
 
-Order from here: `-fixes` into `-b`, `-bot` into `-games`, `-games` into `-b`, each with a green gate; the open S
-findings; the rest of T9 and T7; T10; the last review; `-b` into the target.
+Order from here: `-supper` and `-fixes` into `-b`, each with a green gate; T10; the last review; `-b` into the target.
 
 ## Boards
 - The Pebblit runs 735a495 since 2026-12-24, 08:13. Its start was not watched, and it needs one more flash.
 - Three ESP32-S3 Super Minis: one runs `headless/`, two run `peer_test/`. None has a display or a sensor.
 - `peer_test/table.py` sends commands to several boards on one clock and logs all of them.
 - Measured, in `docs/hw_findings.md`: start and stop times, heap, loss per channel, and a supper of three boards.
-- **Never tested:** ESP-NOW on the Pebblit's own ESP32, range, walls, four boards, frame time, heat, the real colours, a
-  real time sync that is cancelled.
+- Frame time on a bare S3 at 80 MHz, in a shared game with three boards or three virtual friends: 25.0 fps, 84-86 % busy.
+- **Open: the friend's board on COM5 (MAC ..1B:34) restarted three times** ("Double exception" in the idle task of core
+  1), once in a plain `ping` test without any code of a party. Its twin with the same program ran on without a fault.
+  Under test: the board itself, or the program.
+- **Never tested:** ESP-NOW on the Pebblit's own ESP32, range, walls, four boards, heat, the real colours, a real
+  time sync that is cancelled.
 
 ## Review findings
 Every finding is listed, nits included. The owner decides about the open ones.
