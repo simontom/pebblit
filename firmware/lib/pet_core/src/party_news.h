@@ -1,0 +1,53 @@
+// What the player is told about the friends at the leaf (Feature 7). Pure C++17.
+#pragma once
+#include <cstdint>
+
+#include "party_lists.h"
+#include "party_wire.h"
+
+namespace pet {
+
+enum class PartyEventKind : uint8_t {
+  Joined,
+  Left,  // said goodbye
+  Mist,  // silent for a moment
+  Back,
+  Lost,     // silent for good
+  Grew,
+  NewHost,  // this friend keeps the leaf now
+  YouHost,
+  LeafFull,  // the three ends of a knock, with the name of the host
+  NoAnswer,
+  LostSight,
+};
+
+struct PartyEvent {
+  PartyEventKind kind;
+  char name[kCardNameLen + 1];  // of the friend it is about, "" when unnamed: then `stage` tells the form
+  Stage stage;
+};
+
+constexpr uint8_t kNewsMax = 8;  // events that wait for the screen; then the oldest is dropped
+
+// Compares the table with what it was a moment ago, whoever keeps it. A friend is known by its MAC: a board that
+// restarts, or gets another seat, is still the same friend.
+class PartyNews {
+ public:
+  void clear() { count_ = 0; }
+  void tell(PartyEventKind kind, const PartyCard& who);
+  bool poll(PartyEvent& event);  // false: no news
+
+  void begin(const TableFrame& t);  // I am new at this table: what I find there is no news
+  // `me` is my MAC: I am no news to myself.
+  void compare(const TableFrame& t, const uint8_t me[6], const SenderList& senders);
+
+ private:
+  void compareSeat(const SeatRecord& before, const TableFrame& t, const SenderList& senders);
+
+  PartyEvent events_[kNewsMax] = {};
+  uint8_t first_ = 0, count_ = 0;
+  SeatRecord seats_[kPartyMax] = {};
+  uint8_t host_[6] = {};
+};
+
+}  // namespace pet

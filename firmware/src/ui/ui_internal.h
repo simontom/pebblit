@@ -12,6 +12,7 @@
 #include "game_lift.h"
 #include "game_skip.h"
 #include "gen/art.h"
+#include "glow_motif.h"
 #include "motion.h"
 #include "pcg32.h"
 #include "save_timer.h"
@@ -205,6 +206,7 @@ struct StageOverride {
 AppContext& ctx();
 void setScene(AppContext& c, Scene next, uint32_t nowMs, bool swallowHeld = false);
 void swallowHeldButtons(AppContext& c);
+void useLeftHold();  // the scene used this LEFT hold: its release is not a tap as well
 void pushEvent(Btn b, Kind k);
 void sleepScreenNow(AppContext& c);
 
@@ -217,6 +219,8 @@ const art::Sprite& souvenirArt(int i);  // sv_* sprite for souvenir index i
 void startAnim(AppContext& c, Anim a);
 void formatDate(const AppContext& c, uint32_t epoch, char* out, size_t n, bool withYear = true);
 int localMinutes(const AppContext& c, uint32_t epoch);
+constexpr uint8_t kGlowRgb[4][3] = {{255, 184, 92}, {150, 222, 255}, {255, 140, 132}, {204, 164, 255}};  // Pet::motif()
+void showGlow(uint8_t entry, const pet::MotifGlow& glow);  // sets that palette entry
 void animateSeam(const AppContext& c, uint32_t now, uint16_t brightOverride = 0);
 void updateLed(const AppContext& c);
 void softKeys(const AppContext& c, const char* l, const char* m, const char* r);
@@ -243,6 +247,7 @@ const art::FormFrames& formFor(pet::Stage st);
 const art::FormFrames& form(const AppContext& c);
 const art::Sprite& activeBedSprite(const AppContext& c);
 void drawStage(AppContext& c, uint32_t now, const StageOverride* ov = nullptr);
+const art::Sprite& needIcon(pet::Need need);  // not for Need::None
 void drawBubble(AppContext& c, uint32_t now);
 const char* bubbleAction(const AppContext& c);
 

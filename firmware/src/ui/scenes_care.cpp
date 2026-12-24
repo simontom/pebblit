@@ -106,8 +106,10 @@ void handleHome(AppContext& c, const Ev& e, uint32_t now) {
   if (e.b == Btn::L && e.k == Kind::Short) { uint32_t pe = now + 4000; c.peekUntilMs = peeking(c, now) ? 0 : (pe ? pe : 1u); }
   if (e.b == Btn::L && e.k == Kind::HoldStart) {
     c.peekUntilMs = 0;
-    if (c.pet->asleep()) c.scene = Scene::WakeAsk;
-    else {
+    if (c.pet->asleep()) {
+      setScene(c, Scene::WakeAsk, now, true);
+    } else {
+      useLeftHold();
       c.nuzzling = true;
       Reaction r = c.pet->nuzzle();
       react(c, r, Anim::None, now);

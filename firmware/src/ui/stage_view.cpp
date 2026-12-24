@@ -364,6 +364,16 @@ void drawStage(AppContext& c, uint32_t now, const StageOverride* ov) {
   drawAnimProps(c, bx, by, nuzzleGlow);
 }
 
+const art::Sprite& needIcon(pet::Need need) {
+  switch (need) {
+    case Need::Sick: return art::icon_mend;
+    case Need::Tired: return art::icon_bed;
+    case Need::Mossy: return art::icon_brush;
+    case Need::Bored: return art::icon_play;
+    default: return art::icon_pantry;
+  }
+}
+
 void drawBubble(AppContext& c, uint32_t now) {
   Need n = c.pet->topNeed();
   const auto& s = c.pet->s;
@@ -377,15 +387,7 @@ void drawBubble(AppContext& c, uint32_t now) {
   gfx::fillEllipse(24, 32, 17, 14, C_WHITE);
   gfx::fillEllipse(44, 50, 3, 3, C_WHITE);
   gfx::fillEllipse(49, 57, 2, 2, C_WHITE);
-  const art::Sprite* icon = &art::icon_pantry;
-  switch (n) {
-    case Need::Sick: icon = &art::icon_mend; break;
-    case Need::Tired: icon = &art::icon_bed; break;
-    case Need::Mossy: icon = &art::icon_brush; break;
-    case Need::Bored: icon = &art::icon_play; break;
-    default: break;
-  }
-  gfx::blit(*icon, 12, 20, 2);
+  gfx::blit(needIcon(n), 12, 20, 2);
   if (c.pet->needCount() > 1) gfx::fillEllipse(38, 22, 2, 2, C_WARN);  // "+" more needs waiting
   c.pet->markShown(n);
   (void)now;

@@ -26,9 +26,8 @@ uint8_t bedCost(uint8_t id) {
 }
 
 void Pet::rollDay() {
-  uint32_t day = s.tick / 1440;
-  if (day != s.bondDay) {
-    s.bondDay = day;
+  if (day() != s.bondDay) {
+    s.bondDay = day();
     s.bondToday = 0;
     s.nuzzleToday = 0;
     s.exerciseToday = 0;
@@ -116,10 +115,7 @@ void Pet::gentle() {
     s.dormantMin = 0;
     if (s.wanderedOff) {  // called home from its wander: it brings a little something
       s.wanderedOff = false;
-      if (awardSouvenir() < 0) {
-        newSouvenir = int8_t(rand(rules::kSouvenirCount));
-        s.souvenirs |= uint16_t(1u << newSouvenir);
-      }
+      if (awardSouvenir() < 0) newSouvenir = int8_t(rand(rules::kFindableSouvenirs));  // it has them all: one again
     }
     s.reviveActions = 0;
     s.health = 50;
@@ -207,9 +203,8 @@ Reaction Pet::tuckIntoBed() {
 }
 
 void Pet::bedtimeCalm() {
-  uint32_t day = s.tick / 1440;
-  nudge(Trait::Calm, lastBedCalmDay_ != day ? 4 : 1);
-  lastBedCalmDay_ = day;
+  nudge(Trait::Calm, lastBedCalmDay_ != day() ? 4 : 1);
+  lastBedCalmDay_ = day();
 }
 
 Reaction Pet::rockToSleep() {
@@ -217,9 +212,8 @@ Reaction Pet::rockToSleep() {
   if (s.sleep == Sleep::Awake) {
     rollDay();
     bedtimeCalm();
-    uint32_t day = s.tick / 1440;
-    if (lastRockDay_ != day) {
-      lastRockDay_ = day;
+    if (lastRockDay_ != day()) {
+      lastRockDay_ = day();
       nudge(Trait::Calm, 1);
       addBond(2);
       addDew(1);

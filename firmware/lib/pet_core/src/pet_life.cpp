@@ -213,7 +213,7 @@ void Pet::sendOffLater() { s.sendOffAskAtMin = s.stageLivedMin + rules::kSendOff
 Reaction Pet::canVisit() const { return s.stage == Stage::Dewstone ? Reaction::Refused : detail::blocked(s); }
 
 uint32_t Pet::dayKey() const {
-  const uint32_t key = (s.tick / 1440) ^ s.motifSeed;
+  const uint32_t key = day() ^ s.motifSeed;
   return key ? key : 0xFFFFFFFFu;  // no day next to it can have that key
 }
 

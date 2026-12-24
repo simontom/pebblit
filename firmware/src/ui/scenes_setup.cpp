@@ -230,7 +230,8 @@ void handleSettings(AppContext& c, const Ev& e, uint32_t now) {
     case S_PORTAL: openPhonePortal(c, now); break;
     case S_SYNC:
       if (!net::haveCreds()) showToast(c, "add WiFi: WiFi & phone", now);
-      else { c.syncRequested = true; net::startSync(); }
+      else if (net::startSync()) c.syncRequested = true;
+      else showToast(c, "WiFi busy, try again", now);
       break;
     case S_MOTION: if (imu::ok()) { c.scene = Scene::MotionSetup; c.msStep = 0; c.msCaptureAt = 0; } break;
     case S_ROTATE:

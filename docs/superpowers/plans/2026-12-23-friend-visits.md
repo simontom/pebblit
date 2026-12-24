@@ -94,9 +94,9 @@ No PetState field and no schema change (kSaveSchema stays 14). Match the real fi
 
 Signatures:
 - `Reaction Pet::canVisit() const;` = blocked() plus Refused for Stage::Dewstone.
-- `void Pet::keepCompany(bool on); bool Pet::keepingCompany() const;` is a runtime flag. While set, updateSleep() starts neither Nap (also not from Energy 0, including the second Energy-0 check in tick()) nor Bedtime, and updateCalls() does not age shown calls. Clearing it in quiet hours sets stayUp_.
+- `void Pet::keepCompany(bool on); bool Pet::keepingCompany() const;` is a runtime flag. While set, updateSleep() starts neither Nap (also not from Energy 0, including the second Energy-0 check in tick()) nor Bedtime, and updateCalls() does not age shown calls. Clearing it sets stayUp_, which the next minute by day forgets.
 - `uint32_t Pet::dayKey() const;` = (tick / 1440) ^ motifSeed, with 0 mapped to 0xFFFFFFFF. `uint16_t Pet::minutesToNextDay() const;`
-- `struct SupperGain { uint8_t joy; uint8_t dew; }; SupperGain Pet::supper();` gives Joy +8, Bond +2, Dew +3 through addDew (inside the 16 a day cap) and Shy -1. It returns what was really gained, and nothing when dormant.
+- `struct SupperGain { uint8_t joy; uint8_t dew; }; SupperGain Pet::supper();` gives Joy +8, Bond +2, Dew +3 through addDew (inside the 16 a day cap) and Shy -1. It returns what was really gained, and nothing when dormant or still a Dewstone.
 - `bool Pet::friendTea();` calls mend() only when sick, not dormant and tea not yet given; true if it was given.
 - `struct Pals { uint32_t supperKey = 0; }; size_t encodePals(const Pals&, uint8_t* out, size_t cap); bool decodePals(const uint8_t*, size_t, Pals&);` 6 bytes: version 1, reserved 0, key u32. Undecodable means no supper yet.
 
@@ -163,7 +163,7 @@ Behaviour:
 - WiFi.setSleep(WIFI_PS_NONE) before WiFi.mode(WIFI_STA); channel 1; broadcast peer with channel 0 and no encryption; no send callback.
 - The receive callback only checks g_accept (acquire), length and magic, then copies into SpscRing<PartyFrame,16>. No heap, no logging, no volatile. Receive counters are relaxed atomics.
 - Any failed start runs the same stop; one retry of WiFi.mode(WIFI_STA); log free and largest heap; no direct esp_wifi_deinit().
-- startParty() during Syncing sets g_syncCancel and returns false. syncTask checks it in an asynchronous scan, the join loop, between NTP hosts and in the NTP wait. A cancelled sync wipes its password copy and stores Idle, not Failed. netStep() starts an owed sync when no party is open. Hidden-network wait is 4 s when no saved network was seen.
+- startParty() during Syncing sets g_syncCancel and returns false. syncTask checks it in an asynchronous scan, the join loop, between NTP hosts and in the NTP wait. A cancelled sync wipes its password copy and stores Idle, not Failed. netStep() starts an owed sync when no party is open. A request of a party holds the radio for a second, so that no sync takes it back in between.
 - Fix the existing test in net.cpp:44 to `hostByName(...) != 1`: failure returns a non-zero error code.
 - Settings, Sync now and console `ntp` use the bool: busy text instead of a false claim.
 - peer_test builds pet_core, net.cpp, net_creds.cpp and net_party.cpp (not net_portal.cpp) with one scripted friend on the real radio and the serial `party` basics. Environments `esp32dev` and `esp32-s3-devkitc-1` (4 MB flash, ARDUINO_USB_CDC_ON_BOOT=1).
@@ -188,7 +188,7 @@ Behaviour:
 - partyStep() runs in netStep() after the portal guard, before Done/Failed/resync, without an early return. Draw `listening...` first and start the radio one loop later. Open the session only when the link is Ready, with nonce and seed from esp_random().
 - Scene guard: an open session needs Scene::Party or a game this party started; any other way out runs leave().
 - One rule for keys: when any label changes, ignore presses for 400 ms and call swallowHeldButtons(). LEFT and RIGHT act on Down, MIDDLE on Short, hold MIDDLE = leave box. No toasts are drawn in this scene.
-- keepCompany(true) while open. Own pet dormant -> leave and Home. Growing up is held back and plays on Home. A party wakes a dark screen like the portal.
+- keepCompany(a party is open) every loop, never paired calls, so the flag cannot be left on. Own pet dormant -> leave and Home. Growing up is held back and plays on Home. A party wakes a dark screen like the portal.
 - Reward order: storePals, then supper(), then save now. If storePals fails, no reward.
 - Layout numbers, the drawn leaf (fillEllipse in E_MOSS colours), plates, favourite bubbles, highlight frame, finale lights, 2x2 card and the four seat colours exactly as in the spec table. Friends use palette banks 4-6, entries 144-156 as listed.
 - c.anim is never started inside the party; cosmetic randomness never comes from PetState::rngState.

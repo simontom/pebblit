@@ -45,7 +45,7 @@ void InputGestures::step(Button b, bool level, uint32_t now) {
     if (was.swallowed) return;
     push(b, Press::Up, now);
     if (was.nuzzle) push(b, Press::NuzzleEnd, now);
-    if (!was.longFired && !was.repeated) push(b, Press::Short, now);
+    if (!was.longFired && !was.repeated && !was.used) push(b, Press::Short, now);
     return;
   }
   if (!level || k.swallowed) return;
@@ -90,6 +90,11 @@ bool InputGestures::next(InputEvent& out) {
 void InputGestures::swallowHeld() {
   for (Key& k : keys_)
     if (k.down) k.swallowed = true;
+}
+
+void InputGestures::useHold() {
+  Key& left = keys_[uint8_t(Button::Left)];
+  left.used = left.nuzzle;
 }
 
 void InputGestures::reset() { *this = InputGestures(); }

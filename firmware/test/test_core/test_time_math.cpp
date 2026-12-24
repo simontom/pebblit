@@ -68,6 +68,15 @@ void test_elapsed_is_never_negative() {
   TEST_ASSERT_EQUAL_UINT32(0u, pet::elapsed(5000u + 0x80000001u, 5000u));           // over 24.8 days
 }
 
+void test_stamps_move_up_but_not_past_now() {
+  TEST_ASSERT_EQUAL_UINT32(5u, pet::laterOf(0xFFFFFFF0u, 5u));  // across the wrap
+  TEST_ASSERT_EQUAL_UINT32(5u, pet::laterOf(5u, 0xFFFFFFF0u));
+  TEST_ASSERT_EQUAL_UINT32(9000u, pet::movedUp(10000u, 5000u, 4000u));
+  TEST_ASSERT_EQUAL_UINT32(10000u, pet::movedUp(10000u, 7000u, 4000u));
+  TEST_ASSERT_EQUAL_UINT32(10000u, pet::movedUp(10000u, 10100u, 4000u));  // stamped ahead of the loop
+  TEST_ASSERT_EQUAL_UINT32(0xF10u, pet::movedUp(0x1000u, 0xFFFFFF10u, 0x1000u));
+}
+
 }  // namespace
 
 void run_time_math_tests() {
@@ -77,4 +86,5 @@ void run_time_math_tests() {
   RUN_TEST(test_civil_calendar_roundtrip_and_leap_years);
   RUN_TEST(test_deadline_over_also_weeks_later);
   RUN_TEST(test_elapsed_is_never_negative);
+  RUN_TEST(test_stamps_move_up_but_not_past_now);
 }

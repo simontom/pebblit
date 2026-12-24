@@ -110,6 +110,16 @@ hibernating sleep under a big leaf blanket, seam pulsing faintly, until gentle c
 - **Souvenirs:** small found things (river glass, snail shell, heron feather, acorn cap, smooth twig,
   shiny pebble, seed pod, dragonfly wing, plus the two visitor gifts) kept on a shelf.
 
+## The leaf supper: friends
+Some days the river lays one broad leaf across several bends at once. Whoever sits at the edge can see the others
+across the water, and pass them a dish. **Nobody leaves home**: no text says that a pet travels, arrives or is sent.
+- Two to four pets sit at one leaf. Everyone brings a dish, and nobody can fill its own plate: a friend does, and the
+  river serves whoever was forgotten.
+- A friend that falls silent is **in the mist**, never "disconnected". Going home is a wave.
+- It ends with six lights over the water, each in the glow of one of the pets.
+- The dishes are a gesture. They fill nobody and nothing leaves the pantry; what stays is a little joy and warmth.
+- Games at the leaf are played side by side for one shared goal. There is no loser.
+
 ## The glow-seam: mood in light
 | Seam colour | Mood |
 |---|---|

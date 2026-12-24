@@ -93,6 +93,18 @@ size_t readPast(char* out, size_t cap) {
   return std::strlen(out);
 }
 
+bool loadPals(pet::Pals& out) {
+  uint8_t raw[64];  // room for a longer record of a later firmware; getBytes() reads nothing when it is too small
+  const size_t n = prefs.getBytes("pals", raw, sizeof(raw));
+  return pet::decodePals(raw, n, out);
+}
+
+bool storePals(const pet::Pals& pals) {
+  uint8_t raw[pet::kPalsBytes];
+  const size_t n = pet::encodePals(pals, raw, sizeof(raw));
+  return n && prefs.putBytes("pals", raw, n) == n;
+}
+
 void mergeJournalForms(pet::PetState& st) {
   char past[400];
   readPast(past, sizeof(past));
