@@ -8,6 +8,7 @@
 #include <cstdint>
 
 #include "party.h"
+#include "party_round.h"
 #include "supper.h"
 
 namespace pet {
@@ -40,6 +41,11 @@ class PartyFriend final : private IPartyAir {
   void setOldVersion(bool on) { oldVersion_ = on; }  // its frames are of another version, and so are ours to it
   void setOtherRules(bool on) { otherRules_ = on; }  // it says that its games have other rules
 
+  void setGamesRev(uint8_t rev) { party_.setGamesRev(rev); }  // of the games that round() will be played with
+  void setPlaysAlong(bool on) { playsAlong_ = on; }           // its answer to an invitation
+
+  // Whoever drives the friend plays its games with this, and asks the others for one with propose().
+  PartyRound& round() { return round_; }
   const Party& party() const { return party_; }
   const Supper& supper() const { return supper_; }
   const PartyCard& card() const { return card_; }
@@ -64,6 +70,7 @@ class PartyFriend final : private IPartyAir {
 
   IPartyAir* air_;
   Party party_{*this};
+  PartyRound round_{party_};
   Supper supper_{party_};
   Pcg32 rng_;
   PartyIdentity me_ = {};
@@ -75,6 +82,7 @@ class PartyFriend final : private IPartyAir {
   bool muted_ = false;
   uint32_t mutedUntil_ = 0;
   bool setsLeaf_ = false, oldVersion_ = false, otherRules_ = false;
+  bool playsAlong_ = true;
 };
 
 }  // namespace pet

@@ -11,3 +11,4 @@ void run_result_text_tests();
 void run_goal_tests();
 void run_round_tests();
 void run_bot_tests();
+void run_round_player_tests();

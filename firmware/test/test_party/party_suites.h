@@ -37,6 +37,7 @@ void run_supper_host_tests();
 void run_supper_table_tests();
 void run_supper_reward_tests();
 void run_friend_tests();
+void run_friend_round_tests();
 void run_wire_tests();
 void run_wire_check_tests();
 void run_wire_random_tests();
