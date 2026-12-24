@@ -23,6 +23,9 @@ struct CourseTime {
 };
 CourseTime courseTime(Course course, uint8_t pets);
 
+// The line about the own pet. `still a little hungry` may follow: that is not for the table to know.
+enum class CardLine : uint8_t { Gain, LovelyEvening, HappyAgain, NextIsYours };
+
 class Supper {
  public:
   explicit Supper(Party& party) : party_(&party) {}
@@ -46,6 +49,11 @@ class Supper {
   Dish plateOf(uint8_t seat, bool& tea) const;  // None: it is empty. With `tea` a cup stands there instead of the dish
   bool takeTea();                               // true once per supper: a friend brought tea, give it to my sick pet
 
+  // The end. A supper is settled at its card, or on any way out before: also after Party::leave(), so step() once more.
+  bool takeSettlement();  // true once per supper, when my pet has earned it: then paySupper()
+  bool cardUp() const;    // the card is on the screen, also when the host's word of it was lost
+  CardLine cardLine(bool fedBefore, const SupperGain& gain) const;
+
  private:
   struct Plate {
     Dish dish = Dish::None;
@@ -62,6 +70,7 @@ class Supper {
   void followCourse(uint32_t now);
   void joinSupper(uint32_t now);
   void noteServes();
+  void countTime(uint32_t now);
   void actAlone(uint32_t now);
   void choose(uint32_t now, Dish dish);
 
@@ -92,6 +101,14 @@ class Supper {
   bool teaCame_ = false, teaWaits_ = false;
 
   uint32_t companyAt_ = 0;  // two pets were here
+
+  // The last supper that I ate, and the time that I spent at it together with a friend. A new host may bring it back.
+  uint32_t mealTable_ = 0;
+  uint8_t meal_ = 0;
+  uint32_t steppedAt_ = 0, sharedMs_ = 0;
+  bool settled_ = false, settlementWaits_ = false;
+  bool cardMissed_ = false;  // it was settled without a card: shown for a while from settledAt_ on
+  uint32_t settledAt_ = 0;
 
   // As the host: pets that I have heard since they came or since I keep the table, and from when on.
   uint8_t heard_ = 0;
