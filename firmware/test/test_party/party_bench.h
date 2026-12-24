@@ -95,7 +95,8 @@ struct Bench : IPartyAir {
     TEST_ASSERT_TRUE_MESSAGE(lastKind == FrameKind::Table || lastKind == FrameKind::Seat, "sent a bad frame");
     if (lastKind == FrameKind::Table) table = t;
     else if (s.want != SeatWant::Leave) seat = s;
-    else if (++leaves > 0) leaver = s.head.from;
+    else if (++leaves > 0) leave = s;
+    if (lastKind == FrameKind::Table && t.goodbye) ++goodbyes;
     ++sent;
     sentAt = now;
   }
@@ -146,7 +147,7 @@ struct Bench : IPartyAir {
   void expectThreeLeaves(uint32_t nonce) {
     run(200);
     TEST_ASSERT_EQUAL_UINT32(3, leaves);
-    TEST_ASSERT_EQUAL_UINT32(nonce, leaver);
+    TEST_ASSERT_EQUAL_UINT32(nonce, leave.head.from);
     leaves = 0;
   }
 
@@ -179,7 +180,8 @@ struct Bench : IPartyAir {
   uint32_t now = 5000;
   uint32_t sent = 0, sentAt = 0;
   uint16_t seqOf[16] = {};
-  uint32_t leaves = 0, leaver = 0;
+  uint32_t leaves = 0, goodbyes = 0;  // that it sent, as a guest and as a host
+  SeatFrame leave;                    // the last Leave
   FrameKind lastKind = FrameKind::Bad;
   TableFrame table;  // the last of each kind that it sent
   SeatFrame seat;    // no Leave

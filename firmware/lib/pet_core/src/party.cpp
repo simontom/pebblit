@@ -120,7 +120,7 @@ void Party::step(uint32_t now) {
     news_.compare(table_, me_.mac, senders_);
   }
   sendWhenDue(now);
-  if (state_ == PartyState::Parting && elapsed(now, partingSince_) >= kPartMs) {
+  if (state_ == PartyState::Parting && farewell_.done() && elapsed(now, partingSince_) >= kPartMs) {
     state_ = PartyState::Off;
     table_ = {};
     mySeat_ = kNoSeat;
@@ -153,10 +153,12 @@ void Party::noteNumbers(uint32_t table, uint8_t round, uint8_t supper) {
 
 void Party::sendWhenDue(uint32_t now) {
   if (elapsed(now, lastSent_) < kSendGapMs) return;
-  if (farewell_.left > 0) {
-    --farewell_.left;
-    if (farewell_.toGuests) send(farewell_.table);
-    else send(farewell_.seat);
+  if (farewell_.toGuests > 0) {
+    --farewell_.toGuests;
+    send(farewell_.table);
+  } else if (farewell_.toHost > 0) {
+    --farewell_.toHost;
+    send(farewell_.seat);
   } else if (speaking() && (changed_ || timeReached(now, nextSend_))) {
     if (hosting()) {
       refreshTable(now);
@@ -194,13 +196,13 @@ SeatFrame Party::seatFrame(SeatWant want) const {
 
 // Before I leave a table for good, as its host or as a guest.
 void Party::sayGoodbye(uint32_t now) {
-  farewell_.left = kGoodbyes;
-  farewell_.toGuests = hosting();
   if (hosting()) {
     refreshTable(now);
+    farewell_.toGuests = kGoodbyes;
     farewell_.table = table_;
     farewell_.table.goodbye = true;
   } else {
+    farewell_.toHost = kGoodbyes;
     farewell_.seat = seatFrame(SeatWant::Leave);
   }
 }

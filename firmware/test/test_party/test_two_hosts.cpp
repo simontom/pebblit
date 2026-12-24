@@ -232,6 +232,27 @@ void test_a_table_that_i_keep_again_starts_afresh() {
   TEST_ASSERT_TRUE(c.party.state() == PartyState::Rejoining);
 }
 
+// I gave the table up, and something ends that very moment. My guests still need all my goodbyes, or they wait 8 s.
+void test_nothing_cuts_the_goodbye_to_my_guests() {
+  TwoHosts b({kPip});
+  b.hearTwice(b.hers({kFern, kOlga, 9}));
+  b.party.leave(b.now);
+  b.run(500);
+  TEST_ASSERT_EQUAL_UINT32(3, b.goodbyes);
+  TEST_ASSERT_EQUAL_UINT32(3, b.leaves);
+  TEST_ASSERT_TRUE(b.party.state() == PartyState::Off);
+
+  TwoHosts c({kPip});
+  TableFrame hers = c.hers({kFern, kOlga, 9});
+  c.hearTwice(hers);
+  hers.seats[3] = recordOf(6);
+  c.hear(kFern, hers);  // full
+  TEST_ASSERT_TRUE(c.party.state() == PartyState::Looking);
+  c.run(500);
+  TEST_ASSERT_EQUAL_UINT32(3, c.goodbyes);
+  TEST_ASSERT_EQUAL_UINT32(3, c.leaves);
+}
+
 }  // namespace
 
 void run_two_host_tests() {
@@ -249,4 +270,5 @@ void run_two_host_tests() {
   RUN_TEST(test_i_go_back_to_the_host_i_replaced);
   RUN_TEST(test_a_host_goes_back_to_the_seat_it_still_has);
   RUN_TEST(test_a_table_that_i_keep_again_starts_afresh);
+  RUN_TEST(test_nothing_cuts_the_goodbye_to_my_guests);
 }

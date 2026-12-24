@@ -22,7 +22,7 @@ constexpr uint32_t kClaimMs = 100, kClaimGapMs = 1500;  // after the host's good
 constexpr uint32_t kRivalMs = 150;  // a second host of my table counts when it was heard twice, that far apart
 constexpr uint32_t kConfirmMs = 1000;  // a new host waits that long for its guests before it starts something
 constexpr uint32_t kStallMs = 500;  // a longer gap between two calls is my own deafness, nobody else's silence
-constexpr uint32_t kPartMs = 250;  // from leave() until the radio may stop
+constexpr uint32_t kPartMs = 250;  // from leave() until the radio may stop, if all goodbyes are out
 constexpr uint8_t kGoodbyes = 3, kNoSeat = 0xFF;
 
 // Where a session sends its frames: the radio of the board, or a simulated one.
@@ -71,6 +71,8 @@ class Party {
   const TableFrame& table() const { return table_; }
   const SeatRecord* seat(uint8_t index) const;  // nullptr: there is no such seat, or nobody on it
   uint8_t mySeat() const { return mySeat_; }    // kNoSeat: not at a table
+  const PartyCard& hostCard() const { return host_.card; }  // of whom I knock at, or sit with
+  bool alone() const;  // as the host: every other seat is empty
   uint8_t hereCount() const;                    // pets at the leaf, mine included
   // Friends whose own frames I heard just now: a host counts its guests, a guest only its host.
   uint8_t confirmedFriends(uint32_t now) const;
@@ -80,12 +82,13 @@ class Party {
 
  private:
   // A goodbye goes out three times, because nobody answers it. The frame is kept as it was when I left: by the time
-  // it goes out I may have a new nonce and another table.
+  // it goes out I may have a new nonce and another table. Both can be on their way: a host that goes to another one
+  // of its table may leave that one at once.
   struct Farewell {
-    uint8_t left = 0;
-    bool toGuests = false;  // I kept the table; else my host is told
+    uint8_t toGuests = 0, toHost = 0;  // how often each is still to be sent
     TableFrame table;
     SeatFrame seat;
+    bool done() const { return toGuests == 0 && toHost == 0; }
   };
 
   // The host that I knock at or sit with.
@@ -150,7 +153,6 @@ class Party {
   void onGuest(const Rx& rx, const SeatFrame& s);
   uint8_t seatNewGuest(const Rx& rx, const SeatFrame& s);
   void clearSeat(uint8_t seat);
-  bool alone() const;
   void hostStep(uint32_t now);
   uint8_t guestsHeard() const;
   void setEnd(uint32_t now, uint32_t lengthMs);

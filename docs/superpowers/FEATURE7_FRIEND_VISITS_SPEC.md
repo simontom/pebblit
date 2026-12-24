@@ -481,7 +481,7 @@ When the list is full the sender heard longest ago is replaced, never one at my 
 | Hosting | another host of the **same** table id | see below | |
 | any | own pet dormant | Parting | |
 | any | `leave()` | Parting | 3 goodbyes 60 ms apart |
-| Parting | 250 ms | Off | radio may stop; an `open()` meanwhile is remembered and runs now with a new nonce |
+| Parting | 250 ms, and every goodbye is out | Off | radio may stop; an `open()` meanwhile is remembered and runs now with a new nonce |
 
 - **Giving up a knock** (every way from Joining or Rejoining to Looking, and Back) sends three Leaves and takes a
   **new nonce**, so a seat that was given meanwhile can neither pull me in nor keep me out. A board that had its
@@ -532,7 +532,7 @@ joined or set.
 | `kLobbyExpiryMs` | 3000 | list of leaves |
 | `kJoinMs`, `kRingMs` | 5000, 1000 | give up knocking; ring of Joins |
 | `kStallMs` | 500 | a longer gap between two steps is my own deafness |
-| `kPartMs` | 250 | from `leave()` until the radio may stop |
+| `kPartMs` | 250 | from `leave()` until the radio may stop, longer only when the loop stood still or a goodbye to other friends is still due |
 | `kLoneHostMs`, `kLookMs`, `kIdleMs` | 180000, 60000, 300000 | go home |
 | `kAutoSupperMs`, `kChoosingMs` | 60000, 20000 | supper starts by itself; extra wait while somebody chooses a game |
 | `kSharedSupperMs` | 20000 | earns the reward |
@@ -620,7 +620,8 @@ frame or two is lost and the next snapshot repairs it.
   does not return early.** A boot sync's result is still acknowledged, and a waiting party then takes the free
   radio before the daily resync can.
 - **Scene guard**: an open session requires `Scene::Party`, or a game scene that this party started. Any other
-  way out (console `go`, `do`, a send-off, a restore) runs a normal `leave()`. The radio goes off within 250 ms.
+  way out (console `go`, `do`, a send-off, a restore) runs a normal `leave()`. The radio goes off after 250 ms, or when the
+  last goodbye is out.
   The list of games is therefore drawn **inside** `Scene::Party`, never as `Scene::PlayPick`.
 - A rejected alternative: keeping the radio on to discover friends in the background. It would break "the radio
   is off except during ..." for a small gain.
