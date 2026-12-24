@@ -59,11 +59,16 @@ bool KeyGuard::follow(uint32_t now, const PartyText (&keys)[3]) {
 
 bool KeyGuard::open(uint32_t now) const { return open_ || elapsed(now, changedAt_) >= kSettleMs; }
 
-PartyText PartyPatience::step(uint32_t now, const Party& party) {
+PartyText PartyPatience::step(uint32_t now, RadioState radio, const Party& party) {
+  const bool deaf = radio != RadioState::Ready;
   const bool looking = party.state() <= PartyState::Looking;
   const bool company = looking ? party.leaves().size() > 0 || party.leafNear(now) : !party.hosting() || !party.alone();
-  if (company) companyAt_ = now;
+  if (company || deaf || party.hosting() != hosting_) companyAt_ = now;
+  hosting_ = party.hosting();
   if (elapsed(now, pressedAt_) >= kDriftMs) return PartyText::DriftsOn;
+  if (deaf && elapsed(now, pressedAt_) >= kNobodyMs) {
+    return radio == RadioState::Failed ? PartyText::RadioFailed : PartyText::WifiStillBusy;
+  }
   const uint32_t aloneMs = elapsed(now, companyAt_);
   if (looking) return aloneMs >= kNobodyMs && elapsed(now, pressedAt_) >= kNobodyMs ? PartyText::CalmRiver : kNoText;
   return aloneMs >= kNoGuestMs ? PartyText::CalmRiver : kNoText;

@@ -33,12 +33,13 @@ struct Player : Bench {
     while (now - start < ms) {
       if (says && (now - start) % 500 == 0) hear(neighbour, *says);
       run(100, 100);
-      words = patience.step(now, party);
+      words = patience.step(now, radio, party);
       if (words != kNoText) break;
     }
     return now - start;
   }
   PartyPatience patience{now};
+  RadioState radio = RadioState::Ready;
   T words = kNoText;
 };
 
@@ -55,6 +56,28 @@ void test_a_press_starts_the_minute_again() {
   TEST_ASSERT_UINT32_WITHIN(200, 60000, p.waitsFor(100000));
 }
 
+void test_the_minute_begins_when_the_board_can_listen() {
+  Player p;
+  p.radio = RadioState::Busy;
+  p.waitsFor(25000);
+  p.radio = RadioState::Ready;
+  TEST_ASSERT_UINT32_WITHIN(200, 60000, p.waitsFor(100000));
+  TEST_ASSERT_TRUE(p.words == T::CalmRiver);
+}
+
+void checkWithoutRadio(RadioState radio, T words) {
+  Player p;
+  p.radio = radio;
+  TEST_ASSERT_UINT32_WITHIN(200, 60000, p.waitsFor(100000));
+  TEST_ASSERT_EQUAL_INT(int(words), int(p.words));
+}
+
+// It never listened, so it cannot call the river calm.
+void test_a_board_without_radio_goes_home_and_says_why() {
+  checkWithoutRadio(RadioState::StillBusy, T::WifiStillBusy);
+  checkWithoutRadio(RadioState::Failed, T::RadioFailed);
+}
+
 void test_a_listed_leaf_gives_five_minutes() {
   Player p;
   const TableFrame fern = tableOf({kFern});
@@ -69,6 +92,17 @@ void test_a_host_waits_three_minutes_for_the_first_guest() {
   TEST_ASSERT_TRUE(p.words == kNoText);
   p.patience.pressed(p.now);  // a wave does not bring anybody
   TEST_ASSERT_UINT32_WITHIN(300, 80000, p.waitsFor(200000));
+  TEST_ASSERT_TRUE(p.words == T::CalmRiver);
+}
+
+void test_the_three_minutes_begin_when_the_leaf_is_set() {
+  Player p;
+  for (int i = 0; i < 4; ++i) {  // it looked for longer than that before
+    p.waitsFor(50000);
+    p.patience.pressed(p.now);
+  }
+  p.host();
+  TEST_ASSERT_UINT32_WITHIN(300, 180000, p.waitsFor(250000));
   TEST_ASSERT_TRUE(p.words == T::CalmRiver);
 }
 
@@ -156,8 +190,11 @@ void run_table_life_tests() {
   RUN_TEST(test_presses_wait_until_new_labels_have_been_read);
   RUN_TEST(test_nobody_heard_for_a_minute_means_a_calm_river);
   RUN_TEST(test_a_press_starts_the_minute_again);
+  RUN_TEST(test_the_minute_begins_when_the_board_can_listen);
+  RUN_TEST(test_a_board_without_radio_goes_home_and_says_why);
   RUN_TEST(test_a_listed_leaf_gives_five_minutes);
   RUN_TEST(test_a_host_waits_three_minutes_for_the_first_guest);
+  RUN_TEST(test_the_three_minutes_begin_when_the_leaf_is_set);
   RUN_TEST(test_a_guest_that_does_nothing_drifts_home_after_five_minutes);
   RUN_TEST(test_the_host_waits_again_from_when_the_last_friend_left);
   RUN_TEST(test_news_are_read_one_after_the_other);

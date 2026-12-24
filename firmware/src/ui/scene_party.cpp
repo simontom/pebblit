@@ -223,7 +223,7 @@ void partyStep(AppContext& c, uint32_t now) {
   stepRadio(c, now);
   if (ui.open) {
     preparePage(c, now);
-    const T home = ui.patience.step(now, ui.party);
+    const T home = ui.patience.step(now, radioState(now), ui.party);
     if (home != pet::kNoText) goHome(c, now, home);
   }
   c.pet->keepCompany(ui.open);

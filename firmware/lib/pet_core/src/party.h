@@ -117,6 +117,7 @@ class Party {
   bool speaking() const { return state_ > PartyState::Looking && state_ < PartyState::Parting; }
   void start(uint32_t now);
   void forgetTable();
+  void forgetLeaves();
   void wake(uint32_t now);
   uint32_t freshNumber();
   void sendWhenDue(uint32_t now);

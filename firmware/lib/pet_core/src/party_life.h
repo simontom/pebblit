@@ -41,10 +41,11 @@ class PartyPatience {
   explicit PartyPatience(uint32_t now = 0) : pressedAt_(now), companyAt_(now) {}
   void pressed(uint32_t now) { pressedAt_ = now; }
   // Each loop, outside a game. kNoText: stay. Else go home with these words.
-  PartyText step(uint32_t now, const Party& party);
+  PartyText step(uint32_t now, RadioState radio, const Party& party);
 
  private:
-  uint32_t pressedAt_, companyAt_;  // the last press; the last time that somebody else was around
+  uint32_t pressedAt_, companyAt_;  // the last press; the last time that I was not listening in vain
+  bool hosting_ = false;
 };
 
 // The news of the leaf, one at a time.
