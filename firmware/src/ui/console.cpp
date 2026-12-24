@@ -136,7 +136,7 @@ void cmdBtn(AppContext& c, const char* line) {  // virtual button: btn l|m|r [lo
   Btn b = which[0] == 'l' ? Btn::L : which[0] == 'r' ? Btn::R : Btn::M;
   Kind k = !std::strcmp(how, "long") ? Kind::Long : !std::strcmp(how, "repeat") ? Kind::Repeat
          : !std::strcmp(how, "hold") ? Kind::HoldStart : !std::strcmp(how, "release") ? Kind::HoldEnd : Kind::Short;
-  if (k == Kind::Short && (c.scene == Scene::Dance || c.scene == Scene::Lamb ||
+  if (k == Kind::Short && (c.scene == Scene::Dance || c.scene == Scene::Lamb || (c.scene == Scene::Party && b != Btn::M) ||
                           ((c.scene == Scene::Lift || c.scene == Scene::Skip) && b == Btn::M))) {
     pushEvent(b, Kind::Down);
   } else {
@@ -296,6 +296,8 @@ void consoleLine(const char* line) {
     cmdSeason(c, arg, n);
   } else if (!std::strcmp(cmd, "moment")) {
     cmdMoment(c, arg, n);
+  } else if (!std::strcmp(cmd, "party")) {
+    cmdParty(c, arg, n);
   } else if (!std::strcmp(cmd, "rng") && n >= 2) {
     uint64_t seed = std::strtoull(arg, nullptr, 0);
     c.gameRng.seed_(seed, 0xda3e39cb94b95bdbULL);
@@ -306,7 +308,7 @@ void consoleLine(const char* line) {
   } else {
     Serial.println("commands: stat | set <stat> <v> | warp <min> | heap | perf | time <epoch> | led on|need|sick|off |"
                    " save [dump] | hatch | reset | visit sheep|dino|none|auto | imu | temp | taplog on|off | wifi [<ssid> <pass>|forget <ssid|all>] | ntp | portal [open] |"
-                   " weather [clear|mist|rain|storm|snow|auto] | season [spring|summer|autumn|winter|auto] | moment [<name>|none|auto|reset] | rng <seed>");
+                   " weather [clear|mist|rain|storm|snow|auto] | season [spring|summer|autumn|winter|auto] | moment [<name>|none|auto|reset] | party [open|leave] | rng <seed>");
   }
 }
 

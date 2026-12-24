@@ -107,6 +107,54 @@ Every finding is listed, nits included. The owner decides about the open ones.
 | nit | A pet that is paused right after a daytime visit and comes back at 21:00 may stay up 20 minutes | open, no change suggested |
 | nit | A condition in `keepCompany()`'s rule no longer changes anything | open, no change suggested |
 
+**T5 radio, 16 findings**
+| Severity | Finding | State |
+|---|---|---|
+| minor | An owed sync and a party that asks again and again could lock each other out | fixed: a request holds the radio for a second |
+| minor | A LEFT press of 300-400 ms on a dark screen also acted | fixed |
+| minor | A cancelled scan was freed while the core could still use it | fixed. `net_portal.cpp:176` has the same older order: open |
+| minor | A scan that failed counted as "no network here" | fixed |
+| minor | 4 s are too short for a hidden network | fixed: 12 s as before, a cancel ends the wait |
+| minor | The one wait that cannot be cancelled, a name lookup, was neither measured nor named | written down, still not measured |
+| minor | `peer_test` claimed to be the scripted friend | comment corrected, the friend is still to come |
+| minor | The figures could not be repeated from the program they named | written down |
+| minor | "Loss in both directions" was the same loss counted twice; a cause was ruled out too firmly | corrected |
+| nit | A comment in `peer_test` contradicted the measurement | fixed |
+| minor | `ping` could report a wrong loss at the start and the end | fixed: numbered runs with a closing frame |
+| nit | `open` twice waited 15 s and failed | fixed |
+| minor | A `pals` record over 64 bytes reads as "no supper yet" | rule: anything larger gets its own key |
+| nit | A sync that is done but not yet acknowledged says "busy" for one loop | open, harmless |
+| nit | A frame was not set to zero before use | fixed |
+| nit | LEFT holds of 400 ms and more do nothing in PlayPick, Status, Bed, WakeAsk, Leaves, Echo and on Home in deep sleep (older) | open |
+
+**T2 session, 25 findings.** 1 to 13, 16, 18, 20 to 22 and 25 are being fixed; see the commits of `feature/friend-visits`.
+| No. | Severity | Finding |
+|---|---|---|
+| 1 | major | No test noticed when a guest left without a goodbye |
+| 2 | major | "Set leaf" could lead back to the friends' table, after I had once taken it over |
+| 3 | minor | "Waves goodbye" was shown for friends that had not left: two halves of a table that meet, a host that changes |
+| 4 | minor | A pause of more than 250 ms after leaving cut the goodbyes short |
+| 5 | minor | The goodbye of a host that joins another table could be lost completely |
+| 6 | minor | Supper and round numbers were used twice after a vain visit elsewhere |
+| 7 | minor | `live()` was wiped when it was set while the last goodbye was still going out |
+| 8 | minor | `mySeat()` kept the old seat on the list of leaves |
+| 9 | minor | `deadline()` stayed true without a table |
+| 10 | minor | Two seats with one MAC could both become present; then everybody drops the table. Needs a forged frame today |
+| 11 | minor | `party stat` cannot show loss and RSSI per friend |
+| 12 | minor | The interface is not enough for `PartyRound` |
+| 13 | minor | Twelve smaller planted mistakes that no test noticed |
+| 14 | nit | One forged goodbye hides a live host until it goes home. Open: accepted under "Threats", but not that it lasts |
+| 15 | nit | A replayed frame of an earlier visit can end a silent friend's seat. Open |
+| 16 | nit | One wrong bit froze a friend's waves and glow too |
+| 17 | nit | `join(index)` can hit another leaf when the list was sorted anew. Open: the scene builds the page and reads the keys in one loop |
+| 18 | nit | Nothing said that a nonce must not be 0 |
+| 19 | nit | `setLeaf()` and `open()` say nothing when they are ignored. Open |
+| 20, 21 | nit | Two wrong comments |
+| 22 | nit | `present()` existed three times |
+| 23 | nit | A check that is made twice. Open, harmless |
+| 24 | nit | A race test returns early in some runs. Open: enough runs do reach the race |
+| 25 | nit | Leftovers in the tests |
+
 **Older bugs found on the way:** a failed lookup of a time server was never noticed (fixed); a LEFT hold ate the next
 LEFT press (fixed); a pet called home could bring the wool tuft or the fossil track (fixed); `contract_weekend_only`
 rests on a single seed (open).

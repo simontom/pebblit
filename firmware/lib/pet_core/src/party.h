@@ -76,6 +76,8 @@ class Party {
   const TableFrame& table() const { return table_; }
   const SeatRecord* seat(uint8_t index) const;  // nullptr: there is no such seat, or nobody on it
   uint8_t mySeat() const { return mySeat_; }    // kNoSeat: not at a table
+  const PartyCard& hostCard() const { return host_.card; }  // of whom I knock at, or sit with
+  bool alone() const;  // as the host: every other seat is empty
   uint8_t hereCount() const;                    // pets at the leaf, mine included
   // Friends whose own frames I heard just now: a host counts its guests, a guest only its host.
   uint8_t confirmedFriends(uint32_t now) const;
@@ -158,7 +160,6 @@ class Party {
   void clearSeat(uint8_t seat);
   void freeHeldSeats();
   bool boardIsHere(const uint8_t mac[6]) const;
-  bool alone() const;
   void hostStep(uint32_t now);
   uint8_t guestsHeard(uint32_t now) const;
   void setEnd(uint32_t now, uint32_t lengthMs);

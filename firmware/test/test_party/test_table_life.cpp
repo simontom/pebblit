@@ -1,0 +1,167 @@
+// Feature 7: when a press counts, when the board goes home by itself, and how news are read.
+#include "../pet_test_helpers.h"
+#include "party_bench.h"
+#include "party_life.h"
+#include "party_suites.h"
+
+namespace {
+
+using namespace pet;
+using namespace bench;
+using T = PartyText;
+
+void test_presses_wait_until_new_labels_have_been_read() {
+  KeyGuard guard;
+  const T looking[3] = {T::KeyBack, T::KeySetLeaf, kNoText};
+  const T listed[3] = {T::KeyBack, T::KeyJoin, T::KeyNext};
+  for (uint32_t start : {1000u, 0xFFFFFF00u}) {
+    TEST_ASSERT_TRUE(guard.follow(start, looking));
+    TEST_ASSERT_FALSE(guard.open(start));
+    TEST_ASSERT_FALSE(guard.follow(start + 399, looking));
+    TEST_ASSERT_FALSE(guard.open(start + 399));
+    TEST_ASSERT_TRUE(guard.open(start + 400));
+    TEST_ASSERT_TRUE(guard.follow(start + 500, listed));  // one other label is enough
+    TEST_ASSERT_FALSE(guard.open(start + 500));
+    TEST_ASSERT_TRUE(guard.open(start + 900));
+  }
+}
+
+struct Player : Bench {
+  // Runs until the board wants to go home, for at most `ms`. Returns when that was.
+  uint32_t waitsFor(uint32_t ms, uint8_t neighbour = 0, const TableFrame* says = nullptr) {
+    const uint32_t start = now;
+    while (now - start < ms) {
+      if (says && (now - start) % 500 == 0) hear(neighbour, *says);
+      run(100, 100);
+      words = patience.step(now, party);
+      if (words != kNoText) break;
+    }
+    return now - start;
+  }
+  PartyPatience patience{now};
+  T words = kNoText;
+};
+
+void test_nobody_heard_for_a_minute_means_a_calm_river() {
+  Player p;
+  TEST_ASSERT_UINT32_WITHIN(200, 60000, p.waitsFor(100000));
+  TEST_ASSERT_TRUE(p.words == T::CalmRiver);
+}
+
+void test_a_press_starts_the_minute_again() {
+  Player p;
+  p.waitsFor(40000);
+  p.patience.pressed(p.now);
+  TEST_ASSERT_UINT32_WITHIN(200, 60000, p.waitsFor(100000));
+}
+
+void test_a_listed_leaf_gives_five_minutes() {
+  Player p;
+  const TableFrame fern = tableOf({kFern});
+  TEST_ASSERT_UINT32_WITHIN(200, 300000, p.waitsFor(400000, kFern, &fern));
+  TEST_ASSERT_TRUE(p.words == T::DriftsOn);
+}
+
+void test_a_host_waits_three_minutes_for_the_first_guest() {
+  Player p;
+  p.host();
+  p.waitsFor(100000);
+  TEST_ASSERT_TRUE(p.words == kNoText);
+  p.patience.pressed(p.now);  // a wave does not bring anybody
+  TEST_ASSERT_UINT32_WITHIN(300, 80000, p.waitsFor(200000));
+  TEST_ASSERT_TRUE(p.words == T::CalmRiver);
+}
+
+void test_a_guest_that_does_nothing_drifts_home_after_five_minutes() {
+  Player p;
+  const TableFrame ours = tableOf({kFern, kMe});
+  p.sitWithFern(ours);
+  TEST_ASSERT_UINT32_WITHIN(200, 300000, p.waitsFor(400000, kFern, &ours));
+  TEST_ASSERT_TRUE(p.words == T::DriftsOn);
+}
+
+void test_the_host_waits_again_from_when_the_last_friend_left() {
+  Player p;
+  p.host({kFern});
+  p.guest(kFern, SeatWant::Sit);
+  p.waitsFor(5000);
+  p.guest(kFern, SeatWant::Leave);
+  TEST_ASSERT_UINT32_WITHIN(3000, 180000, p.waitsFor(250000));
+  TEST_ASSERT_TRUE(p.words == T::CalmRiver);
+}
+
+struct Reader : Bench {
+  void step(uint32_t ms) {
+    run(ms);
+    news.step(now, party);
+  }
+  void expectLine(const char* line) {
+    char text[kStripChars + 1] = "";
+    TEST_ASSERT_TRUE_MESSAGE(news.showing(), line);
+    news.text(text, sizeof(text));
+    TEST_ASSERT_EQUAL_STRING(line, text);
+  }
+  NewsLine news;
+};
+
+void test_news_are_read_one_after_the_other() {
+  Reader r;
+  r.host({kFern, kPip});
+  r.step(10);
+  r.expectLine("FERN joins the leaf!");
+  r.step(2400);
+  r.expectLine("FERN joins the leaf!");
+  r.step(110);
+  r.expectLine("PIP joins the leaf!");
+}
+
+void test_news_of_my_own_pet_take_their_turn() {
+  Reader r;
+  r.news.say(T::StayingUp);
+  r.step(10);
+  r.expectLine("staying up for friends");
+  TEST_ASSERT_FALSE(r.news.aboutMyKnock());
+  r.step(2510);
+  TEST_ASSERT_FALSE(r.news.showing());
+}
+
+void test_a_knock_that_came_to_nothing_is_told_in_the_box() {
+  Reader r;
+  r.joinFern(tableOf({kFern}));
+  r.step(kJoinMs + 100);
+  r.expectLine("no answer from FERN");
+  TEST_ASSERT_TRUE(r.news.aboutMyKnock());
+  r.step(1900);
+  TEST_ASSERT_TRUE(r.news.showing());
+  r.step(110);
+  TEST_ASSERT_FALSE(r.news.showing());
+}
+
+void test_a_friend_without_a_name_is_told_by_its_form() {
+  Reader r;
+  SeatFrame knock = seatOf(kFern, SeatWant::Knock);
+  r.party.setLeaf(r.now);
+  r.run(10);
+  knock.head.table = r.party.table().head.table;
+  knock.card.name[0] = '\0';
+  r.hear(kFern, knock);
+  r.step(100);
+  r.expectLine("Cobble joins the leaf!");
+}
+
+}  // namespace
+
+void run_table_life_tests() {
+  UnitySetTestFile(__FILE__);
+  RUN_TEST(test_presses_wait_until_new_labels_have_been_read);
+  RUN_TEST(test_nobody_heard_for_a_minute_means_a_calm_river);
+  RUN_TEST(test_a_press_starts_the_minute_again);
+  RUN_TEST(test_a_listed_leaf_gives_five_minutes);
+  RUN_TEST(test_a_host_waits_three_minutes_for_the_first_guest);
+  RUN_TEST(test_a_guest_that_does_nothing_drifts_home_after_five_minutes);
+  RUN_TEST(test_the_host_waits_again_from_when_the_last_friend_left);
+  RUN_TEST(test_news_are_read_one_after_the_other);
+  RUN_TEST(test_news_of_my_own_pet_take_their_turn);
+  RUN_TEST(test_a_knock_that_came_to_nothing_is_told_in_the_box);
+  RUN_TEST(test_a_friend_without_a_name_is_told_by_its_form);
+}

@@ -184,6 +184,19 @@ int playItems(const AppContext& c, int* ids) {
   return n;
 }
 
+}  // namespace
+
+uint8_t playableGames(const AppContext& c) {
+  static_assert(kPlayLamb == int(pet::Game::Lamb) && kPlayCount == pet::kGameCount, "the list has its own numbers");
+  int ids[kPlayCount];
+  const int n = playItems(c, ids);
+  uint8_t games = 0;
+  for (int i = 0; i < n; ++i) games = uint8_t(games | (1u << ids[i]));
+  return games;
+}
+
+namespace {
+
 void drawPlayPick(AppContext& c, uint32_t now) {
   drawStage(c, now);
   int ids[kPlayCount], n = playItems(c, ids);

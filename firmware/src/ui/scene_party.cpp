@@ -1,0 +1,242 @@
+// The Friends scene (Feature 7): opens the radio and the session, follows both, and does what the keys say. What is
+// shown when is decided by the pure code in party_page and party_life; party_view draws it.
+#include <Arduino.h>
+
+#include "party_ui.h"
+#include "ui_internal.h"
+
+namespace app {
+namespace {
+
+using pet::PartyState;
+using T = pet::PartyText;
+
+PartyUi ui;
+
+// ---------------------------------------------------------------- the radio
+void askForRadio(uint32_t now) {
+  ui.request = pet::RadioRequest(now);
+  if (ui.radio) ui.request.got();  // the goodbye of the last visit is still going out
+}
+
+void retryRadio(uint32_t now) {
+  if (ui.radio) net::stopParty();  // its start has failed
+  ui.radio = false;
+  askForRadio(now);
+}
+
+pet::RadioState radioState(uint32_t now) {
+  if (!ui.radio) return ui.request.state();
+  switch (net::pollParty(now)) {
+    case net::PartyLink::Ready: return pet::RadioState::Ready;
+    case net::PartyLink::Failed: return pet::RadioState::Failed;
+    default: return pet::RadioState::Starting;
+  }
+}
+
+pet::PartyIdentity newIdentity() {
+  pet::PartyIdentity me = {};
+  net::partyMac(me.mac);
+  me.nonce = esp_random() | 1u;  // never 0
+  me.seed = esp_random();
+  return me;
+}
+
+// Frames that my friends sent, then my own turn. Also after the way home, until the goodbye is out.
+void stepSession(AppContext& c, uint32_t now) {
+  const pet::PartyCard card = pet::cardFor(*c.pet, playableGames(c));
+  if (ui.open && !ui.met) {
+    ui.met = true;
+    ui.card = card;
+    ui.party.open(now, newIdentity(), card);
+    ui.lobby.open(now);
+  } else if (!pet::sameCard(card, ui.card)) {  // it grew up, or a sniffle came
+    ui.card = card;
+    ui.party.setCard(card);
+  }
+  net::PartyFrame frame = {};
+  while (net::partyReceive(frame)) ui.party.onFrame(now, frame.rxMs, frame.mac, frame.rssi, frame.data, frame.len);
+  ui.party.step(now);
+  ui.moves.step(now, ui.party);
+}
+
+void stepRadio(AppContext& c, uint32_t now) {
+  if (ui.open && !ui.radio && ui.drawn && ui.request.ask(now) && net::startParty()) {
+    ui.radio = true;
+    ui.request.got();
+  }
+  if (!ui.radio) return;
+  if (radioState(now) == pet::RadioState::Ready) stepSession(c, now);
+  if (!ui.open && ui.party.state() == PartyState::Off) {
+    net::stopParty();
+    ui.radio = false;
+  }
+}
+
+// ---------------------------------------------------------------- leaving
+void endVisit(uint32_t now) {
+  ui.open = false;
+  ui.party.leave(now);
+}
+
+void goHome(AppContext& c, uint32_t now, T words) {
+  endVisit(now);
+  setScene(c, Scene::Home, now, true);
+  if (words == pet::kNoText) return;
+  char line[pet::kBoxChars + 1];
+  pet::partyText(words, {}, line, sizeof(line));
+  showToast(c, line, now, 2500);
+}
+
+// ---------------------------------------------------------------- what the screen says
+bool atLeaf() { return ui.party.mySeat() != pet::kNoSeat && ui.party.state() > PartyState::Joining; }
+
+void askLeavePage(pet::PartyPage& page) {
+  page.line1 = T::LeaveAsk;
+  page.line2 = pet::kNoText;
+  page.keys[0] = page.keys[2] = T::KeyStay;
+  page.keys[1] = T::KeyHome;
+}
+
+void preparePage(AppContext& c, uint32_t now) {
+  ui.page = ui.lobby.page(now, radioState(now), ui.party);
+  if (!atLeaf()) ui.askLeave = false;
+  if (ui.askLeave) askLeavePage(ui.page);
+  if (ui.guard.follow(now, ui.page.keys)) swallowHeldButtons(c);
+  if (!ui.toldLate && atLeaf() && c.pet->inQuietHours(nowEpoch())) {
+    ui.toldLate = true;
+    ui.news.say(T::StayingUp);
+  }
+  ui.news.step(now, ui.party);
+}
+
+void addPets(uint32_t now) {
+  if (!atLeaf()) {
+    ui.view.add(0, ui.card).own = true;
+    return;
+  }
+  for (uint8_t i = 0; i < pet::kPartyMax; ++i) {
+    const pet::SeatRecord* seat = ui.party.seat(i);
+    if (seat == nullptr) continue;
+    PartyMember& member = ui.view.add(i, seat->card);
+    const pet::SeatMoves& moves = ui.moves.of(i);
+    member.own = i == ui.party.mySeat();
+    member.mist = ui.moves.mist(now, i);
+    member.acts.wave = msSince(now, moves.waveAt);
+    member.acts.glow = msSince(now, moves.glowAt);
+  }
+}
+
+void writeWords() {
+  const pet::PartyPage& page = ui.page;
+  const T keys[3] = {page.keys[0], page.keys[1], page.keys[2]};
+  if (page.strip != pet::kNoText) say(ui.view.strip, page.strip, page.args());
+  if (page.line1 != pet::kNoText) say(ui.view.box[0], page.line1, page.args());
+  if (page.line2 != pet::kNoText) say(ui.view.box[1], page.line2, page.args());
+  for (int i = 0; i < 3; ++i)
+    if (keys[i] != pet::kNoText) say(ui.view.keys[i], keys[i]);
+  if (!ui.news.showing() || ui.askLeave) return;
+  if (ui.news.aboutMyKnock()) {
+    ui.news.text(ui.view.box[0], sizeof(ui.view.box[0]));
+    ui.view.box[1][0] = '\0';
+  } else {
+    ui.news.text(ui.view.strip, sizeof(ui.view.strip));
+  }
+}
+
+// ---------------------------------------------------------------- keys
+void wave() {
+  pet::PartyLive& live = ui.party.live();
+  live.setWave(uint8_t(live.wave() + 1));
+  ui.party.touch();
+}
+
+void glow() {
+  pet::PartyLive& live = ui.party.live();
+  live.setGlow(uint8_t(live.glow() + 1));
+  ui.party.touch();
+}
+
+void press(AppContext& c, T key, uint32_t now) {
+  switch (key) {
+    case T::KeyBack:
+      if (ui.party.state() == PartyState::Joining) ui.party.cancelJoin(now);
+      else goHome(c, now, pet::kNoText);
+      break;
+    case T::KeyRetry: retryRadio(now); break;
+    case T::KeySetLeaf: ui.party.setLeaf(now); break;
+    case T::KeyJoin: ui.party.join(now, ui.page.leaf); break;
+    case T::KeyNext: ui.lobby.next(ui.party.leaves()); break;
+    case T::KeyHome: goHome(c, now, T::Bye); break;
+    case T::KeyStay: ui.askLeave = false; break;
+    case T::KeyWave: wave(); break;
+    case T::KeyGlow: glow(); break;
+    default: break;
+  }
+}
+
+}  // namespace
+
+PartyUi& partyUi() { return ui; }
+
+bool partyOpen() { return ui.open; }
+
+bool partyGlows(const AppContext& c, uint32_t now) {
+  return c.scene == Scene::Party && atLeaf() &&
+         pet::motifAt(ui.card.motif, msSince(now, ui.moves.of(ui.party.mySeat()).glowAt)).on;
+}
+
+void openFriends(AppContext& c, uint32_t now) {
+  const pet::Reaction welcome = c.pet->canVisit();
+  if (welcome != pet::Reaction::Ok) {
+    c.scene = Scene::Home;
+    react(c, welcome, Anim::None, now);
+    return;
+  }
+  ui.open = true;
+  ui.drawn = ui.met = ui.askLeave = ui.toldLate = false;
+  ui.card = pet::cardFor(*c.pet, playableGames(c));
+  ui.lobby = pet::PartyLobby(now);
+  ui.patience = pet::PartyPatience(now);
+  ui.guard = pet::KeyGuard();
+  ui.news = pet::NewsLine();
+  askForRadio(now);
+  setScene(c, Scene::Party, now, true);
+}
+
+void partyStep(AppContext& c, uint32_t now) {
+  if (ui.open && c.scene != Scene::Party) endVisit(now);  // some other way out: the console, a restored backup
+  if (ui.open && c.pet->s.dormant) goHome(c, now, T::Bye);
+  stepRadio(c, now);
+  if (ui.open) {
+    preparePage(c, now);
+    const T home = ui.patience.step(now, ui.party);
+    if (home != pet::kNoText) goHome(c, now, home);
+  }
+  c.pet->keepCompany(ui.open);
+}
+
+void handleParty(AppContext& c, const Ev& e, uint32_t now) {
+  ui.patience.pressed(now);
+  if (!ui.guard.open(now)) return;
+  if (e.b == Btn::M && e.k == Kind::Long) {
+    if (atLeaf()) ui.askLeave = true;
+    else goHome(c, now, pet::kNoText);
+    return;
+  }
+  // The side keys act at once. MIDDLE waits for the release, because holding it means leaving.
+  if (e.k == (e.b == Btn::M ? Kind::Short : Kind::Down)) press(c, ui.page.keys[int(e.b)], now);
+}
+
+void drawFriends(AppContext& c, uint32_t now) {
+  ui.view.clear();
+  ui.view.leafOut = atLeaf();
+  ui.view.need = c.pet->topNeed();
+  ui.view.wornOut = c.pet->s.energy == 0;
+  addPets(now);
+  writeWords();
+  drawParty(c, ui.view, now);
+  ui.drawn = true;
+}
+
+}  // namespace app

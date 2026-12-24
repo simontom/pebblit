@@ -35,10 +35,11 @@ void drawHome(AppContext& c, uint32_t now) {
 struct Item { const char* name; const art::Sprite* icon; };
 const Item kItems[] = {{"Pantry", &art::icon_pantry}, {"Brush", &art::icon_brush},       {"Play", &art::icon_play},
                        {"Read", &art::icon_read},     {"Bed", &art::icon_bed},           {"Mend", &art::icon_mend},
-                       {"Status", &art::icon_status}, {"Settings", &art::icon_settings}, {"Shop", &art::icon_shop}};
+                       {"Status", &art::icon_status}, {"Settings", &art::icon_settings}, {"Shop", &art::icon_shop},
+                       {"Friends", &art::leaf_note}};
 constexpr int kAllItems = sizeof(kItems) / sizeof(kItems[0]);
 static_assert(kItCount == kAllItems, "ItemId out of step with kItems");
-// While it sleeps, the menu is quiet: only Status and Settings (nothing that needs it awake).
+// While it sleeps, the menu is quiet: only Status, Settings and Friends, which asks before it wakes it.
 int menuIds[kAllItems];
 int kItemCount = kAllItems;
 
@@ -46,8 +47,19 @@ void buildMenu(AppContext& c) {
   kItemCount = 0;
   bool quiet = c.pet->asleep();
   for (int i = 0; i < kAllItems; ++i)
-    if (!quiet || i == kItStatus || i == kItSettings) menuIds[kItemCount++] = i;
+    if (!quiet || i == kItStatus || i == kItSettings || i == kItFriends) menuIds[kItemCount++] = i;
   if (c.carouselIdx >= kItemCount) c.carouselIdx = 0;
+}
+
+// An icon is 12x12. A wider picture is drawn one size smaller around the same middle.
+void drawIcon(const art::Sprite& icon, int cx, int cy, int scale) {
+  const int s = icon.w > 12 ? scale - 1 : scale;
+  gfx::blit(icon, cx - icon.w * s / 2, cy - icon.h * s / 2, s);
+}
+
+void askToWake(AppContext& c, bool forFriends) {
+  c.wakeForFriends = forFriends;
+  c.scene = Scene::WakeAsk;
 }
 
 void drawCarousel(AppContext& c, uint32_t now) {
@@ -55,8 +67,8 @@ void drawCarousel(AppContext& c, uint32_t now) {
   gfx::fillRect(20, 20, 120, 80, C_STRIP); gfx::frameRect(20, 20, 120, 80, C_BORDER);
   for (int d = -1; d <= 1; ++d) {
     int i = (c.carouselIdx + d + kItemCount) % kItemCount;
-    if (d == 0) gfx::blit(*kItems[menuIds[i]].icon, 62, 28, 3);
-    else if (kItemCount > 2 || d > 0) gfx::blit(*kItems[menuIds[i]].icon, d < 0 ? 26 : 110, 40, 2);
+    if (d == 0) drawIcon(*kItems[menuIds[i]].icon, 80, 46, 3);
+    else if (kItemCount > 2 || d > 0) drawIcon(*kItems[menuIds[i]].icon, d < 0 ? 38 : 122, 52, 2);
   }
   display::text(80, 80, kItems[menuIds[c.carouselIdx]].name, C_TEXT, 1);
   for (int i = 0; i < kItemCount; ++i)
@@ -107,7 +119,8 @@ void handleHome(AppContext& c, const Ev& e, uint32_t now) {
   if (e.b == Btn::L && e.k == Kind::HoldStart) {
     c.peekUntilMs = 0;
     if (c.pet->asleep()) {
-      setScene(c, Scene::WakeAsk, now, true);
+      askToWake(c, false);
+      swallowHeldButtons(c);
     } else {
       useLeftHold();
       c.nuzzling = true;
@@ -219,13 +232,17 @@ void openItem(AppContext& c, int idx, uint32_t now) {
     case kItStatus: enterStatus(c); break;
     case kItSettings: enterSettings(c); break;
     case kItShop: enterShop(c); break;
+    case kItFriends:
+      if (c.pet->asleep()) askToWake(c, true);
+      else openFriends(c, now);
+      break;
     default: break;
   }
 }
 
 void bubbleAct(AppContext& c, uint32_t now) {
   if (c.pet->s.dormant) { react(c, c.pet->nuzzle(), Anim::None, now); return; }
-  if (c.pet->asleep()) { c.scene = Scene::WakeAsk; return; }
+  if (c.pet->asleep()) { askToWake(c, false); return; }
   switch (c.pet->topNeed()) {
     case Need::Hungry: react(c, c.pet->feedCracker(), Anim::Eat, now); break;
     case Need::Mossy: openItem(c, kItBrush, now); break;
@@ -303,6 +320,11 @@ void handleCareScene(AppContext& c, const Ev& e, uint32_t now) {
       break;
     case Scene::WakeAsk:
       if (e.k != Kind::Short) break;
+      if (e.b == Btn::M && c.wakeForFriends) {
+        c.pet->wake();
+        openFriends(c, now);
+        break;
+      }
       if (e.b == Btn::M) { react(c, c.pet->wake(), Anim::Wake, now); showToast(c, "*yawn*", now); }
       c.scene = Scene::Home;
       break;
