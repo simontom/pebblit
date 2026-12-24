@@ -29,6 +29,7 @@ PET_TEST_MAIN {
   run_phase_tests();
   run_page_tests();
   run_supper_show_tests();
+  run_supper_told_tests();
   run_moves_tests();
   run_table_life_tests();
   run_news_tests();
