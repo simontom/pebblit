@@ -17,7 +17,7 @@ This revision answers every issue from the latest critic round. Blockers and maj
   - **Echo Song (M3b) becomes "Echo Glow":** repeat growing sequences of left/middle/right glows.
   - `ISound` is dropped from the core boundary; `MoodLight` carries all signalling. GPIO25 is a free pin (kept as `INPUT_PULLDOWN`). Checks 1 and 8 (speaker parts) and the sound pipeline (5.2) no longer apply; the mute chord is dropped.
 
-- **Quiet menu while asleep (user, 2026-12-13):** the Menu button must not ask to wake the pet. While Pebblit sleeps (bed, nap or night), **Menu opens a quiet menu with only Status and Settings**; feeding, brushing, games, bed and tea are hidden because they need it awake. Waking stays on the middle button ("Wake"), which still asks "Wake it up?". Holding Left (nuzzle) while it sleeps still asks too. Deep sleep (Dormant) keeps its own keys (Nuzzle / Tea / Brush).
+- **Quiet menu while asleep (user, 2026-12-13):** the Menu button must not ask to wake the pet. While Pebblit sleeps (bed, nap or night), **Menu opens a quiet menu with only Status and Settings**; feeding, brushing, games, bed and tea are hidden because they need it awake. Waking stays on the middle button ("Wake"), which still asks "Wake it up?". Holding Left (nuzzle) while it sleeps still asks too. Deep sleep (Dormant) keeps its own keys (Nuzzle / Tea / Brush). *Since 2026-12-24 the quiet menu also has **Friends**: supper time is night time for the pet, and only this entry asks "Wake it up?" (Feature 7, for the user to confirm).*
 - **Other user decisions, 2026-12-12/13:** no biological sex and no pronoun setting (it stays "it"); the Dewstone waits for Nudge / Listen / Wait before it warms up, and holding Wait opens the menu; dates are shown as dd.mm. on top (today) and dd.mm.yyyy for the hatch date.
 
 - **No clock question after a reset (user, 2026-12-13):** the time is kept in RTC memory (software restarts, exact) and written to NVS key `clk/e` every 10 minutes (user: spare the flash); at boot it continues from the newest of these and the save, marked Approx ("~") after a power-on reset. The clock screen appears only when the time is truly unknown (new board). Settings → Clock and WiFi sync correct it.
@@ -44,6 +44,7 @@ These override anything below that disagrees.
 - **Also done (later 2026-12-12):** WiFi time sync (M7 part): setup page on a temporary access point "Pebblit-setup" (random password shown on screen, captive page), NTP over UDP in a background task, radio off afterwards, rebase on sync, at boot and daily; time zone + EU summer time; scrolling Settings; huge_app partitions (3 MB app, NVS unchanged) with save schema 2 migration; Art C (chew frames, teacup, leaf brush, splash, warmth puff, sweat drop, bigger sparkle/zz, redrawn icons) and longer action animations; face-down bed after 4 s; screen "off" = painted black (no white sleeping panel).
 - **Also done:** M6 personality (traits, favourites, ±10 % decay shift, trait idle moments, chronotype, Personality + Journal status pages); save schema 3.
 - **Also done (2026-12-13 to 2026-12-19):** M5b (Rock-to-sleep, Drip Catch), Stone Skip, Lamb Crossing, River Dance and Pebble Lift (timed 30 s round since 2026-12-19), Teen "Shingle", M8a-d (Elder + graduation with trait inheritance, Skimmer/Driftle, wandering off + souvenirs, Dew Shop with themes, beds and Mystery Pebbles), seasons and weather, riverbank visitors and the souvenir shelf, IMU toys (pat-pat, toss & catch), Rotate 180 (auto), the original 5x7 font, the sealed phone portal (Feature 4/5/5b: Field Journal, saved WiFi networks, backup/restore); six adult forms with perks (Glint and Puddingstone added and the branching re-tuned 2026-12-19); the Forms collection and six calendar moments (2026-12-20); save schema 14. Details: HANDOFF.md §4.
+- **Built, not yet tried on a Pebblit with its display (2026-12-24):** Feature 7, **Friends**: 2-4 boards meet over ESP-NOW for a leaf supper and play the seven games together. Tried on bare ESP32-S3 boards and with virtual friends; ESP-NOW on the Pebblit's own ESP32, range, walls and four boards were never tested. No change of the save schema. Spec, "As built" and limits: [docs/superpowers/FEATURE7_FRIEND_VISITS_SPEC.md](docs/superpowers/FEATURE7_FRIEND_VISITS_SPEC.md), state: [docs/superpowers/FEATURE7_PROGRESS.md](docs/superpowers/FEATURE7_PROGRESS.md).
 - **Not yet:** asset packer from PNG (the generator emits C directly instead), light/deep sleep (USB desk pet), recorded walking traces for the M5 false-trigger criterion, battery (M7 part).
 - **Save format note:** the field list grew during development; old dev saves are detected as corrupt and set aside. From the first real pet on, any field change must bump `pet::kSaveSchema` (`lib/pet_core/src/pet_save.h`) and add a migration.
 
@@ -1078,7 +1079,7 @@ Nothing here starts until v1 has been in daily use for 1 week.
   - golden-blob migration tests (once a v2 schema exists);
   - the `RTC_NOINIT_ATTR` panic marker and counter (v1 uses the simple "any non-deep-sleep reset → NVS + approximate clock" path);
   - the host/device timing-factor test (v1 times catch-up once with `bench`).
-- **Connectivity:** ESP-NOW visits (needs a second board), a WiFi sync web page and backup (done: the phone portal), OTA. **BLE is never used.**
+- **Connectivity:** ESP-NOW visits (built 2026-12-24: Friends, Feature 7; not yet tried between two Pebblits), a WiFi sync web page and backup (done: the phone portal), OTA (specified: Feature 6). **BLE is never used.**
 - **Hardware features:**
   - ULP poller so RIGHT can wake from deep sleep;
   - MPU INT motion wake (ext1 redesign);
@@ -1149,7 +1150,7 @@ Nothing here starts until v1 has been in daily use for 1 week.
 10. ~~Sound~~ **Obsolete:** no speaker. (Was: default Soft or Loud? Should it ever chirp from a sleeping board outside quiet hours, or use the LED only?)
 11. ~~WiFi~~ **Answered:** NTP over home WiFi is built and verified. (Was: is NTP over your home WiFi acceptable? If yes, a time-only sync can move up to M2b and make cold-boot resumes automatic.)
 12. **Silhouette second opinion:** who is the friend who hasn't seen the design?
-13. **Second board:** only relevant for the shelved ESP-NOW visits.
+13. **Second board:** the visits (Friends, Feature 7) were built and tried with bare ESP32-S3 boards. **Still open:** a second Pebblit, or another board as the friend, for the last row of the smoke test, and for range and walls.
 14. ~~Go-ahead~~ **Answered:** done. (Was: shall I start M0a (platform pin, LovyanGFX gate, git, `firmware/`, gcc, `board_pins.h`, 2 docs)?)
 
 ---
