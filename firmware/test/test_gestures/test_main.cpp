@@ -142,6 +142,29 @@ static void test_left_long_hold_nuzzles_and_repeats() {
   TEST_ASSERT_EQUAL_UINT32(305, r.first(Press::NuzzleStart)->t - down);  // "more than 300 ms"
 }
 
+static void test_a_hold_that_was_used_is_no_tap_too() {
+  Rig r;
+  r.set(Button::Left, true);
+  r.hold(350);
+  r.g.useHold();  // Home nuzzled the pet
+  r.set(Button::Left, false);
+  r.hold(50);
+  expectSeq(r, {Press::Down, Press::NuzzleStart, Press::Up, Press::NuzzleEnd}, Button::Left);
+  r.press(Button::Left, 100);  // the next tap is a tap again
+  TEST_ASSERT_EQUAL(1, r.count(Press::Short, Button::Left));
+}
+
+static void test_only_a_hold_can_be_used() {
+  Rig r;
+  r.g.useHold();  // nothing is held
+  r.set(Button::Left, true);
+  r.hold(100);
+  r.g.useHold();  // not a hold yet
+  r.set(Button::Left, false);
+  r.hold(50);
+  expectSeq(r, {Press::Down, Press::Up, Press::Short}, Button::Left);
+}
+
 static void test_mid_never_repeats_or_nuzzles() {
   Rig r;
   r.press(Button::Mid, 2000);
@@ -280,6 +303,8 @@ PET_TEST_MAIN {
   RUN_TEST(test_mid_right_later_is_not_a_chord);
   RUN_TEST(test_single_button_held_at_boot_is_swallowed);
   RUN_TEST(test_swallow_held_press);
+  RUN_TEST(test_a_hold_that_was_used_is_no_tap_too);
+  RUN_TEST(test_only_a_hold_can_be_used);
   RUN_TEST(test_buttons_are_independent);
   RUN_TEST(test_queue_holds_8_and_counts_drops);
   RUN_TEST(test_millis_wraparound);

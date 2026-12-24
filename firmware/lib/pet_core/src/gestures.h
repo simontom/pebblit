@@ -11,7 +11,7 @@
 //                  LEFT is both a nuzzle and a repeat key: a long LEFT hold emits NuzzleStart at ~300 ms
 //                  AND Repeat from 400 ms. The UI decides by context (Home = nuzzle, menus = repeat).
 //                  A LEFT hold released between 300 and 400 ms emits Up, NuzzleEnd, Short (in that
-//                  order): on Home the UI should ignore a Short that directly follows a NuzzleEnd.
+//                  order). A UI that used the hold as a nuzzle calls useHold(): then there is no Short.
 //   DevMenu        MIDDLE+RIGHT both already held at the very first sample (boot). Emitted once as
 //                  {Button::Mid, Press::DevMenu}; devMenu() also reports it. Both buttons are then
 //                  swallowed until released (no Long, Repeat, Up or Short from that hold).
@@ -50,11 +50,13 @@ class InputGestures {
   // Ignore every button that is held right now until it is released: no Long/Repeat/Nuzzle/Up/Short.
   // For the UI, e.g. after the press that only woke the screen.
   void swallowHeld();
+  // The LEFT hold that is going on was used as a nuzzle, so its release is not a tap as well.
+  void useHold();
   void reset();  // forget everything, as if freshly constructed
 
  private:
   struct Key {
-    bool down = false, swallowed = false, longFired = false, repeated = false, nuzzle = false;
+    bool down = false, swallowed = false, longFired = false, repeated = false, nuzzle = false, used = false;
     uint32_t downAt = 0, nextRepeat = 0;
   };
   Key keys_[3];
