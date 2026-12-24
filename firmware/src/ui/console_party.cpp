@@ -31,7 +31,7 @@ void printParty() {
   const pet::Party& party = ui.party;
   const net::PartyStats radio = net::partyStats();
   Serial.printf("party: %s, radio %s, %s, %d here, epoch %d, %d leaves near\n", ui.open ? "open" : "closed",
-                ui.radio ? "on" : "off", stateName(party.state()), party.hereCount(), party.table().epoch,
+                ui.radio.on() ? "on" : "off", stateName(party.state()), party.hereCount(), party.table().epoch,
                 party.leaves().size());
   printSeats(party);
   Serial.printf("  sent %lu refused %lu received %lu dropped %lu foreign %lu | heap %lu largest %lu\n",
