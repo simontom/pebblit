@@ -236,7 +236,10 @@ void envPalette(bool night, uint8_t theme, pet::Season season, pet::Weather weat
   }
 }
 
-void creatureTint(bool sick, bool elder) {
+namespace {
+constexpr int kSeamSlot = 10;  // animated separately: neither silver nor sick
+
+Rgb creatureColour(int slot, bool sick, bool elder) {
   static constexpr uint8_t kElderSilver[6][3] = {
       {172, 182, 206},  // 3: shadow
       {212, 222, 240},  // 4: mid
@@ -245,15 +248,27 @@ void creatureTint(bool sick, bool elder) {
       {192, 202, 222},  // 7: strata
       {255, 255, 255},  // 8: wet glint
   };
+  const uint8_t* c = (elder && slot >= 3 && slot <= 8) ? kElderSilver[slot - 3] : art::kPalette[32 + slot];
+  if (!sick || slot == kSeamSlot) return {c[0], c[1], c[2]};
+  return {uint8_t(int(c[0]) * 78 / 100), uint8_t(int(c[1]) * 88 / 100), uint8_t(int(c[2]) * 72 / 100)};
+}
+}  // namespace
+
+void creatureTint(bool sick, bool elder) {
   for (int i = 1; i < 16; ++i) {
-    if (i == 10) continue;  // the seam is animated separately
-    const uint8_t* c = (elder && i >= 3 && i <= 8) ? kElderSilver[i - 3] : art::kPalette[32 + i];
-    if (sick) {
-      display::setLut(32 + i, uint8_t(int(c[0]) * 78 / 100), uint8_t(int(c[1]) * 88 / 100),
-                      uint8_t(int(c[2]) * 72 / 100));
-    } else {
-      display::setLut(32 + i, c[0], c[1], c[2]);
-    }
+    if (i == kSeamSlot) continue;
+    const Rgb c = creatureColour(i, sick, elder);
+    display::setLut(32 + i, c.r, c.g, c.b);
+  }
+}
+
+void creatureBank(uint8_t bank, bool sick, bool elder, int fadePercent, uint8_t fadeTo) {
+  Rgb to{};
+  display::lutRgb(fadeTo, to.r, to.g, to.b);
+  for (int i = 1; i < 16; ++i) {
+    const Rgb c = creatureColour(i, sick, elder);
+    display::setLut(bankBase(bank) + i, blendByte(c.r, to.r, fadePercent, 100), blendByte(c.g, to.g, fadePercent, 100),
+                    blendByte(c.b, to.b, fadePercent, 100));
   }
 }
 

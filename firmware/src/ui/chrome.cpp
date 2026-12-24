@@ -83,22 +83,22 @@ int localMinutes(const AppContext& c, uint32_t epoch) {
   return int(((l % 86400) + 86400) % 86400) / 60;
 }
 
+void showGlow(uint8_t entry, const pet::MotifGlow& glow) {
+  const uint8_t* rgb = kGlowRgb[glow.colour & 3];
+  const int k = glow.dip ? 300 : 1000;
+  gfx::setColour(entry, uint8_t(rgb[0] * k / 1000), uint8_t(rgb[1] * k / 1000), uint8_t(rgb[2] * k / 1000));
+}
+
 void animateSeam(const AppContext& c, uint32_t now, uint16_t brightOverride) {
   Mood m = currentMood(c);
   uint32_t k;
   if (c.greetEndMs != c.greetStartMs && pet::inTimeWindow(now, c.greetStartMs, c.greetEndMs)) {  // glow motif plays on seam
-    static const Mood kMotifColour[4] = {{255, 184, 92, 0}, {150, 222, 255, 0}, {255, 140, 132, 0}, {204, 164, 255, 0}};
-    uint32_t t = now - c.greetStartMs;
-    for (int i = 0; i < 5; ++i) {
-      auto st = c.pet->motif(i);
-      uint32_t d = st.len * 100u;
-      if (t < d) {
-        m = kMotifColour[st.colour];
-        k = t < d - 60 ? 1000 : 300;  // a short dip between steps
-        gfx::setColour(C_SEAM, m.r * k / 1000, m.g * k / 1000, m.b * k / 1000);
-        return;
-      }
-      t -= d;
+    pet::Pet::MotifStep motif[pet::kMotifSteps];
+    for (int i = 0; i < pet::kMotifSteps; ++i) motif[i] = c.pet->motif(i);
+    const pet::MotifGlow glow = pet::motifAt(motif, now - c.greetStartMs);
+    if (glow.on) {
+      showGlow(C_SEAM, glow);
+      return;
     }
   }
   if (brightOverride) {
