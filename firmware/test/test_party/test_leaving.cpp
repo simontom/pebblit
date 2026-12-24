@@ -321,14 +321,18 @@ void test_a_guest_that_says_the_same_makes_no_frame() {
   TEST_ASSERT_UINT32_WITHIN(1, before + 4, b.sent);
 }
 
-// The UI made a mistake: I served myself. The others would drop my whole table.
+// I served two pets as a guest, and one of those seats is mine now. The others would drop my whole table for that.
 void test_a_live_of_my_own_that_does_not_fit_stays_here() {
   Bench b;
   b.host({kFern});
-  b.party.live().servedMask = 1;
+  b.party.live().servedMask = 0x03;
   b.party.touch();
   b.run(100);  // the bench checks every frame
-  TEST_ASSERT_EQUAL_UINT8(0, b.table.seats[0].live.servedMask);
+  TEST_ASSERT_EQUAL_UINT8(0x02, b.table.seats[0].live.servedMask);
+  b.party.live().servedMask = 0x10;  // there is no such seat
+  b.party.touch();
+  b.run(100);
+  TEST_ASSERT_EQUAL_UINT8(0x02, b.table.seats[0].live.servedMask);
 }
 
 // Without a word I would sit there for 8 s more, or be given a seat that nobody uses.

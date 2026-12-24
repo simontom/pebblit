@@ -17,10 +17,11 @@ struct PartyPage {
   PartyText strip = kNoText, line1 = kNoText, line2 = kNoText;
   PartyText keys[3] = {kNoText, kNoText, kNoText};  // LEFT, MIDDLE, RIGHT: a label also says what the press does
   char name[kCardNameLen + 1] = "";                 // the values of its texts
+  const char* word = "";                            // a game or its unit
   uint8_t n = 0, m = 0;
   uint8_t leaf = kNoLeaf;  // the entry of Party::leaves() that KeyJoin means, until the next frame comes in
 
-  TextArgs args() const { return {name, "", n, m}; }
+  TextArgs args() const { return {name, word, n, m}; }
 };
 
 // The player's side of the search for a leaf: since when it listens, and which leaf it looks at. The choice stays on

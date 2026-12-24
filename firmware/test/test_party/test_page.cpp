@@ -140,8 +140,35 @@ void test_a_lonely_host_is_shown_another_leaf_with_room() {
 void test_a_host_with_friends_can_start_the_supper() {
   Player p;
   p.host({kFern, kPip});
-  p.expectPage(T::AtTheLeaf, kNo, kNo, T::KeyWave, T::KeySupper, T::KeyGlow);
+  p.expectPage(T::AtTheLeaf, kNo, kNo, T::KeyWave, T::KeySupper, T::KeyPlay);
   TEST_ASSERT_EQUAL_UINT8(3, p.page().n);
+}
+
+// Back at the leaf while the others still eat or play, or somebody comes in the middle of it.
+void test_no_supper_and_no_game_before_the_last_one_is_over() {
+  for (PartyPhase phase : {PartyPhase::Supper, PartyPhase::Offer, PartyPhase::Countdown, PartyPhase::Playing,
+                           PartyPhase::Results}) {
+    Player p;
+    p.host({kFern, kPip});
+    TEST_ASSERT_TRUE(p.party.setPhase(p.now, phase, 5000));
+    p.expectPage(T::AtTheLeaf, kNo, kNo, T::KeyWave, kNo, T::KeyGlow);
+    Player g;
+    TableFrame t = tableOf({kFern, kMe});
+    t.phase = phase;
+    g.sitWithFern(t);
+    const PartyPage page = g.page();
+    TEST_ASSERT_TRUE(page.keys[0] == T::KeyWave && page.keys[1] == kNo && page.keys[2] == T::KeyGlow);
+  }
+}
+
+void test_a_guest_without_friends_has_nobody_to_play_with() {
+  Player p;
+  TableFrame t = tableOf({kFern, kMe});
+  p.sitWithFern(t);
+  p.run(3000);  // FERN is in the mist
+  TEST_ASSERT_TRUE(p.at(0).state == SeatState::Away);
+  const PartyPage page = p.page();
+  TEST_ASSERT_TRUE(page.keys[0] == T::KeyWave && page.keys[1] == kNo && page.keys[2] == T::KeyGlow);
 }
 
 void test_there_is_no_supper_while_the_only_friend_is_in_the_mist() {
@@ -160,7 +187,7 @@ void test_a_guest_is_told_now_and_then_how_to_go_home() {
     const PartyPage page = p.page();
     home += page.strip == T::HoldHome;
     here += page.strip == T::AtTheLeaf;
-    TEST_ASSERT_TRUE(page.keys[0] == T::KeyWave && page.keys[1] == kNo && page.keys[2] == T::KeyGlow);
+    TEST_ASSERT_TRUE(page.keys[0] == T::KeyWave && page.keys[1] == T::KeyGlow && page.keys[2] == T::KeyPlay);
     p.hear(kFern, tableOf({kFern, kMe}));
     p.run(1000);
   }
@@ -183,6 +210,8 @@ void run_page_tests() {
   RUN_TEST(test_a_host_waits_for_friends_at_its_leaf);
   RUN_TEST(test_a_lonely_host_is_shown_another_leaf_with_room);
   RUN_TEST(test_a_host_with_friends_can_start_the_supper);
+  RUN_TEST(test_no_supper_and_no_game_before_the_last_one_is_over);
+  RUN_TEST(test_a_guest_without_friends_has_nobody_to_play_with);
   RUN_TEST(test_there_is_no_supper_while_the_only_friend_is_in_the_mist);
   RUN_TEST(test_a_guest_is_told_now_and_then_how_to_go_home);
 }

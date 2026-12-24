@@ -25,6 +25,8 @@ void run_round_results_tests();
 void run_round_host_tests();
 void run_round_air_tests();
 void run_round_crowd_tests();
+void run_round_show_tests();
+void run_round_card_tests();
 void run_seating_tests();
 void run_sender_tests();
 void run_session_tests();

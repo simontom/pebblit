@@ -76,6 +76,7 @@ void test_four_friends_play_round_after_round() {
       for (uint8_t i = 0; i < 4; ++i) {
         TEST_ASSERT_EQUAL_UINT16_MESSAGE(sum, t.r.round(i).total(), t.w.label("another sum"));
         TEST_ASSERT_EQUAL_UINT16_MESSAGE(t.r.round(0).goal(), t.r.round(i).goal(), t.w.label("another goal"));
+        TEST_ASSERT_TRUE_MESSAGE(t.r.player[i].show.cardUp() || t.r.player[i].done <= n, t.w.label("no card"));
       }
       t.r.until(0, PartyPhase::Gather, kResultsMs, "no end");
       t.r.run(500);
@@ -96,6 +97,7 @@ void test_who_does_not_play_holds_nobody_up() {
       const uint32_t starts = t.r.player[i].starts;
       TEST_ASSERT_EQUAL_UINT32_MESSAGE(t.r.player[i].habit == Habit::Plays ? 1 : 0, starts, t.w.label("who plays"));
       end = std::max(end, t.r.player[i].endsAt);
+      if (starts == 0) TEST_ASSERT_GREATER_THAN_UINT32_MESSAGE(30, t.r.player[i].cards, t.w.label("sees no card"));
     }
     TEST_ASSERT_TRUE_MESSAGE(t.w.time - end < 3000, t.w.label("too long after the last game"));
   });

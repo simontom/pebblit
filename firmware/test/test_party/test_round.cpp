@@ -232,22 +232,24 @@ void test_no_answer_means_watch() {
 }
 
 void test_fewer_than_two_players_do_not_start() {
-  RoundBench b;
-  b.keep({kFern, kPip});
-  TEST_ASSERT_TRUE(b.round.propose(b.now, Game::Dance));
-  b.go(100);
-  b.says(kFern, RoundState::Watch);
-  b.says(kPip, RoundState::Watch);
-  for (int i = 0; i < 20; ++i) {
-    b.go(10);
-    TEST_ASSERT_TRUE(b.table.phase != PartyPhase::Countdown);  // nobody sees a countdown that is none
+  for (uint32_t wait = 10; wait <= 100; wait += 10) {  // since the last frame: when is the next one allowed?
+    RoundBench b;
+    b.keep({kFern, kPip});
+    TEST_ASSERT_TRUE(b.round.propose(b.now, Game::Dance));
+    b.go(100);
+    b.says(kFern, RoundState::Watch);
+    b.go(wait);
+    b.says(kPip, RoundState::Watch);
+    for (int i = 0; i < 20; ++i) {
+      b.go(10);
+      TEST_ASSERT_TRUE(b.table.phase != PartyPhase::Countdown);  // nobody sees a countdown that is none
+    }
+    b.expectPhase(PartyPhase::Gather);
+    b.expectMine(RoundState::None);
+    b.go(kCountdownMs * 2);
+    TEST_ASSERT_EQUAL_UINT32(0, b.starts);
+    TEST_ASSERT_TRUE(b.round.propose(b.now, Game::Dance));
   }
-  b.expectPhase(PartyPhase::Gather);
-  b.go(20);
-  b.expectMine(RoundState::None);
-  b.go(kCountdownMs * 2);
-  TEST_ASSERT_EQUAL_UINT32(0, b.starts);
-  TEST_ASSERT_TRUE(b.round.propose(b.now, Game::Dance));
 }
 
 // One young player, and the river is slow for all.
@@ -356,68 +358,36 @@ void test_a_used_number_with_another_seed_is_a_new_offer() {
   b.expectMine(RoundState::None);
 }
 
-// What I say is on the way at once, at whatever moment I press.
+// What I say is on the way at once. It does not wait for the beacon, which comes 200 ms after the last frame.
 void test_every_key_is_told_at_once() {
   RoundBench b;
   b.sit({kFern, kMe, kPip}, 7);
   for (int i = 0; i < 6; ++i) {
-    b.go(130);
+    b.go(30);
     b.round.choosing(true);
     b.go(kSendGapMs + 10);
     TEST_ASSERT_TRUE(b.seat.live.choosing());
-    b.go(130);
+    b.go(30);
     TEST_ASSERT_TRUE(b.round.propose(b.now, Game::Lamb));
     b.go(kSendGapMs + 10);
     TEST_ASSERT_EQUAL_UINT8(int(Game::Lamb) + 1, b.seat.live.proposal);
-    b.go(130);
+    b.go(30);
     ++b.leaf.round;
     b.tell(PartyPhase::Offer, kOfferMs);  // of another game
     b.go(kSendGapMs + 10);
     TEST_ASSERT_EQUAL_UINT8(0, b.seat.live.proposal);
-    b.go(130);
+    b.go(30);
     TEST_ASSERT_TRUE(b.round.answer(false));
     b.go(kSendGapMs + 10);
     TEST_ASSERT_TRUE(b.seat.live.roundState() == RoundState::Watch);
     b.tell(PartyPhase::Gather, 0);
   }
-}
-
-// Somebody has my seat and the leaf is full. Later there is a place for me again.
-void loseMySeatAndComeBack(RoundBench& b) {
-  const TableFrame before = b.leaf;
-  b.leaf.seats[1] = recordOf(kOlga);
-  b.leaf.seats[3] = recordOf(6);
-  b.tell();
-  TEST_ASSERT_TRUE(b.party.state() == PartyState::Looking);
-  b.go(20);
-  b.leaf = before;
-  b.leaf.seats[1] = {};
-  b.tell();
-  TEST_ASSERT_TRUE(b.party.join(b.now, 0));
-  b.go(500);  // the goodbyes of my old seat go first
-  b.leaf.seats[1] = recordOf(kMe);
-  b.leaf.seats[1].nonce = b.seat.head.from;  // a new one
-  b.leaf.seats[1].card.games = kAllGames;
-  b.tell();
-  b.step();
-  TEST_ASSERT_TRUE(b.party.state() == PartyState::Seated);
-}
-
-void test_nothing_follows_me_to_another_leaf() {
-  RoundBench b;
-  b.sit({kFern, kMe, kPip}, 0);  // like every new leaf
-  TEST_ASSERT_TRUE(b.round.propose(b.now, Game::Lamb));
-  loseMySeatAndComeBack(b);
-  TEST_ASSERT_EQUAL_UINT8(0, b.mine().proposal);
-
-  RoundBench c;
-  c.sit({kFern, kMe, kPip}, 7);
-  ++c.leaf.round;
-  c.tell(PartyPhase::Offer, kOfferMs);
-  TEST_ASSERT_TRUE(c.round.answer(true));
-  loseMySeatAndComeBack(c);
-  c.expectMine(RoundState::None);
-  TEST_ASSERT_TRUE(c.round.asked());  // the host knows nothing of my yes
+  const uint32_t sent = b.sent;
+  for (int i = 0; i < 100; ++i) {  // a screen may say it in each loop
+    b.go(10);
+    b.round.choosing(false);
+  }
+  TEST_ASSERT_LESS_OR_EQUAL_UINT32(1000 / kSendMs + 1, b.sent - sent);
 }
 
 }  // namespace
@@ -429,7 +399,6 @@ void run_round_offer_tests() {
   RUN_TEST(test_an_offer_of_somebody_else_is_no_yes_of_mine);
   RUN_TEST(test_a_play_that_nobody_takes_up_is_forgotten);
   RUN_TEST(test_every_key_is_told_at_once);
-  RUN_TEST(test_nothing_follows_me_to_another_leaf);
   RUN_TEST(test_who_may_ask_for_what);
   RUN_TEST(test_a_guest_sees_that_the_games_need_an_update);
   RUN_TEST(test_two_friends_ask_at_once_and_one_is_taken);

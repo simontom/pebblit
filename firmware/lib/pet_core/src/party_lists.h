@@ -27,6 +27,8 @@ class SenderList {
   void markGone(uint32_t nonce);
   bool gone(uint32_t nonce) const;
   uint8_t lossPercent(uint32_t nonce) const;  // from the gaps in its frame counter
+  void noteSignal(uint32_t nonce, int8_t rssi);
+  int8_t rssi(uint32_t nonce) const;  // of its last frame; 0: never heard
 
  private:
   struct Sender {
@@ -34,6 +36,7 @@ class SenderList {
     uint32_t nonce = 0;  // 0: a free place
     uint16_t seq = 0;    // of its newest frame
     bool gone = false;
+    int8_t rssi = 0;
     uint32_t heard = 0;
     uint32_t received = 0, missed = 0;
   };
@@ -69,7 +72,8 @@ bool fullFor(const uint8_t mac[6], const TableFrame& t);
 class LeafList {
  public:
   void setMe(const uint8_t mac[6]) { std::memcpy(me_, mac, sizeof(me_)); }
-  // `home` is the table I keep or sit at (0: none). Its hosts always find a place.
+  // `home` is the table I keep or sit at (0: none). Its hosts take the place of a stranger even with a weaker signal,
+  // and never lose theirs to one.
   void note(uint32_t now, uint32_t rxMs, const uint8_t mac[6], int8_t rssi, const TableFrame& t, uint32_t home);
   void noteOtherVersion(uint32_t now, uint32_t rxMs, int8_t rssi, bool goodbye, uint32_t home);
   void expire(uint32_t now);

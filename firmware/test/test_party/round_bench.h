@@ -31,11 +31,11 @@ struct RoundBench : Bench {
   void go(uint32_t ms) {
     for (const uint32_t end = now + ms; now != end;) {
       now += 10;
-      if (now % 100 == 0) hearAll();
+      if ((now - origin) % 100 == 0) hearAll();
       step();
     }
   }
-  void step() {
+  virtual void step() {
     party.step(now);
     round.step(now);
     Start s;
@@ -157,6 +157,7 @@ struct RoundBench : Bench {
   uint8_t revs[8] = {};
   PartyLive lives[8];
 
+  uint32_t origin = 0;  // of the beacons around me
   bool guest = false;
   TableFrame leaf;  // of FERN
   uint32_t leafEnd = 0;

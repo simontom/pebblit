@@ -78,10 +78,11 @@ PartyPage tablePage(uint32_t now, const Party& party) {
   PartyPage page;
   page.strip = T::AtTheLeaf;
   page.n = party.hereCount();
+  const bool free = page.n > 1 && party.table().phase == PartyPhase::Gather;  // no supper and no game is on
   if (party.hosting()) {
-    setKeys(page, T::KeyWave, page.n > 1 ? T::KeySupper : kNoText, T::KeyGlow);
+    setKeys(page, T::KeyWave, free ? T::KeySupper : kNoText, free ? T::KeyPlay : T::KeyGlow);
   } else {
-    setKeys(page, T::KeyWave, kNoText, T::KeyGlow);
+    setKeys(page, T::KeyWave, free ? T::KeyGlow : kNoText, free ? T::KeyPlay : T::KeyGlow);
     if (now % (kHereMs + kHoldHomeMs) >= kHereMs) page.strip = T::HoldHome;
   }
   return page;
