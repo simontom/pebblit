@@ -58,9 +58,13 @@ Order from here: `-supper` and `-fixes` into `-b`, each with a green gate; T10; 
 - `peer_test/table.py` sends commands to several boards on one clock and logs all of them.
 - Measured, in `docs/hw_findings.md`: start and stop times, heap, loss per channel, and a supper of three boards.
 - Frame time on a bare S3 at 80 MHz, in a shared game with three boards or three virtual friends: 25.0 fps, 84-86 % busy.
-- **Open: the friend's board on COM5 (MAC ..1B:34) restarted three times** ("Double exception" in the idle task of core
-  1), once in a plain `ping` test without any code of a party. Its twin with the same program ran on without a fault.
-  Under test: the board itself, or the program.
+- **Open, cause unknown:** one of the two bench boards (the one on COM5) restarted three times on 2026-12-24 between
+  23:00 and 23:20: "Double exception" in the idle task of core 1, `_xt_context_save`. In those minutes its frames were
+  lost more and more (3 % to 27 %, once 53 %). One of the three was in a plain `ping`, without any code of a party. Its
+  twin ran the same program for over an hour without a fault. Afterwards the same board ran 13 minutes with an older
+  program and 16 minutes with this one: no restart, 0.0 % lost. So it looks like a disturbance from outside (radio or
+  USB power) and not like the session, but that is not proven. The party went on without it, as it should: seat held,
+  points kept, the round finished. If a Pebblit ever restarts in Friends, look here first.
 - **Never tested:** ESP-NOW on the Pebblit's own ESP32, range, walls, four boards, heat, the real colours, a real
   time sync that is cancelled.
 
