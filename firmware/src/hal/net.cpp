@@ -41,7 +41,7 @@ uint32_t ntpQuery(const char* host) {
   uint8_t pkt[48] = {0};
   pkt[0] = 0x23;  // LI 0, version 4, mode 3 (client)
   IPAddress ip;
-  if (!WiFi.hostByName(host, ip)) return 0;
+  if (WiFi.hostByName(host, ip) != 1) return 0;  // a failure is a non-zero error code, not false
   udp.beginPacket(ip, 123);
   udp.write(pkt, sizeof(pkt));
   udp.endPacket();
