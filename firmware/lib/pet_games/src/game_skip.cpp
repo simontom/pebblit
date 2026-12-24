@@ -54,7 +54,7 @@ GameOutcome SkipGame::step(uint32_t nowMs, pet::IRng& rng) {
     if (++round_ >= kThrows) {
       phase_ = 2;
       out.finished = true;
-      out.won = totalSkips_ >= 6;
+      out.won = totalSkips_ >= int(winLine(out.game));
       out.score = uint16_t(totalSkips_);
     } else {
       startThrow(nowMs, rng);

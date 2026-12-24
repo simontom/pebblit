@@ -81,7 +81,7 @@ GameOutcome LeavesGame::step(uint32_t nowMs, pet::IRng& rng) {
         if (++round_ >= 3) {
           phase_ = 4;
           out.finished = true;
-          out.won = wins_ >= 2;
+          out.won = wins_ >= int(winLine(out.game));
           out.score = uint16_t(wins_);
         } else {
           startRound(nowMs, rng);

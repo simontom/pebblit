@@ -7,3 +7,4 @@ void run_dance_tests();
 void run_drip_tests();
 void run_skip_game_tests();
 void run_lamb_tests();
+void run_goal_tests();

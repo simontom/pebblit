@@ -13,7 +13,7 @@ class LambGame {
  public:
   static constexpr int kStones = 5, kGoal = kStones + 1;  // positions: 0 near bank, 1..5 stones, 6 far bank
   static constexpr uint32_t kRoundMs = 45000, kHopMs = 260, kSplashMs = 900, kWarnMs = 500, kCheerMs = 700;
-  static constexpr int kWinCrossings = 2;
+  static constexpr int kWinCrossings = winLine(pet::Game::Lamb);
   enum Level : uint8_t { Under, Sinking, Up };  // Sinking: still safe, ripples (it goes under in < kWarnMs)
 
   void start(uint32_t nowMs, pet::IRng& rng);
