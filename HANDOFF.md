@@ -1,4 +1,4 @@
-# Pebblit — project status and handoff (2026-12-19)
+# Pebblit — project status and handoff (2026-12-24)
 
 An original virtual pet ("Pebblit", a fluffy living river stone) for the **LilyGO TTGO TS v1.4**
 (ESP32-D0WDQ6, 1.8" ST7735 160x128, MPU9250, 3 buttons, microSD). Written in C++ with PlatformIO.
@@ -15,7 +15,7 @@ This file is the entry point for anyone (human or AI) continuing the work.
 - **Feature 5 (home-network portal, saved networks, pairing security) spec + review amendments:** [docs/superpowers/FEATURE5_HOME_WIFI_SPEC.md](docs/superpowers/FEATURE5_HOME_WIFI_SPEC.md).
 - **Feature 5b (sealed portal: QR pairing key, encrypted + signed requests/responses) spec + reviews:** [docs/superpowers/FEATURE5B_SEALED_PORTAL_SPEC.md](docs/superpowers/FEATURE5B_SEALED_PORTAL_SPEC.md).
 - **Feature 6 (OTA firmware updates: A/B slots, rollback-safe boot, sealed upload, Hold OK install) spec, draft, not implemented:** [docs/superpowers/FEATURE6_OTA_SPEC.md](docs/superpowers/FEATURE6_OTA_SPEC.md).
-- **Feature 7 (friend visits: the leaf supper and games together over ESP-NOW) spec + reviews, being built on branch `feature/friend-visits`:** [docs/superpowers/FEATURE7_FRIEND_VISITS_SPEC.md](docs/superpowers/FEATURE7_FRIEND_VISITS_SPEC.md), plan: [docs/superpowers/plans/2026-12-23-friend-visits.md](docs/superpowers/plans/2026-12-23-friend-visits.md). **What is done and how to go on: [docs/superpowers/FEATURE7_PROGRESS.md](docs/superpowers/FEATURE7_PROGRESS.md).**
+- **Feature 7 (Friends: visits of 2-4 boards over ESP-NOW, the leaf supper and games together) spec + reviews + "As built". Built and tried on bare ESP32-S3 boards, not yet on a Pebblit with its display:** [docs/superpowers/FEATURE7_FRIEND_VISITS_SPEC.md](docs/superpowers/FEATURE7_FRIEND_VISITS_SPEC.md), plan: [docs/superpowers/plans/2026-12-23-friend-visits.md](docs/superpowers/plans/2026-12-23-friend-visits.md). **What is done, on which branch, and how to go on: [docs/superpowers/FEATURE7_PROGRESS.md](docs/superpowers/FEATURE7_PROGRESS.md).**
 - **Git:** local repo in this folder, every milestone committed (`git log --oneline`).
 
 ## 1. Build, flash, test
@@ -27,12 +27,13 @@ Tools: PlatformIO at `%USERPROFILE%\.platformio\penv\Scripts\pio.exe` (platform 
 cd D:\Work\Coding\pebblit\firmware
 pio run -e ttgo                                # build
 pio run -e ttgo -t upload --upload-port COM4   # flash (board = CP210x on COM4)
-pio test -e native                             # 275 unit tests on the PC (also on the board: pio test -e ttgo) (contracts, core, games, gestures, motion, rules)
+pio test -e native                             # 960 unit tests on the PC (also on the board: pio test -e ttgo) (contracts, core, games, gestures, motion, party, rules)
 node tools/portal_js_test.mjs                  # phone-portal page script (38 checks, same vectors as C++/Python)
 node tools/portal_page_test.mjs [<URL>]        # page glue on a fake DOM (32 checks; + typed key on the live board)
 python tools/portal_client.py <URL>            # sealed-portal end-to-end test against the board (console `portal` prints the URL)
 python tools/qr_check.py tools/shots/<x>.png   # decode + verify a QR from a drive.py screenshot
 pio device monitor                             # serial console 115200 (type: help)
+powershell -ExecutionPolicy Bypass -File tools/gate.ps1   # all checks of AGENTS.md side by side; the unit tests in two lanes, 248 + 712
 C:/Python314/python tools/gen_art.py           # regenerate all art -> src/gen/art.*, art/preview.png
 ```
 **Manual:** edit [MANUAL.md](MANUAL.md) and its print twin [docs/manual/manual.html](docs/manual/manual.html) together, then print
@@ -46,7 +47,13 @@ Start-Process $edge -Wait -ArgumentList @('--headless','--disable-gpu','--no-pdf
 Build output lives in `%USERPROFILE%\.pio-ws\pebblit` (short path: avoids the Windows 260-char limit).
 
 Other projects in the repo: `board_test/` (hardware test sketch, Adafruit lib), `blink_test/`
-(LED-only sanity sketch), `pin_probe/` (backlight/pin probe sketch).
+(LED-only sanity sketch), `pin_probe/` (backlight/pin probe sketch), and two for Friends on a bare ESP32-S3 (no panel, buttons or sensors):
+- `headless/`: the whole firmware; only `board_pins.h` and the buttons are replaced. `python headless/party.py PORT OUTDIR "SECONDS command" ...`
+  presses the keys by the clock and saves `log.txt`, the screens and `sheet.png`.
+- `peer_test/`: the session, the supper and the radio code with a scripted friend that also plays the games, and a bench for the radio.
+  Commands: `friend <0-2> [leaf]`, `friend off`, `leave`, `back`, `mute <s>`, `sick`, `well`, `old`, `rules`, `table`, `offer <game>`, `play`, `watch`,
+  `skill <0-100>`; `open`, `close`, `cycle [n]`, `ping [s] [random|fixed|listen]`, `stats`, `restart`. `table.py` drives several boards on
+  one clock, `bench.py` sends one command to several boards. Both need pyserial (PlatformIO's own Python has it).
 
 ## 2. Hardware facts that matter (all verified)
 | Thing | Fact |
@@ -66,7 +73,9 @@ Other projects in the repo: `board_test/` (hardware test sketch, Adafruit lib), 
 | Path | What |
 |---|---|
 | `lib/pet_core/src/pet.h, pet_{time,sim,care,life,forms,calendar,save,restore}.cpp` | **All game rules & save codec**, pure C++17, no Arduino: stats/decay, burrs, naps, bedtime/quiet hours, need calls (seen/answered/unanswered), Sniffles, Dormant/revive, bond, stages (incl. Teen "Shingle") + six adult forms (Brightstone/Skimmer/Driftle/Glint/Puddingstone/Cobble) with perks, Send-off, routine histogram, glow motif, time zone + EU summer time, clock rebase (`onClockStepped`), `pet_save.*` binary codec (schema 14) + hex codec (`toHex`/`fromHex`), `sanitize()` + `Pet::restoreState()` (phone-portal restore) |
-| `lib/pet_games/src/*` | **Mini-game logic**, pure C++17, no Arduino: `game_leaves`, `game_echo`, `game_lift`, `game_dance`, `game_drip`, `game_skip`, `game_lamb` + `pet_games.h` |
+| `lib/pet_games/src/*` | **Mini-game logic**, pure C++17, no Arduino: `game_leaves`, `game_echo`, `game_lift`, `game_dance`, `game_drip`, `game_skip`, `game_lamb` + `pet_games.h`; `points.h`, `result_text.*` (points and closing words of a game); `round_bot.*`, `round_player.*`, `crowd_player.*` (the virtual friends really play the games) |
+| `lib/pet_core/src/party*` | **Friends (Feature 7)**, pure + tested. Session: `party.h` with `party_host.cpp` / `party_guest.cpp`, `party_wire` (the bytes on the air), `party_lists` (senders, leaves near), `party_round` (a shared game). Screen without drawing: `party_page` (words and keys), `party_text` (every text), `party_life` (when a press counts, going home by itself), `party_news`, `party_moves`, `party_layout`. Virtual friends and tests: `party_air` (simulated radio), `party_friend`, `party_crowd`, `party_command` (the console words) |
+| `lib/pet_core/src/supper*`, `round_show.*`, `pals.*`, `spsc_ring.h`, `name_rules.h` | The leaf supper: `supper` (rules), `supper_pay` (once per day of the pet: stamp first, then the pet), `supper_show` (words, keys, movements); the same for a shared game in `round_show`; the stamp of the last paid supper; the ring between the radio callback and the loop; what a name may hold |
 | `lib/pet_core/src/wifi_list.*`, `portal_auth.*` | Saved WiFi list (≤ 5, most recent first, strongest-pick, NVS blob codec, resync back-off) and phone-portal Host/Origin checks, pure + tested |
 | `lib/pet_core/src/sha256.*`, `seal.*`, `pair_key.*`, `web_text.*` | Feature 5b: SHA-256/HMAC, the sealed portal protocol (protocol spec at the top of `seal.h`), pairing-key base32 + QR payloads, form decoding / HTML escaping / base64; pure + tested (FIPS/RFC vectors + golden vectors shared with the page script and `tools/seal_ref.py`) |
 | `lib/pet_core/src/gestures.*` | Button gestures (short/long/repeat/nuzzle) from debounced levels |
@@ -76,13 +85,13 @@ Other projects in the repo: `board_test/` (hardware test sketch, Adafruit lib), 
 | `lib/pet_core/src/time_math.h`, `motion_math.h`, `pet_interfaces.h`, `pet_internal.h` | Wrap-safe ms deadlines, vector maths, IRng/clock interfaces, shared core internals |
 | `lib/pet_core/src/motion.*`, `motion_tap.cpp` | Accelerometer gestures: tilt (lean), shake, face-down (4 s), `RockDetector` (gentle 0.4–1.5 Hz rock-to-sleep + desk button fallback), `DoubleTap` (pat-pat) and `TossCatch` |
 | `lib/pet_core/src/pcg32.*` | Deterministic RNG |
-| `test/test_*` | Unity tests: contracts, core (save codec, save timer, restore, time math, seal, WiFi list/auth, HTTP head, web text), games, gestures, motion, rules |
+| `test/test_*` | Unity tests: contracts, core (save codec, save timer, restore, time math, seal, WiFi list/auth, HTTP head, web text), games, gestures, motion, rules, party (sessions of 2-4 boards over the simulated radio, supper, rounds, texts, console) |
 | `src/main.cpp` | Boot: pins, display, load save, clock, `app::begin`, serial console |
-| `src/ui/*` | Modularized UI & scenes (`app.cpp`/`app.h`, `ui_internal.h`, `chrome`, `weather_fx`, `moments_view`, `stage_view`, `motion_net`, `scenes_{care,bed,games,games_river,setup,shop,status}`, `scene_lamb`, `visitors_view`, `scene_portal`, `portal` (session + security gate) + `portal_http` + `portal_internal.h` + `portal_seal` (sealed responses) + `portal_routes` + `portal_page` + `portal_script` (page JS, twin of `seal.*`), `console`, `console_world` (console `weather`/`season`/`moment`), `frame_stats` (console `perf`)): Home, Carousel, Pantry, Brush, Read, Bed (Rock-to-sleep), Mend, Status, Settings, Shop, Clock set, Name, Hatch, Play picker + 7 games, Send-off, Motion setup, WiFi & phone portal; animations; mood dot; LED policy; save policy; console commands |
+| `src/ui/*` | Modularized UI & scenes (`app.cpp`/`app.h`, `ui_internal.h`, `chrome`, `weather_fx`, `moments_view`, `stage_view`, `motion_net`, `scenes_{care,bed,games,games_river,setup,shop,status}`, `scene_lamb`, `visitors_view`, `scene_portal`, `portal` (session + security gate) + `portal_http` + `portal_internal.h` + `portal_seal` (sealed responses) + `portal_routes` + `portal_page` + `portal_script` (page JS, twin of `seal.*`), `console`, `console_world` (console `weather`/`season`/`moment`), `frame_stats` (console `perf`); Friends: `scene_party`, `scene_supper`, `party_games`, `party_radio` (real radio or virtual friends), the drawing in `party_view` + `party_supper_view` + `party_round_view`, `console_party`): Home, Carousel, Pantry, Brush, Read, Bed (Rock-to-sleep), Mend, Status, Settings, Shop, Clock set, Name, Hatch, Play picker + 7 games, Send-off, Motion setup, WiFi & phone portal, Friends; animations; mood dot; LED policy; save policy; console commands |
 | `src/ui/gfx.*` | 8bpp framebuffer drawing: 4bpp sprite blitter (2x), clip, ellipse, LUT night/sick tints |
 | `src/hal/display_lgfx.cpp` | LovyanGFX panel, own framebuffer → LUT → DMA strips, direct fb text via original 5×7 font (`src/hal/font5x7.h`) |
-| `src/hal/save.*` | NVS A/B pet record, CRC32, **schema 14** (schemas 1-13 migrate; 9 = rotateMode 0/1/2, 10 = `skipBest`, 11 = `bedStyle`/`ownedBeds`/`weatherSeenMask`/`seasonSeenMask`, 12 = `lambBest`, 13 = `ledger.lowSamples` + Stage values 9 Glint / 10 Puddingstone, 14 = `formsRaised` + `settings.momentYear`/`momentMask`; older firmware rejects a newer record, so a downgrade needs a backup restore), `past` send-off lines; boot load runs `pet::sanitize()` |
-| `src/hal/net*.cpp` | `net.cpp`: state (every start is a CAS from Idle), time sync task (scan → strongest saved network → NTP, radio off), `WiFi.persistent(false)`; `net_creds.cpp`: saved networks as one NVS blob `wifiL` (migrates old `wifiS`/`wifiP`, erases the driver's copy); `net_portal.cpp`: portal link — home mode (async scan + join, mDNS `pebblit.local`) or direct mode (WPA2 AP `Pebblit-portal` + captive DNS), routes installed by the UI |
+| `src/hal/save.*` | NVS A/B pet record, CRC32, **schema 14** (schemas 1-13 migrate; 9 = rotateMode 0/1/2, 10 = `skipBest`, 11 = `bedStyle`/`ownedBeds`/`weatherSeenMask`/`seasonSeenMask`, 12 = `lambBest`, 13 = `ledger.lowSamples` + Stage values 9 Glint / 10 Puddingstone, 14 = `formsRaised` + `settings.momentYear`/`momentMask`; older firmware rejects a newer record, so a downgrade needs a backup restore), `past` send-off lines; `pals` = the pet's day of the last paid supper, a key of its own (no schema change); boot load runs `pet::sanitize()` |
+| `src/hal/net*.cpp` | `net.cpp`: state (every start is a CAS from Idle), time sync task (scan → strongest saved network → NTP, radio off), `WiFi.persistent(false)`; `net_creds.cpp`: saved networks as one NVS blob `wifiL` (migrates old `wifiS`/`wifiP`, erases the driver's copy); `net_portal.cpp`: portal link — home mode (async scan + join, mDNS `pebblit.local`) or direct mode (WPA2 AP `Pebblit-portal` + captive DNS), routes installed by the UI; `net_party.cpp`: ESP-NOW broadcasts on channel 1 while Friends is open (`State::Party`), never joined to a network; a running time sync gives way and is owed (`syncOwed()`). `startSync()` returns false when the radio is taken or no network is saved |
 | `src/hal/imu.*` | MPU9250 driver (accel, die temperature) + `imucal` (axis mapping) in NVS |
 | `src/hal/display.h`, `led.cpp` + `mood_light.h`, `buttons.*`, `backlight.*` | Display interface, LED patterns behind the `MoodLight` interface, debounced buttons, backlight (no-op on this board) |
 | `src/gen/art.*` | **Generated** sprites + palette (do not edit by hand; edit `tools/gen_art.py`) |
@@ -94,12 +103,18 @@ Other projects in the repo: `board_test/` (hardware test sketch, Adafruit lib), 
 - Home: need bubble (priority sick > hungry > tired > burrs > bored, "+" when more), mood dot +
   glow-seam colour/pulse, posture by mood, burrs in the fluff, night palette in quiet hours.
 - Buttons on Home: L click = Look (quick peek at meters, click again or 4 s hides), hold L = nuzzle, M = act on the bubble or "Hi!",
-  R = menu, hold R = screen off. **While asleep R opens a quiet menu (Status, Settings only)** and never asks to
-  wake it (user, 2026-12-13); waking is M ("Wake").
+  R = menu, hold R = screen off. **While asleep R opens a quiet menu (Status, Settings and Friends only)** and never asks to
+  wake it (user, 2026-12-13); waking is M ("Wake"). Friends, added 2026-12-24, does ask, because a visit needs it awake.
 - Care & Menu: Pantry (cracker / rain drop / River Berry), Brush (alternate L/R), Play, Read, Bed, Mend (tea),
   Status (7 pages: Needs, Life, Personality, Journal, Souvenirs, Memories, Forms), Settings (clock, time zone, summer time, quiet hours,
   pause, **WiFi & phone**, sync time, motion setup, Rotate 180, **Reset pet** (own warning screen, hold OK to erase),
-  about), Shop.
+  about), Shop, Friends.
+- **Friends (Feature 7, 2026-12-24):** Menu → Friends opens the radio, finds or sets a leaf, and seats 2-4 pets around it; one board keeps the
+  table, and another one takes over when it goes. The **leaf supper**: everyone brings a dish, a friend fills your plate, thanks, lights, card. The
+  first one per day of the pet's own life (1440 lived minutes) pays Joy +8, Bond +2, Dew +3 (inside the daily 16), Shy -1; a sick pet gets
+  tea. **Games together:** the seven games with one shared round and one shared goal, paid by the same `payGame()` as alone. Nothing a friend
+  sends can open the radio, start a game or pay twice. `Pet::keepCompany()` holds bedtime, naps and calls off during the visit. Texts and
+  keys for the player: MANUAL.md section 10.
 - Games (R → Play): Three Leaves (track the pebble under swapping leaves), Echo Glow (repeat light sequences,
   from the child stage), and **exercise**: **Pebble Lift** (30 s: stop the swinging marker in the green zone as many times as you can;
   the twig barbell carries an acorn, then a pebble from 5 lifts and a river stone from 12, each faster with a smaller zone; 12 lifts win) and **River Dance** (12 notes L/M/R
@@ -148,11 +163,17 @@ Other projects in the repo: `board_test/` (hardware test sketch, Adafruit lib), 
 `heap`, `perf` (frame timing since the last `perf`: fps, draw/push, late frames, busy share), `time <epoch>`, `led on|need|sick|off`, `save`, `save dump`, `hatch`, `name <letters>` (only a hatched pet without a name; an unnamed one shows the picker instead of Home), `reset` (erases the pet!),
 `imu`, `temp` (MPU9250 die temperature: °C and raw; inside the case, no offset; screen must be on), `wifi` (list) / `wifi <ssid> [pass]` / `wifi forget <ssid|all>`, `ntp` (prints "busy" while the portal is open), `portal [open]` (opens WiFi & phone / prints the page URL with the pairing key: USB = physical access), `weather [clear|mist|rain|storm|snow|auto]`, `season [spring|summer|autumn|winter|auto]`, `moment [solstice|feast|yearsend|spring|midsummer|autumn|none|auto|reset]` (scene only, no gift; `reset` clears this year's gifts; the real gift: `time <epoch>` on the date), `go forms`,
 **test driving:** `btn l|m|r [long|hold|repeat|release]` (virtual buttons), `go home|bed|lift|dance|drip|skip|lamb|echo|leaves|status|settings|shop`, `rng <seed>`,
-`do nuzzle|pat|brush|tea|cracker|rain|read|bed`, `visit sheep|dino|none|auto`, `taplog on|off`, `shot` (framebuffer dump). There is no real `help`: any unknown word prints the (shortened) usage line.
+`do nuzzle|pat|brush|tea|cracker|rain|read|bed`, `visit sheep|dino|none|auto`, `taplog on|off`, `shot` (framebuffer dump).
+**Friends:** `party` or `party stat` (session, signal and loss per friend, supper, round, heap), `party open|set|join|supper|skip|leave|hostgone`, `party sim off|<1-3> [loss %|air]`
+(virtual friends MOSS, FERN, WWWWWWWW, no second board needed; before Friends is opened; `air` = with the real radio on), `party table full|two|four`, `party offer <game>|yes|no`,
+`party skill <n> <0-100>`, `party radio busy|fail|ok`, `party stamp clear` (the next supper pays again), `party pay on|off`,
+`party friend <n> back|leave|mute <s>|sick|grow|stage <1-10>|name <letters or ->|old|rules|offer <game>|play|watch`; games: `leaves echo lift dance drip skip lamb`.
+There is no real `help`: any unknown word prints the (shortened) usage line.
 
 **On-board test driver:** `python firmware/tools/drive.py [--reset] "cmd" wait:500 shot:name ...` sends console
 commands over COM4 and saves 3x PNG screenshots to `firmware/tools/shots/`. Example screenshots from the
-2026-12-12 on-board test run are in `docs/shots/`.
+2026-12-12 on-board test run are in `docs/shots/`. The three `party_render_*.png` there are **not** screenshots: they were rendered on
+a PC from the drawing code of Friends, before it ran on a board.
 
 ## 7. Known gaps / next steps (in suggested order)
 1. **On-board test run 2026-12-12 (via drive.py, all OK):** wake, feeding + chew, Pebble Lift (stats), River Dance
@@ -162,6 +183,9 @@ commands over COM4 and saves 3x PNG screenshots to `firmware/tools/shots/`. Exam
 1b. **Phone portal (Feature 5/5b):** scanning the on-screen QRs with a real phone works (user, 2026-12-19). Still untried:
    a scan at an angle on the TN panel and Direct mode's captive sign-in sheet on iOS/Android (smoke 48, 50). The rest is
    automated (portal_client.py, portal_page_test.mjs, qr_check.py).
+1c. **Friends:** the supper and all seven games were played on bare ESP32-S3 boards (docs/hw_findings.md). **Never tested:** ESP-NOW on
+   the Pebblit's own ESP32, range, walls, four boards, heat, the real colours of the panel, a real time sync that is cancelled. Next: smoke
+   62-71 on the Pebblit, then with a second board. Open review findings: FEATURE7_PROGRESS.md.
 2. **Battery (M4/M7):** light/deep sleep and VBAT reading. Blocked by the always-on backlight
    (it drains the battery); needs a hardware mod (transistor on the backlight from GPIO27) or acceptance.
 3. Originality: the friend silhouette test + reverse image search (user task, now including the Elder).
