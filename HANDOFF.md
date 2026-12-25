@@ -103,8 +103,8 @@ Other projects in the repo: `board_test/` (hardware test sketch, Adafruit lib), 
 - Home: need bubble (priority sick > hungry > tired > burrs > bored, "+" when more), mood dot +
   glow-seam colour/pulse, posture by mood, burrs in the fluff, night palette in quiet hours.
 - Buttons on Home: L click = Look (quick peek at meters, click again or 4 s hides), hold L = nuzzle, M = act on the bubble or "Hi!",
-  R = menu, hold R = screen off. **While asleep R opens a quiet menu (Status, Settings and Friends only)** and never asks to
-  wake it (user, 2026-12-13); waking is M ("Wake"). Friends, added 2026-12-24, does ask, because a visit needs it awake.
+  R = menu, hold R = screen off. **While asleep R opens a quiet menu (Status and Settings only)** and never asks to
+  wake it (user, 2026-12-13); waking is M ("Wake"). Friends is not in it either (user, 2026-12-25): a visit needs it awake.
 - Care & Menu: Pantry (cracker / rain drop / River Berry), Brush (alternate L/R), Play, Read, Bed, Mend (tea),
   Status (7 pages: Needs, Life, Personality, Journal, Souvenirs, Memories, Forms), Settings (clock, time zone, summer time, quiet hours,
   pause, **WiFi & phone**, sync time, motion setup, Rotate 180, **Reset pet** (own warning screen, hold OK to erase),

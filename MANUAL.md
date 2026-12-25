@@ -17,7 +17,7 @@ always shows what each button does right now.
 | **LEFT** (click) | **Look**: quick peek at the four need meters (food, joy, clean, energy); click again to hide (label shows **Hide**), or it hides by itself after 4 s |
 | **LEFT** (hold) | **Nuzzle**: it presses against the glass and warm glows float up; gives Joy and Bond (the first 5 nuzzles a day count). While it sleeps, holding LEFT asks whether to wake it |
 | **MIDDLE** (short) | **Do what it wants**: the label changes (Feed, Brush, Play, Bed, Tea, Wake). With no wish it says **Hi!**: it hops and shows its glow pattern |
-| **RIGHT** (click) | **Menu**. While it sleeps this is a **quiet menu** with only Status, Settings and Friends, so you can check on it or change settings without waking it (Friends asks whether to wake it). To wake it, use the middle button (**Wake**) and confirm **Yes**. (A daytime nap ends with any button press, a little groggy.) |
+| **RIGHT** (click) | **Menu**. While it sleeps this is a **quiet menu** with only Status and Settings, so you can check on it or change settings without waking it. To wake it, use the middle button (**Wake**) and confirm **Yes**. (A daytime nap ends with any button press, a little groggy.) |
 | **RIGHT** (hold) | Screen off (black) right away. Any button turns it back on |
 | **In deep sleep (Dormant)** | Short presses only: **LEFT = Nuzzle**, **MIDDLE = Tea**, **RIGHT = Brush** (no menu; see section 6). |
 
@@ -287,6 +287,7 @@ alone, and so it costs the same Energy: a Pebblit that is too sleepy to play (be
 list while a Pebbling is at the leaf.
 
 **Good to know about visits**
+- A sleeping Pebblit is not at home for friends: wake it first (the middle button on Home), then Friends is in the menu.
 - After its bedtime it stays up for its friends, and goes to bed after 20 quiet minutes as usual.
 - With nobody around, Friends closes by itself: after a minute without a leaf, or after 3 minutes with your own leaf out.
   With friends it closes after 5 minutes without a press. Until then the screen stays on.

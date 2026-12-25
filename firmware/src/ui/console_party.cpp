@@ -99,7 +99,8 @@ const char* open(AppContext& c, uint32_t now) {
   if (c.anim == Anim::Farewell) return "busy: the pet is leaving, try again in a few seconds";
   c.lastInputMs = now;
   const pet::Reaction welcome = c.pet->canVisit();
-  if (welcome != pet::Reaction::Ok && welcome != pet::Reaction::Asleep) return "refused";  // the hatching scene stays
+  if (welcome == pet::Reaction::Asleep) return "party: it sleeps, wake it first (btn m at Home, twice)";
+  if (welcome != pet::Reaction::Ok) return "refused";  // the hatching scene stays
   openFriends(c, now);
   return partyOpen() ? "ok" : "refused";
 }

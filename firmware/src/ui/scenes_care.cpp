@@ -46,7 +46,7 @@ void buildMenu(AppContext& c) {
   kItemCount = 0;
   bool quiet = c.pet->asleep();
   for (int i = 0; i < kAllItems; ++i)
-    if (!quiet || i == kItStatus || i == kItSettings || i == kItFriends) menuIds[kItemCount++] = i;
+    if (!quiet || i == kItStatus || i == kItSettings) menuIds[kItemCount++] = i;
   if (c.carouselIdx >= kItemCount) c.carouselIdx = 0;
 }
 
@@ -54,11 +54,6 @@ void buildMenu(AppContext& c) {
 void drawIcon(const art::Sprite& icon, int cx, int cy, int scale) {
   const int s = icon.w > 12 ? scale - 1 : scale;
   gfx::blit(icon, cx - icon.w * s / 2, cy - icon.h * s / 2, s);
-}
-
-void askToWake(AppContext& c, bool forFriends) {
-  c.wakeForFriends = forFriends;
-  c.scene = Scene::WakeAsk;
 }
 
 void drawCarousel(AppContext& c, uint32_t now) {
@@ -118,7 +113,7 @@ void handleHome(AppContext& c, const Ev& e, uint32_t now) {
   if (e.b == Btn::L && e.k == Kind::HoldStart) {
     c.peekUntilMs = 0;
     if (c.pet->asleep()) {
-      askToWake(c, false);
+      c.scene = Scene::WakeAsk;
       swallowHeldButtons(c);
     } else {
       useLeftHold();
@@ -261,17 +256,14 @@ void openItem(AppContext& c, int idx, uint32_t now) {
     case kItStatus: enterStatus(c); break;
     case kItSettings: enterSettings(c); break;
     case kItShop: enterShop(c); break;
-    case kItFriends:
-      if (c.pet->asleep()) askToWake(c, true);
-      else openFriends(c, now);
-      break;
+    case kItFriends: openFriends(c, now); break;
     default: break;
   }
 }
 
 void bubbleAct(AppContext& c, uint32_t now) {
   if (c.pet->s.dormant) { react(c, c.pet->nuzzle(), Anim::None, now); return; }
-  if (c.pet->asleep()) { askToWake(c, false); return; }
+  if (c.pet->asleep()) { c.scene = Scene::WakeAsk; return; }
   switch (c.pet->topNeed()) {
     case Need::Hungry: react(c, c.pet->feedCracker(), Anim::Eat, now); break;
     case Need::Mossy: openItem(c, kItBrush, now); break;
@@ -354,10 +346,6 @@ void handleCareScene(AppContext& c, const Ev& e, uint32_t now) {
       break;
     case Scene::WakeAsk:
       if (e.k != Kind::Short) break;
-      if (e.b == Btn::M && c.wakeForFriends) {
-        openFriends(c, now);
-        break;
-      }
       if (e.b == Btn::M) { react(c, c.pet->wake(), Anim::Wake, now); showToast(c, "*yawn*", now); }
       c.scene = Scene::Home;
       break;
