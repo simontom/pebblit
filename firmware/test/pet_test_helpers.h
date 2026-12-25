@@ -23,9 +23,9 @@ inline uint32_t localAt(uint32_t day, uint32_t hh, uint32_t mm) {
 }
 
 // A hatched pet whose sim starts at local 07:00, Known clock, CET.
-inline void freshPet(Pet& p, ClockState cs = ClockState::Known, uint32_t start = kStart) {
+inline void freshPet(Pet& p, ClockState cs = ClockState::Known, uint32_t start = kStart, uint32_t seed = 42u) {
   p = Pet();
-  p.seed(42u, 54u);
+  p.seed(seed, 54u);
   p.s.settings.clock = cs;
   p.s.settings.tzOffsetSec = 3600;
   p.s.lastSimEpoch = start;

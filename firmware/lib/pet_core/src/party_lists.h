@@ -51,23 +51,35 @@ class SenderList {
 constexpr uint8_t kLeavesMax = 4;
 constexpr uint32_t kLobbyExpiryMs = 3000;  // a leaf is listed for that long after its last frame
 
+// Which leaf: a table can have two hosts for a while. 0, 0: none.
+struct LeafKey {
+  uint32_t table = 0, host = 0;
+  bool operator==(const LeafKey& other) const { return table == other.table && host == other.host; }
+  bool operator!=(const LeafKey& other) const { return !(*this == other); }
+};
+
 // A table near by, as its host last described it.
 struct Leaf {
-  uint32_t table = 0, host = 0;  // together the key: a table can have two hosts for a while
+  uint32_t table = 0, host = 0;
+  LeafKey key() const { return {table, host}; }
   uint8_t mac[6] = {};           // of the host
   PartyCard card;                // of the host
   uint8_t epoch = 0;
   uint8_t here = 0, seats = 0;  // "3 of 4 here"
   uint8_t guests = 0;           // that the host hears
-  bool full = false;
+  bool full = false;            // for me
   bool otherVersion = false;  // one entry for all of them, and nothing else is known
   int8_t rssi = 0;
   uint32_t since = 0, heard = 0;  // its first and its last frame
 };
 
+// No free seat for that board, and none that was its own before it restarted or was lost: that one it gets again.
+bool fullFor(const uint8_t mac[6], const TableFrame& t);
+
 // The list of leaves, most guests first.
 class LeafList {
  public:
+  void setMe(const uint8_t mac[6]) { std::memcpy(me_, mac, sizeof(me_)); }
   // `home` is the table I keep or sit at (0: none). Its hosts take the place of a stranger even with a weaker signal,
   // and never lose theirs to one.
   void note(uint32_t now, uint32_t rxMs, const uint8_t mac[6], int8_t rssi, const TableFrame& t, uint32_t home);
@@ -86,6 +98,7 @@ class LeafList {
   void remove(const Leaf* leaf);
   void sortIn(Leaf* leaf);
 
+  uint8_t me_[6] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};  // no board has that one
   Leaf leaves_[kLeavesMax] = {};
   uint8_t count_ = 0;
 };

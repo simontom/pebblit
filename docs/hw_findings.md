@@ -106,6 +106,106 @@ Facts verified on this exact board. Every pin-dependent decision goes through
   APB stays at 80 MHz from 80 MHz up, so SPI, LEDC and UART are unaffected). The prebuilt Arduino core has
   `CONFIG_PM_ENABLE` off, so IDF automatic frequency scaling (`esp_pm_configure`) is not available.
 
+## ESP-NOW between two ESP32-S3 Super Minis (2026-12-24, `peer_test/`)
+- Both boards on one desk (-31 to -40 dBm), broadcasts of 176 bytes on channel 1, 20 a second each, no modem sleep.
+- Radio on: 15 ms, the first time after a boot up to 62 ms. Off: 9 ms. 20 times on and off: no failure, and the heap
+  came back to within 12 bytes. The radio takes about 42 KB of heap while it is on.
+- Loss, 26 runs of 4 s per channel: channel 1 0.09 % (worst run 1.2 %), channel 6 1.1 % (3.8 %), channel 11 0.4 % (one
+  run 11 %). In all 19 of the 78 runs that lost anything, both boards lost the same share. Both sent every 50 ms and
+  were started at the same moment, so some of it may be two frames that met in the air. A party spreads its frames.
+- **Bursts of heavy loss happen.** The first run of 20 s lost 64 and 70 %, two later ones 21 and 26 % in one
+  direction; the same program lost nothing in the runs after that. Not the cause: the time between the WiFi start and
+  `esp_now_init()`, a missing send callback, 20 starts in a row. Frames sent at the same moment made no difference in
+  steps of 0.5 ms (offsets of -5 to +5 ms: 40 of 40 heard each); a closer match was not tried. Other traffic on the
+  channel is possible. The cause is not known.
+- The start and stop times, the heap and the bursts come from `peer_test/`. The loss per channel, the offsets and the
+  other causes were measured with throwaway sketches. The boards ran at their default clock, not at the 80 MHz of the
+  Pebblit.
+- Not measured: range, walls, the old ESP32 of the Pebblit, and how long the lookup of a time
+  server blocks when the DNS server is dead (about 14 s for two of them, by reading the library).
+
+## A leaf supper of three ESP32-S3 Super Minis (2026-12-24, `peer_test/`, commands `friend`, script `table.py`)
+Each board runs one `PartyFriend`: the session, the supper and the radio code of the firmware, with a script that
+presses the keys. All three lay on one desk. The times are those of the lines on the PC, so they are good to about 20 ms.
+- **A whole supper:** Join to seat 10-60 ms. Each course began on all three boards within 45 ms, most within 20 ms.
+  The host heard 798 of the 800 frames that its guests sent in 92 s, and one guest 821 of 822.
+- **The host goes home:** the next pet keeps the leaf 100 ms after the first goodbye, at the table and in the middle of
+  Serve. That supper went on in the same course and reached its card.
+- **The host falls silent** (`mute`): mist after 2.4 s, a new host after 7.9 s. When the old host was heard again it sat
+  as a guest after 60 ms.
+- **A guest restarts:** mist for the others, and after Join its old seat, without a second one.
+- **All three set a leaf at the same moment:** the first to do so got the other two, since a friend looks for a leaf
+  again just before it sets its own.
+- **7.5 minutes with 25 random leaves, silences of 1 to 14 s and restarts:** in 18 of 18 checks, each after 12 s of
+  calm, all three boards named the same table, epoch and host, and three pets here. Nothing refused, nothing dropped, no
+  heap lost, longest gap between two loops 4 ms.
+- Not measured: four boards, range, walls, a Pebblit among them, other WiFi traffic on the channel.
+
+## Games together on a bare ESP32-S3 (2026-12-24, `headless/`, console `perf`)
+The whole firmware at 80 MHz on an ESP32-S3 Super Mini without buttons or sensors. It draws and sends every frame over SPI as
+the Pebblit does, but to no panel. The friends of the first two rows are two boards with `peer_test/` over ESP-NOW, those
+of the other rows are three virtual friends on the same board: with the radio on (`party sim 3 air`) or without it (`party sim 3`).
+
+| Game | fps | draw avg | push avg | busy |
+|---|---|---|---|---|
+| Pebble Lift, three boards | 25.0 | 15.4 ms | 13.3 ms | 84.7 % |
+| River Dance, three boards | 25.0 | 16.3 ms | 13.3 ms | 86.1 % |
+| Pebble Lift, four pets and the radio | 25.0 | 15.9 ms | 13.2 ms | 88.3 % |
+| River Dance, four pets and the radio | 25.0 | 16.9 ms | 13.2 ms | 89.4 % |
+| Lamb Crossing, three virtual friends (one of them watched) | 25.0 | 13.0 ms | 13.3 ms | 84.2 % |
+| Echo Glow, a window that includes the result card | 17.8 | 6.8 ms | 13.2 ms | 69.6 % |
+
+- The spec asks for at least 24 fps and at most 90 % busy in Lift and Dance. Both games stay within that, also in
+  the hardest case, four pets and the radio at the same time (two windows of 6 s each). River Dance has little room left.
+  The CPU stays at 80 MHz; the step up to 160 MHz, which the spec allows if games are too slow, was not built.
+- The lower rate for Echo Glow does not mean that the game is slow: the window includes the result card, and the leaf scene
+  draws 16 frames a second by design.
+- Free heap at the leaf: 209 KB with the radio on and two real friends, unchanged over 18 games; 240 KB with three virtual
+  friends and no radio; 198 KB with both.
+- Three boards at one leaf for 25 minutes and 18 games: nobody lost, 0 % of the frames lost, nothing refused or dropped,
+  longest gap between two loops 4 ms.
+- Size of the `ttgo` build with all of it: RAM 94680 bytes (28.9 %), flash 1389231 bytes (44.2 %).
+- **Not measured: any of this on the Pebblit itself.** Its ESP32 is another chip, and its panel was not on this SPI bus. Also not
+  measured: a shared game with four boards, and heat with the receiver always on.
+
+## Checks of the friend visits (2026-12-25, `headless/`, three boards or virtual friends)
+| Check | Result |
+|---|---|
+| Supper with four pets and the radio, `perf` | 16.1 fps as intended, 83 to 84.5 % busy |
+| Free heap | 198 KB with four pets and the radio, 189 KB with the phone portal open |
+| Friends opened and left 20 times | heap the same to the byte: 245264 before and after. Longest loop 152 ms |
+| Phone portal opened during a visit | the visit ends, the portal opens. The first use of the portal keeps 6 KB for good |
+| `go home` and `do bed` during a visit | the visit ends, the radio is off |
+| `ntp` during a visit, with a saved network | `ntp: busy`, the visit goes on |
+| Friends opened with the screen off | the screen wakes and shows it |
+| List of games open for 40 s | the friends are still there, and the chosen game starts |
+| Growing up at the leaf | the friends stay, the pet has its new form |
+| A supper across 19:00 | goes on to its card, the pet stays up |
+| `save` ten times during a supper of three boards | nobody in the mist, 0 % lost |
+| First supper of the day | +8 Joy, +2 Bond, +3 Dew, once |
+| Second supper on the same day | nothing changes |
+| The same day after a restart | still "had it" |
+| Friends opened during a time sync, and 1.5 s after a restart | the leaf opens, the sync comes back later. The network was an invented one that is not there |
+| The host goes home, or restarts, during a game | another board keeps the leaf after 0.1 s, or 7.9 s. The points stay, the round goes on |
+| 35 min with three boards, 15 games and 4 suppers | 0 % lost in 80 samples, heap the same to 8 bytes, step gap 5 ms at the most, no restart |
+| A game left alone for 30 s | it ends, the strip says `rested`, the others play on |
+
+### Restarts of one bench board
+One of the two bare ESP32-S3 friends (COM5) restarted four times: on 2026-12-24 three times between 23:00 and 23:20, and on
+2026-12-25 at 03:44. Its twin never did it, with the same program and for longer. Both hold the same flash content.
+
+| Run | Panic | Core 1 | Core 0 |
+|---|---|---|---|
+| plain `ping`, no party | interrupt watchdog, core 1 | `loopTask`: `vTaskSwitchContext` > `esp_timer_impl_get_time` > `systimer_hal_get_counter_value` | idle task, in its tick, waits for the lock of the scheduler |
+| party, 03:44 | interrupt watchdog, core 1 | the same loop | the same |
+| two parties | interrupt watchdog, core 1, then "Double exception" in its handler | the first place is lost | the same |
+
+- The loop waits, without a limit, until the chip's system timer says that its value is valid. It never did.
+- No code of this repository holds a lock or runs in an interrupt there.
+- Before some of the restarts frames were lost in both directions: 23 to 27 % each, once 53 and 26 %.
+- Radio and system timer run from the same crystal. A bad crystal, solder joint or supply would explain both. Not proven.
+- The Pebblit's ESP32 takes its time from another timer (`CONFIG_ESP_TIMER_IMPL_TG0_LAC`) and has no such loop.
+
 ## Backlight - final (2026-12-12, extended 2026-12-14)
 - A minimal sketch that only blinks GPIO22 (no display init, no other pin touched) still has the backlight lit: it is powered by the board, not switched by any pin.
 - Probed both levels on 27, 4, 14, 21, 26, 32, 33 (MPU INT set to open-drain first for the HIGH probe): no effect.

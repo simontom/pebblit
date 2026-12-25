@@ -27,11 +27,20 @@ struct Life {
   bool everDormant = false;
   uint8_t minArrival = 100;  // lowest visible stat seen on arrival at a check-in
   uint32_t checkins = 0;
+  uint16_t mostDewADay = 0;  // earned in one day of the pet's life; nobody here spends any
+  uint16_t dewSeen = 0, dewAtDayStart = 0;
+  uint32_t dewDay = 0;
   char worst[96] = "";
 
   void observe() {
     if (p.s.sick) everSick = true;
     if (p.s.dormant) everDormant = true;
+    if (p.s.tick / 1440 != dewDay) {
+      dewDay = p.s.tick / 1440;
+      dewAtDayStart = dewSeen;
+    }
+    dewSeen = p.s.dew;
+    if (dewSeen - dewAtDayStart > mostDewADay) mostDewADay = uint16_t(dewSeen - dewAtDayStart);
   }
   // Powered: the device sims every minute up to wall time t.
   void runTo(uint32_t t) {
@@ -160,7 +169,9 @@ inline void liveDay(Life& L, uint32_t day, const Sched& times, const Profile& pr
   }
 }
 
-inline void startLife(Life& L, pet::ClockState cs = pet::ClockState::Known) { th::freshPet(L.p, cs); }
+inline void startLife(Life& L, pet::ClockState cs = pet::ClockState::Known, uint32_t seed = 42u) {
+  th::freshPet(L.p, cs, th::kStart, seed);
+}
 
 inline const Sched kFour = {{7, 30}, {12, 30}, {17, 30}, {21, 0}};
 inline const Sched kWeekday = {{7, 30}, {17, 30}, {21, 0}};
@@ -177,3 +188,4 @@ inline void report(const char* name, const Life& L) {
 
 void run_contracts_care_tests();
 void run_contracts_life_tests();
+void run_contracts_supper_tests();

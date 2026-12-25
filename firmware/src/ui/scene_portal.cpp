@@ -79,8 +79,7 @@ void closePortal(AppContext& c, uint32_t now, const char* toast) {
   bool stale = c.pet->s.settings.clock != pet::ClockState::Known || !net::lastSyncMs() ||
                now - net::lastSyncMs() > kResyncAfterPortalMs;
   if (net::haveCreds() && (added || stale)) {  // the radio is free again: fetch the time now
-    c.syncRequested = true;
-    net::startSync();
+    c.syncRequested = net::startSync();
   }
 }
 

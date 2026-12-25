@@ -26,6 +26,17 @@ enum class Food : uint8_t { Cracker, Raindrop };  // friends get the favourite a
 enum class Game : uint8_t { Leaves, Echo, Lift, Dance, Drip, Skip, Lamb };
 constexpr uint8_t kGameCount = 7;
 static_assert(uint8_t(Game::Lamb) + 1 == kGameCount, "kGameCount counts the games");
+// The score that wins a round: leaves, glows, lifts, steps, drips, skips, crossings. The games in pet_games judge by it,
+// and friends who play together add it up to their goal. 0 for a number that is no game.
+constexpr uint8_t winLine(Game g) {
+  constexpr uint8_t kLines[kGameCount] = {2, 5, 12, 6, 10, 6, 2};
+  return uint8_t(g) < kGameCount ? kLines[uint8_t(g)] : uint8_t(0);
+}
+// No round can score more than this. A friend's score is cut to it.
+constexpr uint8_t scoreCap(Game g) {
+  constexpr uint8_t kCaps[kGameCount] = {3, 9, 50, 12, 60, 15, 20};
+  return uint8_t(g) < kGameCount ? kCaps[uint8_t(g)] : uint8_t(0);
+}
 enum class Season : uint8_t { Spring, Summer, Autumn, Winter };
 // Calendar moments: one-day touches on fixed local dates (saved as bit int(m)-1 of momentMask: append only)
 enum class Moment : uint8_t { None, WinterSolstice, WinterFeast, YearsEnd, SpringEquinox, Midsummer, AutumnEquinox };
@@ -66,6 +77,7 @@ constexpr uint8_t kFormsMask = 0x3F, kFormsGiftPaid = 0x80;  // formsRaised: six
 constexpr uint16_t kDewMax = 9999;
 constexpr uint8_t kFoodieMealFull = 60;  // a cracker eaten at Fullness >= this (not needed) nudges Foodie
 constexpr uint16_t kBedMinRestMin = 30;  // a bed rest is never shorter (cure rest, 1.5)
+constexpr uint8_t kSupperJoy = 8, kSupperBond = 2, kSupperDew = 3;  // a supper with friends (Feature 7)
 }  // namespace rules
 
 struct Settings {
@@ -153,6 +165,10 @@ struct PetState {
   Settings settings;
 };
 
+struct SupperGain {  // less than the reward when Joy is nearly full or the day's Dew is reached
+  uint8_t joy = 0, dew = 0;
+};
+
 class Pet {
  public:
   PetState s;
@@ -169,6 +185,8 @@ class Pet {
   bool screenOn() const { return screenOn_; }
   void input();                  // any button press: resets idle, wakes a nap (groggy)
   void markShown(Need n);        // the bubble for `n` is on screen right now
+  void keepCompany(bool on);     // on while Friends is open: no bedtime, no nap, and no call ages
+  bool keepingCompany() const { return company_; }
 
   // --- actions
   Reaction feedCracker();
@@ -206,6 +224,13 @@ class Pet {
   struct MotifStep { uint8_t colour, len; };
   MotifStep motif(int i) const;
   uint16_t packMotifHead() const;  // first two steps, for the next Dewstone
+
+  // --- a visit with friends (Feature 7)
+  Reaction canVisit() const;     // a tired, hungry or sick pet is welcome; a Dewstone is Refused
+  uint32_t dayKey() const;       // names this day of this pet's life; never 0
+  uint16_t minutesToNextDay() const;  // 1 to 1440
+  SupperGain supper();           // the reward of a supper with friends; returns what it really gained
+  bool friendTea();              // tea from a friend, as mend(); false: it needs none
 
   // --- wandering off & souvenirs (M8c)
   int takeSouvenir();
@@ -270,6 +295,7 @@ class Pet {
  private:
   bool screenOn_ = false;
   bool stayUp_ = false;          // woken during quiet hours: stays up until idle 20 min
+  bool company_ = false;         // keepCompany(); like the other flags here not saved
   bool shownThisOccasion_[6] = {};
   int8_t seasonOverride_ = -1;
   int8_t weatherOverride_ = -1;
@@ -280,6 +306,7 @@ class Pet {
   void bedtimeCalm();  // the first bed of the day: Calm +4, later ones +1
   uint8_t tossToday_ = 0;
   uint32_t epochAtTick() const { return s.lastSimEpoch; }
+  uint32_t day() const { return s.tick / 1440; }  // of its own life
   void decay();
   void updateCalls();
   void updateHealthStates();
@@ -306,6 +333,8 @@ int adultFormIndex(Stage st);          // index into kAdultForms, or -1
 const char* formHint(int i);           // what grows kAdultForms[i] ("lots of play"); "" out of range
 uint8_t formsInJournal(const char* past);  // forms named in Journal lines ("name Form 12d"), as a mask
 const char* gameName(Game g);
+uint8_t gamesFor(Stage st);  // the games it can play, one bit per Game: Echo Glow is too hard for a Pebbling
+bool gameByKey(const char* key, Game& game);  // the short names of the console: `leaves`, `echo`, ...
 // A graduated pet's successor: a fresh PetState that keeps what belongs to the player (settings, Dew,
 // souvenirs, berries, themes, beds, seen masks, the Forms collection) and inherits the motif and trait.
 PetState graduatedState(const PetState& old, uint16_t motifHead, Trait heir);

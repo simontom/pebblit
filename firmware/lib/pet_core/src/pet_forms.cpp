@@ -58,6 +58,22 @@ const char* gameName(Game g) {
   return uint8_t(g) < kGameCount ? kNames[uint8_t(g)] : "?";
 }
 
+uint8_t gamesFor(Stage st) {
+  constexpr uint8_t kAll = (1u << kGameCount) - 1u;
+  return st == Stage::Pebbling ? uint8_t(kAll & ~(1u << uint8_t(Game::Echo))) : kAll;
+}
+
+bool gameByKey(const char* key, Game& game) {
+  static const char* const kKeys[] = {"leaves", "echo", "lift", "dance", "drip", "skip", "lamb"};
+  static_assert(sizeof(kKeys) / sizeof(kKeys[0]) == kGameCount, "a key per game");
+  for (uint8_t i = 0; i < kGameCount; ++i) {
+    if (std::strcmp(key, kKeys[i]) != 0) continue;
+    game = Game(i);
+    return true;
+  }
+  return false;
+}
+
 bool Pet::raiseForm(Stage form) {
   int i = adultFormIndex(form);
   if (i < 0 || ((s.formsRaised >> i) & 1u)) return false;

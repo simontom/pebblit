@@ -97,8 +97,8 @@ void momentStep(AppContext& c, uint32_t now) {
   if (mo == pet::Moment::None) return;
   showToast(c, pet::momentToast(mo), now, 3500);
   if (!c.pet->asleep()) startAnim(c, Anim::Happy);
-  c.greetStartMs = c.greetEndMs = now + 300;  // the glow motif plays on its seam
-  for (int i = 0; i < 5; ++i) c.greetEndMs += c.pet->motif(i).len * 100u;
+  c.greetStartMs = now + 300;  // the glow motif plays on its seam
+  c.greetEndMs = c.greetStartMs + pet::motifLengthMs(*c.pet);
   if (!c.pet->inQuietHours(nowEpoch())) hal::moodLight().set(hal::MoodPattern::Blink);
   markDirty(true);
 }

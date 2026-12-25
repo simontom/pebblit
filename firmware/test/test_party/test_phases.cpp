@@ -100,6 +100,17 @@ void test_a_new_host_first_hears_everybody_or_waits_a_second() {
   TEST_ASSERT_TRUE(d.party.readyToStart(d.now));
 }
 
+// The board stood still for 3 s, so nobody is confirmed. Nobody waits for that at my own leaf, also not after 25 days.
+void test_the_owner_of_a_leaf_never_waits_for_a_guest() {
+  Bench b;
+  b.now = 0x80000010u;
+  b.host({kFern});
+  b.now += 3000;
+  b.party.step(b.now);
+  TEST_ASSERT_TRUE(b.at(1).state == SeatState::Here);
+  TEST_ASSERT_TRUE(b.party.readyToStart(b.now));
+}
+
 // The new host missed the last supper and the last round. A friend tells it, or two of them would share a number.
 void test_no_number_is_used_twice() {
   Bench b;
@@ -169,6 +180,14 @@ void test_a_guest_reports_the_newest_round_it_ever_saw() {
   TEST_ASSERT_EQUAL_UINT8(0, b.seat.newestRound);
 }
 
+// The next supper and the next round both have this number.
+void expectNext(Bench& b, uint8_t number) {
+  TEST_ASSERT_TRUE(b.party.setPhase(b.now, PartyPhase::Supper, 4000));
+  TEST_ASSERT_EQUAL_UINT8(number, b.party.table().supper);
+  TEST_ASSERT_TRUE(b.party.setPhase(b.now, PartyPhase::Offer, 15000));
+  TEST_ASSERT_EQUAL_UINT8(number, b.party.table().round);
+}
+
 void test_a_second_host_of_my_table_may_know_newer_numbers() {
   Bench b;
   b.host();
@@ -177,11 +196,65 @@ void test_a_second_host_of_my_table_may_know_newer_numbers() {
   t.epoch = uint8_t(b.party.table().epoch - 1);  // I stay
   t.round = 3;
   t.supper = 4;
+  b.hear(kFern, t);  // heard once, it is not yet a host
+  expectNext(b, 1);
+  b.run(200);
   b.hear(kFern, t);
   TEST_ASSERT_TRUE(b.party.setPhase(b.now, PartyPhase::Supper, 4000));
   TEST_ASSERT_EQUAL_UINT8(5, b.party.table().supper);
   TEST_ASSERT_TRUE(b.party.setPhase(b.now, PartyPhase::Offer, 15000));
   TEST_ASSERT_EQUAL_UINT8(4, b.party.table().round);
+  t.round = t.supper = 128;
+  b.hear(kFern, t);
+  b.run(200);
+  b.hear(kFern, t);
+  TEST_ASSERT_TRUE(b.party.setPhase(b.now, PartyPhase::Supper, 4000));
+  TEST_ASSERT_EQUAL_UINT8(6, b.party.table().supper);
+}
+
+// One broken frame may not bring the count so far ahead that all the numbers the others know look newer: then nobody
+// would eat any more.
+void test_a_number_far_ahead_does_not_count() {
+  Bench b;
+  b.host({kFern});
+  expectNext(b, 1);
+  SeatFrame s = seatOf(kFern, SeatWant::Sit, kMyNonce, b.party.table().head.table);
+  for (uint8_t number : {128, 2 + kNumbersAhead}) {
+    s.live.supper = s.newestRound = number;
+    b.hear(kFern, s);
+  }
+  expectNext(b, 2);
+  s.live.supper = s.newestRound = 2 + kNumbersAhead;
+  b.hear(kFern, s);
+  expectNext(b, 3 + kNumbersAhead);
+  s.live.supper = s.newestRound = 1;  // and an old one never does
+  b.hear(kFern, s);
+  expectNext(b, 4 + kNumbersAhead);
+}
+
+// My host keeps the count. When I come back after many rounds I learn it from her, and go on with it when she leaves.
+void test_my_host_may_be_far_ahead() {
+  Bench b;
+  TableFrame t = tableOf({kFern, kMe, kPip});
+  t.round = t.supper = 2;
+  b.sitWithFern(t);
+  b.hear(kFern, tableOf({kFern, kPip, 6, 7}));  // full without me
+  TEST_ASSERT_TRUE(b.party.state() == PartyState::Looking);
+  b.run(300);
+  t.round = t.supper = 100;
+  t.seats[1] = {};
+  b.joinFern(t);
+  b.run(100);
+  t.seats[1] = recordOf(kMe);
+  t.seats[1].nonce = b.seat.head.from;
+  b.hear(kFern, t);
+  TEST_ASSERT_TRUE(b.party.state() == PartyState::Seated);
+  b.run(70);
+  TEST_ASSERT_EQUAL_UINT8(100, b.seat.newestRound);
+  b.hear(kFern, goodbye(t));
+  b.run(1200);
+  TEST_ASSERT_TRUE(b.party.hosting());
+  expectNext(b, 101);
 }
 
 // --- how long it lasts, as a guest sees it
@@ -245,6 +318,29 @@ void test_the_earliest_end_of_a_course_counts() {
   TEST_ASSERT_FALSE(b.party.deadline(end));
 }
 
+// FERN gave my seat away while I heard nothing, and the table went on without me. Then I sit there again.
+void test_the_end_of_an_older_course_does_not_come_back_with_my_seat() {
+  Bench b;
+  TableFrame t = tableOf({kFern, kMe, kPip});
+  t.phase = PartyPhase::Supper;
+  t.course = Course::Bring;
+  t.left10ms = 300;
+  b.sitWithFern(t);
+  b.run(100);
+  TableFrame without = tableOf({kFern, kPip});
+  without.phase = PartyPhase::Supper;
+  without.course = Course::Serve;
+  without.left10ms = 1800;
+  b.hear(kFern, without);
+  TEST_ASSERT_TRUE(b.party.state() == PartyState::Rejoining);
+  b.run(200);
+  t.course = Course::Serve;
+  t.left10ms = 1780;
+  b.hear(kFern, t);
+  TEST_ASSERT_TRUE(b.party.state() == PartyState::Seated);
+  TEST_ASSERT_UINT32_WITHIN(200, b.now + 17800, endOf(b));
+}
+
 // The numbers belong to a table. My own leaf begins with 1, whatever I saw at another one.
 void test_another_table_has_numbers_of_its_own() {
   Bench b;
@@ -296,10 +392,14 @@ void run_phase_tests() {
   RUN_TEST(test_only_a_host_sets_the_phase);
   RUN_TEST(test_a_supper_and_its_courses);
   RUN_TEST(test_a_new_host_first_hears_everybody_or_waits_a_second);
+  RUN_TEST(test_the_owner_of_a_leaf_never_waits_for_a_guest);
   RUN_TEST(test_no_number_is_used_twice);
   RUN_TEST(test_a_guest_reports_the_newest_round_it_ever_saw);
   RUN_TEST(test_a_second_host_of_my_table_may_know_newer_numbers);
+  RUN_TEST(test_a_number_far_ahead_does_not_count);
+  RUN_TEST(test_my_host_may_be_far_ahead);
   RUN_TEST(test_the_earliest_end_of_a_course_counts);
+  RUN_TEST(test_the_end_of_an_older_course_does_not_come_back_with_my_seat);
   RUN_TEST(test_another_table_has_numbers_of_its_own);
   RUN_TEST(test_my_own_leaf_goes_on_counting);
   RUN_TEST(test_the_numbers_of_my_leaf_stay_there);

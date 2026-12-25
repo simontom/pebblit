@@ -12,6 +12,7 @@
 #include "game_lift.h"
 #include "game_skip.h"
 #include "gen/art.h"
+#include "glow_motif.h"
 #include "motion.h"
 #include "pcg32.h"
 #include "save_timer.h"
@@ -29,7 +30,7 @@ constexpr uint8_t W_PETAL = 48, W_LEAF = 49;
 constexpr uint8_t C_SEAM = 32 + 10;
 constexpr uint8_t C_OUTLINE = 32 + 1;
 
-constexpr uint32_t kIdleFrameMs = 125, kGameFrameMs = 40, kScreenOffMs = 30000;
+constexpr uint32_t kIdleFrameMs = 125, kPartyFrameMs = 62, kGameFrameMs = 40, kScreenOffMs = 30000;
 constexpr int PET_LX = 20, PET_LY = 16;
 constexpr int stagePy(int ly) { return gfx::STAGE_Y + ly * 2; }
 
@@ -50,11 +51,11 @@ inline bool activeDeadline(uint32_t now, uint32_t& untilMs) {
 enum class Scene : uint8_t {
   Hatch, Name, ClockSet, Home, Carousel, Pantry, Brush, Status, Settings,
   Leaves, WakeAsk, SendOff, MotionSetup, PlayPick, Echo, Lift,
-  Dance, ResetAsk, Drip, Shop, Skip, Bed, PhonePortal, Lamb
+  Dance, ResetAsk, Drip, Shop, Skip, Bed, PhonePortal, Lamb, Party
 };
 
 enum ItemId : int {
-  kItPantry, kItBrush, kItPlay, kItRead, kItBed, kItMend, kItStatus, kItSettings, kItShop, kItCount
+  kItPantry, kItBrush, kItPlay, kItRead, kItBed, kItMend, kItStatus, kItSettings, kItShop, kItFriends, kItCount
 };
 
 enum class Anim : uint8_t {
@@ -97,6 +98,8 @@ constexpr SceneTraits sceneTraits(Scene sc) {
       return {uint8_t(kGameFrameMs), true, true};
     case Scene::Bed:
       return {uint8_t(kGameFrameMs), false, true};
+    case Scene::Party:
+      return {uint8_t(kPartyFrameMs), false, true};
     case Scene::ClockSet:
     case Scene::MotionSetup:
     case Scene::PhonePortal:
@@ -136,6 +139,8 @@ struct AppContext {
   uint32_t greetStartMs = 0, greetEndMs = 0, lastCheckInMs = 0;
   uint32_t sweatyUntil = 0, nuzzleGlowUntil = 0;
   uint32_t sendOffAskedMs = 0;
+  bool wakeForFriends = false;  // Yes to "Wake it up?" goes on to Friends
+  char grewUp[28] = {};         // it grew up; told and shown once no party is open
   char toast[40] = {};
   int8_t toastIcon = -1;  // souvenir picture shown left of the toast (-1 none)
   uint32_t greetedVisitSlot = 0;  // the visit already greeted with Hi!
@@ -207,8 +212,11 @@ struct StageOverride {
 AppContext& ctx();
 void setScene(AppContext& c, Scene next, uint32_t nowMs, bool swallowHeld = false);
 void swallowHeldButtons(AppContext& c);
+void reseedGames(AppContext& c);  // luck that nobody can know
+void useLeftHold();  // the scene used this LEFT hold: its release is not a tap as well
 void pushEvent(Btn b, Kind k);
 void sleepScreenNow(AppContext& c);
+void wakeScreenNow(AppContext& c, uint32_t now, bool doGreet);
 
 // chrome.cpp
 uint32_t nowEpoch();
@@ -219,6 +227,8 @@ const art::Sprite& souvenirArt(int i);  // sv_* sprite for souvenir index i
 void startAnim(AppContext& c, Anim a);
 void formatDate(const AppContext& c, uint32_t epoch, char* out, size_t n, bool withYear = true);
 int localMinutes(const AppContext& c, uint32_t epoch);
+constexpr uint8_t kGlowRgb[4][3] = {{255, 184, 92}, {150, 222, 255}, {255, 140, 132}, {204, 164, 255}};  // Pet::motif()
+void showGlow(uint8_t entry, const pet::MotifGlow& glow);  // sets that palette entry
 void animateSeam(const AppContext& c, uint32_t now, uint16_t brightOverride = 0);
 void updateLed(const AppContext& c);
 void softKeys(const AppContext& c, const char* l, const char* m, const char* r);
@@ -245,6 +255,7 @@ const art::FormFrames& formFor(pet::Stage st);
 const art::FormFrames& form(const AppContext& c);
 const art::Sprite& activeBedSprite(const AppContext& c);
 void drawStage(AppContext& c, uint32_t now, const StageOverride* ov = nullptr);
+const art::Sprite& needIcon(pet::Need need);  // not for Need::None
 void drawBubble(AppContext& c, uint32_t now);
 const char* bubbleAction(const AppContext& c);
 
@@ -258,6 +269,8 @@ void netStep(AppContext& c, uint32_t now);
 
 // scenes_care.cpp
 void react(AppContext& c, pet::Reaction r, Anim okAnim, uint32_t now);
+void noteGrowth(AppContext& c, bool allForms);     // it has grown up: shown as soon as the player can see it
+void showHomeNews(AppContext& c, uint32_t now);    // a growth or a find that waited
 void patPat(AppContext& c, uint32_t now);  // double-tap on the case (motion_net.cpp)
 pet::Visit currentVisit(const AppContext& c);  // visitors_view.cpp
 void drawVisitor(const AppContext& c, uint32_t now);
@@ -283,16 +296,27 @@ void handleBed(AppContext& c, const Ev& e, uint32_t now);
 
 // scenes_games.cpp & scenes_games_river.cpp
 void openPlay(AppContext& c, uint32_t now);
-void startGameScene(AppContext& c, Scene gameScene, uint32_t now);
+Scene gameSceneOf(pet::Game game);
+void startSoloGame(AppContext& c, pet::Game game, uint32_t now);
+void startGame(AppContext& c, pet::Game game, uint32_t startMs, bool slowDance);  // startMs: now, or a bit earlier
 void stepGameScene(AppContext& c, uint32_t now);
 void drawGameScene(AppContext& c, uint32_t now);
 void handleGameScene(AppContext& c, const Ev& e, uint32_t now);
 bool gameSuppressesSeam(const AppContext& c);
+bool payGame(AppContext& c, const pet::games::GameOutcome& out, uint32_t now);  // true: a new best
+int listGames(uint8_t games, pet::Game (&list)[pet::kGameCount]);  // those of the mask, in order
+void drawGameList(const pet::Game* list, int n, int marked);
 void drawLeaves(AppContext& c, uint32_t now);
 void drawEcho(AppContext& c);
 void drawDrip(AppContext& c, uint32_t now);
 void drawSkip(AppContext& c, uint32_t now);
 void drawLamb(AppContext& c, uint32_t now);  // scene_lamb.cpp
+
+// scene_party.cpp: a game that the friends around the leaf play at the same time
+bool partyGameRuns();
+bool partyGamePress(uint32_t now);  // false: that press was meant for the screen before the game
+void partyGameEnded(AppContext& c, const pet::games::GameOutcome& out, uint32_t now);
+void drawGameChips();  // party_round_view.cpp: the strip of such a game
 
 // scenes_status.cpp
 void enterStatus(AppContext& c);
@@ -329,6 +353,17 @@ void openPhonePortal(AppContext& c, uint32_t now);
 void phonePortalStep(AppContext& c, uint32_t now);
 void drawPhonePortal(AppContext& c, uint32_t now);
 void handlePhonePortal(AppContext& c, const Ev& e, uint32_t now);
+
+// scene_party.cpp (Friends, Feature 7)
+void openFriends(AppContext& c, uint32_t now);  // refused: it says why on Home
+void partyStep(uint32_t now);                    // every loop, also after the way home: the goodbye takes a moment
+void handleParty(AppContext& c, const Ev& e, uint32_t now);
+void drawFriends(AppContext& c, uint32_t now);
+bool partyOpen();
+bool partyGlows(const AppContext& c, uint32_t now);  // the own motif plays at the leaf and sets the seam
+
+// console_party.cpp (console `party`)
+void cmdParty(AppContext& c, const char* line);
 
 // console.cpp
 void printStat(const AppContext& c);

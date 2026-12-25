@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 
+#include "pals.h"
 #include "pet.h"
 
 namespace save {
@@ -21,6 +22,9 @@ uint32_t lastSeq();
 // `past`: one line per Send-off (name, form, days), newest last, at most ~10 lines
 void appendPast(const char* line);
 size_t readPast(char* out, size_t cap);
+// `pals` (friend visits): the pet's day of the last paid supper, apart from the pet record
+bool loadPals(pet::Pals& out);        // false: nothing readable there, `out` says "no supper yet"
+bool storePals(const pet::Pals& pals);
 // adds the adult forms named in `past` to the Forms collection (after a boot load or a phone restore)
 void mergeJournalForms(pet::PetState& st);
 

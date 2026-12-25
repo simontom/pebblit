@@ -3,7 +3,7 @@
 ## 1. One-Way Layer Architecture
 1. `firmware/lib/pet_core/` — Pure C++17 simulation, binary save codec, gestures, motion, time math. **Zero** `<Arduino.h>`, `<Preferences.h>`, or `esp_random()`. 100% tested via `pio test -e native`.
 2. `firmware/lib/pet_games/` — Pure C++17 mini-game state machines depending only on `pet_core`. Deterministic via `pet::IRng&` and millisecond/fixed-timestep progression. 100% tested via `pio test -e native`.
-3. `firmware/src/hal/` — Thin hardware adapters (`display_lgfx` + `font5x7.h`, `save`, `net`, `net_creds`, `net_portal`, `imu`, `buttons`, `led` + `mood_light.h`, `backlight`). `<LovyanGFX.hpp>` may be `#include`d **only** in `src/hal/display_lgfx.cpp`. Pins come **only** from `include/board_pins.h`.
+3. `firmware/src/hal/` — Thin hardware adapters (`display_lgfx` + `font5x7.h`, `save`, `net`, `net_creds`, `net_portal`, `net_party`, `imu`, `buttons`, `led` + `mood_light.h`, `backlight`). `<LovyanGFX.hpp>` may be `#include`d **only** in `src/hal/display_lgfx.cpp`. Pins come **only** from `include/board_pins.h`.
 4. `firmware/src/ui/` — Framebuffer blitting (`gfx`), `AppContext`, stage/weather rendering, thin scene controllers, serial debug console.
 5. `firmware/src/main.cpp` — Boot wiring, RTC/NVS clock restore, and main loop only.
 

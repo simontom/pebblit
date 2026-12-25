@@ -7,12 +7,15 @@
 
 namespace pet {
 
+constexpr uint8_t kWireMagic[3] = {'P', 'b', 'G'};     // every frame starts with it, in every version
 constexpr uint8_t kWireVersion = 1;
 constexpr uint8_t kPartyMax = 4;                       // seats at a table of this version
 constexpr uint8_t kWireSeatsMin = 2, kWireSeats = 6;   // seats that a frame can carry
 constexpr size_t kFrameMax = 249, kSeatFrameLen = 49;  // ESP-NOW takes less than 250 bytes
 constexpr uint16_t kNoLimit = 0xFFFF;                  // TableFrame::left10ms
 constexpr uint8_t kCardNameLen = 8, kMotifSteps = 5;
+
+constexpr uint8_t bitOf(uint8_t place) { return uint8_t(1u << place); }  // in a mask of seats, games or dishes
 
 // Values on the air: append only.
 enum class PartyPhase : uint8_t { Gather, Supper, Offer, Countdown, Playing, Results };

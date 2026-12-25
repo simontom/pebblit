@@ -188,6 +188,21 @@ static void test_wanders_off_after_48h_dormant_and_returns_with_souvenir() {
   TEST_ASSERT_EQUAL(-1, P.takeSouvenir());  // read once
 }
 
+static void test_a_wanderer_never_brings_a_gift_of_the_visitors() {
+  constexpr uint16_t kAllFindables = (1u << pet::rules::kFindableSouvenirs) - 1u;
+  freshPet(P);
+  for (int trip = 0; trip < 100; ++trip) {
+    P.s.souvenirs = kAllFindables;
+    P.s.dormant = P.s.wanderedOff = true;
+    P.nuzzle();
+    P.brushSweep();
+    TEST_ASSERT_EQUAL(Reaction::Revived, P.mend());
+    const int souv = P.takeSouvenir();  // one it has already
+    TEST_ASSERT_TRUE(souv >= 0 && souv < pet::rules::kFindableSouvenirs);
+    TEST_ASSERT_EQUAL_HEX16(kAllFindables, P.s.souvenirs);
+  }
+}
+
 static void test_pause_never_counts_toward_wandering() {
   freshPet(P);
   goDormant(P);
@@ -361,6 +376,7 @@ void run_rules_life_traits_tests() {
   RUN_TEST(test_adult_becomes_elder_after_10_days);
   RUN_TEST(test_graduate_inherits_trait);
   RUN_TEST(test_wanders_off_after_48h_dormant_and_returns_with_souvenir);
+  RUN_TEST(test_a_wanderer_never_brings_a_gift_of_the_visitors);
   RUN_TEST(test_pause_never_counts_toward_wandering);
   RUN_TEST(test_routine_histogram_marks_usual_hours);
   RUN_TEST(test_glow_motif_deterministic_and_seed_dependent);

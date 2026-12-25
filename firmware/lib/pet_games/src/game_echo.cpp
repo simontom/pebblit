@@ -70,7 +70,7 @@ GameOutcome EchoGame::step(uint32_t nowMs) {
     } else {
       phase_ = 3;
       out.finished = true;
-      out.won = best_ >= 5;
+      out.won = best_ >= int(winLine(out.game));
       out.score = uint16_t(best_);
     }
   }

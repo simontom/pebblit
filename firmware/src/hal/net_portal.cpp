@@ -84,6 +84,7 @@ void fallBackToDirect() {
 void stepScan(uint32_t now) {
   int n = WiFi.scanComplete();
   if (n == WIFI_SCAN_RUNNING && !pet::timeReached(now, g_deadline)) return;
+  if (n == WIFI_SCAN_RUNNING) detail::radioOff();  // given up: cacheScan() frees what the core may still be writing
   int best = cacheScan(n > 0 ? n : 0);
   if (best < 0) return fallBackToDirect();  // no saved network here: don't wait for a join
   const pet::WifiCred& c = detail::creds().items[best];
@@ -173,9 +174,9 @@ void stopPortal() {
   if (g_mdns) MDNS.end();
   g_mdns = false;
   g_scanPending = g_rescanWanted = false;
-  WiFi.scanDelete();  // also clears a still-running scan's flag (a cancel during Scanning)
   WiFi.softAPdisconnect(true);
   detail::radioOff();
+  WiFi.scanDelete();  // only now: the core may still be writing the results of a running scan. Clears its flag, too
   g_phase = Phase::Off;
   g_hooks = PortalHooks();
   g_ip[0] = '\0';

@@ -260,13 +260,10 @@ void test_the_host_goes_home_before_i_sit() {
   late.joinFern(tableOf({kFern}));
   late.hear(kFern, goodbye(tableOf({kFern, kMe})));
   TEST_ASSERT_TRUE(late.party.state() == PartyState::Looking);
+}
 
-  Bench other;  // FERN is still there: a second host of her table went home
-  other.joinFern(tableOf({kFern}));
-  other.hear(kPip, goodbye(tableOf({kPip}, 1, 2)));
-  TEST_ASSERT_TRUE(other.party.state() == PartyState::Joining);
-
-  Bench b;  // with PIP there the table lives on
+void test_the_table_i_knock_at_lives_on_without_its_host() {
+  Bench b;
   b.joinFern(tableOf({kFern, kPip}));
   b.run(3000);
   b.hear(kFern, goodbye(tableOf({kFern, kPip})));
@@ -282,8 +279,15 @@ void test_the_host_goes_home_before_i_sit() {
   next.seats[0] = recordOf(kMe);
   b.hear(kPip, next);
   TEST_ASSERT_TRUE(b.party.state() == PartyState::Seated);
+}
 
-  Bench c;  // two boards kept that table, and the one with the older epoch is left
+void test_one_of_two_hosts_goes_home_while_i_knock() {
+  Bench b;  // FERN is still there
+  b.joinFern(tableOf({kFern}));
+  b.hear(kPip, goodbye(tableOf({kPip}, 1, 2)));
+  TEST_ASSERT_TRUE(b.party.state() == PartyState::Joining);
+
+  Bench c;  // the one with the older epoch is left
   const TableFrame t = tableOf({kFern, kPip}, 0, 5);
   c.joinFern(t);
   c.hear(kFern, goodbye(t));
@@ -430,6 +434,8 @@ void run_session_tests() {
   RUN_TEST(test_the_last_seat_went_to_somebody_else);
   RUN_TEST(test_back_while_knocking);
   RUN_TEST(test_the_host_goes_home_before_i_sit);
+  RUN_TEST(test_the_table_i_knock_at_lives_on_without_its_host);
+  RUN_TEST(test_one_of_two_hosts_goes_home_while_i_knock);
   RUN_TEST(test_a_knock_follows_the_table_to_its_new_host);
   RUN_TEST(test_a_failed_join_brings_me_back_to_my_own_leaf);
   RUN_TEST(test_a_host_with_friends_stays);

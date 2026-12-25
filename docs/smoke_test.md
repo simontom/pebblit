@@ -6,12 +6,13 @@ Useful: `stat`, `set full 10`, `set clean 15`, `set joy 10`, `set dormant 1`, `w
 ## Buttons
 - **Home:** LEFT short = peek at the needs (4 s, click again to hide), LEFT hold = nuzzle, MIDDLE = act on the bubble (or "Hi!" when nothing is needed),
   RIGHT = menu, RIGHT hold = put the screen to sleep immediately.
-- **Menu (carousel):** LEFT/RIGHT browse, MIDDLE open, MIDDLE long = back.
+- **Menu (carousel):** LEFT/RIGHT browse, MIDDLE open, MIDDLE long = back. 10 entries: Pantry, Brush, Play, Read, Bed, Mend,
+  Status, Settings, Shop, Friends.
 - Any press while the screen is off only wakes it. The screen sleeps after 30 s.
 
 ## Waiting for the real Pebblit (written 2026-12-25)
 Naming, hatching, graduation and the LEFT button were tested on a bare ESP32-S3 (whole firmware, buttons held down with real
-timing, 54 checks): all OK. It has no panel, buttons, motion sensor or phone. Still to do on the Pebblit (COM4), with its pet
+timing, 54 checks): all OK, and the LEFT button again after its rule was merged with the one of Friends. It has no panel, buttons, motion sensor or phone. Still to do on the Pebblit (COM4), with its pet
 backed up first (portal → "Download backup", or `save dump`). Delete each line once it passes:
 - [ ] **Phone naming:** row 3 with a real phone: `[phone]`, scan both QR codes, type a name, Save → "Name saved.", the portal
   closes by itself after about 2 s and the pet is Home with its name. A bad name (`A1`) is refused.
@@ -54,7 +55,7 @@ backed up first (portal → "Download backup", or `save dump`). Delete each line
 25. **States:** console `set clean 50/30/15` → 1/2/3 mud spots, at 15 dust + smell; `set sick 1` → pale + drip; hungry → rumble; after a workout → sweat beads.
 26. **Reset:** Settings → Reset pet → warning; short press = "nothing was erased"; hold OK = new Dewstone.
 27. **Hatch:** a fresh Dewstone waits; hold Wait = Settings (by hand; holding on does not scroll the list). With the screen off, holding RIGHT only wakes it. Let the screen turn off in Settings and wake it: the Dewstone is back. Then restart (the screen-off saved it): it is back again and waits. Nudge/Listen/Wait start a 4:00 countdown. While it runs, leave Settings open, then Settings → Clock: after 30 s the countdown is back each time, the screen stays on and it hatches in time. Listen and Wait show their messages. Look and Status show the date; Life shows age + hatch date.
-28. **Quiet menu:** while it sleeps, R shows only Status and Settings (toast "shh - quiet menu"), no wake question; M (Wake) still asks.
+28. **Quiet menu:** while it sleeps, R shows only Status, Settings and Friends (toast "shh - quiet menu"), no wake question; M (Wake) still asks, and so does opening Friends.
 29. **No clock question:** straight back to the pet, time shown with "~", within about 10 minutes (plus the unplugged time), and the pet resumes from its last save (at most ~10 min old). Both are a power-on for the chip (serial: `clock: from flash`).
 30. **Easier games:** Lift starts slow with a wide green zone; Dance has 12 slow notes; presses count on button-down.
 31. **Buttons:** L click = Look (meters, 4 s / Hide), L hold = Nuzzle (warm glows); R hold = screen black at once. Top strip shows dd.mm.; Settings → Clock has day/month/year.
@@ -119,3 +120,50 @@ on-screen QR codes decode with valid format bits and Reed-Solomon), and the page
     motif, Joy +5, Bond +2 (Dew +3 unless the daily cap is reached); `moment` shows mask 1. Reboot, set the same time
     again → no second gift. Afterwards `ntp` (or restore a backup) for the real time.
 61. **Phone:** the portal shows a Forms card (6 pictures with hints), "Likes … best" and the moment name in Riverbank.
+
+## Added 2026-12-24 (Friends)
+One board is enough for 62-70: `party sim 3` in the console, before Friends is opened, invites the virtual friends MOSS,
+FERN and WWWWWWWW. They need no radio, and they stay until `party sim off`. `party stat` shows the leaf, the supper and the
+round. So far these screens were seen on a bare ESP32-S3 without a panel (`headless/`), and only a part of 71 and 72 was done,
+with bare boards as the friends; **none of it has been done yet on a Pebblit with its display.**
+62. **Menu:** the tenth entry is Friends (a note on a leaf). Asleep: the quiet menu has it too, and it asks "Wake it up?" first.
+63. **Find a leaf:** `party sim 3`, Menu → Friends → "listening...", then "no leaf out yet / set one, friends can join". Wait
+    3 to 6 s without a press → "MOSS set a leaf" → Join. All sit down with their own form and name; the strip changes
+    between "4 at the leaf" and "hold MIDDLE: home"; the keys are Wave / Glow / Play. `set clean 30` → the brush icon
+    beside the own pet only. Look at keys and icon at once: about 10 s after the last friend has sat down, MOSS starts its
+    first supper by itself, and until the card is gone the keys are those of the supper and there is no icon.
+64. **Own leaf:** hold MIDDLE → Home, open Friends again, press Set leaf at once → "your leaf is set / friends: Menu >
+    Friends", then "MOSS joins the leaf!" and the others; the keys become Wave / Supper / Play.
+65. **Supper:** `party stamp clear`, `set joy 50`, `stat`; Supper → "a supper for 4!", then Cracker / Drop / Berry, `<` Serve `>`,
+    and Splash / Glow / Hop, lights over the leaf, and the card "one leaf, 4 stones" with "+8 joy  +3 dew". `stat` after it: Joy
+    +8, Bond +2, Dew +3 (less if the 16 of the day are reached). No River Berry is gone (Menu > Pantry shows how many there
+    are). Leave one course without a press → after 7 s the pet acts by itself.
+66. **Second supper of the day:** Supper again → the card says "happy all over again", and `stat` shows no second gain. It
+    does not start by itself any more when all have eaten.
+67. **Tea:** `set sick 1` before a supper → "tea for ..." and a cup on its plate; afterwards Menu > Bed and `warp 40` → cured.
+    `party friend 2 sick` → FERN gets the tea.
+68. **Games:** Play → a list of 7 games (Up / Play / Down). `set stage 1` (the own pet is a Pebbling) → 6 games, without Echo
+    Glow; then `set stage` back to the number it had. `party friend 2 stage 1` does the same for a virtual friend. Lamb
+    Crossing → "asking friends...", "Lamb Crossing in 3", the game with all points and the goal at the top, then a card with
+    "together N crossings" and Again / Leaf. `stat` before and after: Joy +8 (won: +15), Bond +2, Dew +1 (won: +3), Energy
+    -10, as when it is played alone; its favourite game gives 5 more Joy, and a Skimmer gets 1 more Dew. `party friend 1
+    offer lift` → "MOSS: Pebble Lift?" with Watch / Play!; 15 s without an answer = Watch. Hold MIDDLE in a game → back at
+    the leaf, nothing paid. `set energy 10` → "too sleepy - will watch".
+69. **Mist and a new host:** `party friend 2 mute 5` → "mist hides FERN", then "FERN is back!"; `party friend 2 mute 15` →
+    "lost sight of FERN". At MOSS's leaf `party hostgone` → about 8 s later somebody else keeps the leaf ("... keeps the
+    leaf" or "you keep the leaf now"), and nobody has to join again.
+70. **Leaving:** hold MIDDLE → "leave the leaf?" with Stay / Home / Stay; Home → "bye for now!" (in the middle of the first
+    supper of the day, after 20 s of it: "+8 joy, bye for now!"). 5 minutes without a press → "the leaf drifts on".
+    `party sim off`, open Friends and wait → after 60 s "a calm river today". The screen stays on all the time and turns
+    off as usual afterwards. In the quiet hours: once "staying up for friends", no bed while Friends is open, asleep about
+    20 minutes later.
+71. **Two real boards** (no `party sim`; the second one is a Pebblit, or any ESP32-S3 with `peer_test/` and `friend 1`): both open
+    Friends, one sets a leaf → the other lists it within 1 s, and Join seats it. One supper → the same course on both, picks and
+    serves seen within about half a second. One game → the same goal and the same points on both. Unplug the guest → mist, then
+    "lost sight of ..."; powered up and joined again, it gets no second reward that day (only a Pebblit as the guest can show
+    this; `peer_test/` has no pet that is paid, and needs `friend 1` again). Unplug the host → about 8 s later the guest keeps
+    the leaf. Then walk away with one board and note dBm and loss from `party stat` in hw_findings.md: range and walls have not
+    been measured yet.
+72. **Real boards, the smaller checks:** `save` ten times during a supper → nobody goes into the mist. A second supper on the
+    same day → "happy all over again", and `stat` shows no gain. `party stat` after 60 s → "dropped" is less than 1 % of
+    "received". With three boards: the host goes home → within about a second one guest keeps the leaf, and the third stays.

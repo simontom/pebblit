@@ -92,7 +92,7 @@ bool Pet::restoreState(const PetState& loaded, uint32_t wallNow) {
   next.lastSimEpoch = wallNow;  // the backup's age is never simulated
   s = next;
   updateTz(wallNow);
-  stayUp_ = false;
+  stayUp_ = company_ = false;
   for (bool& shown : shownThisOccasion_) shown = false;
   newSouvenir = -1;
   lastSnowBlock_ = 0xFFFFFFFFu;

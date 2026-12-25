@@ -1,9 +1,12 @@
 # Feature 7 — Friend visits: the leaf supper and games together (ESP-NOW)
 
-Status: **reviewed, not implemented** (2026-12-23). Three independent reviews (protocol and security, ESP32 and
-radio, player rules) gave 78 findings; each was checked and is listed under Review amendments at the end. Nothing
-here has run on a board: the session rules were simulated on a PC, the layouts were rendered on a PC with the
-real sprites, and no two boards have talked yet. Add an **As built** section when it is built.
+Status: **built** (2026-12-24), both parts. Tried with bare ESP32-S3 boards over ESP-NOW and with virtual friends, **not yet
+on a Pebblit with its display**. What differs from the plan, the known limits and what was never tested are in the section
+[As built](#as-built-2026-12-24); the state of the branches and the open findings are in
+[FEATURE7_PROGRESS.md](FEATURE7_PROGRESS.md). Before it was built, three independent reviews (protocol and security, ESP32
+and radio, player rules) gave 78 findings; each was checked and is listed under Review amendments at the end. The rules above
+"As built" were kept in step with the code while it was written; where the text speaks of a prototype, a render or a
+simulation, it means the time before.
 
 Names: **party** in code and console, **Friends** in the menu, **the leaf supper** in the world.
 
@@ -95,7 +98,7 @@ Paths are under `firmware/` unless noted. IDF headers are the installed ones in
 
 **Party size**
 - Three 8-letter name plates (49 px each) fit side by side on 160 px: three friends across plus the own pet = 4.
-- The live games strip gives each player `160 / n` px. That leaves 4 letters for 3 players, 2 for 4, 0 for 5.
+- The live games strip gives each player `160 / n` px. That leaves 5 letters for 3 players and 3 for 4.
 - Real-sprite renders of 2 to 6 pets were all readable. Drawing speed for four pets at 80 MHz is unmeasured.
 - Airtime (simulated, 4 boards): 17.5 frames/s = 2.1 % idle, 67 frames/s = 7.8 % with everything changing.
 - RAM is no limit: about 40 bytes per seat.
@@ -165,21 +168,27 @@ most 8 letters, else as `a friend`. Every strip line fits 26 characters and ever
 
 ### Finding a leaf
 The own pet stands on its riverbank; two text lines sit in a full-width box at y 14-42 above it. Party screens
-never draw toasts: a short message takes line 1 of this box for 2 s.
+never draw toasts. How a knock ended (`no answer from MOSS`, `the leaf is full`, `lost sight of MOSS`) takes line 1 of
+this box for 2 s; line 2 stays. It goes away at once, or is not shown at all, when the page is about another leaf than
+the one I knocked at, and when a key acts: no key ever means something that the screen does not name.
 
 | Situation | Line 1 / line 2 | Keys | Notes |
 |---|---|---|---|
 | radio taken by a sync | `WiFi busy, one moment` | Back / - / - | the sync is told to stop; asks again every 250 ms for 25 s |
-| still taken after 25 s | `WiFi is still busy` / `please try again` | Back / Retry / - | |
-| the start failed | `the radio did not start` / `please try again` | Back / Retry / - | |
-| first 1.5 s | `listening...` | Back / Set leaf / - | drawn before the radio is started |
+| still taken after 25 s | `WiFi is still busy` / `please try again` | Back / Retry / - | 60 s without a press: Home with the toast `WiFi is still busy` |
+| the start failed | `the radio did not start` / `please try again` | Back / Retry / - | 60 s without a press: Home with the toast `the radio did not start` |
+| first 1.5 s | `listening...` | Back / Set leaf / - | drawn before the radio is started; whatever is heard in that time is shown at once |
 | nothing heard | `no leaf out yet` / `set one, friends can join` | Back / Set leaf / - | 60 s without a press: Home with the toast `a calm river today` |
 | only a guest is heard | `a leaf is near...` / `one moment` | Back / Set leaf / - | its host will be heard soon |
-| a table is near | `MOSS set a leaf` / `3 of 4 here` | Back / Join / Next | Next walks through up to 4 tables, most guests first, then the next row |
+| a table is near | `MOSS set a leaf` / `3 of 4 here` | Back / Join / Next | the first of up to 4 tables, most guests first, until Next is pressed; Next walks through them, then the next row, and stays on the table it chose |
 | last entry of the list | `or set your own leaf` | Back / Set leaf / Next | |
 | it is full | `MOSS set a leaf` / `the leaf is full` | Back / - / Next | |
 | other version | `a leaf from another time` / `needs the same version` | Back / - / Next | update the older board |
 | joining | `reaching MOSS...` | Back / - / - | usually under a second; after 5 s `no answer from MOSS`, back to the list |
+
+Without a radio the board has not listened, so it never calls the river calm: the toast says why it could not listen.
+Its 60 s are counted from opening Friends or from the last press, not from when the page appears: without a press
+`WiFi is still busy` is on the screen for 35 s. The 60 s of `nothing heard` start when the radio is ready.
 
 ### Around the leaf
 The top strip becomes one centred line with a 2 px time bar under it (y 10-11).
@@ -187,11 +196,11 @@ The top strip becomes one centred line with a 2 px time bar under it (y 10-11).
 | Situation | Strip | Keys |
 |---|---|---|
 | host, alone | `your leaf is set`, box: `friends: Menu > Friends` | Wave / Home / - |
-| host, alone, another leaf has room | `MOSS has a leaf too`, box: `2 of 4 here` | Wave / Join / - |
-| host, friends here | `3 at the leaf` | Wave / Supper / Glow |
-| guest | `3 at the leaf`, every few seconds `hold MIDDLE: home` | Wave / - / Glow |
+| host, alone, another leaf has room | `MOSS has a leaf too`, box: `2 of 4 here`; it stays the same leaf while that has room | Wave / Join / - |
+| host, friends here | `3 at the leaf` | Wave / Supper / Play |
+| guest | `3 at the leaf`, every few seconds `hold MIDDLE: home` | Wave / Glow / Play |
 
-With Part B built, RIGHT becomes **Play** for everybody and guests find Glow on MIDDLE.
+While my pet has no seat, or nobody else is here, RIGHT is Glow and MIDDLE of a guest is empty: there is no game then.
 
 - **Wave**: the pet rocks and sends a ripple over the water (`splash0/1`). No limbs, per the art rules.
 - **Glow**: the pet plays its own five-step glow motif. Its colours are shown only while the motif plays.
@@ -200,8 +209,10 @@ With Part B built, RIGHT becomes **Play** for everybody and guests find Glow on 
   Who vanishes out of the mist is lost, everybody else waves. But a new host may not know all friends yet, and a host
   that goes to the other half of a split table says goodbye too. Who vanishes that way is only missing: no news if it
   sits down at the new host within 8 s, and after that `waves goodbye` if it said so, else `lost sight of`.
+  News of the own pet (`staying up for friends`, `+8 joy from the supper`) go before these, one after the other.
 - **Needs stay visible**: the pet's need icon shows beside it around the leaf, not during courses and games. Calls
-  do not age while friends are here, so nobody is punished for visiting.
+  do not age while friends are here. The icon at the leaf is a look like any other: what the supper cures counts as
+  answered, and what is still open when Home shows the pet again waits there for its player, as after any look.
 - **Automatic supper**: the host starts one after 60 s in Gather if at least two pets are here and one of them has
   not had its supper today. The 60 s start again on every arrival, every return to Gather and every press of Play.
   While somebody is choosing a game the host waits up to 20 s more.
@@ -216,10 +227,13 @@ Nobody can hold it up: **7 s without a press and the pet acts by itself**.
 | Hello | `a supper for 4!` | Wave / - / Glow | 4 s | all pets hop once |
 | Bring | `what will you bring?` | Cracker / Drop / Berry | 6-12 s | a bubble with each friend's favourite replaces its name plate; each pick lands on the leaf |
 | Look | `a bit of everything!` (3 kinds), `two kinds of treat!`, `great minds pick alike!` | Wave / - / Glow | 2.5 s | the full leaf |
-| Serve | `serve your friends!` | `<` / Serve / `>` (two pets: - / Serve / -) | 6-12 s with two pets, +4 / +6 s per further pet | `PIP feeds MOSS!`, the friend chews, its plate fills |
+| Serve | `serve your friends!` | `<` / Serve / `>` (one friend to serve: - / Serve / -) | 6-12 s with two pets that eat, +4 / +6 s per further one | `PIP feeds MOSS!`, the friend chews, its plate fills |
 | Thanks | `how to say thank you?` | Splash / Glow / Hop | 4-10 s | each pet does its pick |
 | Finale | `thank you, river!` | - / - / - | 8 s | six lights rise in the pets' colours |
 | Card | see below | - / OK / - | 6 s | |
+
+Whoever sat down once Serve had begun only watches. During Serve and Thanks its strip says `next supper is yours`, and its keys are
+Wave and Glow. Whoever is alone at the end still reads its card for the full 6 s.
 
 Two pets need 30.5 to 48.5 s before the card, four pets 38.5 to 60.5 s.
 
@@ -227,7 +241,8 @@ Rules of the table:
 - The own plate stays empty until a friend fills it. There is no key to feed yourself.
 - Serve puts the dish you brought on the highlighted friend's plate, once per 900 ms. After each serve the
   highlight jumps to a friend nobody has served yet. Anybody unserved at the end is served by the river
-  (`the river serves MOSS`), so no plate stays empty.
+  (`the river serves MOSS`), so no plate stays empty. A plate shows the first serve that this board heard of, so
+  after a lost frame two boards can show different dishes on the same plate.
 - Its favourite earns `MOSS: a favourite!` and a hop. A berry is nobody's favourite and everybody's treat:
   `MOSS: ooh, a berry!` and a small sparkle.
 - Supper news has **one slot, the newest wins**, shown 1 s and cleared when the course changes. The line is shown only
@@ -236,13 +251,17 @@ Rules of the table:
   only if the pet is sick, not dormant and has had no tea yet, and at most once per supper. It still needs its rest.
 - The dishes are pictures. No pantry stock is used and Fullness does not change, so the supper replaces no meal.
 - After a pick the side keys become Wave / Glow until the course ends.
-- **Whenever a key label changes for any reason, presses are ignored for 400 ms and held buttons are swallowed.**
-  One rule in `scene_party.cpp`, so another board's action never changes what a finger is about to do.
+- **Whenever a key label changes for any reason, or the same keys come to mean something else without a press of mine (Join
+  another leaf, Play or Again another game, Serve another friend), presses are ignored for 400 ms and
+  held buttons are swallowed.** A press that begins in that time does not count when it ends later either. One rule
+  (`KeyGuard` in `party_life.h`), so another board's action never changes what a finger is about to do.
 - Whoever sits down **before Serve starts** eats along. Later arrivals watch and get the next supper.
 - Light *i* of the finale takes motif step `(i / n) % 5` of member `i % n`, ringed in that seat's colour.
 - **Fewer than two pets Here for 8 s** ends the supper: what was earned is settled, and the table is back in Gather.
 
-**Card**: `one leaf, 4 stones`, a portrait and name per member, then one line about the own pet:
+**Card**: `one leaf, 4 stones`, a portrait and name per member, then one line about the own pet. A friend in the mist
+still counts as a member, and so does the own pet while its board knocks for a lost seat. When everybody else is gone
+the title is `one leaf, one stone`.
 
 | Case | Line |
 |---|---|
@@ -251,17 +270,32 @@ Rules of the table:
 | later supper that day | `happy all over again` |
 | arrived after Serve began | `next supper is yours` |
 | Fullness under 25 | `still a little hungry` follows after 3 s |
+| first supper today, but its 20 s with a friend are not full yet | no line; the right one follows, usually within 2 s |
 
-A board that missed the Card course on the air shows it for 6 s from its own knowledge.
+If the day stamp cannot be stored, nothing is paid and the card shows `what a lovely evening` too; the next supper
+tries again.
+A board that missed the Card course on the air shows it for 6 s from its own knowledge, but not when it has lost its seat
+for good meanwhile: then the strip tells the gain, and coming back to the same leaf brings no card.
+The card says what the pet has gained, or the toast on the way home, whatever the reason to go home is. When neither
+does, the strip says it once, as news: `+8 joy from the supper`. That is so when my seat is lost and nobody gives me
+another one, when the next supper has begun already, when OK closed the card before the 20 s were full, and when the card
+says something else at that moment:
+`next supper is yours` (it belongs to a supper that my pet did not eat) or `still a little hungry`. When Joy was full,
+the toast and the strip name the dew: `+3 dew, bye for now!`, `+3 dew from the supper`.
 
 ### Leaving, losing, handing over
 - Hold MIDDLE: box `leave the leaf?`, keys Stay / Home / Stay. Then Home with the toast `bye for now!`, or
   `+8 joy, bye for now!` if leaving settled the supper.
-- No press for 5 minutes outside a game: Home with the toast `the leaf drifts on`, as if chosen.
+- No press for 5 minutes outside a game: Home with the toast `the leaf drifts on`, as if chosen. When that settles a
+  supper the toast is `+8 joy, bye for now!` here too.
 - A friend that falls silent fades into mist after 2.5 s and is let go after 8 s. It finds its seat again by
-  itself if it returns. A guest whose host is silent sees the host fade in the same way.
+  itself if it returns. A guest whose host is silent sees the host fade in the same way. The own pet never fades on
+  its own screen.
 - **The host leaves or is unplugged**: the lowest remaining seat takes over. The others see `MOSS waves goodbye` (or
   `lost sight of MOSS`), then `FERN keeps the leaf`. A supper continues in the same course.
+- A pet that lost its seat, because its host did not hear it, stays at the leaf on its own screen while its board
+  knocks again: the strip still counts it, it still waves and glows, and hold MIDDLE still asks `leave the leaf?`.
+  If somebody else has the last seat by then, its board goes back to the list at once with `the leaf is full`.
 - A board that hears its host but gets no seat for 8 s goes back to the list with `lost sight of MOSS`.
 - The last one left simply has a leaf of its own and may wait or go home.
 
@@ -272,7 +306,9 @@ A board that missed the Card course on the air shows it for 6 s from its own kno
 - Afterwards it counts as woken, so it goes to bed after the usual 20 idle minutes, and naps on Home if it is worn
   out.
 - A pet that grows up at the leaf changes form for everyone at once. The growing-up animation and its message wait
-  and play on Home.
+  and play on Home, after the goodbye toast has been read and before the message of a find; in deep sleep they wait
+  until the pet has been revived, and a find does not wait for them. A power cut before that loses this celebration
+  (accepted): the new form, the dew and the souvenir are saved when they come.
 - A pet that falls into deep sleep at the leaf (Health 0) goes Home with a normal goodbye. No reward, and no tea
   from a friend can count as gentle care.
 
@@ -329,7 +365,23 @@ A board that missed the Card course on the air shows it for 6 s from its own kno
   times with **one extra nuzzle** a day, and 164 times with this supper (82 with Joy +5: the effect does
   not grow with the number). So a supper bends that contract as much as one nuzzle does, and only towards the
   nicer outcome. In 280 paired lives (7 play styles, 40 seeds) it caused no new sniffle, dormancy or unanswered
-  call, and Dew peaked at 15 a day; 2 lives grew into another adult form. See Tests for the contract to add.
+  call, and Dew peaked at 15 a day; 2 lives grew into another adult form.
+- **What `contract_supper` plays** (8 play styles, 40 seeds): whole visits after each day's care, with waking the pet,
+  5 minutes at the leaf, its need icon, the supper, Home, an answer to the calls that Home shows, and back to its bed.
+  One style visits by day and one across 19:00. A pet that stays well without visits stays well with them: no sniffle,
+  no deep sleep, no new unanswered call, and Dew stays within 16 a day. More than half of the twins without visits must
+  stay well, or the check would mean nothing.
+- **What it does not promise.** The visitor also answers what Home shows afterwards; its twin has no such extra look. A
+  pet that falls ill anyway can do so once more: over 40 seeds 13 pets of the weekend player had one more deep sleep.
+  A nuzzle instead of the supper, or only waking the pet and answering Home without any visit, gives the same 13, so
+  the look does it and neither the friends nor the reward. A player who sees the calls on Home and ignores them does
+  get unanswered calls, as after any look.
+- **Long visits cost Joy**, which does not fall during a nap or at night. Up to 30 minutes harmed nobody, up to 2 hours
+  at most 10 pets of 600, and after 2.5 hours without a single game 134 of 600 (fed 3 times, brushed once a day) had a
+  sniffle or deep sleep that their twin never had.
+- **A look just before the care** is not in the contract. A press breaks a nap, and during a nap Joy does not fall at
+  all: of 600 pets fed 3 times and brushed once a day, 16 get a sniffle in their first week, 88 with one extra look
+  5 minutes before the last care, and 57 if that look is a visit with a supper.
 
 ## Wire protocol
 All frames are ESP-NOW broadcasts on **channel 1**. Integers are little-endian and written byte by byte, never
@@ -423,7 +475,8 @@ One bad field drops the whole frame. The decoder checks:
   address; at most seats - 1 guests heard;
 - phase, course, game and every enum and colour range; motif lengths; name characters by the same rule as the save;
 - the proposer's seat inside the table. It may be Empty in any phase: a proposer can leave its own Offer, and a host
-  that proposed can be unplugged mid-game. The others keep their table, and the texts then say `a friend`;
+  that proposed can be unplugged mid-game. The others keep their table, and the texts then say `a friend`. While the
+  Offer runs, a newcomer gets that seat last;
 - `players` and every served mask name existing seats only, no seat has served itself, the seat served last is inside
   the table, a proposed game is 0-7. "Existing" means inside the table: a seat may be Empty again by now. A SEAT does
   not say how many seats its table has or which one is its own, so there only seats 0-5 are checked. Before the host
@@ -499,7 +552,9 @@ When the list is full the sender heard longest ago is replaced, never one at my 
 - Unconfirmed seats turn Away after 2.5 s and Empty after 8 s. Only confirmed Here seats count as guests heard,
   for the reward clock and for `everyoneActed()`. For a guest the one confirmed friend is its host, while it is heard.
 - A new host starts no supper and no offer until every Here seat was heard once, or 1 s has passed. It then raises
-  the round and supper number to the newest any guest reports.
+  the round and supper number to the newest any guest reports. From a guest or a rival host a number counts only when
+  it is at most 16 ahead, so one broken frame cannot make everything that the others know look newer. My own host may
+  be further ahead: I can come back after a long evening.
 
 ### Two hosts of one table
 Checked in this order when a host hears a rival TABLE of its own table id, not a goodbye:
@@ -507,10 +562,12 @@ Checked in this order when a host hears a rival TABLE of its own table id, not a
 2. Same epoch, lists me, higher seat: ignore it, it will come to me.
 3. I took over less than 2.5 s ago: ignore it, so my guests have time to follow.
 4. It is full without me: ignore it.
-5. Heard twice within 3 s, at least 150 ms apart, else ignore it.
-6. **More guests heard wins, then the higher epoch, then the lower nonce.** (Two equal nonces never meet: a frame with
-   my own is dropped.) If the winner still has my seat I sit down there with my nonce: with a new one my own old
-   seat could fill the table and keep me out. Else I move to Rejoining there, and if I hear guests of my own I say
+5. Heard twice within 3 s, at least 150 ms apart, else ignore it. From here on its round and supper numbers count.
+6. **More guests heard wins, then a game that runs (Countdown, Playing) over results, and results over any other phase,
+   then the higher epoch, then the lower nonce.** A friend that was out of range has closed its own copy of the round
+   by itself, with a newer epoch: it must not end the game of the one that still plays. (Two equal nonces never meet: a
+   frame with my own is dropped.) If the winner still has my seat I sit down there with my nonce: with a new one my own
+   old seat could fill the table and keep me out. Else I move to Rejoining there, and if I hear guests of my own I say
    goodbye first and take a new nonce, so they follow without waiting 8 s.
 
 Two people who both press Set leaf get two tables. Each sees `MOSS has a leaf too` and can press Join while alone.
@@ -524,7 +581,7 @@ split table might never be noticed. Order: most guests first, other versions las
 did not choose, or starts a game its player did not accept. Automatic knocks go only to the table id the player
 joined or set.
 
-### Timers (all in `party.h`, all wrap-safe)
+### Timers (in `party.h`, those of Part B in `party_round.h`, all wrap-safe)
 | Constant | Value | Meaning |
 |---|---|---|
 | `kSendMs`, `kSendGapMs` | 200, 60 | beacon, shortest gap |
@@ -540,6 +597,11 @@ joined or set.
 | `kLoneHostMs`, `kLookMs`, `kIdleMs` | 180000, 60000, 300000 | go home |
 | `kAutoSupperMs`, `kChoosingMs` | 60000, 20000 | supper starts by itself; extra wait while somebody chooses a game |
 | `kSharedSupperMs` | 20000 | earns the reward |
+| `kOfferMs`, `kCountdownMs`, `kRoundMs`, `kResultsMs` | 15000, 3000, 90000, 8000 | the phases of a round |
+| `kProposalMs` | 5000 | a Play! that no host took up is forgotten |
+| `kCancelMs` | 500 | a new host cancels no start that is closer |
+| `kOnTimeMs`, `kLateMs` | 250, 5000 | start at the time of all; later at its own time; later still only watch |
+| `kRestMs` | 30000 | a waiting game without a press ends as if left |
 
 **Elapsed time is never negative.** A last-heard time may lie after `now`; `elapsed(now, since)` in `time_math.h`
 returns 0 then. Plain `now - heard` is forbidden here: it would read as 49 days of silence.
@@ -561,7 +623,9 @@ number, are not in a game, and sat down at least 4 s ago; after a takeover the 4
 new host hears. Automatic acts: bring the own favourite, serve the next unserved seat clockwise, thank with Glow.
 With everyone idle each pet then serves its neighbour, so all are served. Each board clears its own brought,
 thanks and served bits when a new supper number starts at Hello. When a seat's nonce changes, every board drops
-that seat's bit from every served mask, so a newcomer in an old seat gets its own plate.
+that seat's bit from every served mask, so a newcomer in an old seat gets its own plate. If the host's loop stands
+still for more than about 5 s, its guests are no longer confirmed, and the course can end before all of them have
+acted; their pets then act by themselves.
 
 ## HAL API and threading
 New `src/hal/net_party.cpp`, declared in `net.h`:
@@ -578,7 +642,7 @@ bool partyReceive(PartyFrame& out);     // false: nothing waiting
 void stopParty();                       // no-op unless State::Party; radio off, then Idle
 void partyMac(uint8_t out[6]);
 PartyStats partyStats();                // a snapshot
-bool startSync();                       // was void: false = no network saved, or the radio is taken
+bool startSync();                       // was void: true = a sync runs now; false = no network saved, or the radio is taken
 bool syncOwed();                        // a sync was cancelled for a party and has not run since
 ```
 
@@ -608,9 +672,10 @@ receive counters as relaxed `std::atomic<uint32_t>`. `sent` and `sendFailed` bel
 **Making a sync give way.** `startParty()` during `State::Syncing` sets `g_syncCancel` and returns false. The sync
 task checks it in the scan (now started asynchronously and polled), in the join loop, between NTP hosts and while
 waiting for an answer. Cancelled, it turns the radio off, wipes its password copy and stores `Idle` directly: no
-`Failed`, so no error message. When no saved network was in the scan it waits 4 s instead of 12 for a hidden one.
-One name lookup cannot be interrupted; it is the longest wait left and is to be measured. `netStep()` starts an
-owed sync after the party. The name lookup test becomes `hostByName(...) != 1`.
+`Failed`, so no error message. A hidden network gets the same 12 s as before, because the cancel ends that wait too.
+One name lookup cannot be interrupted; it is the longest wait left and is not measured. With two dead DNS servers it
+may take longer than the 25 s that a party waits. `netStep()` starts an owed sync after the party. While a party
+asks for the radio no sync starts: each request holds it for another second. The name lookup test becomes `hostByName(...) != 1`.
 
 **Flash writes.** The routine save every 10 minutes may fall into a party. It stalls the loop up to about 90 ms; a
 frame or two is lost and the next snapshot repairs it.
@@ -647,49 +712,54 @@ frame or two is lost and the next snapshot repairs it.
 | `lib/pet_core/src/pals.{h,cpp}` | new | the stored day stamp | 40 |
 | `src/hal/net_party.cpp` | new | above | 200 |
 | `src/hal/save.{h,cpp}` | | `loadPals()`, `storePals()` | +20 |
-| `src/ui/scene_party.cpp` | new | open, keys, `partyStep()`, reward, leaving | 400 |
+| `src/ui/scene_party.cpp` | new | open, `partyStep()`, passes the keys on, the picture (reward and leaving: `friend_visit`) | 400 |
 | `src/ui/party_view.cpp` | new | layouts, palettes, pets around the leaf | 350 |
 | `src/ui/party_supper_view.cpp` | new | dishes, bubbles, finale, card | 250 |
 | `src/ui/console_party.cpp` | new | console family below | 200 |
-| `ui_internal.h` | | `Scene::Party`, `kItFriends`, traits `{62, false, true}`, one `PartyUi` and `grewUpPending` in `AppContext` | +25 |
+| `ui_internal.h` | | `Scene::Party`, `kItFriends`, traits `{62, false, true}`, the text `grewUp` in `AppContext` (`party_ui.h` holds the two accessors `partyRadio()` and `friendVisit()`) | +25 |
 | `scenes_care.cpp`, `motion_net.cpp`, `scenes_status.cpp`, `scenes_setup.cpp` | | menu item and quiet menu, the step call, sync row | +5 to +15 each |
 | `app.cpp` | | dispatch; a party wakes a dark screen like the portal; `stepSimulation()` holds the growing-up animation back; LEFT fix | +20 |
 | `pet.h`, `pet_life.cpp`, `pet_sim.cpp`, `time_math.h` | | `canVisit()`, `dayKey()`, `supper()`, `keepCompany()`, `elapsed()` | +40 |
 
 - 62 ms per frame (16 fps): smooth enough for hops, at two thirds of a game's frame rate.
 - `Pet::keepCompany(bool)` is a runtime flag, not saved. While set, `updateSleep()` starts neither Nap nor
-  Bedtime, and `updateCalls()` does not age calls. Cleared in quiet hours it sets `stayUp_`.
-- `grewUpPending`: while a party is open `stepSimulation()` records the new form instead of starting `Anim::Evolve`;
-  the first Home frame afterwards plays it. `c.anim` is never started inside the party.
-- **LEFT fix** (an existing bug, own commit): the swallow flag is set only when Home used the hold as a nuzzle,
-  and the next LEFT Down clears it. In `Scene::Party` LEFT and RIGHT act on Down, MIDDLE on Short.
+  Bedtime, `updateCalls()` does not age calls. Clearing it sets `stayUp_`, which the next minute by day forgets.
+  The UI sets it every loop from what is on screen, so it can never be left on.
+- `grewUp`: when the pet grows up, its message ("grew into ...!") is written into this text. While a party is open that is all;
+  after it, when no other message is on the screen, `Anim::Evolve` starts and this one is shown. `c.anim` is never started
+  inside the party.
+- **LEFT fix** (an existing bug, own commit): the swallow flag is gone. Home says that it used the hold as a nuzzle
+  (`InputGestures::useHold()`), and only then its release is not a tap as well. In `Scene::Party` LEFT and RIGHT act on Down, MIDDLE on Short.
 - Cosmetic randomness comes from `esp_random()` or the session's own generator, never from `PetState::rngState`.
 - The UI reads one `PartyView` (seats in order, own seat, phase, course, time left) and a fixed queue of 8 session
   events, plus the one-slot supper news. It never touches frames.
-- Static memory budget for ring, `PartyUi` and session: 10 KB.
+- Static memory budget for ring, visit and session: 10 KB.
 
 ## Console commands
 All refuse politely when they make no sense. `tools/drive.py` keeps working unchanged.
 
 | Command | Effect |
 |---|---|
-| `party sim <1-3> [loss %]` / `sim off` | arms 1-3 **virtual friends** for the next visit, the radio stays off / back to the real radio |
-| `party sim <1-3> air` | the same friends, but the real radio also runs and sends, for heat, heap and frame-time checks |
+| `party sim <1-3> [loss %] [air]` / `sim off` | arms 1-3 **virtual friends** for the next visit, the radio stays off / back to the real radio |
+| ... with `air` | the same friends, but the real radio also runs and sends, for heat, heap and frame-time checks |
 | `party open` / `set` / `join` / `supper` / `leave` | as the menu item and the keys; `open` wakes the screen |
-| `party skip` | ends the current course or timer |
+| `party skip` | ends the current course of a supper, or the wait for one |
 | `party friend <n> back` / `leave` / `mute <s>` | that friend returns / leaves / goes silent: mist, then lost, then back |
-| `party friend <n> sick` / `grow` / `stage <1-10>` / `name <letters or ->` | changes its card (`-` = unnamed) |
+| `party friend <n> sick` / `grow` / `stage <1-10>` / `name <letters or ->` | changes its card (`-` = unnamed). A virtual Pebbling takes Echo Glow off the list, as a real one does |
 | `party friend <n> old` / `rules` | it speaks another wire version / has other game rules |
 | `party table full` / `two` / `four` | extra leaves that only beacon, to see the list and `the leaf is full` |
 | `party radio busy` / `fail` / `ok` | the next start behaves as if the radio were taken / broken |
 | `party hostgone` | the current host falls silent, to watch the handover |
-| `party stamp clear`, `party pay off` / `on` | supper allowed again today / no reward and no stamp while testing |
-| `party stat` | mode, seat, epoch, phase, members with RSSI and loss %, frame counters, free and largest heap block, minutes until the pet's next day |
-| `party offer <game>`, `yes`, `no`, `party skill <n> <0-100>` | Part B |
+| `party stamp clear`, `party pay off` / `on` | supper allowed again today / no reward and no stamp for a supper while testing. Games pay as always |
+| `party stat` | mode, seat, epoch, phase, members with RSSI and loss %, the round with every player's points, frame counters, free and largest heap block, minutes until the pet's next day |
+| `party offer <game>` / `yes` / `no` | asks for a game as the list does / answers the invitation of a friend. The names: `leaves`, `echo`, `lift`, `dance`, `drip`, `skip`, `lamb` |
+| `party friend <n> offer <game>` / `play` / `watch` | that friend asks for a game / says Play! or Watch to the next invitations |
+| `party skill <n> <0-100>` | how well that friend plays. At first 60, 40 and 75: with the same skill two friends would play alike |
 
 **The virtual friend is not a mock-up.** Each one is a full `pet::Party` with its own card and a small script
-(waits 1-3 s, then presses keys), connected through `FakeAir`. If the player sets no leaf within 3 s, the first
-friend sets one, so both ways in can be tried. The three are MOSS (Cobble), FERN (Pebblit) and WWWWWWWW
+(waits 1-3 s, then presses keys), connected through `FakeAir`. If the player sets no leaf, the first friend sets one after
+3 to 6 s, so both ways in can be tried. As the host it starts its first supper by itself, 8 to 11 s after the last change
+at its leaf (a friend that comes or goes, a new phase). The three are MOSS (Cobble), FERN (Pebblit) and WWWWWWWW
 (Puddingstone, the widest name). They are allocated once by `party sim` and freed by `party sim off`; nothing is
 allocated per frame.
 
@@ -700,9 +770,10 @@ allocated per frame.
   backup is unaffected. Nothing about the feature belongs in `PetState`.
 - One new NVS blob, key `pals` in namespace `pebblit`: `{version u8 = 1, reserved u8 = 0, supperKey u32}`, 6
   bytes, through `bool save::loadPals(pet::Pals&)` and `bool save::storePals(const pet::Pals&)`. Append-only, as
-  Feature 6 asks of every NVS format. A blob that does not decode counts as "no supper yet".
-- `supperKey = dayKey() = (tick / 1440) ^ motifSeed`, with 0 mapped to 1. It follows the pet's own day, so
-  a wrong clock changes nothing, and a new pet starts fresh.
+  Feature 6 asks of every NVS format: a blob of up to 64 bytes is read and its tail ignored. A blob that does not
+  decode counts as "no supper yet". An older firmware writes back 6 bytes, so anything larger gets a key of its own.
+- `supperKey = dayKey() = (tick / 1440) ^ motifSeed`, with 0 mapped to 0xFFFFFFFF, which no neighbouring day has. It
+  follows the pet's own day, so a wrong clock changes nothing, and a new pet starts fresh.
 - Order: write the stamp, then pay, then save the pet at once. If the stamp cannot be written there is no reward
   now and the next supper tries again. Power lost in between costs a reward at worst, never pays twice.
 - Restoring an old backup can bring an earlier day back and with it one more supper. Accepted; Dew's daily cap
@@ -725,6 +796,7 @@ unchanged.
 | the others are asked, 15 s | `MOSS: Lamb Crossing?` | Watch / Play! / - |
 | answered | `waiting for MOSS` | Wave / - / Glow |
 | fewer than two players | `maybe later` | back to the leaf |
+| my Play! reached the host too late | `next game is yours`, in the strip | as whoever watches: the countdown, then the live card |
 | countdown, 3 s | `Lamb Crossing in 3` | - |
 | the game | the game itself; the strip shows friends and the goal | the game's keys |
 | finished or watching | live result card | Wave / - / Glow |
@@ -744,7 +816,8 @@ unchanged.
 **Goal** = the solo win line x number of players: 2 leaves, 5 glows, 12 lifts, 6 steps, 10 drips, 6 skips, 2
 crossings each. It counts everyone in `players` who started and is still there. Whoever leaves or is lost keeps their
 points in the sum (seat state Held) and no longer raises the goal, so leaving never hurts the others. If a lost
-player returns before the results, its share counts again.
+player returns before the results, its share counts again. For that a board keeps saying its own result until it hears
+of another round, also when its own copy of the table is through with this one.
 
 **Strip during a game**: one chip per player (160 / n px) with the seat colour, short name and score, and a 2 px goal
 bar at y 10-11. It replaces `statusStrip()` through one hook at its top, so the seven draw functions stay
@@ -752,7 +825,8 @@ as they are.
 
 **Result card**: title at y 14, one row per player from y 25 in table order, never sorted by score. A row says the
 score, `...` (still playing), `rested` (left the game) or `in the mist`; a sparkle marks a personal best. Then the
-goal bar, `together 31 skips`, and `what a team!` or `a lovely round!`. There is no loser's text. Units: leaves,
+goal bar, `together 31 skips`, and `what a team!` or `a lovely round!`. There is no loser's text. Whoever finishes when the
+card is up already, or gone, reads `you made 12!`, or `you made 12! new best!`, in the strip, and a game that ended after 30 s without a press says `rested`. Units: leaves,
 glows, lifts, steps, drips, skips, crossings, all in `party_text`.
 
 ## Round rules
@@ -785,11 +859,17 @@ glows, lifts, steps, drips, skips, crossings, all in `party_text`.
 - Leaves, Echo and Skip can wait forever for a press. In a party, 30 s without one ends them as if left.
 - **Held seats**: while a round runs (Countdown to Results), a player who says Leave or is lost becomes Held
   instead of Empty, with its last score. The seat is not given to a newcomer until Results ends. A board that
-  restarts gets the lowest Empty seat, and only if there is none its own Held seat, whose points are then gone.
+  restarts gets the lowest Empty seat, and only if there is none its own Held seat, whose points are then gone. A board
+  that comes back with a new nonce but still speaks of this round (it kept the other half of a split table) gets its
+  Held seat and stays a player.
   While it sits on another seat, an old frame of its last visit does not wake the Held one: the table would name one
   board twice, and everybody would drop it.
 - **Host lost**: a new host decides by time. If the start time has passed, or any guest plays this round, it
-  carries on in Playing with the remaining cap. Only a start that is still ahead is cancelled, and so is an Offer.
+  carries on in Playing with the remaining cap. Only a start that is still ahead by more than 0.5 s is cancelled
+  (closer, some would not hear of it in time), and so is an Offer. It decides once, when it takes over, by what it has
+  heard so far. **Known limit:** on a bad link the next in line can miss the whole countdown of a host that is unplugged
+  just then. It cancels the offer that it knows, while others already play. They play to the end and are paid, but no
+  card shows their points together.
 - The link is lost mid-game: the game goes on, is paid, and then shows `lost sight of MOSS`.
 - Still playing at 90 s: the card shows `...` and the player finishes and is paid normally.
 - Received scores are clamped to 3, 9, 50, 12, 60, 15, 20 (Leaves, Echo, Lift, Dance, Drip, Skip, Lamb). They are
@@ -798,7 +878,7 @@ glows, lifts, steps, drips, skips, crossings, all in `party_text`.
 
 ## Files and tests for Part B
 `lib/pet_core/src/party_round.{h,cpp}` (rules above), `lib/pet_games/src/round_bot.{h,cpp}` (virtual friends that
-really play, with a skill of 0-100), `src/ui/party_games.cpp` (list, boxes, chips, card), `kGamesRev` in
+really play, with a skill of 0-100), `friend_visit` (starts and ends my game), `kGamesRev` in
 `pet_games.h` (raise it whenever a rule or the order of random draws changes), one hook in `chrome.cpp`, and in
 `scenes_games.cpp` the split above plus `playItems(mask)` and the list drawing made available to the party.
 
@@ -828,13 +908,13 @@ Anyone nearby with an ESP32 can read these frames and send forged ones. The desi
   the oldest strangers out of the sender list, never the pets at the table.
 - **Open invitation**: a stranger with a Pebblit in range can sit down. Range is a few rooms, and it is a pet
   toy; Assumption 3 covers this.
-- **Unmeasured until two boards meet**: real loss and range, behaviour next to busy WiFi on channel 1, the time WiFi
-  start and stop block the loop, frame time with four pets, heap over many visits, heat with the receiver always on.
+- **Measured since then** (bare ESP32-S3 boards on one desk, docs/hw_findings.md): loss, the time WiFi needs to start and to
+  stop, the heap. **Still unmeasured**: range, behaviour next to busy WiFi on channel 1, frame time with four pets and the
+  radio at the same time, heat with the receiver always on.
 
 ## Tests
-New directory `firmware/test/test_party/`, run by `pio test -e native` and also on the board. On the board the
-session objects are static (the loop stack is 8 KB); the million-frame and many-run suites are for the PC
-(`PET_NATIVE`) and the board runs a short version.
+New directory `firmware/test/test_party/`, run by `pio test -e native` on the PC only. The suite holds whole tables of boards
+and needs 48 KB more RAM than the board has, so `platformio.ini` leaves it out of `pio test -e ttgo`.
 
 | Suite | Must show |
 |---|---|
@@ -847,9 +927,9 @@ session objects are static (the loop stack is 8 KB); the million-frame and many-
 | consent | random valid frames never seat an idle board or start a game |
 | supper | every course ends at minimum, maximum and by automatic acts, for 2, 3 and 4 pets; nobody unserved; arrival in each course and each second of Serve; friends vanishing in each course down to one pet; handover in each course; a claimer one supper behind; a new friend in an old seat gets a plate; 6-7.9 s deaf over every course boundary; automatic start; second supper |
 | reward | paid once at the card, on leaving, on loss, on a table change; not under 20 s, not alone, not dormant, not when the stamp fails; once per day across a restart; Dew cap; stamp written first |
-| rules | `keepCompany()` across 19:00 in each phase and after; no nap at Energy 0; calls do not age; tea only when sick, awake and without tea; `canVisit()` for a Dewstone; `dayKey()` never 0; `elapsed()` never negative |
+| rules | `keepCompany()` across 19:00 in each phase and after; no nap at Energy 0; calls do not age; tea only when sick, not dormant and without tea; `canVisit()` for a Dewstone; `dayKey()` never 0; `elapsed()` never negative |
 | text | every string fits its place with 8-letter names; keys at most 8 characters; every string has a console command that shows it (table in the test) |
-| contracts | the existing 11 stay green unchanged; new `contract_supper`: one supper a day never causes an unanswered call, a sniffle or a dormancy the same life did not have without it (7 play styles, 40 seeds), and Dew stays within 16 a day |
+| contracts | the existing 11 stay green unchanged; new `contract_supper`: a pet that stays well without visits stays well with one supper a day, and gets no new unanswered call (8 play styles, 40 seeds, whole visits after the day's care), and Dew stays within 16 a day |
 
 The simulated link must drop, duplicate, delay, stall one board **and** cut single directions, with a seed printed on
 failure. The prototype's cases above are the first native tests.
@@ -925,10 +1005,89 @@ Each can be overturned without rebuilding the rest.
 ## Later
 - 5 and 6 pets. The layouts are rendered: 5 = sides at x 0 and 120 (y 82), far row x 20, 100; 6 = the same sides, far
   row x 6, 60, 114. The wire format already allows it.
-- A friend book: who came, how often, their glow, as a Status page. Appends to `pals`.
+- A friend book: who came, how often, their glow, as a Status page. It needs an NVS key of its own.
 - A small keepsake for the first supper with a new friend (six souvenir bits are free).
 - The mood light: breathing while a leaf waits, the finale's lights in turn.
 - Longer v2 frames, if a table ever needs more than 250 bytes.
+
+## As built (2026-12-24)
+### Different from the plan, or decided on the way
+**Session and radio**
+- **Rule 6 of "Two hosts of one table" is new.** A friend that finished a round out of range came back with a newer epoch and
+  ended the round of the friend that still played. Now a running game counts before results, results before any other
+  phase, and only then the epoch.
+- **Whoever was out of range brings its points back.** A board says its result until it hears of another round. A player that
+  kept the other half of a split table gets its Held seat back and stays a player.
+- **A new host does not cancel a start that is closer than 0.5 s**, because some boards would not hear of it in time.
+- A number of a round or a supper counts only when it is at most 16 ahead, and that of a rival host only after it was heard
+  twice. Before, one wrong frame could keep a whole table from eating. The own host may be further ahead.
+- The round and supper numbers of an own leaf go on after a Join that came to nothing: a friend may have seen them already.
+- A guest whose host said goodbye waits 100 ms and its turn before it keeps the table, not 8 s.
+- At most 16 frames are taken out of the ring per loop, so a flood cannot hold up the screen.
+- An owed or daily time sync is held off while Friends asks for the radio or uses it.
+
+**Screen**
+- The two counts for going home by itself begin when the board can listen, and the three minutes of a host at its Set leaf.
+  A board that never gets the radio goes Home after 60 s and says why.
+- The strip of the pages of a round (invitation, countdown, card) is the usual status strip.
+- **Again is hidden** when nobody else is free to play, and a newcomer on the seat of the friend that asked is not named as the
+  one who asks.
+- The messages of a knock keep line 2 of the page and give way as soon as a key means something else.
+- Growing up is celebrated on Home in this order: goodbye, growing up, a found souvenir.
+
+**Files.** More and smaller ones than the table under "UI modules". New besides it, in `pet_core`: `party_page` (words and keys
+around the leaf), `party_life` (when a press counts, going home by itself), `party_moves`, `party_layout`, `party_command`,
+`party_crowd` (the virtual friends as a group), `party_round`, `supper_show`, `supper_pay`, `round_show`, `name_rules.h`,
+`glow_motif.h` (which colour of its glow pattern a pet shows at a given time); in `pet_games`: `round_bot`, `round_player`,
+`crowd_player`, `points.h`, `result_text`; in `src/ui`: `party_board` (what a visit asks of the board), `party_radio` (radio
+or virtual friends), `party_round_view`, `party_ui.h`, `party_view_parts.h`. All that joins these is `friend_visit` in
+`pet_core`: one visit from the menu item until the way home. The tests play whole evenings with it (`friends_scene.h`). No new source file is above 380 lines. `app.cpp` grew from
+395 to 435 lines and `scenes_setup.cpp` from 362 to 388. The longest new test file is `test_page.cpp` with 466: one flat list of pages.
+
+**Console and benches**
+- `party sim <1-3>` takes a loss and `air` in one command. The commands for games came with Part B: `party offer`, `yes`, `no`,
+  `skill`, `party friend <n> offer|play|watch`.
+- `peer_test/` is a friend that comes to the leaf, eats and plays, and a bench for the radio. **`headless/` was not in the plan:** the
+  whole firmware on a bare ESP32-S3, where the console presses the keys and sends the screens. The pictures of the supper and
+  the games come from it.
+- No new art was drawn.
+
+### Measured
+On bare ESP32-S3 boards on one desk; all figures and how they were taken are in docs/hw_findings.md.
+- Radio on 15 ms (the first time after a boot up to 62 ms), off 9 ms, about 42 KB of heap while it is on.
+- A new host 100 ms after a goodbye, 7.9 s after the old one fell silent. The courses of a supper began on three boards within
+  45 ms.
+- Shared games at 80 MHz: 25.0 fps. Lift and Dance are 84 to 86 % busy with three boards, and 88 to 89 % with
+  `party sim 3 air`, four pets and the radio together. The limits of phase 4 (24 fps, 90 % busy) are kept, Dance only just.
+  The 160 MHz fallback was not built.
+- The supper with `party sim 3 air`: at most 84.5 % busy. The limit is 85 %.
+- The checks of "On one board" and "On two boards" under "Tests" were done on the bench boards, but for those listed under
+  "Not tested". Their results are in docs/hw_findings.md, "Checks of the friend visits".
+
+### Known limits
+- **R-4, a round can lose its common card.** On a bad link the next in line can miss the whole countdown of a host that is
+  unplugged just then, and cancels the offer that it knows, while others already play. They play to the end and are paid, but
+  see no card together (see "Host lost" under "Round rules").
+- **Bursts of heavy loss happen** and their cause is not known. The session survives them as mist, or as `lost sight of ...`.
+- Two boards can show different dishes on the same plate after a lost frame.
+- A celebration of growing up that waits for Home is lost in a power cut. The form, the dew and the souvenir are saved.
+- When the day stamp cannot be stored, the card says `what a lovely evening` and nothing is paid.
+- Anyone in range may sit down, and forged frames can do what "Threats and residual risks" lists. Besides the name, form, glow
+  and scores named there, the frames also tell the favourite food, the Sniffles, and what the pet does at the leaf.
+- **One bare S3 board restarted four times** in two nights (interrupt watchdog of core 1, twice seen waiting for the chip's system
+  timer). It looks like a fault of that board; docs/hw_findings.md has the traces. The Pebblit's ESP32 has no such timer.
+
+### Not tested
+- ESP-NOW on the Pebblit's own ESP32, and any screen of a visit on its display. So the four seat colours were never seen on
+  the panel, and the frame time is that of another chip.
+- Range and walls: "a few rooms" under "Threats" is an assumption.
+- Four real boards. Four pets were only seen with virtual friends and in the tests.
+- Heat with the receiver always on.
+- A time sync that has reached its network when a visit cancels it, and how long the lookup of a time server can block. Only a
+  sync that was still looking for its network was cancelled.
+- `temp` during a visit: the bench boards have no sensor for it. Walking away with a board, to see the signal fade.
+- How the celebration of a growth looks at Home after a visit. The pet did grow at the leaf, and went Home in its new form.
+- The assumptions above are still the user's to confirm.
 
 ## Review amendments
 78 findings, all checked against the source, the installed core or the prototype. "Applied" means the text above
@@ -971,7 +1130,7 @@ player rules.
 | 32 | H | minor | After a stall the ring holds the oldest 16 frames | applied | same as P: stall rule; 4 s and 10 s tests |
 | 33 | H | minor | `PartyStats` counters are shared across cores | applied | relaxed atomics, snapshot, no send callback; `g_accept` named as shared |
 | 34 | H | minor | Frame time and heap are never checked with radio and screen together | applied | `party sim n air`; Part B limits and the 160 MHz fallback |
-| 35 | H | minor | The growing-up animation is used up at the table | applied | `grewUpPending` |
+| 35 | H | minor | The growing-up animation is used up at the table | applied | the text `grewUp` waits for Home |
 | 36 | H | minor | The `pals` stamp has no HAL owner | applied | `save::loadPals()`, `storePals()`; no stamp, no reward |
 | 37 | H | minor | `party open` with the screen off runs on a black screen | applied | a party wakes the screen like the portal |
 | 38 | H | minor | The stand-in is described for a plain ESP32 and leaves out files | applied | files listed, one build per chip including ESP32-S3 |

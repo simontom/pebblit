@@ -23,6 +23,11 @@ constexpr uint32_t kConfirmMs = 1000;  // a new host waits that long for its gue
 constexpr uint32_t kStallMs = 500;  // a longer gap between two calls is my own deafness, nobody else's silence
 constexpr uint32_t kPartMs = 250;  // from leave() until the radio may stop, if all goodbyes are out
 constexpr uint8_t kGoodbyes = 3, kNoSeat = 0xFF;
+// A round or supper number counts when it is at most that far ahead. My host may be further, because I can come back
+// after a long evening. From anybody else it is a broken number, and after it all that the others know would look
+// newer.
+constexpr uint8_t kNumbersAhead = 16, kHostAhead = 127;
+constexpr uint8_t kFramesPerLoop = 16;
 
 // Where a session sends its frames: the radio of the board, or a simulated one.
 class IPartyAir {
@@ -51,13 +56,19 @@ class Party {
   void leave(uint32_t now);
 
   void setCard(const PartyCard& card);
+  void setGamesRev(uint8_t rev) { gamesRev_ = rev; }  // the rules of my games; a friend with others has no game for us
   PartyLive& live() { return live_; }
+  const PartyLive& live() const { return live_; }
   void touch() { changed_ = true; }  // call it after a change of live(): the others hear of it at once
 
   // As the host. A supper or an offer gets the next number, and must wait until readyToStart(). 0 ms: no limit.
   bool setPhase(uint32_t now, PartyPhase phase, uint32_t lengthMs);
   bool setCourse(uint32_t now, Course course, uint32_t lengthMs);  // of the supper that runs
   bool readyToStart(uint32_t now) const;
+  // As the host, a game round. The offer gets a number and a seed, the countdown its players. A player that is gone
+  // keeps its last score and its seat (Held) until the next Gather or Offer.
+  bool offerRound(uint32_t now, Game game, uint8_t proposer, uint32_t lengthMs);
+  bool startRound(uint32_t now, uint8_t players, bool slowDance, uint32_t lengthMs);
 
   // Once per loop: first all waiting frames, then step(). `rxMs` is the radio's stamp and can be later than `now`.
   void onFrame(uint32_t now, uint32_t rxMs, const uint8_t mac[6], int8_t rssi, const uint8_t* data, size_t len);
@@ -69,8 +80,12 @@ class Party {
   bool leafNear(uint32_t now) const;  // a guest of some leaf is heard: its host will be listed soon
   const TableFrame& table() const { return table_; }
   const SeatRecord* seat(uint8_t index) const;  // nullptr: there is no such seat, or nobody on it
+  bool atLeaf() const;                          // mine or a friend's, also while I knock again for a lost seat
   uint8_t mySeat() const { return mySeat_; }    // kNoSeat: not at a table
+  uint8_t seatOfMine() const;  // also while I knock again and the host still holds my points; kNoSeat: none
+  uint8_t gamesRev() const { return gamesRev_; }
   const PartyCard& hostCard() const { return host_.card; }  // of whom I knock at, or sit with
+  LeafKey hostKey() const { return {host_.table, host_.nonce}; }
   bool alone() const;  // as the host: every other seat is empty
   uint8_t hereCount() const;                    // pets at the leaf, mine included
   // Friends whose own frames I heard just now: a host counts its guests, a guest only its host.
@@ -117,6 +132,7 @@ class Party {
   bool speaking() const { return state_ > PartyState::Looking && state_ < PartyState::Parting; }
   void start(uint32_t now);
   void forgetTable();
+  void forgetLeaves();
   void wake(uint32_t now);
   uint32_t freshNumber();
   void sendWhenDue(uint32_t now);
@@ -124,7 +140,7 @@ class Party {
   template <class Frame>
   void send(Frame& frame);
   SeatFrame seatFrame(SeatWant want) const;
-  void noteNumbers(uint32_t table, uint8_t round, uint8_t supper);
+  void noteNumbers(uint32_t table, uint8_t round, uint8_t supper, uint8_t ahead = kNumbersAhead);
   uint8_t newestRound(uint32_t table) const { return newest_.table == table ? newest_.round : uint8_t(0); }
 
   // party_guest.cpp
@@ -145,7 +161,6 @@ class Party {
   void giveUp(uint32_t now, PartyEventKind why);
   uint8_t mySeatAt(const TableFrame& t) const;
   static bool newerEpoch(uint8_t a, uint8_t b) { return int8_t(a - b) > 0; }  // epochs wrap: 0 follows 255
-  static bool full(const TableFrame& t);
 
   // party_host.cpp
   void keepTable(uint32_t table, uint8_t epoch);
@@ -156,7 +171,9 @@ class Party {
   void onGuest(const Rx& rx, const SeatFrame& s);
   uint8_t seatNewGuest(const Rx& rx, const SeatFrame& s);
   bool boardIsHere(const uint8_t mac[6]) const;
+  bool roundRuns() const { return table_.phase >= PartyPhase::Countdown; }  // Results too: its points still count
   void clearSeat(uint8_t seat);
+  void freeHeldSeats();
   void hostStep(uint32_t now);
   uint8_t guestsHeard() const;
   void setEnd(uint32_t now, uint32_t lengthMs);
@@ -168,6 +185,7 @@ class Party {
   Pcg32 rng_;
   PartyCard card_;
   PartyLive live_;
+  uint8_t gamesRev_ = 0;
 
   SenderList senders_;
   LeafList leaves_;
@@ -211,5 +229,14 @@ class Party {
   uint32_t lastSent_ = 0, nextSend_ = 0;
   bool changed_ = false;
 };
+
+// Gives a session the frames that wait. `receive(frame)` is false when there is none. A sender that floods the channel
+// must not hold the loop up, so the rest waits for the next one.
+template <class Frame, class Receive>
+void takeFrames(uint32_t now, Party& party, Frame& frame, Receive receive) {
+  for (uint8_t i = 0; i < kFramesPerLoop && receive(frame); ++i) {
+    party.onFrame(now, frame.rxMs, frame.mac, frame.rssi, frame.data, frame.len);
+  }
+}
 
 }  // namespace pet

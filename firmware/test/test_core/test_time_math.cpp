@@ -77,6 +77,12 @@ void test_stamps_move_up_but_not_past_now() {
   TEST_ASSERT_EQUAL_UINT32(0xF10u, pet::movedUp(0x1000u, 0xFFFFFF10u, 0x1000u));
 }
 
+void test_a_stamp_is_never_0() {
+  TEST_ASSERT_EQUAL_UINT32(1u, pet::stamp(0u));
+  TEST_ASSERT_EQUAL_UINT32(1u, pet::stamp(1u));
+  TEST_ASSERT_EQUAL_UINT32(0xFFFFFFFFu, pet::stamp(0xFFFFFFFFu));
+}
+
 }  // namespace
 
 void run_time_math_tests() {
@@ -87,4 +93,5 @@ void run_time_math_tests() {
   RUN_TEST(test_deadline_over_also_weeks_later);
   RUN_TEST(test_elapsed_is_never_negative);
   RUN_TEST(test_stamps_move_up_but_not_past_now);
+  RUN_TEST(test_a_stamp_is_never_0);
 }

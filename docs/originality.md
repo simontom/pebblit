@@ -49,6 +49,24 @@ Still to do (user): (2) one friend who has not seen the design looks at the blac
 says what it reminds them of; (3) Google Lens and TinEye on the silhouette and the coloured sprite.
 Pass rule: nobody names a specific character, no close match on the first 2 result pages.
 
+## Friend visits (written part, 2026-12-24)
+Virtual pets have met other pets for decades, so the idea of a meeting belongs to the genre. The comparison below is
+from general knowledge of the genre, not from a search.
+
+| What others do | What the leaf supper does |
+|---|---|
+| A pet travels to the other device and is seen there as a guest | Nobody leaves home; every board shows the same leaf from its own bank |
+| Two devices are held or plugged together, and a picture shows the connector | No connector or antenna picture: a friend is near or `in the mist` |
+| Gifts and items change hands | Nothing changes hands. A dish is a picture on a friend's plate, and no pantry gets fuller or emptier. The small reward of the day (Joy, Bond, 3 Dew) comes from the own board, not from a friend. The one thing that helps is the tea that a sick pet is served |
+| Linked battles and races with a winner | One shared goal, players in table order, no text for a loser |
+| Marriage, breeding, matchmaking | None |
+| A friend list that fills with each meeting, or rewards for each new contact | No list and no history: at most one small reward a day, the same for one friend or three |
+| Two pets at a time | Two to four at one table that goes on when the one who set it goes home |
+
+The course where nobody can fill its own plate is the part that is Pebblit's own; the story of sharing a meal by
+feeding each other is an old folk motif that belongs to nobody. No name, picture or wording of another product is used.
+Words to avoid: connect, link, battle, marry, visit you, sent a gift.
+
 ## Log
 | Date | Check | Result |
 |---|---|---|
@@ -56,6 +74,7 @@ Pass rule: nobody names a specific character, no close match on the first 2 resu
 | 2026-12-12 | Art B forms (written part) | Pebblit child, Brightstone, Cobble: one pebble species, no head features, no dot eyes. Watch: Brightstone's vein fan must stay 1 px surface lines (Roggenrola); happy faces are the generic kawaii crescent-and-smile. Friend test and reverse-image search pending, with the silhouette row in `firmware/art/preview.png` |
 | 2026-12-12 | Silhouette check 1 (written part) | No specific match; watch items: keep the seam thin (Roggenrola), keep the shape stone-like (Sumikko Gurashi). Friend test and reverse-image search pending |
 | 2026-12-19 | Silhouette check 2 (written part): Skimmer, Driftle, Glint, Puddingstone, visitors, souvenirs | See the section below. No specific match; watch items: Glint's window (Roggenrola), the river dino (Nessie mascots). Friend test and reverse-image search pending |
+| 2026-12-24 | Friend visits and games together (written part) | See "Friend visits" above. No new art: the leaf is drawn, the menu entry uses the existing leaf note, and friends are the existing forms. The colours of their glow pattern show only when they glow and in the lights at the end of the supper; a thin line in the colour of the seat is under each name. Compared again with what was built, same day: the words to avoid above are not used on any screen. No web search was made |
 
 ## Elder form (2026-12-12)
 Smaller, rounder, polished stone; faded seam, half-lidded eyes, lichen dots low on one flank; no head ornaments, beard or brows. Same stone-specific signature traits as the other forms. Still to do (user): friend silhouette test + reverse image search including the Elder.

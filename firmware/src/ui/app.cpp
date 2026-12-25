@@ -24,7 +24,6 @@ AppContext g_ctx;
 pet::InputGestures gestures;  // tested in test/test_gestures
 Ev queue[8];
 uint8_t qHead = 0, qLen = 0;
-bool swallowNextLeftShort = false;
 
 void pollGestures(uint32_t now) {
   buttons::poll(now);
@@ -48,7 +47,6 @@ void pollGestures(uint32_t now) {
         g_ctx.lastInputMs = now;  // any press keeps the screen on (counted from the last activity)
         if (b == Btn::M) { g_ctx.midDown = true; g_ctx.midLongFired = false; g_ctx.midDownMs = now; }
         if (b == Btn::R) { g_ctx.rightDown = true; g_ctx.rightDownMs = now; }
-        if (b == Btn::L) swallowNextLeftShort = false;  // meant for the press before: a long hold sends no Short
         if (g_ctx.screenOn) pushEvent(b, Kind::Down);
         break;
       case pet::Press::Up:
@@ -56,16 +54,11 @@ void pollGestures(uint32_t now) {
         if (b == Btn::R) g_ctx.rightDown = false;
         break;
       case pet::Press::Short:
-        if (b == Btn::L && swallowNextLeftShort) { swallowNextLeftShort = false; break; }
         pushEvent(b, Kind::Short);
         break;
       case pet::Press::Long: g_ctx.midLongFired = true; pushEvent(b, Kind::Long); break;
       case pet::Press::Repeat: pushEvent(b, Kind::Repeat); break;
-      case pet::Press::NuzzleStart:
-        // a nuzzle (or the wake question) on Home; elsewhere, and in deep sleep, a slow press
-        swallowNextLeftShort = g_ctx.scene == Scene::Home && !g_ctx.pet->s.dormant;
-        pushEvent(b, Kind::HoldStart);
-        break;
+      case pet::Press::NuzzleStart: pushEvent(b, Kind::HoldStart); break;
       case pet::Press::NuzzleEnd:
         g_ctx.nuzzling = false;  // also when another scene has opened meanwhile
         pushEvent(b, Kind::HoldEnd);
@@ -87,7 +80,7 @@ bool popEvent(Ev& e) {
 void handle(const Ev& e, uint32_t now) {
   if (g_ctx.anim == Anim::Farewell) return;  // its end brings the new Dewstone: nothing may replace it
   bool inGame = sceneTraits(g_ctx.scene).isGame;
-  if (e.k == Kind::Down && !inGame) return;
+  if (e.k == Kind::Down && !inGame && g_ctx.scene != Scene::Party) return;
   if (e.k != Kind::Down) {
     if (g_ctx.pet->s.sleep == pet::Sleep::Nap) markDirty();  // input ends a nap
     g_ctx.pet->input();
@@ -131,6 +124,9 @@ void handle(const Ev& e, uint32_t now) {
     case Scene::PhonePortal:
       handlePhonePortal(g_ctx, e, now);
       break;
+    case Scene::Party:
+      handleParty(g_ctx, e, now);
+      break;
   }
 }
 
@@ -154,21 +150,11 @@ void syncScreenOn(AppContext& c, bool on) {
   if (c.pet->s.weatherSeenMask != wm || c.pet->s.seasonSeenMask != sm) markDirty();
 }
 
-void wakeScreenNow(AppContext& c, uint32_t now, bool doGreet) {
-  c.screenOn = true;
-  motionWake(c, now);
-  display::sleep(false);
-  imu::setSleep(false);
-  c.lastInputMs = now;
-  syncScreenOn(c, true);
-  if (doGreet) greet(c, now);
-}
-
 void drainEvents(uint32_t now) {
   Ev e;
   while (popEvent(e)) {
     g_ctx.lastInputMs = now;
-    if (!g_ctx.screenOn) {  // a press while the screen is off only wakes it
+    if (!g_ctx.screenOn) {  // a press while the screen is off only wakes it, however long it is held
       wakeScreenNow(g_ctx, now, true);
       swallowHeldButtons(g_ctx);  // still held: it must not act as well
       continue;
@@ -185,9 +171,8 @@ void askSendOff(uint32_t now) {
   if (c.scene == Scene::SendOff && now - c.sendOffAskedMs < kReadMs) swallowHeldButtons(c);
   const bool offered = c.pet->sendOffOffered() && !c.pet->asleep();
   if (c.scene == Scene::SendOff && !offered) setScene(c, Scene::Home, now, true);  // fell asleep: ask when it is awake
-  if (c.scene != Scene::Home || !c.screenOn || c.anim != Anim::None || !offered) return;
+  if (c.scene != Scene::Home || !c.screenOn || c.anim != Anim::None || c.grewUp[0] || !offered) return;
   c.sendOffAskedMs = now;
-  c.nuzzling = false;
   setScene(c, Scene::SendOff, now, true);
 }
 
@@ -219,23 +204,11 @@ void stepSimulation(uint32_t now) {
     else g_ctx.saveTimer.mark(pet::SaveNeed::Routine, millis());  // an ordinary minute (fresh: `now` may predate a save)
   }
   if (g_ctx.pet->s.weatherSeenMask != wasWMask || g_ctx.pet->s.seasonSeenMask != wasSMask) markDirty();
-  if (g_ctx.pet->s.stage != wasStage && wasStage != Stage::Dewstone) {  // grew up
-    char t[28];
-    if (wasForms < pet::rules::kAdultFormCount && g_ctx.pet->formsRaisedCount() == pet::rules::kAdultFormCount)
-      snprintf(t, sizeof(t), "%s! 6/6 +%u dew", pet::stageName(g_ctx.pet->s.stage), unsigned(pet::rules::kAllFormsDew));
-    else
-      snprintf(t, sizeof(t), "grew into %s!", pet::stageName(g_ctx.pet->s.stage));
-    startAnim(g_ctx, Anim::Evolve);
-    showToast(g_ctx, t, now, 4000);
-    if (!g_ctx.screenOn) wakeScreenNow(g_ctx, now, false);  // a big moment: wake the screen for it
-  } else if (g_ctx.pet->newSouvenir >= 0 && g_ctx.scene == Scene::Home &&
-             !activeDeadline(now, g_ctx.toastUntilMs)) {
-    // a find waits on Home until the toast on screen (say "grew into X!") has been read
-    int sv = g_ctx.pet->takeSouvenir();
-    char t[36];
-    snprintf(t, sizeof(t), "found: %s!", pet::souvenirName(sv));
-    showFindToast(g_ctx, sv, t, now, 3500);
+  if (g_ctx.pet->s.stage != wasStage && wasStage != Stage::Dewstone) {
+    noteGrowth(g_ctx, wasForms < pet::rules::kAdultFormCount &&
+                          g_ctx.pet->formsRaisedCount() == pet::rules::kAdultFormCount);
   }
+  showHomeNews(g_ctx, now);
 }
 
 void drawCurrentScene(uint32_t now) {
@@ -278,6 +251,9 @@ void drawCurrentScene(uint32_t now) {
     case Scene::PhonePortal:
       drawPhonePortal(g_ctx, now);
       break;
+    case Scene::Party:
+      drawFriends(g_ctx, now);
+      break;
   }
 }
 
@@ -303,7 +279,7 @@ void renderFrame(uint32_t now, bool tick, uint32_t lateMs) {
   if (tick) tickFrame(now);
   rollStep(g_ctx, now);  // time-based physics: steps on every redraw
   drawCurrentScene(now);
-  if (g_ctx.scene != Scene::Hatch && !gameSuppressesSeam(g_ctx)) animateSeam(g_ctx, now);
+  if (g_ctx.scene != Scene::Hatch && !gameSuppressesSeam(g_ctx) && !partyGlows(g_ctx, now)) animateSeam(g_ctx, now);
   const uint32_t drawUs = micros() - t0;
   frameStatsFrame(lateMs, drawUs, display::push());
 }
@@ -326,6 +302,23 @@ void swallowHeldButtons(AppContext& c) {
   gestures.swallowHeld();
   c.rightDown = false;
   c.midDown = false;
+  c.nuzzling = false;  // a swallowed hold does not say when it ends
+}
+
+void reseedGames(AppContext& c) {
+  c.gameRng.seed_((uint64_t(esp_random()) << 32) | esp_random(), (uint64_t(esp_random()) << 32) | esp_random());
+}
+
+void useLeftHold() { gestures.useHold(); }
+
+void wakeScreenNow(AppContext& c, uint32_t now, bool doGreet) {
+  c.screenOn = true;
+  motionWake(c, now);
+  display::sleep(false);
+  imu::setSleep(false);
+  c.lastInputMs = now;
+  syncScreenOn(c, true);
+  if (doGreet) greet(c, now);
 }
 
 void setScene(AppContext& c, Scene next, uint32_t nowMs, bool swallowHeld) {
@@ -365,7 +358,7 @@ void showClockSet() { enterClockSet(g_ctx); }
 
 void begin(pet::Pet& p, bool havePet) {
   g_ctx.pet = &p;
-  g_ctx.gameRng.seed_((uint64_t(esp_random()) << 32) | esp_random(), (uint64_t(esp_random()) << 32) | esp_random());
+  reseedGames(g_ctx);
   display::setFlipped(isFlipped(g_ctx));
   bool imuOk = imu::begin();
   pet::ImuCal cal;
@@ -407,7 +400,8 @@ void update(uint32_t now) {
   // screen power: off after 30 s without input (never during the hatch or a game)
   const bool busy = stepKeepAwake(tr, now);
   if (busy) g_ctx.lastInputMs = now;
-  if (g_ctx.scene == Scene::PhonePortal && !g_ctx.screenOn) wakeScreenNow(g_ctx, now, false);  // QR must show
+  const bool mustShow = g_ctx.scene == Scene::PhonePortal || g_ctx.scene == Scene::Party;  // the QR; the friends
+  if (mustShow && !g_ctx.screenOn) wakeScreenNow(g_ctx, now, false);
   if (g_ctx.screenOn && !busy && now - g_ctx.lastInputMs > kScreenOffMs) {
     // the hatch and the name picker (with the letters so far) are still there after waking
     if (g_ctx.scene != Scene::Hatch && g_ctx.scene != Scene::Name) g_ctx.scene = Scene::Home;

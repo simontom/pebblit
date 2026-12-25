@@ -68,6 +68,27 @@ void test_of_two_hosts_the_one_with_more_guests_stays() {
   c.expectStays();
 }
 
+// A game that runs is not given up for a table where it is over, however new that one is. Its results come next.
+void test_of_two_hosts_with_equal_guests_the_one_whose_game_runs_stays() {
+  constexpr PartyPhase kRising[] = {PartyPhase::Gather, PartyPhase::Results, PartyPhase::Playing};
+  for (int mine = 0; mine < 3; ++mine) {
+    for (int other = 0; other < 3; ++other) {
+      if (mine == other) continue;
+      TwoHosts b;
+      TEST_ASSERT_TRUE(b.party.setPhase(b.now, kRising[mine], 60000));
+      TableFrame t = b.hers({kFern}, mine > other ? 1 : -1);
+      t.phase = kRising[other];
+      b.hearTwice(t);
+      if (mine > other) b.expectStays();
+      else b.expectGoesToHer();
+    }
+  }
+  TwoHosts c;  // more guests still count for more
+  TEST_ASSERT_TRUE(c.party.setPhase(c.now, PartyPhase::Playing, 60000));
+  c.hearTwice(c.hers({kFern, kPip}));
+  c.expectGoesToHer();
+}
+
 void test_of_two_hosts_with_equal_guests_the_newer_epoch_stays() {
   TwoHosts b;
   b.hearTwice(b.hers({kFern}, 1));
@@ -281,6 +302,7 @@ void test_an_old_frame_wakes_no_second_seat() {
   t.seats[2].state = SeatState::Held;
   t.seats[3] = recordOf(kPip);
   t.seats[3].nonce = 0x3FF;
+  t.phase = PartyPhase::Playing;
   b.sitWithFern(t);
   b.hear(kFern, goodbye(t));
   b.run(100);
@@ -296,11 +318,24 @@ void test_a_held_seat_waits_for_its_friend() {
   Bench b;
   TableFrame t = tableOf({kFern, kMe, kPip});
   t.seats[2].state = SeatState::Held;
+  t.phase = PartyPhase::Playing;
   b.sitWithFern(t);
   b.hear(kFern, goodbye(t));
   b.run(100);
   b.guest(kPip, SeatWant::Sit);
   TEST_ASSERT_TRUE(b.at(2).state == SeatState::Here);
+}
+
+// FERN went just before she would have cleared the table after a round.
+void test_no_points_are_held_where_no_round_runs() {
+  Bench b;
+  TableFrame t = tableOf({kFern, kMe, kPip});
+  t.seats[2].state = SeatState::Held;
+  b.sitWithFern(t);
+  b.hear(kFern, goodbye(t));
+  b.run(100);
+  TEST_ASSERT_TRUE(b.party.hosting());
+  TEST_ASSERT_TRUE(b.at(2).state == SeatState::Empty);
 }
 
 }  // namespace
@@ -309,6 +344,7 @@ void run_two_host_tests() {
   UnitySetTestFile(__FILE__);
   RUN_TEST(test_a_host_that_has_a_seat_at_the_other_table_sits_down);
   RUN_TEST(test_of_two_hosts_the_one_with_more_guests_stays);
+  RUN_TEST(test_of_two_hosts_with_equal_guests_the_one_whose_game_runs_stays);
   RUN_TEST(test_of_two_hosts_with_equal_guests_the_newer_epoch_stays);
   RUN_TEST(test_of_two_equal_hosts_the_lower_nonce_stays);
   RUN_TEST(test_a_second_host_counts_when_it_is_heard_twice);
@@ -324,4 +360,5 @@ void run_two_host_tests() {
   RUN_TEST(test_set_leaf_does_not_split_the_table_of_my_friends);
   RUN_TEST(test_an_old_frame_wakes_no_second_seat);
   RUN_TEST(test_a_held_seat_waits_for_its_friend);
+  RUN_TEST(test_no_points_are_held_where_no_round_runs);
 }

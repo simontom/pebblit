@@ -99,6 +99,12 @@ bool SenderList::accept(uint32_t now, uint32_t rxMs, const uint8_t mac[6], const
   return true;
 }
 
+bool fullFor(const uint8_t mac[6], const TableFrame& t) {
+  return std::none_of(t.seats, t.seats + t.seatCount, [mac](const SeatRecord& seat) {
+    return seat.state == SeatState::Empty || sameMac(seat.mac, mac);
+  });
+}
+
 const Leaf* LeafList::find(uint32_t table, uint32_t host) const {
   const Leaf* const end = leaves_ + count_;
   const Leaf* const leaf =
@@ -181,7 +187,7 @@ void LeafList::note(uint32_t now, uint32_t rxMs, const uint8_t mac[6], int8_t rs
   leaf->seats = t.seatCount;
   leaf->guests = t.guestsHeard;
   leaf->here = countSeats(t, SeatState::Here);
-  leaf->full = countSeats(t, SeatState::Empty) == 0;
+  leaf->full = fullFor(me_, t);
   sortIn(leaf);
 }
 

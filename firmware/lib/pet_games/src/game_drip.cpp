@@ -131,7 +131,7 @@ GameOutcome DripGame::step(uint32_t nowMs, const ContinuousInput& in, pet::IRng&
   if (pet::timeReached(nowMs, startMs_ + kDurationMs)) {
     done_ = true;
     out.finished = true;
-    out.won = caught_ >= 10;
+    out.won = caught_ >= int(winLine(out.game));
     out.score = uint16_t(caught_);
   }
   return out;
