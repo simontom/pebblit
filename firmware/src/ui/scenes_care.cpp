@@ -280,7 +280,7 @@ void drawCareScene(AppContext& c, uint32_t now) {
       gfx::fillRect(14, 30, 132, 50, C_STRIP); gfx::frameRect(14, 30, 132, 50, C_BORDER);
       display::text(80, 38, "a long, good life...", C_TEXT, 1);
       display::text(80, 52, "graduate downriver?", C_DIM, 1);
-      display::text(80, 66, "(its Dewstone keeps its glow)", C_DIM, 1);
+      display::text(80, 66, "(its glow lives on)", C_DIM, 1);
       softKeys(c, "Not yet", "Graduate", "Not yet");
       break;
     case Scene::Carousel: drawCarousel(c, now); break;
