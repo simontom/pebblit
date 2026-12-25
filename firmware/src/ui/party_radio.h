@@ -4,25 +4,21 @@
 #include <memory>
 
 #include "crowd_player.h"
+#include "friend_visit.h"
 #include "hal/net.h"
-#include "party.h"
 #include "party_crowd.h"
-#include "party_life.h"
 
 namespace app {
 
-class PartyRadio final : public pet::IPartyAir {
+class PartyRadio final : public pet::IVisitRadio {
  public:
-  bool start();  // false: it is taken, ask again
-  bool on() const { return on_; }           // from the start until stop(), also when the start has failed
-  pet::RadioState poll(uint32_t now);       // finishes the start; call every loop while it is on
+  bool start() override;
+  bool on() const override { return on_; }
+  pet::RadioState poll(uint32_t now) override;  // finishes the start
+  void stop() override;
+  pet::PartyIdentity comeOut(uint32_t now) override;  // the virtual friends come with me
+  void deliver(uint32_t now, pet::Party& party) override;
   void send(const uint8_t* data, size_t len) override;
-  bool receive(uint32_t now, net::PartyFrame& out);  // false: nothing is waiting
-  void stop();                              // harmless when it is off
-
-  // The virtual friends: once per visit, and in each loop before receive().
-  void comeOut(uint32_t now);
-  void step(uint32_t now);
 
   // --- the console, only while it is off
   enum class Pretend : uint8_t { Nothing, Taken, Broken };
@@ -39,6 +35,8 @@ class PartyRadio final : public pet::IPartyAir {
   Counters counters() const { return counters_; }  // of the virtual friends, since the last start
 
  private:
+  bool receive(uint32_t now, net::PartyFrame& out);  // false: nothing is waiting
+
   struct Company {
     Company(uint8_t friends, uint8_t lossPercent, uint32_t seed) : crowd(friends, lossPercent, seed) {}
     pet::PartyCrowd crowd;

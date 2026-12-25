@@ -83,7 +83,7 @@ void cmdGo(AppContext& c, const char* line) {
   std::sscanf(line, "%*s %11s", where);
   uint32_t now = millis();
   c.lastInputMs = now;
-  if (partyGameRuns(c)) {
+  if (partyGameRuns()) {
     Serial.println("not in a game with friends");
     return;
   }

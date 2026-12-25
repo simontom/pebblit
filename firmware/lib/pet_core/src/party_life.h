@@ -79,7 +79,7 @@ class NewsLine {
   void keyActs();
   bool showing() const { return what_ != kNoText; }
   bool aboutMyKnock() const { return knock_; }  // it came to nothing: the words stand in the box, else in the strip
-  void text(char* out, size_t cap) const;
+  PartyText text(char* out, size_t cap) const;  // which one it is, and its letters
 
  private:
   struct Own {

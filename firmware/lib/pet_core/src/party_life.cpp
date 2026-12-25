@@ -133,6 +133,9 @@ void NewsLine::takeNext(uint32_t now, Party& party) {
   leaf_ = event.leaf;
 }
 
-void NewsLine::text(char* out, size_t cap) const { partyText(what_, {name_, "", number_, 0}, out, cap); }
+PartyText NewsLine::text(char* out, size_t cap) const {
+  partyText(what_, {name_, "", number_, 0}, out, cap);
+  return what_;
+}
 
 }  // namespace pet

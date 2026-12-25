@@ -7,8 +7,7 @@
 //     m.own = seat == mySeat;
 //     m.acts.glow = msSince(now, glowStartMs[seat]);  ...
 //   }
-//   say(view.strip, pet::PartyText::AtTheLeaf, args);
-//   say(view.keys[0], pet::PartyText::KeyWave);
+//   view.words = visit.words(now);
 //   drawParty(c, view, now);
 //
 // While no table is joined, the own pet is the only member. The own glow sets C_SEAM, so animateSeam() must not run
@@ -16,9 +15,7 @@
 #pragma once
 #include <cstdint>
 
-#include "party_text.h"
-#include "round_show.h"
-#include "party_wire.h"
+#include "friend_visit.h"
 #include "time_math.h"
 #include "ui_internal.h"
 
@@ -56,26 +53,20 @@ struct PartyMember {
   PartyActs acts;
 };
 
-enum class PartyScreen : uint8_t { Table, Supper, Round };
-
 struct PartyView {
-  PartyScreen screen = PartyScreen::Table;
+  pet::PartyScreen screen = pet::PartyScreen::Table;
   pet::Course course = pet::Course::Hello;  // of the supper; Course::Card shows the card
   bool leafOut = false;                     // Table: a leaf lies on the water (not while looking for one)
   pet::Need need = pet::Need::None;         // Table: the icon beside the own pet
   bool wornOut = false;                     // the own pet shows its tired face
   uint16_t finaleMs = 0;                    // since the finale began
   uint16_t timeLeft = kNoTimeBar;           // of 1000, the bar under the strip
-  char strip[pet::kStripChars + 1] = "";    // "" = clock and name, as everywhere
-  char box[2][pet::kBoxChars + 1] = {};     // over any screen; both "" = no box
-  char keys[3][pet::kKeyChars + 1] = {};
-  char cardLine[pet::kBoxChars + 1] = "";
+  pet::VisitWords words;
   // Round: the card of a game together. Its rows name seats of members.
   pet::Game game = pet::Game::Leaves;
   pet::RoundRow rows[pet::kPartyMax];
   uint8_t rowCount = 0;
   uint16_t total = 0, goal = 0;
-  char together[pet::kBoxChars + 1] = "";  // cardLine holds the verdict
 
   void clear() { *this = PartyView(); }
   // One more pet, in the order of the table. A full table gives its last place again.
@@ -96,12 +87,6 @@ struct PartyView {
   PartyMember members_[pet::kPartyMax] = {};
   uint8_t count_ = 0;
 };
-
-// Writes a text into a line, box or key of the view.
-template <size_t N>
-void say(char (&place)[N], pet::PartyText what, const pet::TextArgs& args = {}) {
-  pet::partyText(what, args, place, N);
-}
 
 void drawParty(const AppContext& c, const PartyView& v, uint32_t now);  // whichever screen it is
 void drawPartyTable(const AppContext& c, const PartyView& v, uint32_t now);

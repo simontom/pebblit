@@ -67,7 +67,7 @@ Pose poseOf(const PartyMember& m, const PartyView& v, uint32_t now) {
   const art::FormFrames& form = formFor(m.card.stage);
   const PartyActs& a = m.acts;
   const bool alternate = (now / kPoseMs) % 2;
-  const bool finale = v.screen == PartyScreen::Supper && v.course == pet::Course::Finale;
+  const bool finale = v.screen == pet::PartyScreen::Supper && v.course == pet::Course::Finale;
   Pose p;
   if (a.chew < kChewMs) p.body = (a.chew / kPoseMs / 2) % 2 ? form.chew : form.eat1;
   else if (a.hop < kHopMs || a.splash < kSplashTo || a.wave < kWaveMs) p.body = alternate ? form.happy1 : form.happy0;
@@ -114,11 +114,11 @@ void drawNeed(const PartyView& v, int pets) {
 // ---------------------------------------------------------------- strip and box
 
 void drawPartyStrip(const AppContext& c, const PartyView& v) {
-  if (!v.strip[0]) {
+  if (!v.words.strip.text[0]) {
     statusStrip(c);
   } else {
     gfx::fillRect(0, 0, display::W, gfx::STAGE_Y, C_STRIP);
-    display::text(display::W / 2, 2, v.strip, C_TEXT, 1);
+    display::text(display::W / 2, 2, v.words.strip.text, C_TEXT, 1);
   }
   if (v.timeLeft == kNoTimeBar) return;
   const int left = v.timeLeft < 1000 ? v.timeLeft : 1000;
@@ -128,15 +128,15 @@ void drawPartyStrip(const AppContext& c, const PartyView& v) {
 
 void drawBox(const PartyView& v) {
   constexpr int kX = 2, kY = 14, kW = display::W - 2 * kX, kH = 29;
-  const bool two = v.box[0][0] && v.box[1][0];
-  if (!v.box[0][0] && !v.box[1][0]) return;
+  const bool two = v.words.box[0].text[0] && v.words.box[1].text[0];
+  if (!v.words.box[0].text[0] && !v.words.box[1].text[0]) return;
   gfx::fillRect(kX, kY, kW, kH, C_CELL);
   gfx::frameRect(kX, kY, kW, kH, C_BORDER);
   if (two) {
-    display::text(display::W / 2, kY + 5, v.box[0], C_TEXT, 1);
-    display::text(display::W / 2, kY + 17, v.box[1], C_DIM, 1);
+    display::text(display::W / 2, kY + 5, v.words.box[0].text, C_TEXT, 1);
+    display::text(display::W / 2, kY + 17, v.words.box[1].text, C_DIM, 1);
   } else {
-    display::text(display::W / 2, kY + 11, v.box[0][0] ? v.box[0] : v.box[1], C_TEXT, 1);
+    display::text(display::W / 2, kY + 11, v.words.box[0].text[0] ? v.words.box[0].text : v.words.box[1].text, C_TEXT, 1);
   }
 }
 
@@ -266,7 +266,7 @@ void drawNamePlate(const SeatedPet& p) {
 void drawPartyChrome(const AppContext& c, const PartyView& v) {
   drawPartyStrip(c, v);
   drawBox(v);
-  softKeys(c, v.keys[0], v.keys[1], v.keys[2]);
+  softKeys(c, v.words.keys[0].text, v.words.keys[1].text, v.words.keys[2].text);
 }
 
 // ---------------------------------------------------------------- the screens
@@ -284,8 +284,8 @@ void drawPartyTable(const AppContext& c, const PartyView& v, uint32_t now) {
 }
 
 void drawParty(const AppContext& c, const PartyView& v, uint32_t now) {
-  if (v.screen == PartyScreen::Table) drawPartyTable(c, v, now);
-  else if (v.screen == PartyScreen::Round) drawRoundCard(c, v, now);
+  if (v.screen == pet::PartyScreen::Table) drawPartyTable(c, v, now);
+  else if (v.screen == pet::PartyScreen::Round) drawRoundCard(c, v, now);
   else if (v.course == pet::Course::Card) drawPartyCard(c, v, now);
   else drawSupper(c, v, now);
 }

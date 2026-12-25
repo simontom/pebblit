@@ -105,7 +105,7 @@ void drawPartyCard(const AppContext& c, const PartyView& v, uint32_t now) {
     drawCardCell(p, v.count() == 1 ? 40 : 80 * (i % 2), oneRow ? 30 : 14 + 37 * (i / 2));
     ++i;
   }
-  display::text(display::W / 2, 95, v.cardLine, C_ACCENT, 1);
+  display::text(display::W / 2, 95, v.words.cardLine.text, C_ACCENT, 1);
   drawPartyChrome(c, v);
 }
 

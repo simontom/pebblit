@@ -325,7 +325,13 @@ void test_the_way_home_ends_the_card() {
 // --- what it gives
 
 // The flash of the board: it remembers what the pet looked like when the stamp was written.
-struct Flash {
+struct Flash final : IPalsStore {
+  bool storePals(const Pals& pals) override {
+    ++writes;
+    joyThen = pet->s.joy;
+    if (works) stored = pals;
+    return works;
+  }
   bool works = true;
   int writes = 0;
   Pals stored;
@@ -334,22 +340,15 @@ struct Flash {
 };
 Flash flash;
 
-bool store(const Pals& pals) {
-  ++flash.writes;
-  flash.joyThen = flash.pet->s.joy;
-  if (flash.works) flash.stored = pals;
-  return flash.works;
-}
-
 struct Guest {
   Guest() {
     th::freshPet(pet);
     pet.s.joy = 50;
     pet.s.dew = pet.s.dewToday = 0;
-    flash = {};
+    flash = Flash();
     flash.pet = &pet;
   }
-  SupperPay pay() { return paySupper(pet, pals, store); }
+  SupperPay pay() { return paySupper(pet, pals, flash); }
   Pet pet;
   Pals pals;
 };

@@ -236,7 +236,7 @@ void netStep(AppContext& c, uint32_t now) {
     portalStop();
     if (added) net::startSync();
   }
-  partyStep(c, now);  // before a sync is looked at: a waiting party takes the radio before the daily one does
+  partyStep(now);  // before a sync is looked at: a waiting party takes the radio before the daily one does
   if (c.scene == Scene::PhonePortal) {
     phonePortalStep(c, now);
     return;

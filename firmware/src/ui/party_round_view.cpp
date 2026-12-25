@@ -56,21 +56,21 @@ void drawRoundCard(const AppContext& c, const PartyView& v, uint32_t now) {
   for (int i = 0; i < v.rowCount; ++i)
     if (const PartyMember* m = memberOn(v, v.rows[i].seat)) drawRow(*m, v.rows[i], kRowsY + kRowH * i, now);
   drawGoal(20, 78, display::W - 40, 4, v.total, v.goal);
-  display::text(display::W / 2, 86, v.together, C_TEXT, 1);
-  display::text(display::W / 2, 97, v.cardLine, C_ACCENT, 1);
+  display::text(display::W / 2, 86, v.words.together.text, C_TEXT, 1);
+  display::text(display::W / 2, 97, v.words.cardLine.text, C_ACCENT, 1);
   drawPartyChrome(c, v);
 }
 
 void drawGameChips() {
-  const PartyUi& ui = partyUi();
+  const pet::FriendVisit& visit = friendVisit();
   pet::RoundRow rows[pet::kPartyMax];
-  const int n = ui.roundShow.rows(ui.party, ui.round, rows);
+  const int n = visit.roundShow().rows(visit.party(), visit.round(), rows);
   gfx::fillRect(0, 0, display::W, gfx::STAGE_Y, C_STRIP);
   for (int i = 0; i < n; ++i) {
-    const pet::SeatRecord* seat = ui.party.seat(rows[i].seat);
+    const pet::SeatRecord* seat = visit.party().seat(rows[i].seat);
     if (seat == nullptr) continue;
     char name[pet::kCardNameLen + 1], text[pet::kChipChars + 1];
-    if (rows[i].seat == ui.party.mySeat()) pet::ownName(seat->card, name);
+    if (rows[i].seat == visit.party().mySeat()) pet::ownName(seat->card, name);
     else pet::friendName(seat->card, name);
     pet::chipText(name, rows[i].score, n, text, sizeof(text));
     const int x = display::W * i / n;
@@ -78,7 +78,7 @@ void drawGameChips() {
     const bool there = rows[i].what != T::Rested && rows[i].what != T::InTheMist;
     display::text(x + 4, 2, text, there ? C_TEXT : C_DIM);
   }
-  drawGoal(0, 10, display::W, 2, ui.round.total(), ui.round.goal());
+  drawGoal(0, 10, display::W, 2, visit.round().total(), visit.round().goal());
 }
 
 }  // namespace app

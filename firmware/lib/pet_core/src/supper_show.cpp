@@ -238,9 +238,10 @@ uint16_t SupperShow::timeLeft(uint32_t now, const Party& party) const {
   return uint16_t(std::min<uint32_t>(1000, elapsed(end, now) * 1000 / std::max<uint32_t>(1, lengthMs_)));
 }
 
-void SupperShow::text(uint32_t now, char* out, size_t cap) const {
+PartyText SupperShow::text(uint32_t now, char* out, size_t cap) const {
   const Line& line = said_[elapsed(now, saidAt_) < kLineMs ? 0 : 1];
   partyText(line.what, {line.a, line.b, 0, 0}, out, cap);
+  return line.what;
 }
 
 CardLine SupperShow::cardLine(uint32_t now, const Supper& supper, const SupperPay& pay, bool hungry) const {

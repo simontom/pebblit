@@ -34,7 +34,7 @@ class SupperShow {
   CardLine cardLine(uint32_t now, const Supper& supper, const SupperPay& pay, bool hungry) const;
 
   bool telling(uint32_t now) const { return said_[0].what != kNoText && elapsed(now, saidAt_) < kLineMs * lines(); }
-  void text(uint32_t now, char* out, size_t cap) const;  // who feeds whom, and how it tastes
+  PartyText text(uint32_t now, char* out, size_t cap) const;  // who feeds whom, and how it tastes
 
  private:
   static constexpr uint32_t kLineMs = 1000;

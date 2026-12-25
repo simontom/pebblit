@@ -53,17 +53,22 @@ void PartyRadio::stop() {
   on_ = false;
 }
 
-void PartyRadio::comeOut(uint32_t now) {
-  if (company_ == nullptr) return;
-  uint8_t mac[6];
-  net::partyMac(mac);
-  company_->crowd.open(now, mac);
+pet::PartyIdentity PartyRadio::comeOut(uint32_t now) {
+  pet::PartyIdentity me = {};
+  net::partyMac(me.mac);
+  me.nonce = esp_random() | 1u;  // never 0
+  me.seed = esp_random();
+  if (company_ != nullptr) company_->crowd.open(now, me.mac);
+  return me;
 }
 
-void PartyRadio::step(uint32_t now) {
-  if (company_ == nullptr) return;
-  company_->crowd.step(now);
-  company_->hands.step(now, company_->crowd);
+void PartyRadio::deliver(uint32_t now, pet::Party& party) {
+  if (company_ != nullptr) {
+    company_->crowd.step(now);
+    company_->hands.step(now, company_->crowd);
+  }
+  net::PartyFrame frame = {};
+  pet::takeFrames(now, party, frame, [this, now](net::PartyFrame& next) { return receive(now, next); });
 }
 
 bool PartyRadio::invite(uint8_t friends, uint8_t lossPercent, bool alsoRadio) {

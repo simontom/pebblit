@@ -32,7 +32,7 @@ void showSoloResult(AppContext& c, const pet::games::GameOutcome& out, bool newB
 }
 
 void finishGameOutcome(AppContext& c, const pet::games::GameOutcome& out, uint32_t now) {
-  if ((out.aborted || out.finished) && partyGameRuns(c)) return partyGameEnded(c, out, now);
+  if ((out.aborted || out.finished) && partyGameRuns()) return partyGameEnded(c, out, now);
   if (out.aborted) return setScene(c, Scene::Home, now, true);
   if (out.finished) showSoloResult(c, out, payGame(c, out, now), now);
 }
@@ -250,7 +250,7 @@ void handleGameScene(AppContext& c, const Ev& e, uint32_t now) {
   }
   pet::games::PressKind pk;
   if (!toGamePress(e.k, pk)) return;
-  if (partyGameRuns(c) && !partyGamePress(now)) return;
+  if (partyGameRuns() && !partyGamePress(now)) return;
   pet::Button btn = pet::Button(uint8_t(e.b));
   switch (c.scene) {
     case Scene::Leaves: c.leaves.onButton(btn, pk, now); break;

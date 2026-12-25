@@ -310,8 +310,8 @@ void drawDrip(AppContext& c, uint32_t now);
 void drawSkip(AppContext& c, uint32_t now);
 void drawLamb(AppContext& c, uint32_t now);  // scene_lamb.cpp
 
-// party_games.cpp: a game that the friends around the leaf play at the same time
-bool partyGameRuns(const AppContext& c);
+// scene_party.cpp: a game that the friends around the leaf play at the same time
+bool partyGameRuns();
 bool partyGamePress(uint32_t now);  // false: that press was meant for the screen before the game
 void partyGameEnded(AppContext& c, const pet::games::GameOutcome& out, uint32_t now);
 void drawGameChips();  // party_round_view.cpp: the strip of such a game
@@ -354,7 +354,7 @@ void handlePhonePortal(AppContext& c, const Ev& e, uint32_t now);
 
 // scene_party.cpp (Friends, Feature 7)
 void openFriends(AppContext& c, uint32_t now);  // refused: it says why on Home
-void partyStep(AppContext& c, uint32_t now);    // every loop, also after the way home: the goodbye takes a moment
+void partyStep(uint32_t now);                    // every loop, also after the way home: the goodbye takes a moment
 void handleParty(AppContext& c, const Ev& e, uint32_t now);
 void drawFriends(AppContext& c, uint32_t now);
 bool partyOpen();

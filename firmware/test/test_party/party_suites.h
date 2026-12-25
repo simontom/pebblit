@@ -47,6 +47,7 @@ void run_friend_round_tests();
 void run_crowd_tests();
 void run_command_tests();
 void run_shown_tests();
+void run_visit_tests();
 void run_wire_tests();
 void run_wire_check_tests();
 void run_wire_random_tests();
