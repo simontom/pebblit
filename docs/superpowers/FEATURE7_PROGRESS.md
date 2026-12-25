@@ -59,19 +59,71 @@ Order from here: the last review of the whole branch, the console part of T9 abo
 - `peer_test/table.py` sends commands to several boards on one clock and logs all of them.
 - Measured, in `docs/hw_findings.md`: start and stop times, heap, loss per channel, and a supper of three boards.
 - Frame time on a bare S3 at 80 MHz, in a shared game with three boards or three virtual friends: 25.0 fps, 84-86 % busy.
-- **Open, cause unknown:** one of the two bench boards (the one on COM5) restarted three times on 2026-12-24 between
-  23:00 and 23:20: "Double exception" in the idle task of core 1, `_xt_context_save`. In those minutes its frames were
-  lost more and more (3 % to 27 %, once 53 %). One of the three was in a plain `ping`, without any code of a party. Its
-  twin ran the same program for over an hour without a fault. Afterwards the same board ran 13 minutes with an older
-  program, 16 minutes with this one, and 25 minutes at a leaf with 18 games: no restart, 0.0 % lost. The unit tests also
-  pass with the compiler's traps for undefined behaviour. So it looks like a disturbance from outside (radio or
-  USB power) and not like the session, but that is not proven. The party went on without it, as it should: seat held,
-  points kept, the round finished. If a Pebblit ever restarts in Friends, look here first.
+- **One bench board restarts now and then, probably a fault of that board.** The one on COM5 did it four times: three times on
+  2026-12-24 between 23:00 and 23:20, and on 2026-12-25 at 03:44, 50 s into a run. Each time the interrupt watchdog of core 1
+  fired. Two dumps show where core 1 was, one of them from a plain `ping` without a party: in ESP-IDF, in the loop that waits for
+  the chip's system timer to answer (`systimer_hal_get_counter_value`). It holds the lock of the scheduler there, so core 0
+  waits too. In the other two dumps that place is lost ("Double exception" in the idle task). Nothing of ours is in that
+  loop, holds a lock or runs in an interrupt. Its twin never did it, with the same program and for longer. Before some of the
+  restarts frames were lost in both directions, up to 53 %. Radio and system timer run from the same crystal, so a bad one would
+  explain both, but that is not proven. The Pebblit's ESP32 uses another timer and has no such loop. The party went on without
+  the board, as it should. If a Pebblit ever restarts in Friends, look here first.
 - **Never tested:** ESP-NOW on the Pebblit's own ESP32, range, walls, four boards, heat, the real colours, a real
   time sync that is cancelled.
 
 ## Review findings
 Every finding is listed, nits included. The owner decides about the open ones.
+
+**Final review of the whole branch, 2026-12-25, 46 findings.** Four reviewers, and a sceptic for each who tried to refute
+them. X1: found by the sceptic. Nothing critical.
+| Severity | No. | Finding | State |
+|---|---|---|---|
+| important | RELEASE-1 | The gate can end with GATE GREEN and exit code 0 although no test ran, or although all tests fail. When cmd.exe cannot open the log file for `> log 2>&1`, it skips the command and leaves ERRORLEVEL at 0. `exit /b %ERRORLEVEL%` then reports success. The gate reads an old log, or none, and prints `ok`. | open |
+| minor | ENGINE-1 | The note about the three crashes of the bench board names the wrong fault, the wrong core and the wrong place. All three dumps hold an interrupt watchdog timeout on core 1. The ping crash has no double exception at all. There, core 1 hung inside ESP-IDF while it waited for the chip's system timer. | open |
+| minor | ENGINE-2 | The log is sorted by time, port and text. Lines that arrive in one read have the same time, so they are put in alphabetical order. A crash dump comes out scrambled. | open |
+| minor | ENGINE-5 | The unexplained restarts of a bench board are not in the spec's 'Known limits' or 'Not tested', nor in docs/hw_findings.md. Only the progress file has them. | open |
+| minor | ENGINE-X1 | A guest that comes back to its host can keep a wrong, much too early end of the phase (`party_guest.cpp`, `stand()` with `takeDeadline()`). | open |
+| minor | SUPPER-1 | When the supper card comes up while my own party game is still on the screen, the reward is paid but the player is never told. The code counts the card as read, although the game scene is what the player sees. | open |
+| minor | SUPPER-2 | The code that joins supper, reward, save and screen (scene_supper.cpp, scene_party.cpp, party_games.cpp) is not compiled by any native test. The tests run a hand-made copy of it. A fault in the real wiring turns no native test red. | open |
+| minor | SUPPER-X1 | When the only friend goes home during the finale, the card with the reward is up for a moment only, and nothing says it again (`Supper::hostStep()`). | open |
+| minor | GAMES-4 | Another board can change the marked game in my open list, and my next press asks for that other game. The 400 ms rule does not see the change. | open |
+| minor | RELEASE-2 | The party tests cannot run through on the board, although HANDOFF.md line 30 (`also on the board: pio test -e ttgo`) and the spec line 910-911 (`On the board the session objects are static (the loop stack is 8 KB)`) say so. Several test functions keep whole tables on the stack. SL-11 is listed as left open, but it names only five functions with three Dinner objects; these are others and bigger. | open |
+| minor | RELEASE-3 | Neither the gate nor the list of commands in AGENTS.md builds `peer_test/` or `headless/`. Both compile the firmware's own sources, and headless keeps its own copy of board_pins.h, so they can break without a sign. | open |
+| nit | ENGINE-3 | The decoder accepts a table in Results with 'no limit' (0xFFFF), which no honest host sends. The board that takes such a table over inherits it, and then Results never ends. | open |
+| nit | ENGINE-4 | takeOver() keeps 'Held' seats also when no round runs. Such a seat is never freed around the leaf, so alone() stays false for a host that sits alone. | open |
+| nit | ENGINE-6 | readyToStart() measures the time since tookOverAt_ even when this host never took a table over. After 24.8 days of uptime that time reads as 0, so the 1 second way out is closed. | open |
+| nit | ENGINE-7 | Copies of pet::stamp() are left, although commit bbb26e1 is called 'the last two copies of stamp()'. One is in the same file that uses stamp() at line 161. | open |
+| nit | ENGINE-8 | The bench command 'ping' takes a negative number and then practically never ends. | open |
+| nit | ENGINE-9 | The bench friend empties the radio ring in an open 'while'. The firmware takes at most 16 frames per loop with pet::takeFrames(). | refuted |
+| nit | SUPPER-3 | News that arrives while the box 'leave the leaf?' is open is thrown away. preparePage() lets each line run its 2.5 s (line 100), but writeWords() returns before it shows it. | open |
+| nit | SUPPER-4 | What the card says is forgotten as soon as the supper is off the screen for one loop, not when a new supper begins. When a split table heals during the card, the same first supper then says 'happy all over again' instead of '+8 joy +3 dew'. | open |
+| nit | SUPPER-5 | Whoever came too late and only watches still reads orders that it cannot follow: 'serve your friends!' and 'how to say thank you?', with only Wave and Glow as keys. | open |
+| nit | SUPPER-6 | The hand-over file does not tell the true state in two places. S-10 'The time bar also shows while only watching' is marked fixed, but the bar still shows. And 38 lines of the lists SC, W and SL still say 'being fixed', although the text above them says that nearly all are fixed. | open |
+| nit | GAMES-1 | A player who finishes after the 90 s cap and the 8 s of results never reads its score, nor that it was a new best. | open |
+| nit | GAMES-2 | The strip over a game that still runs goes empty when the round is over, and then shows the points and the goal of another round without me. | open |
+| nit | GAMES-3 | The key Play at the leaf does nothing and says nothing while the only friend still plays after the cap. | open |
+| nit | GAMES-5 | Again on the result card is a dead key when somebody has joined who cannot play that game. | open |
+| nit | GAMES-6 | While my seat is lost, the result card shows my name on the row of seat 0. At a full leaf one row is missing. | open |
+| nit | GAMES-7 | After my own game has ended, the screen can go back to the countdown 'Stone Skip in 1', without any key. | open |
+| nit | GAMES-8 | Two ways out of a round come without a word: a Play! that reaches the host too late, and a game that ends after 30 s without a press. | open |
+| nit | GAMES-9 | The host sees its own invitation for one loop after its Play or Again. | open |
+| nit | GAMES-10 | The card says 'together 1 crossings', '1 lifts', '1 glows'. | open |
+| nit | GAMES-11 | Played alone, Lamb Crossing does not swallow the held buttons at its end. This is older than Feature 7. | open |
+| nit | GAMES-12 | `party skip` does nothing in an offer, a countdown, a running round or under the results, but the spec says that it 'ends the current course or timer'. | open |
+| nit | GAMES-13 | `party pay off` does not hold for games: they are still paid, cost Energy and set personal bests. | open |
+| nit | GAMES-14 | Small helpers exist two or three times in pet_core, and two different ones have the same name. | open |
+| nit | RELEASE-4 | Three numbers of checks in HANDOFF.md are out of date: `960 unit tests` (line 30), `two lanes, 248 + 712` (line 36) and `32 checks` for portal_page_test.mjs. | open |
+| nit | RELEASE-5 | The hand-over file contradicts itself about what is still open. | open |
+| nit | RELEASE-6 | The spec says that its assumptions are `still the user's to confirm`, but `Order from here` in FEATURE7_PROGRESS.md and HANDOFF.md do not ask the owner for it. | open |
+| nit | RELEASE-7 | party.py needs pyserial but does not say so. Its header and HANDOFF.md line 51 show `python headless/party.py ...`. The two scripts of peer_test/ do say that they need PlatformIO's own Python. | open |
+| nit | RELEASE-8 | The bench scripts can end with a UnicodeEncodeError when their output goes into a pipe or a file. They decode serial data with `replace`, which makes U+FFFD, and then print it. On Windows a pipe uses cp1252, which does not have that character. | open |
+| nit | RELEASE-9 | Four of about 100 small changes to the new code are noticed by no test. Only the first one is something a player could see. | open |
+| nit | RELEASE-10 | Small helpers exist two or three times, against the rule `no copies of logic` in docs/clean_code.md. | open |
+| nit | RELEASE-11 | The length of the glow motif is added up twice with bare numbers (`i < 5`, `* 100u`), although this change adds glow_motif.h with kMotifUnitMs and kMotifSteps for just that. | open |
+| nit | RELEASE-12 | The comment on PartyPatience::step() is wrong. It says `Each loop, outside a game`, but the scene calls it in every loop, also during a game. | open |
+| nit | RELEASE-13 | `the longest new test file has 474` lines is out of date. It is test_page.cpp with 466. That is above the 450 lines of AGENTS.md, and no reason is given. | open |
+| nit | RELEASE-14 | The spec says that the strip leaves `4 letters for 3 players, 2 for 4`. The code gives 5 letters for 3 players and 3 for 4. | open |
+| nit | RELEASE-15 | Commit fe0cf6b has its whole message in the subject line (303 characters with the hash); the empty line after the title is missing. | open |
 
 **Second review, 35 findings: the rounds (R) and what the fixes changed (S)**
 | Severity | No. | Finding | State |
