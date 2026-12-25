@@ -221,11 +221,11 @@ void PartyRound::say(RoundState state) {
 
 void PartyRound::step(uint32_t now) {
   followTable();
-  followProposal(now);
   const bool kept = kept_;
   kept_ = party_->hosting();
   if (kept_ && !kept) takeOver(now);
   if (kept_) hostStep(now);
+  followProposal(now);  // after the host in me, or I would be asked my own question for a moment
   followStart(now);
 }
 
@@ -288,6 +288,8 @@ void PartyRound::takeOver(uint32_t now) {
   if (phase == PartyPhase::Offer || (phase == PartyPhase::Countdown && !tooLate)) {
     party_->setPhase(now, PartyPhase::Gather, 0);
   }
+  const bool ends = party_->deadline(start) && timeReached(now + kResultsMs, start);
+  if (phase == PartyPhase::Results && !ends) party_->setPhase(now, phase, kResultsMs);  // no honest host said that
 }
 
 void PartyRound::hostStep(uint32_t now) {

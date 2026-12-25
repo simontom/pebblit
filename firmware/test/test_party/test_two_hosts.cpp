@@ -302,6 +302,7 @@ void test_an_old_frame_wakes_no_second_seat() {
   t.seats[2].state = SeatState::Held;
   t.seats[3] = recordOf(kPip);
   t.seats[3].nonce = 0x3FF;
+  t.phase = PartyPhase::Playing;
   b.sitWithFern(t);
   b.hear(kFern, goodbye(t));
   b.run(100);
@@ -317,11 +318,24 @@ void test_a_held_seat_waits_for_its_friend() {
   Bench b;
   TableFrame t = tableOf({kFern, kMe, kPip});
   t.seats[2].state = SeatState::Held;
+  t.phase = PartyPhase::Playing;
   b.sitWithFern(t);
   b.hear(kFern, goodbye(t));
   b.run(100);
   b.guest(kPip, SeatWant::Sit);
   TEST_ASSERT_TRUE(b.at(2).state == SeatState::Here);
+}
+
+// FERN went just before she would have cleared the table after a round.
+void test_no_points_are_held_where_no_round_runs() {
+  Bench b;
+  TableFrame t = tableOf({kFern, kMe, kPip});
+  t.seats[2].state = SeatState::Held;
+  b.sitWithFern(t);
+  b.hear(kFern, goodbye(t));
+  b.run(100);
+  TEST_ASSERT_TRUE(b.party.hosting());
+  TEST_ASSERT_TRUE(b.at(2).state == SeatState::Empty);
 }
 
 }  // namespace
@@ -346,4 +360,5 @@ void run_two_host_tests() {
   RUN_TEST(test_set_leaf_does_not_split_the_table_of_my_friends);
   RUN_TEST(test_an_old_frame_wakes_no_second_seat);
   RUN_TEST(test_a_held_seat_waits_for_its_friend);
+  RUN_TEST(test_no_points_are_held_where_no_round_runs);
 }

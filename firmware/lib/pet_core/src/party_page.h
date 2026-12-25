@@ -22,6 +22,7 @@ struct PartyPage {
   uint8_t n = 0, m = 0;
   uint8_t leaf = kNoLeaf;  // the entry of Party::leaves() that KeyJoin means, until the next frame comes in
   LeafKey key;             // of the leaf that it is about
+  uint32_t about = 0;      // changes when the same keys mean something else without a press of mine
 
   TextArgs args() const { return {name, word, n, m}; }
 };

@@ -309,6 +309,23 @@ void test_a_guest_asks_for_the_same_game_again() {
   TEST_ASSERT_EQUAL_UINT8(2, c.party.table().proposer);
 }
 
+// No honest host says that its results stay for ever. Whoever takes such a table over must not keep them.
+void test_results_end_under_a_new_host() {
+  RoundBench b;
+  b.sit({kFern, kMe, kPip}, 7);
+  b.leaf.phase = PartyPhase::Results;
+  b.leaf.left10ms = kNoLimit;
+  b.hear(kFern, b.leaf);
+  b.step();
+  b.guest = false;
+  b.hear(kFern, goodbye(b.leaf));
+  b.go(200);
+  TEST_ASSERT_TRUE(b.party.hosting());
+  b.expectPhase(PartyPhase::Results);
+  b.go(kResultsMs);
+  b.expectPhase(PartyPhase::Gather);
+}
+
 }  // namespace
 
 void run_round_results_tests() {
@@ -327,4 +344,5 @@ void run_round_results_tests() {
   RUN_TEST(test_again_is_a_new_round_of_the_same_game);
   RUN_TEST(test_again_after_a_round_without_me);
   RUN_TEST(test_a_guest_asks_for_the_same_game_again);
+  RUN_TEST(test_results_end_under_a_new_host);
 }

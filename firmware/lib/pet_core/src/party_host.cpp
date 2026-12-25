@@ -65,7 +65,10 @@ void Party::takeOver(uint32_t now) {
     guestHeard_[i] = now;
   }
   ++table_.epoch;
-  if (!roundRuns()) table_.round = newest_.round;  // else the number belongs to the seed that everybody plays
+  if (!roundRuns()) {
+    table_.round = newest_.round;  // else the number belongs to the seed that everybody plays
+    freeHeldSeats();
+  }
   becomeHost();
   tookOver_ = true;
   tookOverAt_ = now;
@@ -262,7 +265,7 @@ bool Party::setCourse(uint32_t now, Course course, uint32_t lengthMs) {
 
 bool Party::readyToStart(uint32_t now) const {
   if (!hosting()) return false;
-  if (elapsed(now, tookOverAt_) >= kConfirmMs) return true;
+  if (!tookOver_ || elapsed(now, tookOverAt_) >= kConfirmMs) return true;
   for (uint8_t i = 0; i < table_.seatCount; ++i) {
     if (table_.seats[i].state == SeatState::Here && !confirmed(i)) return false;
   }

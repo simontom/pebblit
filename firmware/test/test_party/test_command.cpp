@@ -74,6 +74,8 @@ void test_table_says_how_many_leaves() {
 void test_what_a_friend_can_be_told() {
   const PartyCommand mute = readPartyCommand("party friend 2 mute 12");
   TEST_ASSERT_TRUE(mute.verb == V::FriendMute && mute.who == 2 && mute.value == 12);
+  TEST_ASSERT_EQUAL_UINT32(600, readPartyCommand("party friend 2 mute 600").value);  // ten minutes at the most
+  TEST_ASSERT_TRUE(readPartyCommand("party friend 2 mute 601").verb == V::Unknown);
   const PartyCommand stage = readPartyCommand("party friend 3 stage 10");
   TEST_ASSERT_TRUE(stage.verb == V::FriendStage && stage.who == 3 && stage.value == 10);
   const PartyCommand name = readPartyCommand("party friend 1 name OAK");

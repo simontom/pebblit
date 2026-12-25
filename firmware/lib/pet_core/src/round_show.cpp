@@ -32,6 +32,12 @@ void nameOf(const Party& party, uint8_t seat, char out[kCardNameLen + 1]) {
   else std::snprintf(out, kCardNameLen + 1, "a friend");  // it asked, and went home
 }
 
+// Again asks for the same game, so all must be able to play it. With other rules the key says that.
+bool mayAgain(const Party& party, const PartyRound& round) {
+  const bool common = (round.commonGames() & bit(uint8_t(party.table().game))) != 0;
+  return round.somebodyFree() && (common || !round.rulesMatch());
+}
+
 // The first friend whose answer is missing. When there is none, my host has yet to tell me.
 uint8_t whoIsWaitedFor(const Party& party, const PartyRound& round) {
   for (uint8_t i = 0; i < kPartyMax; ++i) {
@@ -63,7 +69,10 @@ void RoundShow::look(const Party& party, PartyRound& round) {
   if (listOpen()) {
     games_ = round.commonGames();
     if (!round.mayPropose()) closeList(round);
-    else if ((games_ & bit(uint8_t(marked_))) == 0) move(1);
+    else if ((games_ & bit(uint8_t(marked_))) == 0) {
+      move(1);
+      ++jumps_;
+    }
   }
   view_ = viewOf(party, round);
   if (view_ == View::Asking || view_ == View::Asked) hoping_ = true;
@@ -80,7 +89,9 @@ RoundShow::View RoundShow::viewOf(const Party& party, const PartyRound& round) c
       if (round.asked()) return View::Asked;
       if (!answered(mine)) return View::Leaf;  // not invited
       return t.proposer == party.mySeat() ? View::Asking : View::Waiting;
-    case PartyPhase::Countdown: return View::Countdown;
+    case PartyPhase::Countdown:
+      if (mine == RoundState::Done || mine == RoundState::Left) break;  // a very short game: the others begin only now
+      return View::Countdown;
     case PartyPhase::Playing:
       if (mine == RoundState::Ready) return View::Countdown;  // my game begins in this loop
       break;
@@ -114,12 +125,14 @@ PartyPage RoundShow::page(uint32_t, const Party& party, const PartyRound& round)
   switch (view_) {
     case View::Leaf: break;
     case View::List:
+      page.about = jumps_;
       page.strip = T::AtTheLeaf;
       page.n = party.hereCount();
       setKeys(page, T::KeyUp, T::KeyPlay, T::KeyDown);
       break;
     case View::Asking: page.line1 = T::AskingFriends; break;
     case View::Asked:
+      page.about = t.seed;
       page.line1 = T::Invitation;
       nameOf(party, t.proposer, page.name);
       setKeys(page, T::KeyWatch, T::KeyPlayToo, kNoText);
@@ -136,10 +149,10 @@ PartyPage RoundShow::page(uint32_t, const Party& party, const PartyRound& round)
     case View::Card:
       page.line1 = T::Together;
       page.line2 = verdict(round);
-      page.word = unitName(t.game);
+      page.word = unitName(t.game, round.total());
       page.n = uint8_t(round.total());  // four times 60 at the most, see scoreCap()
       if (t.phase != PartyPhase::Results) setKeys(page, T::KeyWave, kNoText, T::KeyGlow);
-      else setKeys(page, round.somebodyFree() ? T::KeyAgain : kNoText, T::KeyLeaf, kNoText);
+      else setKeys(page, mayAgain(party, round) ? T::KeyAgain : kNoText, T::KeyLeaf, kNoText);
       break;
   }
   return page;
@@ -172,6 +185,8 @@ void RoundShow::openList(const Party& party, PartyRound& round, bool fit) {
   } else if (round.mayPropose()) {
     round.choosing(true);
     view_ = View::List;
+  } else if (!round.somebodyFree()) {
+    notice_ = T::OneMoment;  // the others still play
   }
 }
 

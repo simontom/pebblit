@@ -101,6 +101,17 @@ void test_a_new_host_first_hears_everybody_or_waits_a_second() {
 }
 
 // The new host missed the last supper and the last round. A friend tells it, or two of them would share a number.
+// The board stood still for 3 s, so nobody is confirmed. Nobody waits for that at my own leaf, also not after 25 days.
+void test_the_owner_of_a_leaf_never_waits_for_a_guest() {
+  Bench b;
+  b.now = 0x80000010u;
+  b.host({kFern});
+  b.now += 3000;
+  b.party.step(b.now);
+  TEST_ASSERT_TRUE(b.at(1).state == SeatState::Here);
+  TEST_ASSERT_TRUE(b.party.readyToStart(b.now));
+}
+
 void test_no_number_is_used_twice() {
   Bench b;
   TableFrame t = tableOf({kFern, kMe, kPip});
@@ -381,6 +392,7 @@ void run_phase_tests() {
   RUN_TEST(test_only_a_host_sets_the_phase);
   RUN_TEST(test_a_supper_and_its_courses);
   RUN_TEST(test_a_new_host_first_hears_everybody_or_waits_a_second);
+  RUN_TEST(test_the_owner_of_a_leaf_never_waits_for_a_guest);
   RUN_TEST(test_no_number_is_used_twice);
   RUN_TEST(test_a_guest_reports_the_newest_round_it_ever_saw);
   RUN_TEST(test_a_second_host_of_my_table_may_know_newer_numbers);

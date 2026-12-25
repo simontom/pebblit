@@ -216,10 +216,13 @@ PartyText lookText(uint8_t kindsOfDish) {
   return kindsOfDish == 2 ? PartyText::LookTwo : PartyText::LookAlike;
 }
 
-const char* unitName(Game game) {
+const char* unitName(Game game, unsigned count) {
   static const char* const kUnits[] = {"leaves", "glows", "lifts", "steps", "drips", "skips", "crossings"};
+  static const char* const kOne[] = {"leaf", "glow", "lift", "step", "drip", "skip", "crossing"};
   static_assert(sizeof(kUnits) / sizeof(kUnits[0]) == kGameCount, "a unit per game");
-  return uint8_t(game) < kGameCount ? kUnits[uint8_t(game)] : "";
+  static_assert(sizeof(kOne) / sizeof(kOne[0]) == kGameCount, "a unit per game");
+  if (uint8_t(game) >= kGameCount) return "";
+  return (count == 1 ? kOne : kUnits)[uint8_t(game)];
 }
 
 }  // namespace pet

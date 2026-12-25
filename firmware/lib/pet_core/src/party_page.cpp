@@ -86,6 +86,7 @@ void LeaveBox::cover(PartyPage& page, const Party& party) {
   setKeys(page, T::KeyStay, T::KeyHome, T::KeyStay);
   page.leaf = kNoLeaf;
   page.key = {};
+  page.about = 0;
 }
 
 uint8_t PartyLobby::chosen(const LeafList& leaves) {

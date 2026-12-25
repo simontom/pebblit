@@ -59,6 +59,7 @@ class RoundShow {
   View view_ = View::Leaf;
   uint8_t games_ = 0;
   Game marked_ = Game::Leaves;
+  uint32_t jumps_ = 0;  // of the mark, by itself: somebody here cannot play that game
   uint8_t round_ = 0;  // the last one that was on the table
   uint32_t seed_ = 0;
   // To its start. A guest knows it to a few milliseconds, and a new host may know it a little better: this never grows.

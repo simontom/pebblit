@@ -242,15 +242,17 @@ void test_every_serve_is_seen_also_when_the_count_starts_again() {
 }
 
 void test_tea_for_a_sick_friend() {
-  Theatre t;
-  t.begin({kFern, kPip});
-  t.friends[kPip].card.sick = true;
-  t.reach(Course::Serve);
-  t.serves(kFern, 2, Dish::Cracker);
-  TEST_ASSERT_NOT_EQUAL(t.now, t.show.of(2).hopAt);  // it is tea, not its favourite
-  TEST_ASSERT_EQUAL_UINT32(0, t.show.of(2).sparkleAt);
-  t.go(1000);
-  t.expectLine("tea for PIP");
+  for (const Dish dish : {Dish::Cracker, Dish::Berry}) {
+    Theatre t;
+    t.begin({kFern, kPip});
+    t.friends[kPip].card.sick = true;
+    t.reach(Course::Serve);
+    t.serves(kFern, 2, dish);
+    TEST_ASSERT_NOT_EQUAL(t.now, t.show.of(2).hopAt);  // it is tea, and neither its favourite nor a berry
+    TEST_ASSERT_EQUAL_UINT32(0, t.show.of(2).sparkleAt);
+    t.go(1000);
+    t.expectLine("tea for PIP");
+  }
 }
 
 void test_the_river_serves_whoever_was_forgotten() {

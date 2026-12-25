@@ -56,6 +56,17 @@ void test_labels_that_have_been_read_stay_open() {
   TEST_ASSERT_TRUE(guard.open(later));
 }
 
+// The same keys, but Play would ask for another game than the one I have read.
+void test_the_same_keys_about_something_else_are_new() {
+  KeyGuard guard;
+  PartyPage page = withKeys(T::KeyUp, T::KeyPlay, T::KeyDown);
+  guard.follow(1000, page);
+  TEST_ASSERT_FALSE(guard.follow(2000, page));
+  ++page.about;
+  TEST_ASSERT_TRUE(guard.follow(3000, page));
+  TEST_ASSERT_FALSE(guard.open(3000));
+}
+
 void test_a_guard_that_has_seen_no_page_is_closed() {
   KeyGuard guard;
   TEST_ASSERT_FALSE(guard.open(5000));
@@ -251,6 +262,7 @@ void run_table_life_tests() {
   RUN_TEST(test_presses_wait_until_new_labels_have_been_read);
   RUN_TEST(test_each_of_the_three_labels_is_watched);
   RUN_TEST(test_labels_that_have_been_read_stay_open);
+  RUN_TEST(test_the_same_keys_about_something_else_are_new);
   RUN_TEST(test_a_guard_that_has_seen_no_page_is_closed);
   RUN_TEST(test_a_press_that_began_too_early_does_not_count);
   RUN_TEST(test_only_the_press_that_was_too_early_is_lost);

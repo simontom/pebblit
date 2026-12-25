@@ -122,6 +122,42 @@ void test_the_mark_stays_on_its_game() {
   TEST_ASSERT_TRUE(b.show.marked() == Game::Lift);
 }
 
+// A friend cannot play the marked game, so the mark jumps: what Play means has changed without a press of mine.
+void test_a_mark_that_jumps_is_something_new() {
+  asHostAndGuest([](bool host) {
+    ShowBench b(host);
+    b.press(T::KeyPlay);
+    const uint32_t before = b.page().about;
+    b.press(T::KeyDown);
+    TEST_ASSERT_EQUAL_UINT32(before, b.page().about);  // that was my own press
+    setMask(b, bit(Game::Lift) | bit(Game::Skip));
+    TEST_ASSERT_TRUE(b.show.marked() == Game::Lift);
+    TEST_ASSERT_TRUE(before != b.page().about);
+  });
+}
+
+// One invitation follows the other, and the second one is for another game.
+void test_another_invitation_is_something_new() {
+  ShowBench b(false);
+  b.friendAsks(kFern, Game::Lamb);
+  const uint32_t before = b.page().about;
+  b.friendAsks(kFern, Game::Lift);
+  TEST_ASSERT_TRUE(before != b.page().about);
+}
+
+// The round is over for all but FERN, and she is the only friend here.
+void test_play_asks_for_patience_while_the_only_friend_plays() {
+  ShowBench b(true);
+  b.playing(false);
+  b.friendSays(kPip, RoundState::Done, 3);
+  b.goesHome(kPip);
+  b.go(kRoundMs + kResultsMs + 1000);
+  b.expectPhase(PartyPhase::Gather);
+  TEST_ASSERT_TRUE(b.press(T::KeyPlay));
+  b.expectLeaf();
+  b.expectNotice(T::OneMoment);
+}
+
 void test_what_closes_the_list() {
   asHostAndGuest([](bool host) {
     for (int why = 0; why < 5; ++why) {
@@ -165,6 +201,8 @@ void test_i_ask_and_wait_for_all() {
     b.press(T::KeyDown);
     TEST_ASSERT_TRUE(b.press(T::KeyPlay));
     b.expectPage(kNo, T::AskingFriends, kNo, kNo, kNo, kNo);  // at once
+    b.step();
+    b.expectPage(kNo, T::AskingFriends, kNo, kNo, kNo, kNo);  // and nobody is asked by itself
     b.expectWords("asking friends...");
     TEST_ASSERT_FALSE(b.mine().choosing());
     if (!host) TEST_ASSERT_EQUAL_UINT8(int(Game::Echo) + 1, b.mine().proposal);
@@ -425,6 +463,9 @@ void run_round_show_tests() {
   RUN_TEST(test_the_list_is_only_for_the_leaf_with_a_friend);
   RUN_TEST(test_the_mark_goes_round);
   RUN_TEST(test_the_mark_stays_on_its_game);
+  RUN_TEST(test_a_mark_that_jumps_is_something_new);
+  RUN_TEST(test_another_invitation_is_something_new);
+  RUN_TEST(test_play_asks_for_patience_while_the_only_friend_plays);
   RUN_TEST(test_what_closes_the_list);
   RUN_TEST(test_i_ask_and_wait_for_all);
   RUN_TEST(test_a_tired_pet_asks_for_nothing);

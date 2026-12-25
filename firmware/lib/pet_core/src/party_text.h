@@ -54,6 +54,6 @@ void gainLine(const SupperGain& gain, char* out, size_t cap);         // `+8 joy
 // The toast on the way home: what a supper that ended by it gave, else these words. kNoText: none.
 void goodbyeLine(PartyText words, const SupperGain& gain, char* out, size_t cap);
 PartyText lookText(uint8_t kindsOfDish);
-const char* unitName(Game game);  // what its score counts
+const char* unitName(Game game, unsigned count);  // what its score counts: `crossings`, or 1 `crossing`
 
 }  // namespace pet

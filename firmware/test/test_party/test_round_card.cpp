@@ -216,6 +216,38 @@ void test_again_needs_games_with_the_same_rules() {
   TEST_ASSERT_TRUE(b.show.cardUp());
 }
 
+// Somebody has sat down who cannot play that game.
+void test_no_again_when_somebody_cannot_play_it() {
+  ShowBench b(false);
+  b.playing(false);
+  b.friendSays(kFern, RoundState::Done);
+  b.results();
+  TEST_ASSERT_EQUAL_INT(int(T::KeyAgain), int(b.page().keys[0]));
+  b.leaf.seats[2].card.games = uint8_t(1u << int(Game::Leaves));
+  b.tell();
+  b.step();
+  TEST_ASSERT_EQUAL_INT(int(kNo), int(b.page().keys[0]));
+}
+
+// My clock is a little ahead: my game is over while the others still count down.
+void test_no_countdown_after_my_own_game() {
+  for (RoundState how : {RoundState::Done, RoundState::Left}) {
+    ShowBench b(false);
+    b.friendAsks(kFern, Game::Skip);
+    b.friendSays(kPip, RoundState::Ready);
+    TEST_ASSERT_TRUE(b.round.answer(true));
+    b.countDown();
+    b.go(kCountdownMs + 100);
+    TEST_ASSERT_EQUAL_UINT32(1, b.starts);
+    b.round.report(4, RoundState::Playing, false);
+    b.step();
+    b.round.report(4, how, false);
+    b.step();
+    b.expectPhase(PartyPhase::Countdown);
+    TEST_ASSERT_TRUE(b.page().line1 != T::GameStarts);
+  }
+}
+
 // The results are over before the host has heard my Again.
 void test_an_again_that_comes_too_late() {
   ShowBench b(false);
@@ -426,6 +458,8 @@ void run_round_card_tests() {
   RUN_TEST(test_whoever_leaves_its_game_is_back_at_the_leaf);
   RUN_TEST(test_everybody_may_press_again);
   RUN_TEST(test_again_needs_games_with_the_same_rules);
+  RUN_TEST(test_no_again_when_somebody_cannot_play_it);
+  RUN_TEST(test_no_countdown_after_my_own_game);
   RUN_TEST(test_an_again_that_comes_too_late);
   RUN_TEST(test_the_rows_are_the_players_in_table_order);
   RUN_TEST(test_a_player_that_never_began_has_rested);

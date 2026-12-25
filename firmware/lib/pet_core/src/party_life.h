@@ -38,6 +38,7 @@ class KeyGuard {
   bool following_ = false;
   PartyText keys_[3] = {};
   LeafKey leaf_;
+  uint32_t about_ = 0;
   uint32_t changedAt_ = 0;
   bool open_ = false;  // for good, until the next change
   uint8_t early_ = 0;  // buttons that went down before that, one bit each

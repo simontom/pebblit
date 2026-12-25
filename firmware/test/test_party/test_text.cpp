@@ -39,7 +39,7 @@ void test_every_text_fits_its_place() {
     TextArgs widest{"WWWWWWWW", "WWWWWWWW", 4, 4};
     if (what == PartyText::Invitation) widest.b = "Lamb Crossing";
     if (what == PartyText::GameStarts) widest.b = "Lamb Crossing";
-    if (what == PartyText::Together) widest = {"", unitName(Game::Lamb), 240, 0};
+    if (what == PartyText::Together) widest = {"", unitName(Game::Lamb, 240), 240, 0};
     const char* line = say(what, widest);
     TEST_ASSERT_TRUE_MESSAGE(line[0] && printable(line) && !std::strpbrk(line, "{}"), line);
     TEST_ASSERT_LESS_OR_EQUAL_UINT32_MESSAGE(widthOf(placeOf(what)), std::strlen(line), line);
@@ -172,8 +172,10 @@ void test_the_look_course_counts_the_kinds_of_dishes() {
 
 void test_each_game_counts_in_its_own_unit() {
   const char* const kUnits[] = {"leaves", "glows", "lifts", "steps", "drips", "skips", "crossings"};
-  for (uint8_t g = 0; g < kGameCount; ++g) TEST_ASSERT_EQUAL_STRING(kUnits[g], unitName(Game(g)));
-  TEST_ASSERT_EQUAL_STRING("", unitName(Game(kGameCount)));  // of a firmware with more games
+  for (uint8_t g = 0; g < kGameCount; ++g) TEST_ASSERT_EQUAL_STRING(kUnits[g], unitName(Game(g), 0));
+  const char* const kOne[] = {"leaf", "glow", "lift", "step", "drip", "skip", "crossing"};
+  for (uint8_t g = 0; g < kGameCount; ++g) TEST_ASSERT_EQUAL_STRING(kOne[g], unitName(Game(g), 1));
+  TEST_ASSERT_EQUAL_STRING("", unitName(Game(kGameCount), 1));  // of a firmware with more games
 }
 
 }  // namespace

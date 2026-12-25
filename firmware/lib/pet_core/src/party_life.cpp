@@ -52,9 +52,11 @@ RadioState RadioRequest::state() const {
 
 bool KeyGuard::follow(uint32_t now, const PartyPage& page) {
   open_ = open(now);
-  if (following_ && page.key == leaf_ && std::memcmp(page.keys, keys_, sizeof(keys_)) == 0) return false;
+  const bool same = page.key == leaf_ && page.about == about_ && std::memcmp(page.keys, keys_, sizeof(keys_)) == 0;
+  if (following_ && same) return false;
   following_ = true;
   leaf_ = page.key;
+  about_ = page.about;
   std::memcpy(keys_, page.keys, sizeof(keys_));
   changedAt_ = now;
   open_ = false;
