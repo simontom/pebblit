@@ -81,7 +81,7 @@ void Supper::followTable() {
   table_ = table;
   party_->live().supper = 0;
   party_->live().servedMask = 0;
-  if (table != mealTable_) cardMissed_ = false;  // its card shows those who ate with me
+  cardMissed_ = false;  // also when I come back to the same table: the strip has told what that supper gave
 }
 
 // Another pet on a seat has an empty plate, whoever sat there before. Every board takes back what it served there.
@@ -156,8 +156,12 @@ void Supper::noteServes() {
   }
 }
 
+Dish Supper::broughtBy(uint8_t seat) const { return eats(seat) ? liveOf(seat).brought() : Dish::None; }
+
+bool Supper::served(uint8_t seat) const { return eats(seat) && plates_[seat].dish != Dish::None; }
+
 bool Supper::hungry(uint8_t seat) const {
-  return eats(seat) && party_->seat(seat)->state == SeatState::Here && plates_[seat].dish == Dish::None;
+  return eats(seat) && party_->seat(seat)->state == SeatState::Here && !served(seat);
 }
 
 uint8_t Supper::nextUnserved(uint8_t from) const {
@@ -171,7 +175,7 @@ uint8_t Supper::nextUnserved(uint8_t from) const {
 Dish Supper::plateOf(uint8_t seat, bool& tea) const {
   tea = false;
   if (!eats(seat)) return Dish::None;
-  if (plates_[seat].dish == Dish::None) return party_->table().course > Course::Serve ? Dish::Berry : Dish::None;
+  if (!served(seat)) return party_->table().course > Course::Serve ? Dish::Berry : Dish::None;
   tea = plates_[seat].tea;
   return plates_[seat].dish;
 }
@@ -215,7 +219,8 @@ bool Supper::cardUp() const {
 CardLine Supper::cardLine(bool fedBefore, const SupperGain& gain) const {
   if (in(Course::Card) && !eating()) return CardLine::NextIsYours;
   if (fedBefore) return CardLine::HappyAgain;
-  return gain.joy != 0 || gain.dew != 0 ? CardLine::Gain : CardLine::LovelyEvening;
+  if (gain.joy != 0 || gain.dew != 0) return CardLine::Gain;
+  return settled_ ? CardLine::LovelyEvening : CardLine::NotYet;
 }
 
 // --- what my pet does

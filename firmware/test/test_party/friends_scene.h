@@ -31,16 +31,29 @@ class FriendsScene {
     unsigned number = 0;
     if (std::sscanf(line, "wait %u", &number) == 1) return run(number * 1000);
     if (std::sscanf(line, "set full %u", &number) == 1) pet_.s.full = uint8_t(number);
+    else if (std::sscanf(line, "set joy %u", &number) == 1) pet_.s.joy = uint8_t(number);
     else if (std::sscanf(line, "time %u", &number) == 1) epoch_ = number;
     else if (std::strncmp(line, "btn ", 4) == 0) button(line + 4);
     else party(line);
     run(100);
+  }
+  // Several lines, with `;` between them.
+  void play(const char* lines) {
+    char line[80];
+    while (*lines != '\0') {
+      const size_t length = std::strcspn(lines, ";");
+      std::snprintf(line, sizeof(line), "%.*s", int(length), lines);
+      say(line);
+      lines += length;
+      lines += std::strspn(lines, "; ");
+    }
   }
   void run(uint32_t ms) {
     for (const uint32_t since = now_; now_ - since < ms;) tick();
   }
   // Has this text been on the screen so far? With any name or number in it.
   bool shown(T what) const { return shown_[unsigned(what)]; }
+  bool cardNamedGain() const { return cardNamedGain_; }  // on its line, `+8 joy  +3 dew`
 
  private:
   struct Air final : IPartyAir {
@@ -97,6 +110,8 @@ class FriendsScene {
       gain = pay_.gain;
     }
     show_.step(now_, player_, supper_);
+    const bool told = !open_ || cardLine() == CardLine::Gain;
+    if (!told) news_.say(gain);
     return gain;
   }
   void goHome(T words) {
@@ -104,9 +119,8 @@ class FriendsScene {
     player_.leave(now_);
     const SupperGain gain = stepSupper();
     char line[kBoxChars + 1];
-    if (words == T::Bye) note(gain.joy ? T::ByeWithJoy : T::Bye);
-    else if (words != kNoText) note(words);
-    goodbyeLine(gain, line, sizeof(line));
+    goodbyeLine(words, gain, line, sizeof(line));
+    if (line[0] != '\0') noteLine(line);
     while (player_.state() != PartyState::Off) player_.step(now_ += kLoopMs);
   }
 
@@ -130,22 +144,15 @@ class FriendsScene {
       note(page_.line1);
       note(page_.line2);
     }
-    if (show_.on() && show_.course() == Course::Card) readCard();
+    note(cardText(cardLine()));
+    if (cardLine() == CardLine::Gain) cardNamedGain_ = true;
     if (leaveBox_.open()) return;
     char line[40] = "";
     if (news_.showing()) news_.text(line, sizeof(line));
     else if (telling) show_.text(now_, line, sizeof(line));
     if (line[0] != '\0') noteLine(line);
   }
-  void readCard() {
-    if (pet_.s.full < rules::kCallBelow && elapsed(now_, show_.courseAt()) >= 3000) return note(T::StillHungry);
-    switch (supper_.cardLine(pay_.fedBefore, pay_.gain)) {
-      case CardLine::Gain: return;
-      case CardLine::HappyAgain: return note(T::HappyAgain);
-      case CardLine::NextIsYours: return note(T::NextIsYours);
-      default: return note(T::LovelyEvening);
-    }
-  }
+  CardLine cardLine() const { return show_.cardLine(now_, supper_, pay_, pet_.s.full < rules::kCallBelow); }
   void note(T what) {
     if (what != kNoText) shown_[unsigned(what)] = true;
   }
@@ -153,11 +160,13 @@ class FriendsScene {
   void noteLine(const char* line) {
     for (T what : {T::Joins, T::WavesGoodbye, T::MistHides, T::IsBack, T::LostSight, T::GrewUp, T::KeepsLeaf,
                    T::YouKeepLeaf, T::StayingUp, T::LeafFull, T::NoAnswer, T::Feeds, T::RiverServes, T::FavouriteDish,
-                   T::BerryTreat, T::TeaFor}) {
+                   T::BerryTreat, T::TeaFor, T::SupperJoy, T::SupperDew, T::Bye, T::ByeWithJoy, T::ByeWithDew,
+                   T::CalmRiver, T::DriftsOn, T::WifiStillBusy, T::RadioFailed}) {
+      const bool dew = what == T::SupperDew || what == T::ByeWithDew;
       for (const char* a : kNames) {
         for (const char* b : kNames) {
           char text[40];
-          partyText(what, {a, b, 0, 0}, text, sizeof(text));
+          partyText(what, {a, b, dew ? rules::kSupperDew : rules::kSupperJoy, 0}, text, sizeof(text));
           if (std::strcmp(text, line) == 0) return note(what);
         }
       }
@@ -213,6 +222,7 @@ class FriendsScene {
       case T::KeyDrop: supper_.bring(now_, Dish::Raindrop); break;
       case T::KeyBerry: supper_.bring(now_, Dish::Berry); break;
       case T::KeyServe: supper_.serve(now_, show_.picked()); break;
+      case T::KeyOk: show_.closeCard(); break;
       default: TEST_FAIL_MESSAGE("the table needs no such key");
     }
   }
@@ -240,6 +250,7 @@ class FriendsScene {
   PartyVerb radio_ = PartyVerb::RadioOk;
   bool open_ = false, got_ = false, met_ = false, toldLate_ = false, paying_ = true;
   bool shown_[kPartyTexts] = {};
+  bool cardNamedGain_ = false;
 };
 
 }  // namespace scene

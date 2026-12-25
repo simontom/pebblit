@@ -79,11 +79,9 @@ pet::SupperGain endVisit(AppContext& c, uint32_t now) {
 void goHome(AppContext& c, uint32_t now, T words) {
   const pet::SupperGain gain = endVisit(c, now);
   setScene(c, Scene::Home, now, true);
-  if (words == pet::kNoText) return;
   char line[pet::kBoxChars + 1];
-  if (words == T::Bye) pet::goodbyeLine(gain, line, sizeof(line));
-  else pet::partyText(words, {}, line, sizeof(line));
-  showToast(c, line, now, 2500);
+  pet::goodbyeLine(words, gain, line, sizeof(line));
+  if (line[0] != '\0') showToast(c, line, now, 2500);
 }
 
 // ---------------------------------------------------------------- what the screen says
@@ -122,7 +120,7 @@ void addPets(uint32_t now) {
     member.own = i == ui.party.mySeat();
     member.mist = ui.moves.mist(now, i);
     addGestures(member, i, now);
-    if (ui.show.on()) addPlate(member, member.own ? ui.party.live() : seat->live, now);
+    if (ui.show.on()) addPlate(member, now);
   }
 }
 

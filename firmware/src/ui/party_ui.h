@@ -61,7 +61,7 @@ void touchParty(uint32_t now);  // somebody is there: a key, or the console in p
 // After each Party::step(), and once after Party::leave(). Returns what a supper that ended just now has brought.
 pet::SupperGain stepSupper(AppContext& c, uint32_t now);
 void addSupper(const AppContext& c, uint32_t now);  // its part of the view, apart from the pets
-void addPlate(PartyMember& member, const pet::PartyLive& live, uint32_t now);  // what one pet brought, has and does
+void addPlate(PartyMember& member, uint32_t now);  // what one pet brought, has and does
 bool pressSupper(pet::PartyText key, uint32_t now);  // false: no key of the supper
 // --- party_games.cpp
 void stepRound(AppContext& c, uint32_t now);  // after each Party::step(). Starts and ends my game

@@ -145,12 +145,23 @@ void test_the_gain_line_leaves_out_what_is_0() {
   checkGainLine(0, 0, "");
 }
 
-void test_the_goodbye_names_the_joy_of_the_supper() {
-  char line[kBoxChars + 1];
-  goodbyeLine({8, 3}, line, sizeof(line));
-  TEST_ASSERT_EQUAL_STRING("+8 joy, bye for now!", line);
-  goodbyeLine({0, 3}, line, sizeof(line));
-  TEST_ASSERT_EQUAL_STRING("bye for now!", line);
+void checkGoodbye(PartyText words, const SupperGain& gain, const char* expected) {
+  char line[kBoxChars + 1] = "#";
+  goodbyeLine(words, gain, line, sizeof(line));
+  TEST_ASSERT_EQUAL_STRING(expected, line);
+}
+
+void test_the_goodbye_names_what_the_supper_gave() {
+  checkGoodbye(PartyText::Bye, {8, 3}, "+8 joy, bye for now!");
+  checkGoodbye(PartyText::Bye, {0, 3}, "+3 dew, bye for now!");  // Joy was full
+  checkGoodbye(PartyText::Bye, {}, "bye for now!");
+}
+
+void test_a_gain_goes_before_the_reason_to_go_home() {
+  checkGoodbye(PartyText::DriftsOn, {8, 3}, "+8 joy, bye for now!");
+  checkGoodbye(PartyText::DriftsOn, {}, "the leaf drifts on");
+  checkGoodbye(kNoText, {8, 3}, "+8 joy, bye for now!");
+  checkGoodbye(kNoText, {}, "");  // no toast at all
 }
 
 void test_the_look_course_counts_the_kinds_of_dishes() {
@@ -177,7 +188,8 @@ void run_text_tests() {
   RUN_TEST(test_a_short_buffer_cuts_the_text);
   RUN_TEST(test_a_friend_without_a_name_goes_by_its_form);
   RUN_TEST(test_the_gain_line_leaves_out_what_is_0);
-  RUN_TEST(test_the_goodbye_names_the_joy_of_the_supper);
+  RUN_TEST(test_the_goodbye_names_what_the_supper_gave);
+  RUN_TEST(test_a_gain_goes_before_the_reason_to_go_home);
   RUN_TEST(test_the_look_course_counts_the_kinds_of_dishes);
   RUN_TEST(test_each_game_counts_in_its_own_unit);
 }

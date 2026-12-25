@@ -64,14 +64,18 @@ constexpr Entry kTexts[] = {
     {T::Thanks, kStrip, "how to say thank you?"},
     {T::Finale, kStrip, "thank you, river!"},
     {T::CardTitle, kStrip, "one leaf, {n} stones"},
+    {T::CardAlone, kStrip, "one leaf, one stone"},
     {T::LovelyEvening, kBox, "what a lovely evening"},
     {T::HappyAgain, kBox, "happy all over again"},
     {T::NextIsYours, kBox, "next supper is yours"},
     {T::StillHungry, kBox, "still a little hungry"},
+    {T::SupperJoy, kStrip, "+{n} joy from the supper"},
+    {T::SupperDew, kStrip, "+{n} dew from the supper"},
 
     {T::LeaveAsk, kBox, "leave the leaf?"},
     {T::Bye, kBox, "bye for now!"},
     {T::ByeWithJoy, kBox, "+{n} joy, bye for now!"},
+    {T::ByeWithDew, kBox, "+{n} dew, bye for now!"},
     {T::CalmRiver, kBox, "a calm river today"},
     {T::DriftsOn, kBox, "the leaf drifts on"},
 
@@ -199,10 +203,12 @@ void gainLine(const SupperGain& gain, char* out, size_t cap) {
   }
 }
 
-void goodbyeLine(const SupperGain& gain, char* out, size_t cap) {
+void goodbyeLine(PartyText words, const SupperGain& gain, char* out, size_t cap) {
   TextArgs args;
-  args.n = gain.joy;
-  partyText(gain.joy ? PartyText::ByeWithJoy : PartyText::Bye, args, out, cap);
+  args.n = gain.joy ? gain.joy : gain.dew;
+  if (args.n != 0) words = gain.joy ? PartyText::ByeWithJoy : PartyText::ByeWithDew;
+  if (cap != 0) out[0] = '\0';
+  if (words != kNoText) partyText(words, args, out, cap);
 }
 
 PartyText lookText(uint8_t kindsOfDish) {

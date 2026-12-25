@@ -296,6 +296,15 @@ void test_a_missed_card_is_not_shown_at_the_next_leaf() {
   TEST_ASSERT_FALSE(d.supper.cardUp());
 }
 
+// The strip has told what it gave, as news.
+void test_a_missed_card_is_not_shown_when_i_come_back() {
+  AtFerns d(21000);
+  d.fern = kFullWithoutMe;
+  d.untilItCounts();
+  d.comeTo(tableOf({kFern, kMe, kPip}));
+  TEST_ASSERT_FALSE(d.supper.cardUp());
+}
+
 void test_who_goes_home_sees_no_card() {
   AtFerns d(21000);
   d.party.leave(d.now);
@@ -430,6 +439,7 @@ void run_supper_reward_tests() {
   RUN_TEST(test_a_board_that_missed_the_card_shows_it_for_6_s);
   RUN_TEST(test_the_next_supper_goes_before_a_missed_card);
   RUN_TEST(test_a_missed_card_is_not_shown_at_the_next_leaf);
+  RUN_TEST(test_a_missed_card_is_not_shown_when_i_come_back);
   RUN_TEST(test_who_goes_home_sees_no_card);
   RUN_TEST(test_the_way_home_ends_the_card);
   RUN_TEST(test_the_stamp_is_written_before_the_pet_is_paid);

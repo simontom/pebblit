@@ -117,6 +117,46 @@ void test_after_the_end_of_a_knock_other_news_are_in_the_strip_again() {
   TEST_ASSERT_FALSE(r.news.aboutMyKnock());
 }
 
+void test_news_can_name_a_number() {
+  Reader r;
+  r.news.say(T::SupperJoy, 8);
+  r.step(10);
+  r.expectLine("+8 joy from the supper");
+  r.news.say(T::SupperJoy, 5);  // the next one waits for its turn
+  r.step(1000);
+  r.expectLine("+8 joy from the supper");
+  r.step(1510);
+  r.expectLine("+5 joy from the supper");
+}
+
+// At bedtime a supper can count in the same loop. The same words wait only once, with the newest number.
+void test_news_of_my_own_pet_wait_in_a_row() {
+  Reader r;
+  r.host({kFern});
+  r.news.say(T::SupperJoy, 8);
+  r.news.say(T::StayingUp);
+  r.news.say(T::SupperJoy, 5);
+  for (const char* line : {"+5 joy from the supper", "staying up for friends", "FERN joins the leaf!"}) {
+    r.step(10);
+    r.expectLine(line);
+    r.step(2480);
+    r.expectLine(line);
+    r.step(10);
+  }
+}
+
+void test_the_newest_of_too_many_news_is_told() {
+  Reader r;
+  for (T what : {T::SupperJoy, T::StayingUp, T::KeepsLeaf, T::YouKeepLeaf}) r.news.say(what);
+  r.step(10);
+  r.step(2510);
+  r.expectLine("staying up for friends");
+  r.step(2510);
+  r.expectLine("you keep the leaf now");
+  r.step(2510);
+  TEST_ASSERT_FALSE(r.news.showing());
+}
+
 void test_a_knock_that_came_to_nothing_is_told_in_the_box() {
   Reader r;
   r.joinFern(tableOf({kFern}));
@@ -264,6 +304,9 @@ void run_news_line_tests() {
   RUN_TEST(test_news_of_a_friend_wait_behind_those_of_my_own_pet);
   RUN_TEST(test_news_of_my_own_pet_wait_until_those_of_a_friend_have_been_read);
   RUN_TEST(test_after_the_end_of_a_knock_other_news_are_in_the_strip_again);
+  RUN_TEST(test_news_can_name_a_number);
+  RUN_TEST(test_news_of_my_own_pet_wait_in_a_row);
+  RUN_TEST(test_the_newest_of_too_many_news_is_told);
   RUN_TEST(test_a_knock_that_came_to_nothing_is_told_in_the_box);
   RUN_TEST(test_a_seat_that_was_not_found_again_is_told_in_the_box);
   RUN_TEST(test_the_new_host_reads_so_in_the_strip);

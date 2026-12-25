@@ -27,6 +27,9 @@ constexpr uint32_t elapsed(uint32_t now, uint32_t since) {
   return timeReached(now, since) ? now - since : 0u;
 }
 
+// The time to keep of something that happens now, where 0 means "never": once in 49.7 days it is 0 for a millisecond.
+constexpr uint32_t stamp(uint32_t now) { return now != 0 ? now : 1u; }
+
 // The later of two stamps.
 constexpr uint32_t laterOf(uint32_t a, uint32_t b) { return timeReached(a, b) ? a : b; }
 

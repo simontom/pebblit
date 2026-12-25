@@ -1,7 +1,5 @@
 // Feature 7: every text of a party can be brought to the screen of a single board. The table says how, and the test
 // does it.
-#include <cstdio>
-#include <cstring>
 #include <optional>
 
 #include "friends_scene.h"
@@ -79,14 +77,19 @@ constexpr Way kWays[] = {
     {T::Thanks, kServe, "party skip; wait 5"},
     {T::Finale, kServe, "party skip; party skip"},
     {T::CardTitle, kServe, "party skip; party skip; party skip"},
+    {T::CardAlone, kServe, "party skip; party skip; party skip; party friend 1 leave; wait 5"},
     {T::LovelyEvening, kMyLeaf, "party pay off; party supper; wait 60"},
     {T::HappyAgain, kMyLeaf, "party supper; wait 60; party supper; wait 60"},
     {T::NextIsYours, "party sim 2", "party open; wait 38; party join; wait 35"},  // they are serving by then
     {T::StillHungry, kMyLeaf, "set full 10; party supper; wait 60"},
+    // OK comes before the 20 s are full.
+    {T::SupperJoy, kServe, "wait 5; party skip; wait 3; party skip; wait 7; party skip; btn m; wait 6"},
+    {T::SupperDew, kServe, "set joy 100; wait 5; party skip; wait 3; party skip; wait 7; party skip; btn m; wait 6"},
 
     {T::LeaveAsk, kMyLeaf, "btn m long"},
     {T::Bye, kMyLeaf, "btn m long; btn m"},
     {T::ByeWithJoy, kMyLeaf, "party supper; wait 25; btn m long; btn m"},
+    {T::ByeWithDew, kMyLeaf, "set joy 100; party supper; wait 25; btn m long; btn m"},
     {T::CalmRiver, kOpen, "wait 61"},
     {T::DriftsOn, kMyLeaf, "wait 301"},
 
@@ -130,17 +133,6 @@ void test_every_text_has_its_line_in_the_table() {
   TEST_ASSERT_EQUAL_UINT32(kWayCount, line);
 }
 
-void follow(const char* how, scene::FriendsScene& s) {
-  char line[80];
-  while (*how != '\0') {
-    const size_t length = std::strcspn(how, ";");
-    std::snprintf(line, sizeof(line), "%.*s", int(length), how);
-    s.say(line);
-    how += length;
-    how += std::strspn(how, "; ");
-  }
-}
-
 constexpr uint32_t kEvenings = 10;
 
 // What the friends bring is their own choice, and nobody knows it beforehand: a tester may need another evening.
@@ -153,8 +145,8 @@ void test_the_way_in_the_table_shows_the_text() {
       partyText(way.what, {}, text, sizeof(text));
       TEST_ASSERT_TRUE_MESSAGE(++evenings <= kEvenings, text);
       s.emplace(evenings);
-      follow(way.start, *s);
-      follow(way.how, *s);
+      s->play(way.start);
+      s->play(way.how);
     } while (!s->shown(way.what));
   }
 }

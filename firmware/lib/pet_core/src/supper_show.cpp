@@ -9,6 +9,7 @@ namespace {
 using T = PartyText;
 
 constexpr uint8_t kServeCounts = 32;  // the counter of serves starts again after so many
+constexpr uint32_t kHungryLineMs = 3000;  // the card first says what the supper has brought
 
 constexpr uint8_t bit(uint8_t seat) { return uint8_t(1u << seat); }
 
@@ -23,6 +24,12 @@ bool servable(const Party& party, const Supper& supper, uint8_t seat) {
   return record != nullptr && seat != party.mySeat() && record->state == SeatState::Here && supper.eats(seat);
 }
 
+uint8_t friendsToServe(const Party& party, const Supper& supper) {
+  uint8_t friends = 0;
+  for (uint8_t i = 0; i < kPartyMax; ++i) friends += servable(party, supper, i);
+  return friends;
+}
+
 bool isFavourite(const PartyCard& card, Dish dish) {
   return dish == (card.favourite == Food::Raindrop ? Dish::Raindrop : Dish::Cracker);
 }
@@ -33,15 +40,18 @@ T tasteOf(const PartyCard& guest, Dish dish) {
   return isFavourite(guest, dish) ? T::FavouriteDish : kNoText;
 }
 
-uint8_t kindsBrought(Party& party, const Supper& supper) {
+uint8_t kindsBrought(const Supper& supper) {
   uint8_t dishes = 0;
-  for (uint8_t i = 0; i < kPartyMax; ++i) {
-    const SeatRecord* const record = party.seat(i);
-    if (record != nullptr && supper.eats(i)) dishes |= bit(uint8_t(liveOf(party, i, *record).brought()));
-  }
+  for (uint8_t i = 0; i < kPartyMax; ++i) dishes |= bit(uint8_t(supper.broughtBy(i)));
   uint8_t kinds = 0;
   for (const Dish dish : {Dish::Cracker, Dish::Raindrop, Dish::Berry}) kinds += (dishes & bit(uint8_t(dish))) != 0;
   return kinds;
+}
+
+uint8_t portraits(const Party& party) {  // also of a pet in the mist, and of mine while it knocks again
+  uint8_t pets = party.mySeat() == kNoSeat ? 1 : 0;
+  for (uint8_t i = 0; i < kPartyMax; ++i) pets += party.seat(i) != nullptr;
+  return pets;
 }
 
 void nameOf(const Party& party, uint8_t seat, const SeatRecord& record, char out[kCardNameLen + 1]) {
@@ -70,13 +80,8 @@ void setKeys(PartyPage& page, T left, T middle, T right) {
 
 }  // namespace
 
-void SupperShow::step(uint32_t now, Party& party, const Supper& supper) {
-  const TableFrame& t = party.table();
-  if (atTable(party) && t.phase == PartyPhase::Supper && t.supper != supper_) {
-    supper_ = t.supper;
-    fed_ = 0;
-    closed_ = false;
-  }
+void SupperShow::step(uint32_t time, Party& party, const Supper& supper) {
+  const uint32_t now = stamp(time);  // 0 means "not yet" in all that it keeps
   for (uint8_t i = 0; i < kPartyMax; ++i) followPet(now, party, supper, i);
   followCourse(now, party, supper);
   keepPick(party, supper);
@@ -96,7 +101,7 @@ void SupperShow::followCourse(uint32_t now, const Party& party, const Supper& su
   said_[0] = said_[1] = Line();
   uint32_t end = now;
   party.deadline(end);
-  lengthMs_ = std::max(courseTime(course, party.hereCount()).maxMs, elapsed(end, now));
+  lengthMs_ = std::max(courseTime(course, supper.eaters()).maxMs, elapsed(end, now));
   if (course == Course::Hello) {
     for (SupperActs& acts : acts_) acts.hopAt = now;
   }
@@ -105,17 +110,20 @@ void SupperShow::followCourse(uint32_t now, const Party& party, const Supper& su
 
 void SupperShow::followPet(uint32_t now, Party& party, const Supper& supper, uint8_t seat) {
   const SeatRecord* const record = party.seat(seat);
+  const uint32_t nonce = record == nullptr ? 0 : record->nonce;
   Seen& seen = seen_[seat];
-  if (record == nullptr || !supper.eats(seat)) {
-    if (record == nullptr) acts_[seat] = {};
+  if (seen.nonce != nonce) {  // another pet, and it has not moved yet
+    acts_[seat] = {};
     seen = {};
+    seen.nonce = nonce;
+  }
+  if (!supper.eats(seat)) {
+    seen.supper = 0;
     return;
   }
   const PartyLive& live = liveOf(party, seat, *record);
-  if (seen.nonce != record->nonce) fed_ &= uint8_t(~bit(seat));  // another pet, with an empty plate
-  if (seen.nonce != record->nonce || seen.supper != live.supper) {
-    seen = {record->nonce, live.supper, live.servedMask, HeardCount(live.serves()), live.thanks()};
-    fed_ |= live.servedMask;  // before I looked
+  if (seen.supper != live.supper) {  // what it did before I looked is no news
+    seen = {nonce, live.supper, live.servedMask, HeardCount(live.serves()), live.thanks()};
     return;
   }
   const uint8_t first = uint8_t(live.servedMask & ~seen.servedMask);
@@ -125,7 +133,6 @@ void SupperShow::followPet(uint32_t now, Party& party, const Supper& supper, uin
     const bool mine = seat == party.mySeat() || guest == party.mySeat();
     showServe(now, party, seat, guest, live.brought(), mine || (first & bit(guest)) != 0);
   }
-  fed_ |= first;
   seen.servedMask |= live.servedMask;
   if (seen.thanks != ThankYou::None) return;
   seen.thanks = live.thanks();
@@ -156,7 +163,7 @@ void SupperShow::showServe(uint32_t now, const Party& party, uint8_t server, uin
 void SupperShow::showRiver(uint32_t now, const Party& party, const Supper& supper) {
   for (uint8_t i = 0; i < kPartyMax; ++i) {
     const SeatRecord* const guest = party.seat(i);
-    if (guest == nullptr || !supper.eats(i) || (fed_ & bit(i)) != 0) continue;
+    if (guest == nullptr || !supper.eats(i) || supper.served(i)) continue;
     acts_[i].chewAt = acts_[i].sparkleAt = now;
     saidAt_ = now;
     said_[0].what = T::RiverServes;
@@ -201,7 +208,7 @@ void SupperShow::keepPick(const Party& party, const Supper& supper) {
 PartyPage SupperShow::page(Party& party, const Supper& supper) const {
   PartyPage page;
   if (!on_) return page;
-  page.strip = stripOf(course_, kindsBrought(party, supper));
+  page.strip = stripOf(course_, kindsBrought(supper));
   page.n = party.hereCount();
   setKeys(page, T::KeyWave, kNoText, T::KeyGlow);
   const bool eating = supper.eating();
@@ -211,14 +218,18 @@ PartyPage SupperShow::page(Party& party, const Supper& supper) const {
       break;
     case Course::Serve:
       if (picked_ == kNoSeat) break;
-      if (party.hereCount() > 2) setKeys(page, T::KeyLeft, T::KeyServe, T::KeyRight);
+      if (friendsToServe(party, supper) > 1) setKeys(page, T::KeyLeft, T::KeyServe, T::KeyRight);
       else setKeys(page, kNoText, T::KeyServe, kNoText);
       break;
     case Course::Thanks:
       if (eating && party.live().thanks() == ThankYou::None) setKeys(page, T::KeySplash, T::KeyGlow, T::KeyHop);
       break;
     case Course::Finale: setKeys(page, kNoText, kNoText, kNoText); break;
-    case Course::Card: setKeys(page, kNoText, T::KeyOk, kNoText); break;
+    case Course::Card:
+      page.n = portraits(party);
+      if (page.n == 1) page.strip = T::CardAlone;
+      setKeys(page, kNoText, T::KeyOk, kNoText);
+      break;
     default: break;
   }
   return page;
@@ -233,6 +244,24 @@ uint16_t SupperShow::timeLeft(uint32_t now, const Party& party) const {
 void SupperShow::text(uint32_t now, char* out, size_t cap) const {
   const Line& line = said_[elapsed(now, saidAt_) < kLineMs ? 0 : 1];
   partyText(line.what, {line.a, line.b, 0, 0}, out, cap);
+}
+
+CardLine SupperShow::cardLine(uint32_t now, const Supper& supper, const SupperPay& pay, bool hungry) const {
+  if (!on_ || course_ != Course::Card) return CardLine::NotYet;
+  if (hungry && elapsed(now, courseAt_) >= kHungryLineMs) return CardLine::StillHungry;
+  return supper.cardLine(pay.fedBefore, pay.gain);
+}
+
+PartyText cardText(CardLine line) {
+  switch (line) {
+    case CardLine::LovelyEvening: return T::LovelyEvening;
+    case CardLine::HappyAgain: return T::HappyAgain;
+    case CardLine::NextIsYours: return T::NextIsYours;
+    case CardLine::StillHungry: return T::StillHungry;
+    case CardLine::Gain:
+    case CardLine::NotYet: break;
+  }
+  return kNoText;
 }
 
 }  // namespace pet

@@ -39,6 +39,7 @@ PET_TEST_MAIN {
   run_round_card_tests();
   run_page_tests();
   run_supper_show_tests();
+  run_supper_told_tests();
   run_moves_tests();
   run_table_life_tests();
   run_news_line_tests();
@@ -48,6 +49,7 @@ PET_TEST_MAIN {
   run_supper_host_tests();
   run_supper_table_tests();
   run_supper_reward_tests();
+  run_supper_gain_tests();
   run_friend_tests();
   run_friend_round_tests();
   run_crowd_tests();

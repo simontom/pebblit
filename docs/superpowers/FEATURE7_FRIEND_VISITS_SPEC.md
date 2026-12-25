@@ -209,6 +209,7 @@ While my pet has no seat, or nobody else is here, RIGHT is Glow and MIDDLE of a 
   Who vanishes out of the mist is lost, everybody else waves. But a new host may not know all friends yet, and a host
   that goes to the other half of a split table says goodbye too. Who vanishes that way is only missing: no news if it
   sits down at the new host within 8 s, and after that `waves goodbye` if it said so, else `lost sight of`.
+  News of the own pet (`staying up for friends`, `+8 joy from the supper`) go before these, one after the other.
 - **Needs stay visible**: the pet's need icon shows beside it around the leaf, not during courses and games. Calls
   do not age while friends are here. The icon at the leaf is a look like any other: what the supper cures counts as
   answered, and what is still open when Home shows the pet again waits there for its player, as after any look.
@@ -226,7 +227,7 @@ Nobody can hold it up: **7 s without a press and the pet acts by itself**.
 | Hello | `a supper for 4!` | Wave / - / Glow | 4 s | all pets hop once |
 | Bring | `what will you bring?` | Cracker / Drop / Berry | 6-12 s | a bubble with each friend's favourite replaces its name plate; each pick lands on the leaf |
 | Look | `a bit of everything!` (3 kinds), `two kinds of treat!`, `great minds pick alike!` | Wave / - / Glow | 2.5 s | the full leaf |
-| Serve | `serve your friends!` | `<` / Serve / `>` (two pets: - / Serve / -) | 6-12 s with two pets, +4 / +6 s per further pet | `PIP feeds MOSS!`, the friend chews, its plate fills |
+| Serve | `serve your friends!` | `<` / Serve / `>` (one friend to serve: - / Serve / -) | 6-12 s with two pets that eat, +4 / +6 s per further one | `PIP feeds MOSS!`, the friend chews, its plate fills |
 | Thanks | `how to say thank you?` | Splash / Glow / Hop | 4-10 s | each pet does its pick |
 | Finale | `thank you, river!` | - / - / - | 8 s | six lights rise in the pets' colours |
 | Card | see below | - / OK / - | 6 s | |
@@ -254,7 +255,9 @@ Rules of the table:
 - Light *i* of the finale takes motif step `(i / n) % 5` of member `i % n`, ringed in that seat's colour.
 - **Fewer than two pets Here for 8 s** ends the supper: what was earned is settled, and the table is back in Gather.
 
-**Card**: `one leaf, 4 stones`, a portrait and name per member, then one line about the own pet:
+**Card**: `one leaf, 4 stones`, a portrait and name per member, then one line about the own pet. A friend in the mist
+still counts as a member, and so does the own pet while its board knocks for a lost seat. When everybody else is gone
+the title is `one leaf, one stone`.
 
 | Case | Line |
 |---|---|
@@ -263,15 +266,24 @@ Rules of the table:
 | later supper that day | `happy all over again` |
 | arrived after Serve began | `next supper is yours` |
 | Fullness under 25 | `still a little hungry` follows after 3 s |
+| first supper today, but its 20 s with a friend are not full yet | no line; the right one follows, usually within 2 s |
 
 If the day stamp cannot be stored, nothing is paid and the card shows `what a lovely evening` too; the next supper
 tries again.
-A board that missed the Card course on the air shows it for 6 s from its own knowledge.
+A board that missed the Card course on the air shows it for 6 s from its own knowledge, but not when it has lost its seat
+for good meanwhile: then the strip tells the gain, and coming back to the same leaf brings no card.
+The card says what the pet has gained, or the toast on the way home, whatever the reason to go home is. When neither
+does, the strip says it once, as news: `+8 joy from the supper`. That is so when my seat is lost and nobody gives me
+another one, when the next supper has begun already, when OK closed the card before the 20 s were full, and when the card
+says something else at that moment:
+`next supper is yours` (it belongs to a supper that my pet did not eat) or `still a little hungry`. When Joy was full,
+the toast and the strip name the dew: `+3 dew, bye for now!`, `+3 dew from the supper`.
 
 ### Leaving, losing, handing over
 - Hold MIDDLE: box `leave the leaf?`, keys Stay / Home / Stay. Then Home with the toast `bye for now!`, or
   `+8 joy, bye for now!` if leaving settled the supper.
-- No press for 5 minutes outside a game: Home with the toast `the leaf drifts on`, as if chosen.
+- No press for 5 minutes outside a game: Home with the toast `the leaf drifts on`, as if chosen. When that settles a
+  supper the toast is `+8 joy, bye for now!` here too.
 - A friend that falls silent fades into mist after 2.5 s and is let go after 8 s. It finds its seat again by
   itself if it returns. A guest whose host is silent sees the host fade in the same way. The own pet never fades on
   its own screen.

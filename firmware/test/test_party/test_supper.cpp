@@ -139,6 +139,21 @@ void test_who_sits_down_before_serve_eats_along() {
   }
 }
 
+// PIP brought a berry to supper 1. He is in the mist when supper 2 begins, and his seat still says so.
+void test_the_dish_of_the_last_supper_is_no_dish_of_this_one() {
+  Dinner d;
+  TableFrame t = supperOf(tableOf({kFern, kMe, kPip}), Course::Bring);
+  t.supper = t.seats[0].live.supper = 2;
+  t.seats[2].live.setBrought(Dish::Berry);
+  t.seats[2].state = SeatState::Away;
+  d.visit(t);
+  TEST_ASSERT_TRUE(d.supper.broughtBy(0) == Dish::Cracker);
+  TEST_ASSERT_TRUE(d.supper.broughtBy(1) == Dish::None);
+  TEST_ASSERT_TRUE(d.supper.bring(d.now, Dish::Raindrop));
+  TEST_ASSERT_TRUE(d.supper.broughtBy(1) == Dish::Raindrop);  // at once, before the host has said it
+  for (uint8_t seat : {uint8_t(2), uint8_t(3), kNoSeat}) TEST_ASSERT_TRUE(d.supper.broughtBy(seat) == Dish::None);
+}
+
 // Numbers belong to a table: my plate of one leaf is nothing at another.
 void test_what_i_ate_elsewhere_does_not_count_here() {
   Dinner d;
@@ -226,6 +241,24 @@ void test_one_wrong_number_spoils_no_supper() {
   TEST_ASSERT_TRUE(d.supper.eating() && d.supper.eats(1));
 }
 
+void expectLine(const Supper& supper, CardLine line, bool fedBefore) {
+  TEST_ASSERT_EQUAL_INT(int(line), int(supper.cardLine(fedBefore, {})));
+}
+
+// I sat down just before Serve, and everybody acts at once: the card comes before my 20 s are full.
+void test_the_card_says_nothing_before_the_supper_counts() {
+  Dinner d;
+  d.visit(supperOf(tableOf({kFern, kMe, kPip}), Course::Look));
+  d.go(19000);
+  d.fernSays(Course::Card, 6000);
+  TEST_ASSERT_TRUE(d.supper.cardUp());
+  expectLine(d.supper, CardLine::NotYet, false);
+  expectLine(d.supper, CardLine::HappyAgain, true);  // that is certain already
+  d.go(1000);
+  TEST_ASSERT_TRUE(d.supper.takeSettlement());
+  expectLine(d.supper, CardLine::LovelyEvening, false);
+}
+
 // The host has to know it when the next supper is due, so it is told at once and not only with the next beacon.
 void test_that_my_pet_has_eaten_today_is_told_at_once() {
   Dinner d;
@@ -251,10 +284,12 @@ void run_supper_tests() {
   RUN_TEST(test_when_everybody_has_acted_a_course_is_over);
   RUN_TEST(test_my_pet_acts_by_itself);
   RUN_TEST(test_who_sits_down_before_serve_eats_along);
+  RUN_TEST(test_the_dish_of_the_last_supper_is_no_dish_of_this_one);
   RUN_TEST(test_what_i_ate_elsewhere_does_not_count_here);
   RUN_TEST(test_without_a_seat_nobody_eats);
   RUN_TEST(test_nobody_eats_an_older_supper_again);
   RUN_TEST(test_there_is_no_supper_number_0);
   RUN_TEST(test_one_wrong_number_spoils_no_supper);
+  RUN_TEST(test_the_card_says_nothing_before_the_supper_counts);
   RUN_TEST(test_that_my_pet_has_eaten_today_is_told_at_once);
 }

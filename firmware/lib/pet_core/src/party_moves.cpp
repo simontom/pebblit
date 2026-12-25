@@ -11,8 +11,6 @@ namespace {
 constexpr uint32_t kMistStepMs = 1800;  // three steps between kAwayMs and kLostMs
 constexpr uint32_t kMe = 1;             // any nonce: on every seat I am the same pet
 
-uint32_t stamp(uint32_t now) { return now ? now : 1u; }  // 0 means never
-
 }  // namespace
 
 PartyCard cardFor(const Pet& pet, uint8_t games) {
