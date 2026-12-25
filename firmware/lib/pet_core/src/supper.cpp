@@ -11,8 +11,6 @@ Dish favouriteDish(const PartyCard& card) {
 
 namespace {
 
-constexpr uint8_t bit(uint8_t seat) { return uint8_t(1u << seat); }
-
 // Numbers of suppers wrap, and 0 means "none yet": nobody eats a supper with that number.
 bool newer(uint8_t a, uint8_t b) { return a != 0 && (b == 0 || int8_t(a - b) > 0); }
 bool atSupper(const TableFrame& t, const PartyLive& live) {
@@ -89,13 +87,13 @@ void Supper::followSeats(uint32_t now) {
       nonce_[i] = seat->nonce;
       plates_[i] = {};
       noted_[i] = 0;
-      heard_ &= uint8_t(~bit(i));
-      if ((mine.servedMask & bit(i)) != 0) party_->touch();
-      mine.servedMask &= uint8_t(~bit(i));
+      heard_ &= uint8_t(~bitOf(i));
+      if ((mine.servedMask & bitOf(i)) != 0) party_->touch();
+      mine.servedMask &= uint8_t(~bitOf(i));
     }
-    if (seat == nullptr || !party_->hosting()) heard_ &= uint8_t(~bit(i));
-    if (!party_->confirmed(i) || (heard_ & bit(i)) != 0) continue;
-    heard_ |= bit(i);
+    if (seat == nullptr || !party_->hosting()) heard_ &= uint8_t(~bitOf(i));
+    if (!party_->confirmed(i) || (heard_ & bitOf(i)) != 0) continue;
+    heard_ |= bitOf(i);
     heardAt_[i] = gatherAt_ = now;
   }
 }
@@ -143,8 +141,8 @@ void Supper::noteServes() {
     const PartyLive& live = liveOf(server);
     noted_[server] &= live.servedMask;  // what it took back may come again
     for (uint8_t i = 0; i < kPartyMax; ++i) {
-      if ((live.servedMask & ~noted_[server] & bit(i)) == 0 || !eats(i)) continue;  // who only watches was not meant
-      noted_[server] |= bit(i);
+      if ((live.servedMask & ~noted_[server] & bitOf(i)) == 0 || !eats(i)) continue;  // who only watches was not meant
+      noted_[server] |= bitOf(i);
       const bool sick = party_->seat(i)->card.sick;
       if (plates_[i].dish == Dish::None) plates_[i] = {live.brought(), sick};
       if (i != party_->mySeat() || !sick || teaCame_) continue;
@@ -242,7 +240,7 @@ bool Supper::serve(uint32_t now, uint8_t seat) {
   if (mine.brought() == Dish::None) return false;
   mine.setServes(uint8_t(mine.serves() + 1));
   mine.setServedSeat(seat);
-  mine.servedMask |= bit(seat);
+  mine.servedMask |= bitOf(seat);
   party_->touch();
   serveAgainAt_ = now + kServeGapMs;
   pressedAt_ = now;
@@ -333,10 +331,10 @@ void Supper::waitForSupper(uint32_t now) {
   bool wanted = false, busy = false;
   for (uint8_t i = 0; i < kPartyMax; ++i) {
     const SeatRecord* const seat = party_->seat(i);
-    if (seat != nullptr && seat->state == SeatState::Away) choosing |= uint8_t(choosing_ & bit(i));  // back: no news
+    if (seat != nullptr && seat->state == SeatState::Away) choosing |= uint8_t(choosing_ & bitOf(i));  // back: no news
     if (seat == nullptr || seat->state != SeatState::Here) continue;
     const PartyLive& live = liveOf(i);
-    if (live.choosing()) choosing |= bit(i);
+    if (live.choosing()) choosing |= bitOf(i);
     if (live.roundState() == RoundState::Playing) busy = true;  // the last game was over without it
     if (!live.fedToday()) wanted = true;
   }

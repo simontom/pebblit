@@ -10,8 +10,6 @@ using T = PartyText;
 
 constexpr int kScreenWide = 160, kLetterWide = 6;
 
-constexpr uint8_t bit(uint8_t place) { return uint8_t(1u << place); }
-
 bool answered(RoundState state) { return state == RoundState::Ready || state == RoundState::Watch; }
 
 void nameOf(const Party& party, uint8_t seat, char out[kCardNameLen + 1]) {
@@ -22,7 +20,7 @@ void nameOf(const Party& party, uint8_t seat, char out[kCardNameLen + 1]) {
 
 // Again asks for the same game, so all must be able to play it. With other rules the key says that.
 bool mayAgain(const Party& party, const PartyRound& round) {
-  const bool common = (round.commonGames() & bit(uint8_t(party.table().game))) != 0;
+  const bool common = (round.commonGames() & bitOf(uint8_t(party.table().game))) != 0;
   return round.somebodyFree() && (common || !round.rulesMatch());
 }
 
@@ -57,7 +55,7 @@ void RoundShow::look(const Party& party, PartyRound& round) {
   if (listOpen()) {
     games_ = round.commonGames();
     if (!round.mayPropose()) closeList(round);
-    else if ((games_ & bit(uint8_t(marked_))) == 0) {
+    else if ((games_ & bitOf(uint8_t(marked_))) == 0) {
       move(1);
       ++jumps_;
     }
@@ -189,7 +187,7 @@ void RoundShow::closeList(PartyRound& round) {
 void RoundShow::move(int step) {
   for (int i = 0; i < kGameCount; ++i) {
     marked_ = Game((int(marked_) + step + kGameCount) % kGameCount);
-    if (games_ & bit(uint8_t(marked_))) return;
+    if (games_ & bitOf(uint8_t(marked_))) return;
   }
 }
 
@@ -243,8 +241,8 @@ void RoundShow::noteSeats(const Party& party) {
   for (uint8_t i = 0; i < kPartyMax; ++i) {
     const SeatRecord* const seat = party.seat(i);
     const SeatState state = seat != nullptr ? seat->state : SeatState::Empty;
-    if (state != SeatState::Held) wentHome_ &= uint8_t(~bit(i));
-    else if (seats_[i] == SeatState::Here) wentHome_ |= bit(i);
+    if (state != SeatState::Held) wentHome_ &= uint8_t(~bitOf(i));
+    else if (seats_[i] == SeatState::Here) wentHome_ |= bitOf(i);
     seats_[i] = state;
   }
 }
@@ -253,7 +251,7 @@ T RoundShow::rowText(const Party& party, const PartyRound& round, uint8_t seat) 
   const RoundState state = round.of(seat).state;
   if (seat != party.mySeat()) {
     if (seats_[seat] == SeatState::Away) return T::InTheMist;
-    const bool left = (wentHome_ & bit(seat)) != 0 || state == RoundState::Left;
+    const bool left = (wentHome_ & bitOf(seat)) != 0 || state == RoundState::Left;
     if (seats_[seat] == SeatState::Held) return left ? T::Rested : T::InTheMist;
   }
   if (state == RoundState::Done) return kNoText;

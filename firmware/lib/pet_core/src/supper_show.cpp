@@ -11,8 +11,6 @@ using T = PartyText;
 constexpr uint8_t kServeCounts = 32;  // the counter of serves starts again after so many
 constexpr uint32_t kHungryLineMs = 3000;  // the card first says what the supper has brought
 
-constexpr uint8_t bit(uint8_t seat) { return uint8_t(1u << seat); }
-
 bool seated(const Party& party) { return party.atLeaf() && party.mySeat() != kNoSeat; }
 
 const PartyLive& liveOf(Party& party, uint8_t seat, const SeatRecord& record) {
@@ -42,9 +40,9 @@ T tasteOf(const PartyCard& guest, Dish dish) {
 
 uint8_t kindsBrought(const Supper& supper) {
   uint8_t dishes = 0;
-  for (uint8_t i = 0; i < kPartyMax; ++i) dishes |= bit(uint8_t(supper.broughtBy(i)));
+  for (uint8_t i = 0; i < kPartyMax; ++i) dishes |= bitOf(uint8_t(supper.broughtBy(i)));
   uint8_t kinds = 0;
-  for (const Dish dish : {Dish::Cracker, Dish::Raindrop, Dish::Berry}) kinds += (dishes & bit(uint8_t(dish))) != 0;
+  for (const Dish dish : {Dish::Cracker, Dish::Raindrop, Dish::Berry}) kinds += (dishes & bitOf(uint8_t(dish))) != 0;
   return kinds;
 }
 
@@ -121,11 +119,11 @@ void SupperShow::followPet(uint32_t now, Party& party, const Supper& supper, uin
     return;
   }
   const uint8_t first = uint8_t(live.servedMask & ~seen.servedMask);
-  const uint8_t again = seen.serves.goesUp(live.serves(), kServeCounts) ? bit(live.servedSeat()) : uint8_t(0);
+  const uint8_t again = seen.serves.goesUp(live.serves(), kServeCounts) ? bitOf(live.servedSeat()) : uint8_t(0);
   for (uint8_t guest = 0; guest < kPartyMax; ++guest) {
-    if (((first | again) & bit(guest)) == 0) continue;
+    if (((first | again) & bitOf(guest)) == 0) continue;
     const bool mine = seat == party.mySeat() || guest == party.mySeat();
-    showServe(now, party, seat, guest, live.brought(), mine || (first & bit(guest)) != 0);
+    showServe(now, party, seat, guest, live.brought(), mine || (first & bitOf(guest)) != 0);
   }
   seen.servedMask |= live.servedMask;
   if (seen.thanks != ThankYou::None) return;

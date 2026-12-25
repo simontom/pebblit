@@ -15,6 +15,8 @@ constexpr size_t kFrameMax = 249, kSeatFrameLen = 49;  // ESP-NOW takes less tha
 constexpr uint16_t kNoLimit = 0xFFFF;                  // TableFrame::left10ms
 constexpr uint8_t kCardNameLen = 8, kMotifSteps = 5;
 
+constexpr uint8_t bitOf(uint8_t place) { return uint8_t(1u << place); }  // in a mask of seats, games or dishes
+
 // Values on the air: append only.
 enum class PartyPhase : uint8_t { Gather, Supper, Offer, Countdown, Playing, Results };
 enum class Course : uint8_t { Hello, Bring, Look, Serve, Thanks, Finale, Card };
