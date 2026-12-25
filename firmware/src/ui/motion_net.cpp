@@ -4,6 +4,7 @@
 
 #include <cstdio>
 
+#include "hal/buttons.h"
 #include "hal/display.h"
 #include "hal/imu.h"
 #include "hal/net.h"
@@ -203,7 +204,8 @@ void motionStep(AppContext& c, uint32_t now) {
     bool want = c.autoFlipped;
     if (downMg > 450) want = true;
     else if (downMg < -450) want = false;
-    if (want != c.autoFlipped) {
+    const bool held = buttons::held(buttons::LEFT) || buttons::held(buttons::MID) || buttons::held(buttons::RIGHT);
+    if (want != c.autoFlipped && !held) {  // a flip would turn a held LEFT into a new RIGHT press
       if (!c.autoFlipSince) c.autoFlipSince = now;
       else if (now - c.autoFlipSince >= 400) {
         c.autoFlipped = want;

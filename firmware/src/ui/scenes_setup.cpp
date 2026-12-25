@@ -150,16 +150,18 @@ void drawHatch(AppContext& c, uint32_t now) {
   if (c.hatchPhase == 1) k = 300 + uint32_t(700ull * (now - c.hatchStartMs) / (pet::rules::kDewstoneMin * 60000ull));
   animateSeam(c, now, uint16_t(k > 1000 ? 1000 : k));
   statusStrip(c);
+  const bool toast = activeDeadline(now, c.toastUntilMs);  // it covers the first line
   if (c.hatchPhase == 0) {
     gfx::fillRect(0, 13, display::W, 27, C_STRIP);
-    display::text(80, 16, "a stone in the shallows", C_TEXT, 1);
-    display::text(80, 28, "hold Wait: menu", C_DIM, 1);
-  } else if (c.hatchPhase == 1) {
+    if (!toast) display::text(80, 16, "a stone in the shallows", C_TEXT, 1);
+    display::text(80, 28, "hold Wait: settings", C_DIM, 1);
+  } else if (c.hatchPhase == 1 && !toast) {
     uint32_t left = (pet::rules::kDewstoneMin * 60000ul - (now - c.hatchStartMs)) / 1000;
     char t[32];
     snprintf(t, sizeof(t), "warming up... %lu:%02lu", (unsigned long)(left / 60), (unsigned long)(left % 60));
     display::text(80, 16, t, C_TEXT, 1);
   }
+  drawToast(c, now);
   softKeys(c, "Nudge", "Listen", "Wait");
 }
 
@@ -281,6 +283,7 @@ void hatchStep(AppContext& c, uint32_t now) {
   else if (c.hatchPhase == 2 && now - c.hatchPhaseMs > 2000) { c.hatchPhase = 3; c.hatchPhaseMs = now; }
   else if (c.hatchPhase == 3 && now - c.hatchPhaseMs > 1500) {
     c.pet->hatch(); markDirty(true);
+    c.hatchPhase = 0;
     clearNamePicker(c);
     c.scene = Scene::Name;
   }
