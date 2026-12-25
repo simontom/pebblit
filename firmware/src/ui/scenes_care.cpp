@@ -260,7 +260,7 @@ void finishSendOff(AppContext& c, uint32_t now) {
   s = pet::graduatedState(s, c.pet->packMotifHead(), c.pet->dominant());
   c.pet->seed((uint64_t(esp_random()) << 32) | esp_random(), (uint64_t(esp_random()) << 32) | esp_random());
   s.lastSimEpoch = e;
-  c.hatchPhase = 0; c.sendOffAsked = false;
+  c.hatchPhase = 0;
   setScene(c, Scene::Hatch, now, true);  // a button still held must not start the warm-up
   showToast(c, "a new Dewstone...", now, 3000);
   markDirty(true);
@@ -300,7 +300,7 @@ void handleCareScene(AppContext& c, const Ev& e, uint32_t now) {
         c.peekUntilMs = 0;  // the farewell takes no input that could close it
         startAnim(c, Anim::Farewell);
       }
-      else { c.pet->sendOffLater(); c.sendOffAsked = false; markDirty(true); c.scene = Scene::Home; showToast(c, "not yet - stay a while", now); }
+      else { c.pet->sendOffLater(); markDirty(true); c.scene = Scene::Home; showToast(c, "not yet - stay a while", now); }
       break;
     case Scene::WakeAsk:
       if (e.k != Kind::Short) break;

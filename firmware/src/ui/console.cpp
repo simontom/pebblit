@@ -39,7 +39,6 @@ void cmdSet(AppContext& c, const char* arg, long v) {
     startAnim(c, Anim::Evolve);
   } else if (!std::strcmp(arg, "adultdays")) {
     s.stageLivedMin = uint32_t(val) * 1440;
-    c.sendOffAsked = false;
   } else if (!std::strcmp(arg, "dew")) {
     s.dew = uint16_t(val);
   } else if (!std::strcmp(arg, "beds")) {  // owned-beds bitmask (the Moss Bed stays owned); resets to it
@@ -236,6 +235,9 @@ void consoleLine(const char* line) {
   char arg[24] = "";
   long v = 0;
   int n = std::sscanf(line, "%15s %23s %ld", cmd, arg, &v);
+  const bool acts = !std::strcmp(cmd, "set") || !std::strcmp(cmd, "do") || !std::strcmp(cmd, "go") ||
+                    !std::strcmp(cmd, "warp") || !std::strcmp(cmd, "ff") || !std::strcmp(cmd, "portal");
+  if (acts && c.anim == Anim::Farewell) return (void)Serial.println("busy: the pet is leaving, try again in a few seconds");
   if (!std::strcmp(cmd, "stat")) {
     printStat(c);
   } else if (!std::strcmp(cmd, "set") && n == 3) {
@@ -296,6 +298,7 @@ void consoleLine(const char* line) {
     cmdTemp(c);
   } else if (!std::strcmp(cmd, "hatch")) {
     c.pet->hatch();
+    c.hatchPhase = 0;
     if (c.scene == Scene::Hatch) c.scene = Scene::Home;  // which asks for the name, like a real hatch
     markDirty(true);
   } else if (!std::strcmp(cmd, "name")) {
