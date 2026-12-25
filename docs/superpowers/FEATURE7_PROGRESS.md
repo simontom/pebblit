@@ -87,7 +87,7 @@ Every finding is listed, nits included. The owner decides about the open ones.
 | nit | F-8 | `party_ui.h` did not name `chrome.cpp` | fixed |
 | nit | F-9 | An include in `party_moves.cpp` that nobody needs | fixed |
 | nit | F-10 | The spec said two things about who eats along, and did not name all cases of the 400 ms rule | fixed |
-| nit | F-11 | `bit()` stands in three files | open: one line each |
+| nit | F-11 | `bit()` stands in three files | fixed: `bitOf()` in `party_wire.h` |
 | nit | F-12 | `9866503` mixes a clean-up in `net.cpp` with bug fixes | open: the history stays as it is |
 | nit | F-13 | In `PartyRound::takeOver()` the variable `start` held an end | fixed |
 
@@ -116,13 +116,13 @@ them. X1: found by the sceptic. Nothing critical.
 | nit | SUPPER-4 | What the card says is forgotten as soon as the supper is off the screen for one loop, not when a new supper begins. When a split table heals during the card, the same first supper then says 'happy all over again' instead of '+8 joy +3 dew'. | fixed, with a test since `FriendVisit` |
 | nit | SUPPER-5 | Whoever came too late and only watches still reads orders that it cannot follow: 'serve your friends!' and 'how to say thank you?', with only Wave and Glow as keys. | fixed |
 | nit | SUPPER-6 | The hand-over file does not tell the true state in two places. S-10 'The time bar also shows while only watching' is marked fixed, but the bar still shows. And 38 lines of the lists SC, W and SL still say 'being fixed', although the text above them says that nearly all are fixed. | fixed |
-| nit | GAMES-1 | A player who finishes after the 90 s cap and the 8 s of results never reads its score, nor that it was a new best. | fixed for the score. That it was a new best is still not told then |
+| nit | GAMES-1 | A player who finishes after the 90 s cap and the 8 s of results never reads its score, nor that it was a new best. | fixed, a new best included |
 | nit | GAMES-2 | The strip over a game that still runs goes empty when the round is over, and then shows the points and the goal of another round without me. | fixed |
 | nit | GAMES-3 | The key Play at the leaf does nothing and says nothing while the only friend still plays after the cap. | fixed |
 | nit | GAMES-5 | Again on the result card is a dead key when somebody has joined who cannot play that game. | fixed |
 | nit | GAMES-6 | While my seat is lost, the result card shows my name on the row of seat 0. At a full leaf one row is missing. | fixed |
 | nit | GAMES-7 | After my own game has ended, the screen can go back to the countdown 'Stone Skip in 1', without any key. | fixed |
-| nit | GAMES-8 | Two ways out of a round come without a word: a Play! that reaches the host too late, and a game that ends after 30 s without a press. | half: `rested` is said. The Play! that comes too late is a known limit in the spec |
+| nit | GAMES-8 | Two ways out of a round come without a word: a Play! that reaches the host too late, and a game that ends after 30 s without a press. | fixed: `rested`, and `next game is yours` |
 | nit | GAMES-9 | The host sees its own invitation for one loop after its Play or Again. | fixed |
 | nit | GAMES-10 | The card says 'together 1 crossings', '1 lifts', '1 glows'. | fixed |
 | nit | GAMES-11 | Played alone, Lamb Crossing does not swallow the held buttons at its end. This is older than Feature 7. | open: older than Feature 7, for the owner to decide |
@@ -135,7 +135,7 @@ them. X1: found by the sceptic. Nothing critical.
 | nit | RELEASE-7 | party.py needs pyserial but does not say so. Its header and HANDOFF.md line 51 show `python headless/party.py ...`. The two scripts of peer_test/ do say that they need PlatformIO's own Python. | fixed |
 | nit | RELEASE-8 | The bench scripts can end with a UnicodeEncodeError when their output goes into a pipe or a file. They decode serial data with `replace`, which makes U+FFFD, and then print it. On Windows a pipe uses cp1252, which does not have that character. | fixed |
 | nit | RELEASE-9 | Four of about 100 small changes to the new code are noticed by no test. Only the first one is something a player could see. | fixed for the two that a player or tester could notice |
-| nit | RELEASE-10 | Small helpers exist two or three times, against the rule `no copies of logic` in docs/clean_code.md. | fixed, but for the one-line `bit()` |
+| nit | RELEASE-10 | Small helpers exist two or three times, against the rule `no copies of logic` in docs/clean_code.md. | fixed |
 | nit | RELEASE-11 | The length of the glow motif is added up twice with bare numbers (`i < 5`, `* 100u`), although this change adds glow_motif.h with kMotifUnitMs and kMotifSteps for just that. | fixed |
 | nit | RELEASE-12 | The comment on PartyPatience::step() is wrong. It says `Each loop, outside a game`, but the scene calls it in every loop, also during a game. | fixed |
 | nit | RELEASE-13 | `the longest new test file has 474` lines is out of date. It is test_page.cpp with 466. That is above the 450 lines of AGENTS.md, and no reason is given. | fixed |

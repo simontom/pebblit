@@ -796,6 +796,7 @@ unchanged.
 | the others are asked, 15 s | `MOSS: Lamb Crossing?` | Watch / Play! / - |
 | answered | `waiting for MOSS` | Wave / - / Glow |
 | fewer than two players | `maybe later` | back to the leaf |
+| my Play! reached the host too late | `next game is yours` | back to the leaf, the others play |
 | countdown, 3 s | `Lamb Crossing in 3` | - |
 | the game | the game itself; the strip shows friends and the goal | the game's keys |
 | finished or watching | live result card | Wave / - / Glow |
@@ -825,7 +826,7 @@ as they are.
 **Result card**: title at y 14, one row per player from y 25 in table order, never sorted by score. A row says the
 score, `...` (still playing), `rested` (left the game) or `in the mist`; a sparkle marks a personal best. Then the
 goal bar, `together 31 skips`, and `what a team!` or `a lovely round!`. There is no loser's text. Whoever finishes when the
-card is up already, or gone, reads `you made 12!` in the strip, and a game that ended after 30 s without a press says `rested`. Units: leaves,
+card is up already, or gone, reads `you made 12!`, or `you made 12! new best!`, in the strip, and a game that ended after 30 s without a press says `rested`. Units: leaves,
 glows, lifts, steps, drips, skips, crossings, all in `party_text`.
 
 ## Round rules
@@ -1076,7 +1077,6 @@ On bare ESP32-S3 boards on one desk; all figures and how they were taken are in 
 
 - **One bare S3 board restarted four times** in two nights (interrupt watchdog of core 1, twice seen waiting for the chip's system
   timer). It looks like a fault of that board; docs/hw_findings.md has the traces. The Pebblit's ESP32 has no such timer.
-- A guest whose Play! reaches the host too late watches, and no word says so.
 
 ### Not tested
 - ESP-NOW on the Pebblit's own ESP32, and any screen of a visit on its display. So the four seat colours were never seen on
