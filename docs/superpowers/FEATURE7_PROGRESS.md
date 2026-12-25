@@ -44,8 +44,9 @@ rest. The branches `feature/friend-visits*` and `wip/friend-visits*` are deleted
 | T10 docs, "As built" | done; one review with 24 findings, corrected |
 | Last review of the whole branch | done: 46 findings, 13 about the fixes, 51 about `FriendVisit`, see below |
 
-Order from here: the owner says yes or no to the 13 assumptions in the spec (number 11 changes a decision of 2026-12-13: Friends
-in the quiet menu); then the Pebblit. **[FEATURE7_PEBBLIT_CHECKS.md](FEATURE7_PEBBLIT_CHECKS.md) lists all that waits for the Pebblit**, with the
+Order from here: the Pebblit. Of the 13 assumptions in the spec the owner has answered two on 2026-12-25: anyone in range may
+join for now (3), and a sleeping pet has no Friends in its menu (11, turned down and changed). The other eleven stand until
+the owner says otherwise. **[FEATURE7_PEBBLIT_CHECKS.md](FEATURE7_PEBBLIT_CHECKS.md) lists all that waits for the Pebblit**, with the
 backup and the flash command.
 
 ## Boards

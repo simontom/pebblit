@@ -34,6 +34,7 @@ foreach ($l in $lanes) {
   Set-Content -Encoding oem $bat "@echo off`r`nset PLATFORMIO_WORKSPACE_DIR=%USERPROFILE%\.pio-ws\pbv-$Id-$($l.name)`r`ncd /d `"$Repo`"`r`n$($l.cmd) > `"$($l.log)`" 2>&1 || exit /b 1"
   $l.p = Start-Process cmd.exe -ArgumentList '/c', "`"$bat`"" -PassThru -WindowStyle Hidden
   $null = $l.p.Handle  # keeps ExitCode readable
+  Start-Sleep -Milliseconds 1500  # two that start at once can fail on PlatformIO's platforms.lock ("Permission denied")
 }
 $bad = 0
 foreach ($l in $lanes) {
@@ -41,7 +42,7 @@ foreach ($l in $lanes) {
   $t = Get-Content $l.log
   if ($l.p.ExitCode -ne 0) {
     $bad++; "FAIL $($l.name) (exit $($l.p.ExitCode)) log: $($l.log)"
-    $hits = $t | Select-String -Pattern 'FAILED|error:|Error |warning:|defect|undefined reference|:\s*FAIL' | Select-Object -First 25 | ForEach-Object Line
+    $hits = $t | Select-String -Pattern 'FAILED|ERRORED|Errno|error:|Error |warning:|defect|undefined reference|:\s*FAIL' | Select-Object -First 25 | ForEach-Object Line
     if ($hits) { $hits } else { $t | Select-Object -Last 15 }
   } else {
     $s = $t | Select-String -Pattern 'test cases:|Flash:|RAM:|No defects|passed, ' | ForEach-Object { $_.Line.Trim() }

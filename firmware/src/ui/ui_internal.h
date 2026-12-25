@@ -139,7 +139,6 @@ struct AppContext {
   uint32_t greetStartMs = 0, greetEndMs = 0, lastCheckInMs = 0;
   uint32_t sweatyUntil = 0, nuzzleGlowUntil = 0;
   uint32_t sendOffAskedMs = 0;
-  bool wakeForFriends = false;  // Yes to "Wake it up?" goes on to Friends
   char grewUp[28] = {};         // it grew up; told and shown once no party is open
   char toast[40] = {};
   int8_t toastIcon = -1;  // souvenir picture shown left of the toast (-1 none)

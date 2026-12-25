@@ -159,8 +159,8 @@ scale smaller and centred; the teacup already means "sick").
 
 - `Pet::canVisit()` decides for menu, console and session alike: refused when dormant ("needs gentle care") or
   still a Dewstone; a tired, hungry or sick pet is welcome, because the supper costs no energy.
-- **Asleep:** the quiet menu shows Friends next to Status and Settings, because dinner time is after the default
-  bedtime of 19:00. It opens the existing "Wake it up?" box; Yes wakes it and goes on to Friends, No returns.
+- **Asleep:** the quiet menu stays as it was, Status and Settings, without Friends (user, 2026-12-25). Whoever wants a
+  visit after bedtime wakes the pet at Home first; then the whole menu is there.
 
 **Hold MIDDLE** means "leave" on every party screen. Keys are LEFT / MIDDLE / RIGHT; `-` is an empty key.
 `MOSS`, `FERN` and `PIP` stand for names. A friend without a name is shown by its form (`Cobble`) if that has at
@@ -986,10 +986,10 @@ Flashing any board stays a separate step that needs the user's go-ahead.
 - `README`/help text of the console, and the comment at the top of `net.h` ("the radio is on only during ...").
 
 ## Assumptions for the user to confirm
-Each can be overturned without rebuilding the rest.
+Each can be overturned without rebuilding the rest. Answered on 2026-12-25: 3 stays for now, 11 was turned down.
 1. **At most 4 pets.** 5 and 6 need a constant, two finished layouts and a different games strip.
 2. **If the host leaves, the party goes on** under another board.
-3. **Anyone in range may join** a leaf without the host's approval.
+3. **Anyone in range may join** a leaf without the host's approval. *Confirmed for now.*
 4. **One reward per day of the pet's own life** (1440 lived minutes), the same for any number of friends.
 5. **The supper does not fill the pet** and uses nothing from the pantry.
 6. **Games are co-operative**, without a winner, and pay exactly what solo play pays.
@@ -998,7 +998,8 @@ Each can be overturned without rebuilding the rest.
 8. **The supper starts by itself after 60 s** and pets act by themselves after 7 s.
 9. **All boards need the same party version**; an older one is told so.
 10. **Names are visible** to anyone nearby with an ESP32 while Friends is open.
-11. **A sleeping pet may be woken for a visit**: the quiet menu shows Friends and asks first.
+11. ~~A sleeping pet may be woken for a visit: the quiet menu shows Friends and asks first.~~ *Turned down: a sleeping pet has
+    no Friends in its menu.*
 12. **Opening Friends cancels a running time sync**; it runs again after the party.
 13. **In Three Leaves and Echo Glow everyone has their own answers**, so a fast friend cannot give them away.
 
@@ -1145,7 +1146,7 @@ player rules.
 | 47 | H | nit | Heat with the receiver always on is not in the plan | applied | 30 minutes as host with `temp` logged |
 | 48 | H | nit | clean_code.md is missing from the docs list, two files start too big | applied | added; `party_lists` and `party_supper_view` split off |
 | 49 | U | major | A pet at the leaf at 19:00 falls into a sleep no key can end | applied | `keepCompany()` for the whole visit, not only from the first friend on: simpler, and alone it lasts 3 minutes at most |
-| 50 | U | major | A dinner feature is invisible at dinner time | applied | Friends in the quiet menu, asks before waking (Assumption 11) |
+| 50 | U | major | A dinner feature is invisible at dinner time | turned down by the user, 2026-12-25 | was: Friends in the quiet menu, asks before waking (Assumption 11) |
 | 51 | U | major | The evolution animation will not play on Home as promised | applied | same as H |
 | 52 | U | major | A late guest eats along but gets no reward and no second supper | applied | eats along only before Serve, which always leaves 22 s; "had its supper today" bit drives the automatic supper |
 | 53 | U | major | News lines cannot keep up with Serve | applied | one-slot supper news, first serve of each pair or own pet only |

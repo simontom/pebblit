@@ -78,10 +78,6 @@ bool partyGlows(const AppContext& c, uint32_t now) {
 }
 
 void openFriends(AppContext& c, uint32_t now) {
-  if (c.pet->canVisit() == pet::Reaction::Asleep) {
-    c.pet->wake();
-    markDirty(true);
-  }
   const pet::Reaction welcome = c.pet->canVisit();
   if (welcome == pet::Reaction::Ok) return friendVisit().open(now, pet::games::kGamesRev);
   c.scene = Scene::Home;
