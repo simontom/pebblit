@@ -98,7 +98,7 @@ Paths are under `firmware/` unless noted. IDF headers are the installed ones in
 
 **Party size**
 - Three 8-letter name plates (49 px each) fit side by side on 160 px: three friends across plus the own pet = 4.
-- The live games strip gives each player `160 / n` px. That leaves 4 letters for 3 players, 2 for 4, 0 for 5.
+- The live games strip gives each player `160 / n` px. That leaves 5 letters for 3 players and 3 for 4.
 - Real-sprite renders of 2 to 6 pets were all readable. Drawing speed for four pets at 80 MHz is unmeasured.
 - Airtime (simulated, 4 boards): 17.5 frames/s = 2.1 % idle, 67 frames/s = 7.8 % with everything changing.
 - RAM is no limit: about 40 bytes per seat.
@@ -742,14 +742,14 @@ All refuse politely when they make no sense. `tools/drive.py` keeps working unch
 | `party sim <1-3> [loss %] [air]` / `sim off` | arms 1-3 **virtual friends** for the next visit, the radio stays off / back to the real radio |
 | ... with `air` | the same friends, but the real radio also runs and sends, for heat, heap and frame-time checks |
 | `party open` / `set` / `join` / `supper` / `leave` | as the menu item and the keys; `open` wakes the screen |
-| `party skip` | ends the current course or timer |
+| `party skip` | ends the current course of a supper, or the wait for one |
 | `party friend <n> back` / `leave` / `mute <s>` | that friend returns / leaves / goes silent: mist, then lost, then back |
 | `party friend <n> sick` / `grow` / `stage <1-10>` / `name <letters or ->` | changes its card (`-` = unnamed). A virtual Pebbling takes Echo Glow off the list, as a real one does |
 | `party friend <n> old` / `rules` | it speaks another wire version / has other game rules |
 | `party table full` / `two` / `four` | extra leaves that only beacon, to see the list and `the leaf is full` |
 | `party radio busy` / `fail` / `ok` | the next start behaves as if the radio were taken / broken |
 | `party hostgone` | the current host falls silent, to watch the handover |
-| `party stamp clear`, `party pay off` / `on` | supper allowed again today / no reward and no stamp while testing |
+| `party stamp clear`, `party pay off` / `on` | supper allowed again today / no reward and no stamp for a supper while testing. Games pay as always |
 | `party stat` | mode, seat, epoch, phase, members with RSSI and loss %, the round with every player's points, frame counters, free and largest heap block, minutes until the pet's next day |
 | `party offer <game>` / `yes` / `no` | asks for a game as the list does / answers the invitation of a friend. The names: `leaves`, `echo`, `lift`, `dance`, `drip`, `skip`, `lamb` |
 | `party friend <n> offer <game>` / `play` / `watch` | that friend asks for a game / says Play! or Watch to the next invitations |
@@ -823,7 +823,8 @@ as they are.
 
 **Result card**: title at y 14, one row per player from y 25 in table order, never sorted by score. A row says the
 score, `...` (still playing), `rested` (left the game) or `in the mist`; a sparkle marks a personal best. Then the
-goal bar, `together 31 skips`, and `what a team!` or `a lovely round!`. There is no loser's text. Units: leaves,
+goal bar, `together 31 skips`, and `what a team!` or `a lovely round!`. There is no loser's text. Whoever finishes after the
+card is gone reads `you made 12!` in the strip, and a game that ended after 30 s without a press says `rested`. Units: leaves,
 glows, lifts, steps, drips, skips, crossings, all in `party_text`.
 
 ## Round rules
@@ -910,9 +911,8 @@ Anyone nearby with an ESP32 can read these frames and send forged ones. The desi
   radio at the same time, heat with the receiver always on.
 
 ## Tests
-New directory `firmware/test/test_party/`, run by `pio test -e native` and also on the board. On the board the
-session objects are static (the loop stack is 8 KB); the million-frame and many-run suites are for the PC
-(`PET_NATIVE`) and the board runs a short version.
+New directory `firmware/test/test_party/`, run by `pio test -e native` on the PC only. The suite holds whole tables of boards
+and needs 48 KB more RAM than the board has, so `platformio.ini` leaves it out of `pio test -e ttgo`.
 
 | Suite | Must show |
 |---|---|
@@ -1039,7 +1039,7 @@ around the leaf), `party_life` (when a press counts, going home by itself), `par
 `glow_motif.h` (which colour of its glow pattern a pet shows at a given time); in `pet_games`: `round_bot`, `round_player`,
 `crowd_player`, `points.h`, `result_text`; in `src/ui`: `scene_supper`, `party_games`, `party_radio` (radio or virtual
 friends), `party_round_view`, `party_ui.h`, `party_view_parts.h`. No new source file is above 380 lines. `app.cpp` grew from
-395 to 435 lines and `scenes_setup.cpp` from 362 to 388; the longest new test file has 474.
+395 to 435 lines and `scenes_setup.cpp` from 362 to 388. The longest new test file is `test_page.cpp` with 466: one flat list of pages.
 
 **Console and benches**
 - `party sim <1-3>` takes a loss and `air` in one command. The commands for games came with Part B: `party offer`, `yes`, `no`,
@@ -1071,6 +1071,10 @@ On bare ESP32-S3 boards on one desk; all figures and how they were taken are in 
 - When the day stamp cannot be stored, the card says `what a lovely evening` and nothing is paid.
 - Anyone in range may sit down, and forged frames can do what "Threats and residual risks" lists. Besides the name, form, glow
   and scores named there, the frames also tell the favourite food, the Sniffles, and what the pet does at the leaf.
+
+- **One bare S3 board restarted four times** in two nights (interrupt watchdog of core 1, twice seen waiting for the chip's system
+  timer). It looks like a fault of that board; docs/hw_findings.md has the traces. The Pebblit's ESP32 has no such timer.
+- A guest whose Play! reaches the host too late watches, and no word says so.
 
 ### Not tested
 - ESP-NOW on the Pebblit's own ESP32, and any screen of a visit on its display. So the four seat colours were never seen on

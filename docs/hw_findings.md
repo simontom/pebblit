@@ -188,6 +188,22 @@ of the other rows are three virtual friends on the same board: with the radio on
 | Friends opened during a time sync, and 1.5 s after a restart | the leaf opens, the sync comes back later. The network was an invented one that is not there |
 | The host goes home, or restarts, during a game | another board keeps the leaf after 0.1 s, or 7.9 s. The points stay, the round goes on |
 
+### Restarts of one bench board
+One of the two bare ESP32-S3 friends (COM5) restarted four times: on 2026-12-24 three times between 23:00 and 23:20, and on
+2026-12-25 at 03:44. Its twin never did it, with the same program and for longer. Both hold the same flash content.
+
+| Run | Panic | Core 1 | Core 0 |
+|---|---|---|---|
+| plain `ping`, no party | interrupt watchdog, core 1 | `loopTask`: `vTaskSwitchContext` > `esp_timer_impl_get_time` > `systimer_hal_get_counter_value` | idle task, in its tick, waits for the lock of the scheduler |
+| party, 03:44 | interrupt watchdog, core 1 | the same loop | the same |
+| two parties | interrupt watchdog, core 1, then "Double exception" in its handler | the first place is lost | the same |
+
+- The loop waits, without a limit, until the chip's system timer says that its value is valid. It never did.
+- No code of this repository holds a lock or runs in an interrupt there.
+- Before some of the restarts frames were lost in both directions: 23 to 27 % each, once 53 and 26 %.
+- Radio and system timer run from the same crystal. A bad crystal, solder joint or supply would explain both. Not proven.
+- The Pebblit's ESP32 takes its time from another timer (`CONFIG_ESP_TIMER_IMPL_TG0_LAC`) and has no such loop.
+
 ## Backlight - final (2026-12-12, extended 2026-12-14)
 - A minimal sketch that only blinks GPIO22 (no display init, no other pin touched) still has the backlight lit: it is powered by the board, not switched by any pin.
 - Probed both levels on 27, 4, 14, 21, 26, 32, 33 (MPU INT set to open-drain first for the HIGH probe): no effect.

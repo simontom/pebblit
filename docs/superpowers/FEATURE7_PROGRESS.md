@@ -30,9 +30,7 @@ holds the saved WiFi passwords and this repository is public. Copy it by hand be
 |---|---|
 | `feature/friend-visits` | the target: T1 and the finished session T2. Other sessions of the owner work there too |
 | `feature/friend-visits-b` | **everything**: T1-T10, all fixes, and the newer commits of the target. To be merged into the target |
-| `feature/friend-visits-supper` | done, in `-b` (up to `bbb26e1`; look for newer commits, only tests were still being tried) |
-| `feature/friend-visits-fixes`, `-docs` | done, in `-b` |
-| `feature/friend-visits-docs` | T10: the manual with its PDF, the smoke test, the measured figures, the spec "As built". Then into `-b` |
+| `feature/friend-visits-supper`, `-fixes`, `-docs` | done, in `-b` |
 | `feature/friend-visits-games`, `-bot`, `-sim`, `-radio`, `-view` | done, all in `-b` |
 | `wip/...` | snapshots of files that were not committed yet: **not reviewed, may not build**. Useful only if the branch of the same name does not hold that work yet |
 
@@ -42,16 +40,18 @@ holds the saved WiFi passwords and this repository is public. Copy it by hand be
 | T1 wire format, frame ring, `elapsed()` | done, reviewed, fixed |
 | T2 session: seats, handover, stalls, news | done, reviewed twice, fixed |
 | T3 pet rules, `contract_supper` | done, reviewed twice, fixed |
-| T4 supper, texts, `PartyFriend` | done, reviewed, fixed. A few small findings of the second review are open (S below) |
+| T4 supper, texts, `PartyFriend` | done, reviewed, fixed |
 | T5 radio, sync that gives way, `pals` stamp, `peer_test/` | done, reviewed, fixed, measured between boards |
 | T6 dinner on the screen | done, reviewed, fixed |
 | T7 console, virtual friends, manual, checks on the board | done, but for the checks on a Pebblit with a display |
 | T8 rounds of the shared games | done, reviewed, fixed |
-| T9 games on the screen | done: list, invitation, strip, card, console, virtual friends that play. The console part has had no independent review yet |
+| T9 games on the screen | done: list, invitation, strip, card, console, virtual friends that play. The console part was reviewed with the whole branch |
 | T10 docs, "As built" | done on `-docs`; one review with 24 findings, corrected |
-| Last review of the whole branch | not started |
+| Last review of the whole branch | done: 46 findings, see below |
 
-Order from here: the last review of the whole branch, the console part of T9 above all; `-b` into the target when nobody else works there.
+Order from here: the owner says yes or no to the 13 assumptions in the spec (number 11 changes a decision of 2026-12-13: Friends
+in the quiet menu); `-b` into the target when nobody else works there; flash the Pebblit and go through rows 62-72 of
+docs/smoke_test.md.
 
 ## Boards
 - The Pebblit runs 735a495 since 2026-12-24, 08:13. Its start was not watched, and it needs one more flash.
@@ -78,52 +78,52 @@ Every finding is listed, nits included. The owner decides about the open ones.
 them. X1: found by the sceptic. Nothing critical.
 | Severity | No. | Finding | State |
 |---|---|---|---|
-| important | RELEASE-1 | The gate can end with GATE GREEN and exit code 0 although no test ran, or although all tests fail. When cmd.exe cannot open the log file for `> log 2>&1`, it skips the command and leaves ERRORLEVEL at 0. `exit /b %ERRORLEVEL%` then reports success. The gate reads an old log, or none, and prints `ok`. | open |
-| minor | ENGINE-1 | The note about the three crashes of the bench board names the wrong fault, the wrong core and the wrong place. All three dumps hold an interrupt watchdog timeout on core 1. The ping crash has no double exception at all. There, core 1 hung inside ESP-IDF while it waited for the chip's system timer. | open |
-| minor | ENGINE-2 | The log is sorted by time, port and text. Lines that arrive in one read have the same time, so they are put in alphabetical order. A crash dump comes out scrambled. | open |
-| minor | ENGINE-5 | The unexplained restarts of a bench board are not in the spec's 'Known limits' or 'Not tested', nor in docs/hw_findings.md. Only the progress file has them. | open |
-| minor | ENGINE-X1 | A guest that comes back to its host can keep a wrong, much too early end of the phase (`party_guest.cpp`, `stand()` with `takeDeadline()`). | open |
-| minor | SUPPER-1 | When the supper card comes up while my own party game is still on the screen, the reward is paid but the player is never told. The code counts the card as read, although the game scene is what the player sees. | open |
-| minor | SUPPER-2 | The code that joins supper, reward, save and screen (scene_supper.cpp, scene_party.cpp, party_games.cpp) is not compiled by any native test. The tests run a hand-made copy of it. A fault in the real wiring turns no native test red. | open |
-| minor | SUPPER-X1 | When the only friend goes home during the finale, the card with the reward is up for a moment only, and nothing says it again (`Supper::hostStep()`). | open |
-| minor | GAMES-4 | Another board can change the marked game in my open list, and my next press asks for that other game. The 400 ms rule does not see the change. | open |
-| minor | RELEASE-2 | The party tests cannot run through on the board, although HANDOFF.md line 30 (`also on the board: pio test -e ttgo`) and the spec line 910-911 (`On the board the session objects are static (the loop stack is 8 KB)`) say so. Several test functions keep whole tables on the stack. SL-11 is listed as left open, but it names only five functions with three Dinner objects; these are others and bigger. | open |
-| minor | RELEASE-3 | Neither the gate nor the list of commands in AGENTS.md builds `peer_test/` or `headless/`. Both compile the firmware's own sources, and headless keeps its own copy of board_pins.h, so they can break without a sign. | open |
-| nit | ENGINE-3 | The decoder accepts a table in Results with 'no limit' (0xFFFF), which no honest host sends. The board that takes such a table over inherits it, and then Results never ends. | open |
-| nit | ENGINE-4 | takeOver() keeps 'Held' seats also when no round runs. Such a seat is never freed around the leaf, so alone() stays false for a host that sits alone. | open |
-| nit | ENGINE-6 | readyToStart() measures the time since tookOverAt_ even when this host never took a table over. After 24.8 days of uptime that time reads as 0, so the 1 second way out is closed. | open |
-| nit | ENGINE-7 | Copies of pet::stamp() are left, although commit bbb26e1 is called 'the last two copies of stamp()'. One is in the same file that uses stamp() at line 161. | open |
-| nit | ENGINE-8 | The bench command 'ping' takes a negative number and then practically never ends. | open |
+| important | RELEASE-1 | The gate can end with GATE GREEN and exit code 0 although no test ran, or although all tests fail. When cmd.exe cannot open the log file for `> log 2>&1`, it skips the command and leaves ERRORLEVEL at 0. `exit /b %ERRORLEVEL%` then reports success. The gate reads an old log, or none, and prints `ok`. | fixed |
+| minor | ENGINE-1 | The note about the three crashes of the bench board names the wrong fault, the wrong core and the wrong place. All three dumps hold an interrupt watchdog timeout on core 1. The ping crash has no double exception at all. There, core 1 hung inside ESP-IDF while it waited for the chip's system timer. | fixed |
+| minor | ENGINE-2 | The log is sorted by time, port and text. Lines that arrive in one read have the same time, so they are put in alphabetical order. A crash dump comes out scrambled. | fixed |
+| minor | ENGINE-5 | The unexplained restarts of a bench board are not in the spec's 'Known limits' or 'Not tested', nor in docs/hw_findings.md. Only the progress file has them. | fixed |
+| minor | ENGINE-X1 | A guest that comes back to its host can keep a wrong, much too early end of the phase (`party_guest.cpp`, `stand()` with `takeDeadline()`). | fixed |
+| minor | SUPPER-1 | When the supper card comes up while my own party game is still on the screen, the reward is paid but the player is never told. The code counts the card as read, although the game scene is what the player sees. | fixed |
+| minor | SUPPER-2 | The code that joins supper, reward, save and screen (scene_supper.cpp, scene_party.cpp, party_games.cpp) is not compiled by any native test. The tests run a hand-made copy of it. A fault in the real wiring turns no native test red. | open: `friends_scene.h` says now what must be changed together. A native build of `src/ui` would be a task of its own |
+| minor | SUPPER-X1 | When the only friend goes home during the finale, the card with the reward is up for a moment only, and nothing says it again (`Supper::hostStep()`). | fixed |
+| minor | GAMES-4 | Another board can change the marked game in my open list, and my next press asks for that other game. The 400 ms rule does not see the change. | fixed |
+| minor | RELEASE-2 | The party tests cannot run through on the board, although HANDOFF.md line 30 (`also on the board: pio test -e ttgo`) and the spec line 910-911 (`On the board the session objects are static (the loop stack is 8 KB)`) say so. Several test functions keep whole tables on the stack. SL-11 is listed as left open, but it names only five functions with three Dinner objects; these are others and bigger. | fixed |
+| minor | RELEASE-3 | Neither the gate nor the list of commands in AGENTS.md builds `peer_test/` or `headless/`. Both compile the firmware's own sources, and headless keeps its own copy of board_pins.h, so they can break without a sign. | fixed |
+| nit | ENGINE-3 | The decoder accepts a table in Results with 'no limit' (0xFFFF), which no honest host sends. The board that takes such a table over inherits it, and then Results never ends. | fixed |
+| nit | ENGINE-4 | takeOver() keeps 'Held' seats also when no round runs. Such a seat is never freed around the leaf, so alone() stays false for a host that sits alone. | fixed |
+| nit | ENGINE-6 | readyToStart() measures the time since tookOverAt_ even when this host never took a table over. After 24.8 days of uptime that time reads as 0, so the 1 second way out is closed. | fixed |
+| nit | ENGINE-7 | Copies of pet::stamp() are left, although commit bbb26e1 is called 'the last two copies of stamp()'. One is in the same file that uses stamp() at line 161. | fixed in `net.cpp`; older places stay |
+| nit | ENGINE-8 | The bench command 'ping' takes a negative number and then practically never ends. | fixed |
 | nit | ENGINE-9 | The bench friend empties the radio ring in an open 'while'. The firmware takes at most 16 frames per loop with pet::takeFrames(). | refuted |
-| nit | SUPPER-3 | News that arrives while the box 'leave the leaf?' is open is thrown away. preparePage() lets each line run its 2.5 s (line 100), but writeWords() returns before it shows it. | open |
-| nit | SUPPER-4 | What the card says is forgotten as soon as the supper is off the screen for one loop, not when a new supper begins. When a split table heals during the card, the same first supper then says 'happy all over again' instead of '+8 joy +3 dew'. | open |
-| nit | SUPPER-5 | Whoever came too late and only watches still reads orders that it cannot follow: 'serve your friends!' and 'how to say thank you?', with only Wave and Glow as keys. | open |
-| nit | SUPPER-6 | The hand-over file does not tell the true state in two places. S-10 'The time bar also shows while only watching' is marked fixed, but the bar still shows. And 38 lines of the lists SC, W and SL still say 'being fixed', although the text above them says that nearly all are fixed. | open |
-| nit | GAMES-1 | A player who finishes after the 90 s cap and the 8 s of results never reads its score, nor that it was a new best. | open |
-| nit | GAMES-2 | The strip over a game that still runs goes empty when the round is over, and then shows the points and the goal of another round without me. | open |
-| nit | GAMES-3 | The key Play at the leaf does nothing and says nothing while the only friend still plays after the cap. | open |
-| nit | GAMES-5 | Again on the result card is a dead key when somebody has joined who cannot play that game. | open |
-| nit | GAMES-6 | While my seat is lost, the result card shows my name on the row of seat 0. At a full leaf one row is missing. | open |
-| nit | GAMES-7 | After my own game has ended, the screen can go back to the countdown 'Stone Skip in 1', without any key. | open |
-| nit | GAMES-8 | Two ways out of a round come without a word: a Play! that reaches the host too late, and a game that ends after 30 s without a press. | open |
-| nit | GAMES-9 | The host sees its own invitation for one loop after its Play or Again. | open |
-| nit | GAMES-10 | The card says 'together 1 crossings', '1 lifts', '1 glows'. | open |
-| nit | GAMES-11 | Played alone, Lamb Crossing does not swallow the held buttons at its end. This is older than Feature 7. | open |
-| nit | GAMES-12 | `party skip` does nothing in an offer, a countdown, a running round or under the results, but the spec says that it 'ends the current course or timer'. | open |
-| nit | GAMES-13 | `party pay off` does not hold for games: they are still paid, cost Energy and set personal bests. | open |
-| nit | GAMES-14 | Small helpers exist two or three times in pet_core, and two different ones have the same name. | open |
-| nit | RELEASE-4 | Three numbers of checks in HANDOFF.md are out of date: `960 unit tests` (line 30), `two lanes, 248 + 712` (line 36) and `32 checks` for portal_page_test.mjs. | open |
-| nit | RELEASE-5 | The hand-over file contradicts itself about what is still open. | open |
-| nit | RELEASE-6 | The spec says that its assumptions are `still the user's to confirm`, but `Order from here` in FEATURE7_PROGRESS.md and HANDOFF.md do not ask the owner for it. | open |
-| nit | RELEASE-7 | party.py needs pyserial but does not say so. Its header and HANDOFF.md line 51 show `python headless/party.py ...`. The two scripts of peer_test/ do say that they need PlatformIO's own Python. | open |
-| nit | RELEASE-8 | The bench scripts can end with a UnicodeEncodeError when their output goes into a pipe or a file. They decode serial data with `replace`, which makes U+FFFD, and then print it. On Windows a pipe uses cp1252, which does not have that character. | open |
-| nit | RELEASE-9 | Four of about 100 small changes to the new code are noticed by no test. Only the first one is something a player could see. | open |
-| nit | RELEASE-10 | Small helpers exist two or three times, against the rule `no copies of logic` in docs/clean_code.md. | open |
-| nit | RELEASE-11 | The length of the glow motif is added up twice with bare numbers (`i < 5`, `* 100u`), although this change adds glow_motif.h with kMotifUnitMs and kMotifSteps for just that. | open |
-| nit | RELEASE-12 | The comment on PartyPatience::step() is wrong. It says `Each loop, outside a game`, but the scene calls it in every loop, also during a game. | open |
-| nit | RELEASE-13 | `the longest new test file has 474` lines is out of date. It is test_page.cpp with 466. That is above the 450 lines of AGENTS.md, and no reason is given. | open |
-| nit | RELEASE-14 | The spec says that the strip leaves `4 letters for 3 players, 2 for 4`. The code gives 5 letters for 3 players and 3 for 4. | open |
-| nit | RELEASE-15 | Commit fe0cf6b has its whole message in the subject line (303 characters with the hash); the empty line after the title is missing. | open |
+| nit | SUPPER-3 | News that arrives while the box 'leave the leaf?' is open is thrown away. preparePage() lets each line run its 2.5 s (line 100), but writeWords() returns before it shows it. | fixed |
+| nit | SUPPER-4 | What the card says is forgotten as soon as the supper is off the screen for one loop, not when a new supper begins. When a split table heals during the card, the same first supper then says 'happy all over again' instead of '+8 joy +3 dew'. | fixed |
+| nit | SUPPER-5 | Whoever came too late and only watches still reads orders that it cannot follow: 'serve your friends!' and 'how to say thank you?', with only Wave and Glow as keys. | fixed |
+| nit | SUPPER-6 | The hand-over file does not tell the true state in two places. S-10 'The time bar also shows while only watching' is marked fixed, but the bar still shows. And 38 lines of the lists SC, W and SL still say 'being fixed', although the text above them says that nearly all are fixed. | fixed |
+| nit | GAMES-1 | A player who finishes after the 90 s cap and the 8 s of results never reads its score, nor that it was a new best. | fixed |
+| nit | GAMES-2 | The strip over a game that still runs goes empty when the round is over, and then shows the points and the goal of another round without me. | fixed |
+| nit | GAMES-3 | The key Play at the leaf does nothing and says nothing while the only friend still plays after the cap. | fixed |
+| nit | GAMES-5 | Again on the result card is a dead key when somebody has joined who cannot play that game. | fixed |
+| nit | GAMES-6 | While my seat is lost, the result card shows my name on the row of seat 0. At a full leaf one row is missing. | fixed |
+| nit | GAMES-7 | After my own game has ended, the screen can go back to the countdown 'Stone Skip in 1', without any key. | fixed |
+| nit | GAMES-8 | Two ways out of a round come without a word: a Play! that reaches the host too late, and a game that ends after 30 s without a press. | half: `rested` is said. The Play! that comes too late is a known limit in the spec |
+| nit | GAMES-9 | The host sees its own invitation for one loop after its Play or Again. | fixed |
+| nit | GAMES-10 | The card says 'together 1 crossings', '1 lifts', '1 glows'. | fixed |
+| nit | GAMES-11 | Played alone, Lamb Crossing does not swallow the held buttons at its end. This is older than Feature 7. | open: older than Feature 7, for the owner to decide |
+| nit | GAMES-12 | `party skip` does nothing in an offer, a countdown, a running round or under the results, but the spec says that it 'ends the current course or timer'. | fixed in the spec |
+| nit | GAMES-13 | `party pay off` does not hold for games: they are still paid, cost Energy and set personal bests. | fixed in the spec |
+| nit | GAMES-14 | Small helpers exist two or three times in pet_core, and two different ones have the same name. | fixed |
+| nit | RELEASE-4 | Three numbers of checks in HANDOFF.md are out of date: `960 unit tests` (line 30), `two lanes, 248 + 712` (line 36) and `32 checks` for portal_page_test.mjs. | fixed |
+| nit | RELEASE-5 | The hand-over file contradicts itself about what is still open. | fixed |
+| nit | RELEASE-6 | The spec says that its assumptions are `still the user's to confirm`, but `Order from here` in FEATURE7_PROGRESS.md and HANDOFF.md do not ask the owner for it. | fixed |
+| nit | RELEASE-7 | party.py needs pyserial but does not say so. Its header and HANDOFF.md line 51 show `python headless/party.py ...`. The two scripts of peer_test/ do say that they need PlatformIO's own Python. | fixed |
+| nit | RELEASE-8 | The bench scripts can end with a UnicodeEncodeError when their output goes into a pipe or a file. They decode serial data with `replace`, which makes U+FFFD, and then print it. On Windows a pipe uses cp1252, which does not have that character. | fixed |
+| nit | RELEASE-9 | Four of about 100 small changes to the new code are noticed by no test. Only the first one is something a player could see. | fixed for the two that a player or tester could notice |
+| nit | RELEASE-10 | Small helpers exist two or three times, against the rule `no copies of logic` in docs/clean_code.md. | fixed |
+| nit | RELEASE-11 | The length of the glow motif is added up twice with bare numbers (`i < 5`, `* 100u`), although this change adds glow_motif.h with kMotifUnitMs and kMotifSteps for just that. | fixed |
+| nit | RELEASE-12 | The comment on PartyPatience::step() is wrong. It says `Each loop, outside a game`, but the scene calls it in every loop, also during a game. | fixed |
+| nit | RELEASE-13 | `the longest new test file has 474` lines is out of date. It is test_page.cpp with 466. That is above the 450 lines of AGENTS.md, and no reason is given. | fixed |
+| nit | RELEASE-14 | The spec says that the strip leaves `4 letters for 3 players, 2 for 4`. The code gives 5 letters for 3 players and 3 for 4. | fixed |
+| nit | RELEASE-15 | Commit fe0cf6b has its whole message in the subject line (303 characters with the hash); the empty line after the title is missing. | open: the history stays as it is |
 
 **Second review, 35 findings: the rounds (R) and what the fixes changed (S)**
 | Severity | No. | Finding | State |
@@ -147,7 +147,7 @@ them. X1: found by the sceptic. Nothing critical.
 | nit | S-7 | The card first says "what a lovely evening", then what was really reached | fixed: the line stays empty until it is known |
 | nit | S-8 | "one leaf, 1 stones" | fixed |
 | nit | S-9 | Paid, but not told, when the seat is lost just then | fixed: the strip or the goodbye tells it |
-| nit | S-10 | The time bar also shows while only watching | fixed |
+| nit | S-10 | The time bar also shows while only watching: it began at two thirds then. A watcher keeps the bar on purpose | fixed |
 | nit | S-11 | `<` and `>` are shown when they do nothing | fixed |
 | nit | S-12 | A dish is shown for a pet that does not eat | fixed |
 | nit | S-13 | A raw time of 0 where `stamp()` belongs | fixed |
@@ -228,7 +228,7 @@ reads, the scene ones only added tests.
 | nit | A frame was not set to zero before use | fixed |
 | nit | LEFT holds of 400 ms and more do nothing in PlayPick, Status, Bed, WakeAsk, Leaves, Echo and on Home in deep sleep (older) | open |
 
-**T2 session, 25 findings.** 1 to 13, 16, 18, 20 to 22 and 25 are being fixed; see the commits of `feature/friend-visits`.
+**T2 session, 25 findings.** 1 to 13, 16, 18, 20 to 22 and 25 are fixed; see the commits of `feature/friend-visits`.
 | No. | Severity | Finding |
 |---|---|---|
 | 1 | major | No test noticed when a guest left without a goodbye |
@@ -269,60 +269,60 @@ direction in two later ones, close to nothing otherwise. Four causes in the own 
 **Scene logic**
 | | Severity | Finding | State |
 |---|---|---|---|
-| SC-1 | important | The 3 minutes that a host waits for its first guest are counted from opening Friends (or from the last leaf heard), not from Set leaf | being fixed |
-| SC-2 | important | The key guard compares only the labels, so 'Join' can change which leaf it means under the thumb | being fixed |
-| SC-3 | minor | In PartyState::Rejoining after the host dropped my seat, mySeat() is kNoSeat, so atLeaf() is false while PartyLobby::page() still returns the table page | being fixed |
-| SC-4 | minor | A wave or glow plays on any change of its counter, also backwards | being fixed |
-| SC-5 | minor | A MIDDLE press that begins inside the 400 ms after a label change still counts if it is released after them | being fixed |
-| SC-6 | minor | The reset 'if (leaves.size() == 0) own_ = false' never runs from the page, because lookingPage() returns nobodyPage() before it calls chosen() | being fixed |
-| SC-7 | minor | The first choice, which the player never made, sticks to whatever was heard first | being fixed |
-| SC-8 | minor | The leaf shows the need icon but never calls Pet::markShown() | being fixed |
-| SC-9 | minor | The message about a failed knock covers whatever page comes next for its whole 2 s | being fixed |
-| SC-10 | nit | All waiting frames are taken in a loop without a limit | being fixed |
-| SC-18 | minor | Several rules can be removed without a failing test | being fixed |
-| SC-11 | nit | The list of leaves of the last visit is still there when Friends is opened again | being fixed |
-| SC-12 | nit | The 60 s for 'nothing heard' also run while the radio is busy or has failed, and end with 'a calm river today' although the board never listened | being fixed |
-| SC-13 | nit | openFriends() does not reset ui.page, and `drawn` is set by any frame | being fixed |
-| SC-14 | nit | atLeaf() and the table page are also true during Parting | being fixed |
-| SC-15 | nit | keepCompany(true) is first called in the next partyStep(), but stepSimulation() runs in the same update() right after the key press | being fixed |
-| SC-16 | nit | Waking the pet for Friends does not mark the save as due | being fixed |
-| SC-17 | nit | A refused Dewstone gets no words, although ui_internal.h says of openFriends() 'refused: it says why on Home': react() has no case for Reaction::Refused | being fixed |
-| SC-19 | nit | While looking for a leaf the own pet is drawn from ui.card, which is refreshed only in stepSession(), that is only while the radio is Ready | being fixed |
+| SC-1 | important | The 3 minutes that a host waits for its first guest are counted from opening Friends (or from the last leaf heard), not from Set leaf | fixed |
+| SC-2 | important | The key guard compares only the labels, so 'Join' can change which leaf it means under the thumb | fixed |
+| SC-3 | minor | In PartyState::Rejoining after the host dropped my seat, mySeat() is kNoSeat, so atLeaf() is false while PartyLobby::page() still returns the table page | fixed |
+| SC-4 | minor | A wave or glow plays on any change of its counter, also backwards | fixed |
+| SC-5 | minor | A MIDDLE press that begins inside the 400 ms after a label change still counts if it is released after them | fixed |
+| SC-6 | minor | The reset 'if (leaves.size() == 0) own_ = false' never runs from the page, because lookingPage() returns nobodyPage() before it calls chosen() | fixed |
+| SC-7 | minor | The first choice, which the player never made, sticks to whatever was heard first | fixed |
+| SC-8 | minor | The leaf shows the need icon but never calls Pet::markShown() | fixed |
+| SC-9 | minor | The message about a failed knock covers whatever page comes next for its whole 2 s | fixed |
+| SC-10 | nit | All waiting frames are taken in a loop without a limit | fixed |
+| SC-18 | minor | Several rules can be removed without a failing test | fixed |
+| SC-11 | nit | The list of leaves of the last visit is still there when Friends is opened again | fixed |
+| SC-12 | nit | The 60 s for 'nothing heard' also run while the radio is busy or has failed, and end with 'a calm river today' although the board never listened | fixed |
+| SC-13 | nit | openFriends() does not reset ui.page, and `drawn` is set by any frame | fixed |
+| SC-14 | nit | atLeaf() and the table page are also true during Parting | fixed |
+| SC-15 | nit | keepCompany(true) is first called in the next partyStep(), but stepSimulation() runs in the same update() right after the key press | fixed |
+| SC-16 | nit | Waking the pet for Friends does not mark the save as due | fixed |
+| SC-17 | nit | A refused Dewstone gets no words, although ui_internal.h says of openFriends() 'refused: it says why on Home': react() has no case for Reaction::Refused | fixed |
+| SC-19 | nit | While looking for a leaf the own pet is drawn from ui.card, which is refreshed only in stepSession(), that is only while the radio is Ready | fixed |
 
 **Wiring**
 | | Severity | Finding | State |
 |---|---|---|---|
-| W-1 | nit | stepSimulation() looks for a waiting souvenir before it calls showGrownUp() | being fixed |
+| W-1 | nit | stepSimulation() looks for a waiting souvenir before it calls showGrownUp() | fixed |
 | W-2 | minor | The need icon is drawn at the leaf, but drawFriends() never calls Pet::markShown() | the same as SC-8 |
 | W-3 | nit | A growth that is held back lives only in RAM (AppContext::grewUp), while the new stage is saved at once by markDirty(true) | accepted, to be said in the spec |
-| W-4 | nit | showGrownUp() does not check whether the pet has gone dormant since it grew | being fixed |
-| W-5 | nit | A growth released on the way home overwrites the goodbye toast in the same update, so 'bye for now!', 'the leaf drifts on' or 'a calm river today' is never seen | being fixed |
+| W-4 | nit | showGrownUp() does not check whether the pet has gone dormant since it grew | fixed |
+| W-5 | nit | A growth released on the way home overwrites the goodbye toast in the same update, so 'bye for now!', 'the leaf drifts on' or 'a calm river today' is never seen | fixed |
 | W-6 | nit | openFriends() resets everything of the visit except ui.page | the same as SC-13 |
 | W-7 | nit | keepCompany(true) is set only by the next loop's partyStep(). openFriends() runs from drainEvents(), and stepSimulation() follows in the same update, so one minute tick can still send the pet to bed after Friends has opened. keepCompany() does not end a Bedtime that has begun | the same as SC-15 |
-| W-8 | nit | The owed or daily sync is held off for only one second after the party's last request, not while the Friends screen is open | being fixed |
+| W-8 | nit | The owed or daily sync is held off for only one second after the party's last request, not while the Friends screen is open | fixed |
 | W-9 | nit | 'Yes' to 'Wake it up?' on the way to Friends wakes the pet without markDirty() | the same as SC-16 |
 | W-10 | nit | A Dewstone is refused without a word, although ui_internal.h says 'refused: it says why on Home': react() has no text for Reaction::Refused | the same as SC-17 |
-| W-11 | nit | `set stage` still calls startAnim(Anim::Evolve) while Friends is open | being fixed |
-| W-12 | nit | kNames[] and kSeat[] are indexed with int(PartyState) and int(SeatState) without a static_assert or a range check. clean_code.md point 3 asks for a static_assert on such parallel tables | being fixed |
+| W-11 | nit | `set stage` still calls startAnim(Anim::Evolve) while Friends is open | fixed |
+| W-12 | nit | kNames[] and kSeat[] are indexed with int(PartyState) and int(SeatState) without a static_assert or a range check. clean_code.md point 3 asks for a static_assert on such parallel tables | fixed |
 | W-13 | nit | The commit edits this hand-over file but leaves it saying that the scene and the console are not written (lines 7-8), and that scene_party.cpp, the menu, the keys and partyStep() are missing (T6 row, line 37) | fixed here |
 | W-14 | nit | The commit also changes the ping report of peer_test (first and last frame heard) | left: only the history |
 
 **Supper**
 | | Severity | Finding | State |
 |---|---|---|---|
-| SL-1 | minor | A sick pet that sits down during or after Serve, on a seat whose last pet was already served, gets real tea although nobody served it and it only watches. noteServes() has no eats(i) check for the tea | being fixed |
+| SL-1 | minor | A sick pet that sits down during or after Serve, on a seat whose last pet was already served, gets real tea although nobody served it and it only watches. noteServes() has no eats(i) check for the tea | fixed |
 | SL-2 | minor | Supper numbers repeat at the same table after a Join that comes to nothing. keepTable() calls noteNumbers(table, 0, 0), but newest_ holds only one table and was overwritten by the leaf I knocked at | fixed in d5c3572 |
-| SL-3 | minor | One forged or broken frame can stop every pet at a table from eating, for about 127 suppers. noteNumbers() accepts any number up to 127 ahead, from any TABLE that names my table id (even a stranger's) and from any guest's live.supper | being fixed |
-| SL-4 | nit | A table in phase Supper with supper number 0 is accepted, though 0 means 'none yet'. newer(0, 0) is true, so joinSupper() runs in every step and wipes what I brought, and the time shared so far. eats() is also true for every pet whose live.supper is 0, late arrivals included | being fixed |
-| SL-5 | nit | noted_[server] is set to 0 whenever that server is not at the table for a moment | being fixed |
+| SL-3 | minor | One forged or broken frame can stop every pet at a table from eating, for about 127 suppers. noteNumbers() accepts any number up to 127 ahead, from any TABLE that names my table id (even a stranger's) and from any guest's live.supper | fixed |
+| SL-4 | nit | A table in phase Supper with supper number 0 is accepted, though 0 means 'none yet'. newer(0, 0) is true, so joinSupper() runs in every step and wipes what I brought, and the time shared so far. eats() is also true for every pet whose live.supper is 0, late arrivals included | fixed |
+| SL-5 | nit | noted_[server] is set to 0 whenever that server is not at the table for a moment | fixed |
 | SL-6 | nit | After a standstill of the host's loop the course can end at once, although guests are still choosing | accepted, to be said in the spec |
-| SL-7 | minor | The test for 'my own standstill does not count' does not notice when that rule is removed | being fixed |
-| SL-8 | minor | test_the_same_supper_never_counts_twice ignores the return value of d.settled(21000), and that is the step in which a second settlement would show | being fixed |
-| SL-9 | minor | More rules can be removed without any supper test failing | being fixed |
-| SL-10 | minor | test_deaf_over_each_course_boundary does not cover each boundary, although its comment and the commit message say so | being fixed |
-| SL-11 | minor | Five new test functions need more stack than the 8 KB loop task has, because each holds three Dinner objects | being fixed |
-| SL-12 | nit | A friend whose list of games is open and who goes into the mist and comes back counts as a new press of Play. choosing_ forgets seats that are not Here, so the 60 s start again | being fixed |
-| SL-13 | nit | The card of a missed supper can come up at another leaf. cardMissed_ is not bound to the table where the supper was | being fixed |
+| SL-7 | minor | The test for 'my own standstill does not count' does not notice when that rule is removed | fixed |
+| SL-8 | minor | test_the_same_supper_never_counts_twice ignores the return value of d.settled(21000), and that is the step in which a second settlement would show | fixed |
+| SL-9 | minor | More rules can be removed without any supper test failing | fixed |
+| SL-10 | minor | test_deaf_over_each_course_boundary does not cover each boundary, although its comment and the commit message say so | fixed |
+| SL-11 | minor | Five new test functions need more stack than the 8 KB loop task has, because each holds three Dinner objects | open: tests only, they run on the PC |
+| SL-12 | nit | A friend whose list of games is open and who goes into the mist and comes back counts as a new press of Play. choosing_ forgets seats that are not Here, so the 60 s start again | fixed |
+| SL-13 | nit | The card of a missed supper can come up at another leaf. cardMissed_ is not bound to the table where the supper was | fixed |
 | SL-14 | nit | Boards can show different dishes on the same plate | accepted, to be said in the spec |
-| SL-15 | nit | A new host takes over the old host's time limit without a bound of its own | being fixed |
+| SL-15 | nit | A new host takes over the old host's time limit without a bound of its own | fixed |
 | SL-16 | nit | When the stamp cannot be stored, the card says 'what a lovely evening' | accepted, to be said in the spec |
