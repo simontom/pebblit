@@ -173,9 +173,9 @@ void stopPortal() {
   if (g_mdns) MDNS.end();
   g_mdns = false;
   g_scanPending = g_rescanWanted = false;
-  WiFi.scanDelete();  // also clears a still-running scan's flag (a cancel during Scanning)
   WiFi.softAPdisconnect(true);
   detail::radioOff();
+  WiFi.scanDelete();  // only now: the core may still be writing the results of a running scan. Clears its flag, too
   g_phase = Phase::Off;
   g_hooks = PortalHooks();
   g_ip[0] = '\0';

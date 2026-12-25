@@ -114,6 +114,7 @@ static_assert(sizeof(kPickLetters) - 1 == kPickDone, "the letters come first on 
 
 void drawName(AppContext& c, uint32_t now) {
   drawStage(c, now);
+  statusStrip(c);
   gfx::fillRect(10, 18, 140, 70, C_STRIP);
   gfx::frameRect(10, 18, 140, 70, C_BORDER);
   if (!activeDeadline(now, c.toastUntilMs)) display::text(80, 24, "Name your pebble", C_TEXT, 1);  // a toast sits here

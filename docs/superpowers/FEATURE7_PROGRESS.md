@@ -51,7 +51,8 @@ holds the saved WiFi passwords and this repository is public. Copy it by hand be
 
 Order from here: the owner says yes or no to the 13 assumptions in the spec (number 11 changes a decision of 2026-12-13: Friends
 in the quiet menu); `-b` into `main`; flash the Pebblit and go through rows 62-72 of
-docs/smoke_test.md.
+docs/smoke_test.md. **[FEATURE7_PEBBLIT_CHECKS.md](FEATURE7_PEBBLIT_CHECKS.md) lists all that waits for the Pebblit**, with the
+backup and the flash command.
 
 ## Boards
 - The Pebblit runs 735a495 since 2026-12-24, 08:13. Its start was not watched, and it needs one more flash.
@@ -131,7 +132,7 @@ what the way home has cleared already.
 | nit | V2-I6 | Order of includes and members, a list in a comment without `one moment` | fixed |
 | nit | V2-I7 | Five places without `bitOf()` | fixed |
 | nit | V2-I8 | A blank line cut the list of known limits in two | fixed |
-| nit | V3-1 | Seen on the bench: after `party open` with a pet that has no name, the name picker keeps the strip of the leaf, `3 at the leaf` | open: only the console gets there, the picker comes before the menu |
+| nit | V3-1 | Seen on the bench: after `party open` with a pet that has no name, the name picker keeps the strip of the leaf, `3 at the leaf` | fixed: the picker draws its own strip |
 
 **Review of those fixes, 2026-12-25, 13 findings**
 | Severity | No. | Finding | State |
@@ -184,7 +185,7 @@ them. X1: found by the sceptic. Nothing critical.
 | nit | GAMES-8 | Two ways out of a round come without a word: a Play! that reaches the host too late, and a game that ends after 30 s without a press. | fixed: `rested`, and `next game is yours` |
 | nit | GAMES-9 | The host sees its own invitation for one loop after its Play or Again. | fixed |
 | nit | GAMES-10 | The card says 'together 1 crossings', '1 lifts', '1 glows'. | fixed |
-| nit | GAMES-11 | Played alone, Lamb Crossing does not swallow the held buttons at its end. This is older than Feature 7. | open: older than Feature 7, for the owner to decide |
+| nit | GAMES-11 | Played alone, Lamb Crossing does not swallow the held buttons at its end. This is older than Feature 7. | fixed for every game played alone: the press that ends it no longer reaches Home |
 | nit | GAMES-12 | `party skip` does nothing in an offer, a countdown, a running round or under the results, but the spec says that it 'ends the current course or timer'. | fixed in the spec |
 | nit | GAMES-13 | `party pay off` does not hold for games: they are still paid, cost Energy and set personal bests. | fixed in the spec |
 | nit | GAMES-14 | Small helpers exist two or three times in pet_core, and two different ones have the same name. | fixed |
@@ -289,7 +290,7 @@ reads, the scene ones only added tests.
 |---|---|---|
 | minor | An owed sync and a party that asks again and again could lock each other out | fixed: a request holds the radio for a second |
 | minor | A LEFT press of 300-400 ms on a dark screen also acted | fixed |
-| minor | A cancelled scan was freed while the core could still use it | fixed. `net_portal.cpp:176` has the same older order: open |
+| minor | A cancelled scan was freed while the core could still use it | fixed. `net_portal.cpp` had the same older order: fixed, closed six times on a bench board, four of them during its scan |
 | minor | A scan that failed counted as "no network here" | fixed |
 | minor | 4 s are too short for a hidden network | fixed: 12 s as before, a cancel ends the wait |
 | minor | The one wait that cannot be cancelled, a name lookup, was neither measured nor named | written down, still not measured |

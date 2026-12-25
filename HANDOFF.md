@@ -184,8 +184,8 @@ a PC from the drawing code of Friends, before it ran on a board.
    a scan at an angle on the TN panel and Direct mode's captive sign-in sheet on iOS/Android (smoke 48, 50). The rest is
    automated (portal_client.py, portal_page_test.mjs, qr_check.py).
 1c. **Friends:** the supper and all seven games were played on bare ESP32-S3 boards (docs/hw_findings.md). **Never tested:** ESP-NOW on
-   the Pebblit's own ESP32, range, walls, four boards, heat, the real colours of the panel, a real time sync that is cancelled. Next: smoke
-   62-70 on the Pebblit, then 71 and 72 with a second and a third board. Open review findings: FEATURE7_PROGRESS.md.
+   the Pebblit's own ESP32, range, walls, four boards, heat, the real colours of the panel, a real time sync that is cancelled. Next: the
+   15 checks in docs/superpowers/FEATURE7_PEBBLIT_CHECKS.md, as soon as a Pebblit is connected. Open findings: FEATURE7_PROGRESS.md.
 2. **Battery (M4/M7):** light/deep sleep and VBAT reading. Blocked by the always-on backlight
    (it drains the battery); needs a hardware mod (transistor on the backlight from GPIO27) or acceptance.
 3. Originality: the friend silhouette test + reverse image search (user task, now including the Elder).

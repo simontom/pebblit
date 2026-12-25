@@ -24,7 +24,8 @@ constexpr uint32_t kStallMs = 500;  // a longer gap between two calls is my own 
 constexpr uint32_t kPartMs = 250;  // from leave() until the radio may stop, if all goodbyes are out
 constexpr uint8_t kGoodbyes = 3, kNoSeat = 0xFF;
 // A round or supper number counts when it is at most that far ahead. My host may be further, because I can come back
-// after a long evening. From anybody else it is a broken number, and after it all that the others know would look newer.
+// after a long evening. From anybody else it is a broken number, and after it all that the others know would look
+// newer.
 constexpr uint8_t kNumbersAhead = 16, kHostAhead = 127;
 constexpr uint8_t kFramesPerLoop = 16;
 

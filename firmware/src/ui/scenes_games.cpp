@@ -20,10 +20,8 @@ constexpr Scene kGameScenes[] = {Scene::Leaves, Scene::Echo, Scene::Lift, Scene:
 static_assert(sizeof(kGameScenes) / sizeof(kGameScenes[0]) == pet::kGameCount, "one scene per pet::Game");
 
 void showSoloResult(AppContext& c, const pet::games::GameOutcome& out, bool newBest, uint32_t now) {
-  if (out.game == pet::Game::Drip || out.game == pet::Game::Lift) {  // timed rounds: the last press must not reach Home
-    swallowHeldButtons(c);
-    c.lastInputMs = now;
-  }
+  swallowHeldButtons(c);  // the last press must not reach Home
+  c.lastInputMs = now;
   c.scene = Scene::Home;
   startAnim(c, out.won ? Anim::Happy : Anim::None);
   char text[pet::games::kResultTextLen];
