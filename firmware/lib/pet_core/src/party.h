@@ -57,6 +57,7 @@ class Party {
   void setCard(const PartyCard& card);
   void setGamesRev(uint8_t rev) { gamesRev_ = rev; }  // the rules of my games; a friend with others has no game for us
   PartyLive& live() { return live_; }
+  const PartyLive& live() const { return live_; }
   void touch() { changed_ = true; }  // call it after a change of live(): the others hear of it at once
 
   // As the host. A supper or an offer gets the next number, and must wait until readyToStart(). 0 ms: no limit.

@@ -1,6 +1,7 @@
 // What a visit shows: the words of the page, the news over them, the two cards, and the pets.
-#include "time_math.h"
 #include "friend_visit.h"
+
+#include "time_math.h"
 
 namespace pet {
 namespace {

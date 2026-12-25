@@ -249,7 +249,9 @@ void PartyRound::followTable() {
     return forgetRound();
   }
   if (state == RoundState::None) return;
-  const bool otherRound = party_->live().round == table().round && !(mine_ == thisRound());
+  const bool waiting = state == RoundState::Ready;
+  if (waiting && table().phase >= PartyPhase::Countdown) return;  // mine or not: followStart() decides
+  const bool otherRound = !(mine_ == thisRound()) && (waiting || party_->live().round == table().round);
   const bool result = state == RoundState::Done || state == RoundState::Left;
   if (otherRound || (!result && table().phase < PartyPhase::Offer)) forgetRound();
 }
@@ -267,7 +269,7 @@ void PartyRound::followProposal(uint32_t now) {
 
 // I said yes: may my game start? It has the same start as all the others, unless I am late.
 void PartyRound::followStart(uint32_t now) {
-  due_ = false;
+  due_ = tooLate_ = false;
   const TableFrame& t = table();
   const uint8_t me = party_->mySeat();
   if (party_->live().roundState() != RoundState::Ready || me == kNoSeat || t.phase < PartyPhase::Countdown) return;
@@ -339,7 +341,7 @@ uint8_t PartyRound::stillIn() const {
 // Around the leaf any game, and under the results the same one again.
 void PartyRound::takeUpProposal(uint32_t now) {
   const bool again = table().phase == PartyPhase::Results;
-  const uint8_t games = again ? commonGames() & (1u << uint8_t(table().game)) : commonGames();
+  const uint8_t games = again ? commonGames() & bitOf(uint8_t(table().game)) : commonGames();
   for (uint8_t i = 0; i < kPartyMax; ++i) {
     const PartyLive* const live = isHere(i) ? liveOf(i) : nullptr;
     if (live == nullptr || live->proposal == 0 || live->round != table().round) continue;
@@ -363,7 +365,7 @@ void PartyRound::closeOffer(uint32_t now) {
   bool young = false;
   for (uint8_t i = 0; i < kPartyMax; ++i) {
     if (!invited(i) || of(i).state != RoundState::Ready) continue;
-    players |= uint8_t(1u << i);
+    players |= bitOf(i);
     ++count;
     young = young || party_->seat(i)->card.stage == Stage::Pebbling;
   }

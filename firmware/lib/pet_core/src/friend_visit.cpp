@@ -17,7 +17,6 @@ struct NoStamp final : IPalsStore {
 void FriendVisit::askForRadio(uint32_t now) {
   drawn_ = false;
   request_ = RadioRequest(now);
-  if (radio_.on()) request_.got();  // the goodbye of the last visit is still going out
 }
 
 void FriendVisit::open(uint32_t now, uint8_t gamesRev) {
@@ -29,7 +28,6 @@ void FriendVisit::open(uint32_t now, uint8_t gamesRev) {
   leaveBox_.close();
   card_ = cardFor(board_.pet(), gamesFor(board_.pet().s.stage));
   party_.setGamesRev(gamesRev);
-  lobby_ = PartyLobby(now);
   patience_ = PartyPatience(now);
   guard_ = KeyGuard();
   news_ = NewsLine();
@@ -42,7 +40,6 @@ void FriendVisit::open(uint32_t now, uint8_t gamesRev) {
 
 void FriendVisit::step(uint32_t now) {
   Pet& pet = board_.pet();
-  if (game_.running && !playing()) dropGame();
   if (open_ && !board_.leafShown() && !playing()) end(now);  // the console, a restored backup
   if (open_ && pet.s.dormant) goHome(now, T::Bye);
   if (open_) card_ = cardFor(pet, gamesFor(pet.s.stage));
@@ -192,7 +189,13 @@ void FriendVisit::showLeaf(uint32_t now) {
   preparePage(now);
 }
 
-// ---------------------------------------------------------------- keys
+// ---------------------------------------------------------------- keys and commands
+const char* FriendVisit::run(uint32_t now, const PartyCommand& command, PartyCrowd* crowd) {
+  const char* answer = runPartyCommand(now, command, {party_, supper_, round_, crowd, page_.leaf, fit()});
+  if (standsForKey(command.verb)) touched(now);
+  return answer;
+}
+
 void FriendVisit::touched(uint32_t now) {
   patience_.pressed(now);
   supper_.pressed(now);
@@ -204,10 +207,11 @@ bool FriendVisit::key(uint32_t now, Button button, Press how) {
   if (button == Button::Mid && how == Press::Long) {
     if (roundShow_.listOpen()) roundShow_.closeList(round_);
     else if (!leaveBox_.ask(party_)) goHome(now, kNoText);
-    return true;
+  } else if (how == (button == Button::Mid ? Press::Short : Press::Down)) {
+    // The side keys act at once. MIDDLE waits for the release, because holding it means leaving.
+    press(now, page_.keys[int(button)]);
   }
-  // The side keys act at once. MIDDLE waits for the release, because holding it means leaving.
-  if (how == (button == Button::Mid ? Press::Short : Press::Down)) press(now, page_.keys[int(button)]);
+  if (open_) preparePage(now);  // the board may draw before the next step
   return true;
 }
 
@@ -223,7 +227,6 @@ void FriendVisit::press(uint32_t now, T key) {
     case T::KeyRetry:
       radio_.stop();  // its start has failed
       askForRadio(now);
-      preparePage(now);
       break;
     case T::KeySetLeaf: party_.setLeaf(now); break;
     case T::KeyJoin: party_.join(now, page_.leaf); break;

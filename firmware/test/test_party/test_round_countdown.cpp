@@ -166,6 +166,39 @@ void test_a_play_that_comes_too_late_gets_a_word() {
     b.begin();
     b.go(100);
     b.expectNotice(key == T::KeyPlayToo ? T::NextGame : kNo);
+    b.go(100);
+    b.expectNotice(kNo);
+  }
+}
+
+// I am one of the players, but the start reaches me when it is long over.
+void test_a_start_that_comes_too_late_gets_a_word() {
+  ShowBench b(false);
+  b.friendAsks(kFern, Game::Lamb);
+  TEST_ASSERT_TRUE(b.press(T::KeyPlayToo));
+  b.leaf.players = 7;
+  b.tell(PartyPhase::Playing, kRoundMs - kLateMs - 1000);
+  TEST_ASSERT_EQUAL_UINT32(0, b.starts);
+  b.expectNotice(T::NextGame);
+}
+
+// My yes was for the round before. If I see the next offer and say nothing, there is nothing to tell. If I do not, I
+// still wait for my game. After a split table the next round may have the same number.
+void test_a_word_only_about_a_game_that_i_wait_for() {
+  for (const bool offer : {true, false}) {
+    for (const uint8_t ahead : {1, 0}) {
+      ShowBench b(false);
+      b.friendAsks(kFern, Game::Lamb);
+      TEST_ASSERT_TRUE(b.press(T::KeyPlayToo));
+      b.leaf.round = uint8_t(b.leaf.round + ahead);
+      ++b.leaf.seed;
+      if (offer) b.tell(PartyPhase::Offer, kOfferMs);
+      b.leaf.players = 5;
+      b.tell(PartyPhase::Countdown, kCountdownMs);
+      b.go(100);
+      b.expectNotice(offer ? kNo : T::NextGame);
+      TEST_ASSERT_EQUAL_UINT32(0, b.starts);
+    }
   }
 }
 
@@ -193,5 +226,7 @@ void run_round_countdown_tests() {
   RUN_TEST(test_no_maybe_later_over_my_own_game);
   RUN_TEST(test_maybe_later_when_the_host_is_deaf);
   RUN_TEST(test_a_play_that_comes_too_late_gets_a_word);
+  RUN_TEST(test_a_start_that_comes_too_late_gets_a_word);
+  RUN_TEST(test_a_word_only_about_a_game_that_i_wait_for);
   RUN_TEST(test_no_word_about_a_leaf_that_i_left);
 }

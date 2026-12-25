@@ -58,6 +58,8 @@ PET_TEST_MAIN {
   run_command_tests();
   run_shown_tests();
   run_visit_tests();
+  run_visit_key_tests();
+  run_visit_guest_tests();
   run_wire_tests();
   run_wire_check_tests();
   run_wire_random_tests();

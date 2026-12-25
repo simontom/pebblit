@@ -10,9 +10,8 @@ namespace {
 using namespace pet;
 using T = PartyText;
 
-// Console lines in order; `wait <s>` is the patience of the tester, `tap <s>` presses in my
-// own game meanwhile, `game <points>` is how it ended, and
-// `best <points>` says that it was a new best.
+// Console lines in order; `wait <s>` is the patience of the tester, `tap <s>` presses in my own game meanwhile, and
+// `game <points>` is how it ended, or `best <points>` when that was a new best.
 struct Way {
   T what;
   const char* start;

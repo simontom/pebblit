@@ -5,6 +5,7 @@
 #include <cstdint>
 
 #include "party.h"
+#include "party_command.h"
 #include "party_life.h"
 #include "party_moves.h"
 #include "party_page.h"
@@ -61,7 +62,7 @@ class IVisitBoard : public IPalsStore {
 
 // A line on the screen. kNoText with letters in it: none of the texts, but what a supper gave, `+8 joy`.
 struct ShownLine {
-  PartyText what = kNoText;
+  PartyText what = kNoText;  // for the tests: the screen needs only the letters
   char text[kStripChars + 1] = "";  // the longest place. "" = nothing stands there
 };
 
@@ -77,7 +78,7 @@ enum class PartyScreen : uint8_t { Table, Supper, Round };  // Round: the card o
 struct ShownPet {
   uint8_t seat = 0;     // gives the colour
   bool seated = false;  // false: my own pet, and it has no seat
-  const PartyCard* card = nullptr;
+  const PartyCard* card = nullptr;  // until the next step() or key()
   bool own = false;
   uint8_t mist = 0;                 // 0 clear, 3 nearly gone
   uint32_t waveAt = 0, glowAt = 0;  // when it began, 0: not yet
@@ -87,6 +88,8 @@ constexpr int kShownPets = kPartyMax + 1;  // all at the table, and mine that ha
 class FriendVisit {
  public:
   FriendVisit(IVisitRadio& radio, IVisitBoard& board) : radio_(radio), board_(board), party_(radio) {}
+  FriendVisit(const FriendVisit&) = delete;  // its parts know each other
+  FriendVisit& operator=(const FriendVisit&) = delete;
 
   void open(uint32_t now, uint8_t gamesRev);  // for a pet with canVisit() == Ok
   bool isOpen() const { return open_; }
@@ -100,6 +103,8 @@ class FriendVisit {
   bool gameKey(uint32_t now);  // false: that press was meant for the screen before the game
   void gameEnded(uint32_t now, uint8_t points, bool best);
   void gameLeft(uint32_t now);
+  // Returns the line to print; nullptr: that command is for the board. `crowd`: nullptr without `party sim`.
+  const char* run(uint32_t now, const PartyCommand& command, PartyCrowd* crowd);
 
   // --- the screen
   PartyScreen screen() const;
@@ -107,15 +112,11 @@ class FriendVisit {
   VisitWords words(uint32_t now) const;
   int pets(uint32_t now, ShownPet (&out)[kShownPets]) const;  // in the order of the table
   uint32_t myGlowAt() const { return glowAt(party_.mySeat()); }
-  CardLine cardLine(uint32_t now) const;  // what the card of the supper says about my pet
   const PartyCard& card() const { return card_; }
   const SupperShow& supperShow() const { return supperShow_; }
   const RoundShow& roundShow() const { return roundShow_; }
 
-  // --- the parts, for the pictures and the console
-  Party& party() { return party_; }
-  Supper& supper() { return supper_; }
-  PartyRound& round() { return round_; }
+  // --- the parts, for the pictures and what the console prints
   const Party& party() const { return party_; }
   const Supper& supper() const { return supper_; }
   const PartyRound& round() const { return round_; }
@@ -157,6 +158,7 @@ class FriendVisit {
   void writeNews(uint32_t now, VisitWords& out) const;
   void writeSupperCard(uint32_t now, VisitWords& out) const;
   void writeRoundCard(uint32_t now, VisitWords& out) const;
+  CardLine cardLine(uint32_t now) const;  // what the card of the supper says about my pet
   uint32_t glowAt(uint8_t seat) const;  // the newest glow of a pet; kNoSeat: mine while it has no seat
 
   IVisitRadio& radio_;  // mine from its start until the goodbye is out, a moment after the way home

@@ -1,5 +1,6 @@
 // A visit on a board without pictures: what a tester with a serial console and three keys gets to read. The visit is
-// the real one; the board, its radio and its games are not.
+// the real one; the board, its radio and its games are not. The friends say that they play, but never end a game: a
+// round takes its whole 90 s.
 #pragma once
 #include <unity.h>
 
@@ -19,17 +20,37 @@ using namespace pet;
 using T = PartyText;
 
 constexpr uint32_t kLoopMs = 20;
+constexpr uint8_t kRev = 7;  // the rules of the games, on every board
+
+inline const char* nameOf(T what) {
+  static char text[kStripChars + 1];
+  partyText(what, {}, text, sizeof(text));
+  return text;
+}
+
+// Reads the keys and presses the one with this label, again and again until that counts. `tick`: one loop of the board.
+template <class Tick>
+void pressKey(FriendVisit& visit, const uint32_t& now, T label, Tick tick) {
+  for (int loops = 0; loops < 100; ++loops, tick()) {
+    const PartyText(&keys)[3] = visit.page().keys;
+    const int at = int(std::find(keys, keys + 3, label) - keys);
+    if (at == 3 || !visit.key(now, Button(at), Press::Down)) continue;
+    if (Button(at) == Button::Mid) visit.key(now, Button::Mid, Press::Short);
+    return;
+  }
+  TEST_FAIL_MESSAGE(nameOf(label));
+}
 
 class Radio final : public IVisitRadio {
  public:
   explicit Radio(uint32_t seed) : seed_(seed) {}
   bool start() override {
     on_ = pretend != PartyVerb::RadioBusy;
-    broken_ = pretend == PartyVerb::RadioFail;
+    state = pretend == PartyVerb::RadioFail ? RadioState::Failed : slow ? RadioState::Starting : RadioState::Ready;
     return on_;
   }
   bool on() const override { return on_; }
-  RadioState poll(uint32_t) override { return broken_ ? RadioState::Failed : RadioState::Ready; }
+  RadioState poll(uint32_t) override { return state; }
   void stop() override { on_ = false; }
   PartyIdentity comeOut(uint32_t now) override {
     const PartyIdentity me = {{2, 0, 0, 0, 0, 99}, 0x500 + now, seed_};
@@ -49,11 +70,13 @@ class Radio final : public IVisitRadio {
 
   std::optional<PartyCrowd> crowd;
   PartyVerb pretend = PartyVerb::RadioOk;
+  bool slow = false;  // it stays with Starting until the test changes `state`
+  RadioState state = RadioState::Ready;
   uint32_t sent = 0;
 
  private:
   uint32_t seed_;
-  bool on_ = false, broken_ = false;
+  bool on_ = false;
 };
 
 struct Board final : IVisitBoard {
@@ -66,8 +89,8 @@ struct Board final : IVisitBoard {
   void savePet() override { ++saves; }
   void loadPals(Pals& out) override { out = stored; }
   bool storePals(const Pals& pals) override {
-    stored = pals;
-    return true;
+    if (storeWorks) stored = pals;
+    return storeWorks;
   }
 
   bool leafShown() const override { return screen == Screen::Leaf; }
@@ -75,9 +98,10 @@ struct Board final : IVisitBoard {
   void showLeaf(uint32_t) override { screen = Screen::Leaf; }
   void showHome(uint32_t, const char* words) override {
     screen = Screen::Home;
+    ++waysHome;
     std::snprintf(goodbye, sizeof(goodbye), "%s", words);
   }
-  void letGoOfKeys() override {}
+  void letGoOfKeys() override { ++letGo; }
 
   void startGame(const MyGame& start) override {
     mine = start;
@@ -92,17 +116,19 @@ struct Board final : IVisitBoard {
   Screen screen = Screen::Home;
   MyGame mine;
   uint8_t points = 0;
-  char goodbye[kBoxChars + 1] = "";
-  int changes = 0, saves = 0, gamesOver = 0;
+  char goodbye[kBoxChars + 1] = "";  // until somebody has read it
+  bool storeWorks = true;
+  int changes = 0, saves = 0, gamesOver = 0, waysHome = 0, letGo = 0;  // how often it was asked for that
 };
+
+enum class Place : uint8_t { Strip = 1, Box = 2, Key = 4, Card = 8, Toast = 16 };
 
 class FriendsScene {
  public:
   explicit FriendsScene(uint32_t seed) : radio(seed), seed_(seed) {}
 
   // One line of the table: a console command, `btn`, `wait <s>` for the patience of the tester, `tap <s>` when it
-  // presses in my own game meanwhile, `game <points>` when that ends, or `best <points>`
-  // when that was a new best.
+  // presses in my own game meanwhile, `game <points>` when that ends, or `best <points>` when that was a new best.
   void say(const char* line) {
     unsigned number = 0;
     PetState& pet = board.own.s;
@@ -132,11 +158,24 @@ class FriendsScene {
   void run(uint32_t ms) {
     for (const uint32_t since = now; now - since < ms;) tick();
   }
+  void press(T label) {
+    pressKey(visit, now, label, [this] { tick(); });
+    read();  // the board may draw before the next loop
+  }
+  void hold() {  // MIDDLE
+    for (int loops = 0; loops < 100; ++loops, tick()) {
+      if (!visit.key(now, Button::Mid, Press::Down)) continue;
+      visit.key(now, Button::Mid, Press::Long);
+      return read();
+    }
+    TEST_FAIL_MESSAGE("no press counts");
+  }
   // Has this text been on the screen so far? With any name or number in it.
-  bool shown(T what) const { return shown_[unsigned(what)]; }
+  bool shown(T what) const { return shown_[unsigned(what)] != 0; }
+  bool shownIn(Place place, T what) const { return (shown_[unsigned(what)] & uint8_t(place)) != 0; }
   bool cardNamedGain() const { return cardNamedGain_; }  // on its line, `+8 joy  +3 dew`
   void forgetShown() {
-    std::fill(std::begin(shown_), std::end(shown_), false);
+    std::fill(std::begin(shown_), std::end(shown_), uint8_t(0));
     cardNamedGain_ = false;
   }
 
@@ -150,27 +189,30 @@ class FriendsScene {
     now += kLoopMs;
     visit.step(now);
     if (board.goodbye[0] != '\0') readGoodbye();
-    if (!board.leafShown()) return;
     read();
-    visit.drawn();
+    if (board.leafShown()) visit.drawn();
   }
 
   // --- the screen
-  void note(const ShownLine& line) {
+  void note(Place place, T what) {
+    if (what != kNoText) shown_[unsigned(what)] |= uint8_t(place);
+  }
+  void note(Place place, const ShownLine& line) {
     TEST_ASSERT_TRUE_MESSAGE(line.what == kNoText || line.text[0] != '\0', "a text without letters");
-    if (line.what != kNoText) shown_[unsigned(line.what)] = true;
+    note(place, line.what);
   }
   void read() {
+    if (!board.leafShown()) return;
     const VisitWords words = visit.words(now);
-    for (const ShownLine& key : words.keys) note(key);
-    for (const ShownLine& line : words.box) note(line);
-    for (const ShownLine* line : {&words.strip, &words.together, &words.cardLine}) note(*line);
+    for (const ShownLine& key : words.keys) note(Place::Key, key);
+    for (const ShownLine& line : words.box) note(Place::Box, line);
+    note(Place::Strip, words.strip);
+    for (const ShownLine* line : {&words.together, &words.cardLine}) note(Place::Card, *line);
     if (words.cardLine.what == kNoText && words.cardLine.text[0] != '\0') cardNamedGain_ = true;
     if (visit.screen() != PartyScreen::Round) return;
     RoundRow rows[kPartyMax];
     const int n = visit.roundShow().rows(visit.party(), visit.round(), rows);
-    for (int i = 0; i < n; ++i)
-      if (rows[i].what != kNoText) shown_[unsigned(rows[i].what)] = true;
+    for (int i = 0; i < n; ++i) note(Place::Card, rows[i].what);
   }
   // Which text is this toast? Only its letters reach the board.
   void readGoodbye() {
@@ -180,7 +222,7 @@ class FriendsScene {
       const unsigned gain = what == T::ByeWithDew ? rules::kSupperDew : rules::kSupperJoy;
       partyText(what, {"", "", gain, 0}, text, sizeof(text));
       if (std::strcmp(text, board.goodbye) != 0) continue;
-      shown_[unsigned(what)] = true;
+      note(Place::Toast, what);
       board.goodbye[0] = '\0';
       return;
     }
@@ -191,15 +233,14 @@ class FriendsScene {
   void party(const char* line) {
     const PartyCommand command = readPartyCommand(line);
     TEST_ASSERT_TRUE_MESSAGE(command.verb != PartyVerb::Unknown, line);
-    if (standsForKey(command.verb)) visit.touched(now);
-    PartyCrowd* crowd = radio.crowd ? &*radio.crowd : nullptr;
-    const bool fit = board.own.canPlay() == Reaction::Ok;
-    const char* answer = runPartyCommand(
-        now, command, {visit.party(), visit.supper(), visit.round(), crowd, visit.page().leaf, fit});
+    const char* answer = visit.run(now, command, radio.crowd ? &*radio.crowd : nullptr);
     if (answer != nullptr) return TEST_ASSERT_EQUAL_STRING_MESSAGE("ok", answer, line);
     switch (command.verb) {
-      case PartyVerb::Sim: radio.crowd.emplace(uint8_t(command.value), command.lossPercent, seed_); break;
-      case PartyVerb::Open: visit.open(now, 0); break;
+      case PartyVerb::Sim:
+        radio.crowd.emplace(uint8_t(command.value), command.lossPercent, seed_);
+        radio.crowd->setGamesRev(kRev);
+        break;
+      case PartyVerb::Open: visit.open(now, kRev); break;
       case PartyVerb::Leave: board.screen = Board::Screen::Home; break;
       case PartyVerb::RadioBusy:
       case PartyVerb::RadioFail:
@@ -208,13 +249,11 @@ class FriendsScene {
       default: TEST_FAIL_MESSAGE(line);
     }
   }
-  // A tester reads the key first, and presses again when nothing has happened.
   void button(const char* which) {
-    const Button button = *which == 'l' ? Button::Left : *which == 'm' ? Button::Mid : Button::Right;
-    const bool hold = std::strcmp(which, "m long") == 0;
-    TEST_ASSERT_TRUE_MESSAGE(hold || visit.page().keys[int(button)] != kNoText, "an empty key");
-    while (!visit.key(now, button, Press::Down)) tick();
-    if (button == Button::Mid) visit.key(now, button, hold ? Press::Long : Press::Short);
+    if (std::strcmp(which, "m long") == 0) return hold();
+    const T label = visit.page().keys[*which == 'l' ? 0 : *which == 'm' ? 1 : 2];
+    TEST_ASSERT_TRUE_MESSAGE(label != kNoText, "an empty key");
+    press(label);
   }
   void tap(unsigned seconds) {
     for (unsigned i = 0; i < seconds; ++i) {
@@ -228,7 +267,7 @@ class FriendsScene {
   }
 
   uint32_t seed_;
-  bool shown_[kPartyTexts] = {};
+  uint8_t shown_[kPartyTexts] = {};  // the places where it stood
   bool cardNamedGain_ = false;
 };
 

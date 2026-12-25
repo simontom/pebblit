@@ -138,13 +138,8 @@ void cmdParty(AppContext& c, const char* line) {
   const uint32_t now = millis();
   pet::FriendVisit& visit = friendVisit();
   const pet::PartyCommand command = pet::readPartyCommand(line);
-  const pet::PartyDesk desk = {visit.party(), visit.supper(), visit.round(), partyRadio().crowd(), visit.page().leaf,
-                               c.pet->canPlay() == pet::Reaction::Ok};
-  const char* answer = pet::runPartyCommand(now, command, desk);
-  if (pet::standsForKey(command.verb)) {
-    c.lastInputMs = now;
-    visit.touched(now);
-  }
+  const char* answer = visit.run(now, command, partyRadio().crowd());
+  if (pet::standsForKey(command.verb)) c.lastInputMs = now;
   if (answer == nullptr) answer = runOnBoard(c, command, now);
   if (answer != nullptr) Serial.println(answer);
 }

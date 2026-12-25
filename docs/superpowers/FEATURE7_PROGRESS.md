@@ -2,7 +2,7 @@
 
 For whoever goes on with this on another computer. The rules are in [the spec](FEATURE7_FRIEND_VISITS_SPEC.md), the
 tasks T1-T10 in [the plan](plans/2026-12-23-friend-visits.md). This file says what is done, what is not, and what was
-found on the way. Last update: 2026-12-25, 05:51.
+found on the way. Last update: 2026-12-25, midday.
 
 **The supper and the games together work, and everything is on one branch now:** `feature/friend-visits-b`. All seven
 games have been played by three boards over ESP-NOW. The Pebblit itself still runs an older state: the menu item and the
@@ -47,7 +47,7 @@ holds the saved WiFi passwords and this repository is public. Copy it by hand be
 | T8 rounds of the shared games | done, reviewed, fixed |
 | T9 games on the screen | done: list, invitation, strip, card, console, virtual friends that play. The console part was reviewed with the whole branch |
 | T10 docs, "As built" | done on `-docs`; one review with 24 findings, corrected |
-| Last review of the whole branch | done: 46 findings, and 13 about the fixes, see below |
+| Last review of the whole branch | done: 46 findings, 13 about the fixes, 51 about `FriendVisit`, see below |
 
 Order from here: the owner says yes or no to the 13 assumptions in the spec (number 11 changes a decision of 2026-12-13: Friends
 in the quiet menu); `-b` into the target when nobody else works there; flash the Pebblit and go through rows 62-72 of
@@ -74,6 +74,64 @@ docs/smoke_test.md.
 ## Review findings
 Every finding is listed, nits included. The owner decides about the open ones.
 
+**Two reviews of `FriendVisit`, 2026-12-25, 51 findings.** One compared the old code with the new (V1), one read tests, texts
+and documents (V2). No fault that costs a visit anything; the tests were the weak spot. Since then the visit was broken on
+purpose in 77 places, one at a time: 73 turn a test red. The other four were lines without any effect: one is gone, three reset
+what the way home has cleared already.
+| Severity | No. | Finding | State |
+|---|---|---|---|
+| minor | V1-M1 | The test "my name never on the row of a friend" did not create that situation | fixed: `test_visit_guest.cpp` |
+| minor | V1-M2 | No test noticed `letGoOfKeys()`, `petChanged()` after the tea, or the rules of the games in `open()` | fixed |
+| nit | V1-N1 | `setGamesRev()` runs in `open()` now, not when the radio is ready | no effect, stays |
+| nit | V1-N2 | The line of the supper card is written on every frame of a supper | no effect, stays |
+| nit | V1-N3 | Each line of a visit has room for the longest place, 26 letters | stays; `test_text` checks the widths |
+| nit | V1-N4 | Another order of two steps in `comeOut()` | no effect, stays |
+| nit | V1-N5 | `ShownPet::card` did not say how long it is valid | fixed |
+| nit | V1-N6 | `FriendVisit` could be copied, and a copy would point into the first one | fixed |
+| nit | V1-N7 | Two includes: one that nobody needs, one in the wrong order | fixed |
+| nit | V1-N8 | Documents still named the old files | fixed |
+| important | V2-T1 | As V1-M1: that test could not fail | fixed |
+| important | V2-T2 | The test for Retry passed without a retry | fixed |
+| important | V2-T3 | The test for the goodbye passed without a goodbye | fixed |
+| important | V2-T4 | The test for SUPPER-4 did not notice SUPPER-4 | fixed: two tests, for the same card again and for the next supper |
+| important | V2-T5 | No test opened a second visit | fixed |
+| important | V2-T6 | No test noticed that the pet stays up at the leaf | fixed |
+| important | V2-T7 | No test looked at seed, seat, start and slow dance of my game | fixed |
+| important | V2-T8 | Most keys were never pressed in a test | fixed: `test_visit_keys.cpp` presses each one |
+| important | V2-T9 | As V1-M2, `letGoOfKeys()` | fixed |
+| important | V2-T10 | Nothing tested that `next game is yours` comes once, nor its second cause | fixed |
+| minor | V2-T11 | Nor that friends see my points while I play | fixed |
+| minor | V2-T12 | Nor the rules of my games | fixed |
+| minor | V2-T13 | Nor that a pet is saved after the tea | fixed |
+| minor | V2-T14 | Nor that friends see when my pet gets sick or grows up | fixed |
+| minor | V2-T15 | Nor that a forgotten supper is stored | fixed |
+| minor | V2-T16 | A line in `step()` that another line does already | fixed: gone |
+| minor | V2-T17 | Two loops in the tests could run for ever | fixed |
+| minor | V2-T18 | No test for the pets: held seats, mist, no seat, two glows | fixed |
+| minor | V2-T19 | The scene did not say where a text stands | fixed |
+| nit | V2-T20 | An assertion inside an `if` | fixed |
+| nit | V2-T21 | "Without a word" looked for one word only | fixed |
+| nit | V2-T22 | A supper that cannot be stored was not tested through the visit | fixed |
+| nit | V2-T23 | Badly wrapped comments | fixed |
+| minor | V2-B1 | After a key the board could draw one frame that does not fit: `together 31 skips` over the card when MIDDLE is held | fixed: the page is ready after each key |
+| minor | V2-B2 | The radio of the scene was ready at once, and never failed later | fixed |
+| nit | V2-B3 | The friends of the scene never end a game, so a round takes its 90 s there | stays, its header says so; `test_crowd_player.cpp` has friends that play |
+| minor | V2-B4 | Console and scene each built the `PartyDesk` | fixed: `FriendVisit::run()` |
+| minor | V2-N1 | The spec said that a late Play! leads back to the leaf | fixed |
+| nit | V2-N2 | `next game is yours` could come for a later round that I had not answered | fixed |
+| nit | V2-N3 | After a split table it did not come when the next round had the same number | fixed |
+| nit | V2-N4 | The comment of `takeTooLate()` was too narrow | fixed |
+| nit | V2-N5 | A pet that has become too tired meanwhile reads it too | stays: by the next game it may have slept |
+| nit | V2-N6 | The flag behind it waited for ever for somebody to take it | fixed: it lasts one step |
+| minor | V2-I1 | `cardLine()` was public for nobody | fixed |
+| minor | V2-I2 | Two old file descriptions in the spec | fixed |
+| minor | V2-I3 | This file called F-5 and SUPPER-4 tested | fixed |
+| nit | V2-I4 | Parts of the visit could be changed from outside, for the console only | fixed |
+| nit | V2-I5 | `ShownLine::what` did not say that only tests read it | fixed |
+| nit | V2-I6 | Order of includes and members, a list in a comment without `one moment` | fixed |
+| nit | V2-I7 | Five places without `bitOf()` | fixed |
+| nit | V2-I8 | A blank line cut the list of known limits in two | fixed |
+
 **Review of those fixes, 2026-12-25, 13 findings**
 | Severity | No. | Finding | State |
 |---|---|---|---|
@@ -81,13 +139,13 @@ Every finding is listed, nits included. The owner decides about the open ones.
 | nit | F-2 | On the card my name still stood on the row of seat 0 when the table had no record of me | fixed |
 | nit | F-3 | Whoever finished late in the 8 s of the results saw its points for a moment only | fixed |
 | nit | F-4 | `PartyPage::about` was missing for Again on the card and for Serve, when the marked friend goes into the mist | fixed |
-| nit | F-5 | Six parts of the fixes were noticed by no test | fixed: all six have a test now |
+| nit | F-5 | Six parts of the fixes were noticed by no test | fixed. The first test for SUPPER-4 noticed nothing, see V2-T4 |
 | nit | F-6 | The header of `friends_scene.h` left out `party_games.cpp`, and the scene did not know two of the news | fixed |
 | nit | F-7 | Five comments stood over the wrong function | fixed |
 | nit | F-8 | `party_ui.h` did not name `chrome.cpp` | fixed |
 | nit | F-9 | An include in `party_moves.cpp` that nobody needs | fixed |
 | nit | F-10 | The spec said two things about who eats along, and did not name all cases of the 400 ms rule | fixed |
-| nit | F-11 | `bit()` stands in three files | fixed: `bitOf()` in `party_wire.h` |
+| nit | F-11 | `bit()` stands in three files | fixed: `bitOf()` in `party_wire.h`, everywhere since V2-I7 |
 | nit | F-12 | `9866503` mixes a clean-up in `net.cpp` with bug fixes | open: the history stays as it is |
 | nit | F-13 | In `PartyRound::takeOver()` the variable `start` held an end | fixed |
 
@@ -113,7 +171,7 @@ them. X1: found by the sceptic. Nothing critical.
 | nit | ENGINE-8 | The bench command 'ping' takes a negative number and then practically never ends. | fixed |
 | nit | ENGINE-9 | The bench friend empties the radio ring in an open 'while'. The firmware takes at most 16 frames per loop with pet::takeFrames(). | refuted |
 | nit | SUPPER-3 | News that arrives while the box 'leave the leaf?' is open is thrown away. preparePage() lets each line run its 2.5 s (line 100), but writeWords() returns before it shows it. | fixed |
-| nit | SUPPER-4 | What the card says is forgotten as soon as the supper is off the screen for one loop, not when a new supper begins. When a split table heals during the card, the same first supper then says 'happy all over again' instead of '+8 joy +3 dew'. | fixed, with a test since `FriendVisit` |
+| nit | SUPPER-4 | What the card says is forgotten as soon as the supper is off the screen for one loop, not when a new supper begins. When a split table heals during the card, the same first supper then says 'happy all over again' instead of '+8 joy +3 dew'. | fixed; a test that notices it came with V2-T4 |
 | nit | SUPPER-5 | Whoever came too late and only watches still reads orders that it cannot follow: 'serve your friends!' and 'how to say thank you?', with only Wave and Glow as keys. | fixed |
 | nit | SUPPER-6 | The hand-over file does not tell the true state in two places. S-10 'The time bar also shows while only watching' is marked fixed, but the bar still shows. And 38 lines of the lists SC, W and SL still say 'being fixed', although the text above them says that nearly all are fixed. | fixed |
 | nit | GAMES-1 | A player who finishes after the 90 s cap and the 8 s of results never reads its score, nor that it was a new best. | fixed, a new best included |

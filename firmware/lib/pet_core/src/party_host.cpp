@@ -17,7 +17,7 @@ bool same(const T& a, const T& b) {
 // What seat `index` shows of a pet that says `live` about itself. A pet may have changed its seat since it served
 // somebody, and nobody serves itself: that bit goes. If the rest does not fit either, the last one stays.
 PartyLive fitted(PartyLive live, const TableFrame& t, uint8_t index) {
-  live.servedMask &= uint8_t(~(1u << index));
+  live.servedMask &= uint8_t(~bitOf(index));
   return liveFits(live, index, t.seatCount) ? live : t.seats[index].live;
 }
 
@@ -143,7 +143,7 @@ uint8_t Party::seatNewGuest(const Rx& rx, const SeatFrame& s) {
   const bool goesOn = held != kNoSeat && s.live.round == table_.round && s.live.roundState() != RoundState::None;
   if (goesOn || free == kNoSeat) free = held;
   if (free == kNoSeat) return kNoSeat;
-  if (!goesOn) table_.players &= uint8_t(~(1u << free));
+  if (!goesOn) table_.players &= uint8_t(~bitOf(free));
   SeatRecord& seat = table_.seats[free];
   seat = {};
   std::memcpy(seat.mac, rx.mac, sizeof(seat.mac));
@@ -175,7 +175,7 @@ void Party::onGuest(const Rx& rx, const SeatFrame& s) {
   seat.card = card;
   seat.live = live;
   guestHeard_[i] = laterOf(rx.at, guestHeard_[i]);
-  if (elapsed(rx.now, rx.at) < kAwayMs) confirmed_ |= uint8_t(1u << i);  // an older one waited while I was deaf
+  if (elapsed(rx.now, rx.at) < kAwayMs) confirmed_ |= bitOf(i);  // an older one waited while I was deaf
 }
 
 bool Party::boardIsHere(const uint8_t mac[6]) const {

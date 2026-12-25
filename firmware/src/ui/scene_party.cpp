@@ -1,7 +1,5 @@
 // The Friends scene (Feature 7): passes the keys on to the visit, and puts what it shows into the picture. What is
 // shown when is decided in friend_visit; party_view draws it.
-#include <Arduino.h>
-
 #include <algorithm>
 
 #include "party_ui.h"

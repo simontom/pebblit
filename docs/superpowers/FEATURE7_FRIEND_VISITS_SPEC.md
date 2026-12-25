@@ -712,11 +712,11 @@ frame or two is lost and the next snapshot repairs it.
 | `lib/pet_core/src/pals.{h,cpp}` | new | the stored day stamp | 40 |
 | `src/hal/net_party.cpp` | new | above | 200 |
 | `src/hal/save.{h,cpp}` | | `loadPals()`, `storePals()` | +20 |
-| `src/ui/scene_party.cpp` | new | open, keys, `partyStep()`, reward, leaving | 400 |
+| `src/ui/scene_party.cpp` | new | open, `partyStep()`, passes the keys on, the picture (reward and leaving: `friend_visit`) | 400 |
 | `src/ui/party_view.cpp` | new | layouts, palettes, pets around the leaf | 350 |
 | `src/ui/party_supper_view.cpp` | new | dishes, bubbles, finale, card | 250 |
 | `src/ui/console_party.cpp` | new | console family below | 200 |
-| `ui_internal.h` | | `Scene::Party`, `kItFriends`, traits `{62, false, true}`, the text `grewUp` in `AppContext` (`PartyUi` got a file of its own, `party_ui.h`) | +25 |
+| `ui_internal.h` | | `Scene::Party`, `kItFriends`, traits `{62, false, true}`, the text `grewUp` in `AppContext` (`party_ui.h` holds the two accessors `partyRadio()` and `friendVisit()`) | +25 |
 | `scenes_care.cpp`, `motion_net.cpp`, `scenes_status.cpp`, `scenes_setup.cpp` | | menu item and quiet menu, the step call, sync row | +5 to +15 each |
 | `app.cpp` | | dispatch; a party wakes a dark screen like the portal; `stepSimulation()` holds the growing-up animation back; LEFT fix | +20 |
 | `pet.h`, `pet_life.cpp`, `pet_sim.cpp`, `time_math.h` | | `canVisit()`, `dayKey()`, `supper()`, `keepCompany()`, `elapsed()` | +40 |
@@ -796,7 +796,7 @@ unchanged.
 | the others are asked, 15 s | `MOSS: Lamb Crossing?` | Watch / Play! / - |
 | answered | `waiting for MOSS` | Wave / - / Glow |
 | fewer than two players | `maybe later` | back to the leaf |
-| my Play! reached the host too late | `next game is yours` | back to the leaf, the others play |
+| my Play! reached the host too late | `next game is yours`, in the strip | as whoever watches: the countdown, then the live card |
 | countdown, 3 s | `Lamb Crossing in 3` | - |
 | the game | the game itself; the strip shows friends and the goal | the game's keys |
 | finished or watching | live result card | Wave / - / Glow |
@@ -1074,7 +1074,6 @@ On bare ESP32-S3 boards on one desk; all figures and how they were taken are in 
 - When the day stamp cannot be stored, the card says `what a lovely evening` and nothing is paid.
 - Anyone in range may sit down, and forged frames can do what "Threats and residual risks" lists. Besides the name, form, glow
   and scores named there, the frames also tell the favourite food, the Sniffles, and what the pet does at the leaf.
-
 - **One bare S3 board restarted four times** in two nights (interrupt watchdog of core 1, twice seen waiting for the chip's system
   timer). It looks like a fault of that board; docs/hw_findings.md has the traces. The Pebblit's ESP32 has no such timer.
 

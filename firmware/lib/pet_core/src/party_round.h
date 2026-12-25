@@ -51,7 +51,7 @@ class PartyRound {
 
   // My own game.
   bool takeStart(Game& game, uint32_t& seed, uint32_t& startMs, bool& slowDance);  // true once per accepted round
-  bool takeTooLate();  // once: I wanted to play, and they have begun without me
+  bool takeTooLate();  // once: I wanted to play, and they do it without me
   void pressed(uint32_t now) { pressedAt_ = now; }
   bool rested(uint32_t now) const;                          // without a press for too long: end the game as if left
   void report(uint8_t score, RoundState state, bool best);  // Watch: my pet is too sleepy after all
@@ -106,11 +106,11 @@ class PartyRound {
 
   uint32_t proposedAt_ = 0;
   PartyPhase proposedIn_ = PartyPhase::Gather;
-  bool tooLate_ = false;
   RoundId mine_;     // I have answered it
   RoundId started_;  // the last one that I played: nothing starts it twice
 
-  bool due_ = false;  // my game may start
+  bool due_ = false;      // my game may start
+  bool tooLate_ = false;  // they do not wait for it
   uint32_t startMs_ = 0;
   uint32_t pressedAt_ = 0;
 };
