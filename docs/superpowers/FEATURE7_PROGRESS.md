@@ -2,12 +2,12 @@
 
 For whoever goes on with this on another computer. The rules are in [the spec](FEATURE7_FRIEND_VISITS_SPEC.md), the
 tasks T1-T10 in [the plan](plans/2026-12-23-friend-visits.md). This file says what is done, what is not, and what was
-found on the way. Last update: 2026-12-25, 01:30.
+found on the way. Last update: 2026-12-25, 05:51.
 
 **The supper and the games together work, and everything is on one branch now:** `feature/friend-visits-b`. All seven
-games have been played on boards: Pebble Lift, Stone Skip, Drip Catch, Three Leaves and River Dance by three boards over
-ESP-NOW, Echo Glow and Lamb Crossing by one board with three virtual friends. The Pebblit itself still runs an older
-state: the menu item and the table, without the supper and the games.
+games have been played by three boards over ESP-NOW. The Pebblit itself still runs an older state: the menu item and the
+table, without the supper and the games. **All tasks are done and reviewed.** What is left is for the owner, see "Order from
+here", and nothing of this has been seen on the display of a Pebblit yet.
 
 ## Go on from here
 1. `git clone`, then `powershell -ExecutionPolicy Bypass -File setup.ps1` (checks), with `-Install` (installs).
@@ -47,7 +47,7 @@ holds the saved WiFi passwords and this repository is public. Copy it by hand be
 | T8 rounds of the shared games | done, reviewed, fixed |
 | T9 games on the screen | done: list, invitation, strip, card, console, virtual friends that play. The console part was reviewed with the whole branch |
 | T10 docs, "As built" | done on `-docs`; one review with 24 findings, corrected |
-| Last review of the whole branch | done: 46 findings, see below |
+| Last review of the whole branch | done: 46 findings, and 13 about the fixes, see below |
 
 Order from here: the owner says yes or no to the 13 assumptions in the spec (number 11 changes a decision of 2026-12-13: Friends
 in the quiet menu); `-b` into the target when nobody else works there; flash the Pebblit and go through rows 62-72 of

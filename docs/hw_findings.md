@@ -187,6 +187,8 @@ of the other rows are three virtual friends on the same board: with the radio on
 | The same day after a restart | still "had it" |
 | Friends opened during a time sync, and 1.5 s after a restart | the leaf opens, the sync comes back later. The network was an invented one that is not there |
 | The host goes home, or restarts, during a game | another board keeps the leaf after 0.1 s, or 7.9 s. The points stay, the round goes on |
+| 35 min with three boards, 15 games and 4 suppers | 0 % lost in 80 samples, heap the same to 8 bytes, step gap 5 ms at the most, no restart |
+| A game left alone for 30 s | it ends, the strip says `rested`, the others play on |
 
 ### Restarts of one bench board
 One of the two bare ESP32-S3 friends (COM5) restarted four times: on 2026-12-24 three times between 23:00 and 23:20, and on
