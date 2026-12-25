@@ -68,7 +68,7 @@ function makePage({ hash = '', storage = {}, fetchImpl }) {
     get innerHTML() { return html; },
     set innerHTML(v) { if (throwOnce) { throwOnce = false; throw new Error('render'); } html = v; renders.push(v);
       delete els.note; this.children = [];
-      for (const id of ['scan', 'ws', 'wp', 'nm']) { if (v.includes(`id=${id}`)) els[id] = mk(id); else delete els[id]; }
+      for (const id of ['scan', 'ws', 'wp', 'ps', 'nm']) { if (v.includes(`id=${id}`)) els[id] = mk(id); else delete els[id]; }
       if (v === 'KEYCARD') keyCard(); else { delete els.msg; delete els.kt; delete els.kb; } },
     insertBefore(ch) { this.children.unshift(ch); if (ch.id) els[ch.id] = ch; } };
   els.kt0 = { id: 'kt0', innerHTML: 'KEYCARD' };
@@ -97,6 +97,9 @@ function makePage({ hash = '', storage = {}, fetchImpl }) {
     renderFailed: () => !throwOnce,
     pick(ssid, open) { const b = mk('b'); b.attrs['data-pick'] = ssid; if (open) b.attrs['data-open'] = '';
       docListeners.click({ preventDefault() {}, target: b }); },
+    tick(id, checked) { els[id].checked = checked; docListeners.change({ target: els[id] }); },
+    press(attr) { let kept = false; const b = mk('b'); if (attr) b.attrs[attr] = '';
+      docListeners.mousedown({ preventDefault() { kept = true; }, target: b }); return kept; },
     focused,
   };
   vm.runInContext(SCRIPT, ctx);
@@ -273,10 +276,11 @@ await run('render error', async () => {
 });
 
 // 11. Network list: tapping a row fills the name, clears + focuses the password; an open network says so.
+// Show password shows and hides what is typed; another network hides it again.
 await run('network list', async () => {
   const board = new SimBoard(KEY), f = simFetch(board);
   board.override = (inner, nonce, tag) => (inner.startsWith('/page')
-    ? board.reply(0, enc.encode('<input id=ws><input id=wp>'), nonce, tag) : null);
+    ? board.reply(0, enc.encode('<input id=ws><input id=wp><input id=ps>'), nonce, tag) : null);
   const p = makePage({ storage: { pbk: KEY }, fetchImpl: f });
   await until(() => p.els.wp);
   p.els.wp.value = 'old';
@@ -284,7 +288,44 @@ await run('network list', async () => {
   check('pick fills the name', p.els.ws.value === 'Caf\u00e9 "5G"' && p.els.wp.value === '' && p.focused.at(-1) === 'wp');
   p.pick('Free', true);
   check('pick of an open network hints no password', /open network/.test(p.els.wp.placeholder), p.els.wp.placeholder);
-  check('pick sends nothing', f.calls.length === 1, f.calls.length);
+  p.els.wp.value = 'hunter22';
+  p.tick('ps', true);
+  check('Show password shows it', p.els.wp.type === 'text' && p.els.wp.value === 'hunter22', p.els.wp.type);
+  p.tick('ps', false);
+  check('unticked hides it again', p.els.wp.type === 'password' && p.els.wp.value === 'hunter22', p.els.wp.type);
+  p.tick('ps', true);
+  p.pick('Other', false);
+  check('another network hides the password', p.els.wp.type === 'password' && p.els.ps.checked === false);
+  check('pick and Show password send nothing', f.calls.length === 1, f.calls.length);
+  const focusesAfterTick = () => { const n = p.focused.length; p.tick('ps', true); return p.focused.slice(n).join(); };
+  p.active = 'wp';
+  check('a tap on the box while typing keeps the keyboard', p.press('data-keep') && focusesAfterTick() === 'wp');
+  p.active = '';
+  check('otherwise the focus is left alone', !p.press('data-keep') && focusesAfterTick() === '');
+});
+// 11a. The network form: the real markup, and what a redraw keeps or clears.
+await run('network form', async () => {
+  const cpp = readFileSync(path.join(here, '../src/ui/portal_page.cpp'), 'utf8').replace(/\r\n/g, '\n');
+  const form = cpp.slice(cpp.indexOf('kWifiAdd[] PROGMEM = R"HTML(') + 28).split(')HTML"')[0];
+  const tag = (id) => form.match(new RegExp(`<input[^>]*\\bid=${id}\\b[^>]*>`))?.[0] || '';
+  check('Show password is a checkbox that is never sent', /type=checkbox/.test(tag('ps')) && !/name=/.test(tag('ps')), tag('ps'));
+  check('password starts hidden', /type=password/.test(tag('wp')) && /name=pass/.test(tag('wp')), tag('wp'));
+  for (const a of ['autocapitalize=off', 'autocorrect=off', 'spellcheck=false']) check(`password has ${a}`, tag('wp').includes(a), tag('wp'));
+  check('short passwords stop at the form', /minlength=8/.test(tag('wp')), tag('wp'));
+  const board = new SimBoard(KEY), f = simFetch(board);
+  board.override = (inner, nonce, t) => board.reply(0, enc.encode(form), nonce, t);
+  const p = makePage({ storage: { pbk: KEY }, fetchImpl: f });
+  await until(() => p.els.ps);
+  p.els.ws.value = 'Home'; p.els.wp.value = 'hunter22'; p.active = 'wp';
+  p.tick('ps', true);
+  p.clickGet('/wifi/scan');
+  await until(() => p.renders.length === 2);
+  check('a redraw keeps the network being typed', p.els.ws.value === 'Home' && p.els.wp.value === 'hunter22'
+    && p.els.wp.type === 'text' && p.els.ps.checked && p.focused.at(-1) === 'wp', p.els.wp);
+  p.submit('/wifi/add', [['ssid', 'Home'], ['pass', 'hunter22']]);
+  check('saving hides the password at once', p.els.wp.type === 'password' && !p.els.ps.checked);
+  await until(() => p.renders.length === 3);
+  check('fields are empty after saving', p.els.ws.value === '' && p.els.wp.value === '' && !p.els.ps.checked);
 });
 // 11b. Naming: the form goes out sealed; what is typed (and the focus) survives a redraw; no field, no trouble.
 await run('name form', async () => {

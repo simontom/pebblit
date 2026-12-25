@@ -76,6 +76,7 @@ bool popEvent(Ev& e) {
 
 // ---------------------------------------------------------------- scenes: input
 void handle(const Ev& e, uint32_t now) {
+  if (g_ctx.anim == Anim::Farewell) return;  // its end brings the new Dewstone: nothing may replace it
   bool inGame = sceneTraits(g_ctx.scene).isGame;
   if (e.k == Kind::Down && !inGame && g_ctx.scene != Scene::Party) return;
   if (e.k != Kind::Down) {
@@ -163,7 +164,7 @@ void drainEvents(uint32_t now) {
     g_ctx.lastInputMs = now;
     if (!g_ctx.screenOn) {  // a press while the screen is off only wakes it, however long it is held
       wakeScreenNow(g_ctx, now, true);
-      swallowHeldButtons(g_ctx);
+      swallowHeldButtons(g_ctx);  // still held: it must not act as well
       continue;
     }
     handle(e, now);
@@ -189,11 +190,23 @@ void showHomeNews(uint32_t now) {
   if (g_ctx.pet->s.stage == Stage::Dewstone) g_ctx.grewUp[0] = '\0';  // that was the pet before this one
   const pet::HomeView view = {activeDeadline(now, g_ctx.toastUntilMs), partyOpen(), g_ctx.pet->s.dormant,
                               g_ctx.scene == Scene::Home};
-  switch (pet::nextHomeNews(view, g_ctx.grewUp[0] != '\0', g_ctx.pet->newSouvenir >= 0)) {
-    case pet::HomeNews::Growth: showGrownUp(now); break;
-    case pet::HomeNews::Find: showFind(now); break;
-    default: break;
-  }
+  const pet::HomeNews news = pet::nextHomeNews(view, g_ctx.grewUp[0] != '\0', g_ctx.pet->newSouvenir >= 0);
+  if (news == pet::HomeNews::Growth) showGrownUp(now);
+  if (news == pet::HomeNews::Find) showFind(now);
+}
+
+// Asks on Home whether an Elder may graduate. That is final, so a press meant for Home must not answer:
+// buttons held when the question appears, or pressed before it can be read, do not count.
+void askSendOff(uint32_t now) {
+  constexpr uint32_t kReadMs = 600;
+  AppContext& c = g_ctx;
+  if (c.scene == Scene::SendOff && now - c.sendOffAskedMs < kReadMs) swallowHeldButtons(c);
+  if (c.scene != Scene::Home || !c.screenOn || c.sendOffAsked || c.anim != Anim::None) return;
+  if (!c.pet->sendOffOffered() || c.pet->asleep()) return;
+  c.sendOffAsked = true;
+  c.sendOffAskedMs = now;
+  c.nuzzling = false;
+  setScene(c, Scene::SendOff, now, true);
 }
 
 void stepSimulation(uint32_t now) {
@@ -393,6 +406,7 @@ void update(uint32_t now) {
   // At once, also during the greeting: Home would offer the menu and the send-off. A farewell runs to its end.
   if (g_ctx.scene == Scene::Home && g_ctx.anim != Anim::Farewell && g_ctx.pet->needsName())
     setScene(g_ctx, Scene::Name, now, true);
+  askSendOff(now);
 
   const SceneTraits tr = sceneTraits(g_ctx.scene);
   if (tr.isGame) g_ctx.pet->input();
@@ -404,6 +418,7 @@ void update(uint32_t now) {
   const bool mustShow = g_ctx.scene == Scene::PhonePortal || g_ctx.scene == Scene::Party;  // the QR; the friends
   if (mustShow && !g_ctx.screenOn) wakeScreenNow(g_ctx, now, false);
   if (g_ctx.screenOn && !busy && now - g_ctx.lastInputMs > kScreenOffMs) {
+    if (g_ctx.scene == Scene::SendOff) g_ctx.sendOffAsked = false;  // no answer yet: ask again after waking
     // the hatch and the name picker (with the letters so far) are still there after waking
     if (g_ctx.scene != Scene::Hatch && g_ctx.scene != Scene::Name) g_ctx.scene = Scene::Home;
     sleepScreenNow(g_ctx);

@@ -136,7 +136,8 @@ void drawBox(const PartyView& v) {
     display::text(display::W / 2, kY + 5, v.words.box[0].text, C_TEXT, 1);
     display::text(display::W / 2, kY + 17, v.words.box[1].text, C_DIM, 1);
   } else {
-    display::text(display::W / 2, kY + 11, v.words.box[0].text[0] ? v.words.box[0].text : v.words.box[1].text, C_TEXT, 1);
+    const pet::ShownLine& only = v.words.box[v.words.box[0].text[0] ? 0 : 1];
+    display::text(display::W / 2, kY + 11, only.text, C_TEXT, 1);
   }
 }
 

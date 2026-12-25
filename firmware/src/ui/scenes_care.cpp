@@ -16,9 +16,6 @@ using pet::Weather;
 bool peeking(AppContext& c, uint32_t now) { return activeDeadline(now, c.peekUntilMs); }
 
 void drawHome(AppContext& c, uint32_t now) {
-  if (!c.sendOffAsked && c.anim == Anim::None && c.pet->sendOffOffered() && !c.pet->asleep()) {
-    c.sendOffAsked = true; c.scene = Scene::SendOff;
-  }
   drawStage(c, now); drawBubble(c, now); statusStrip(c);
   if (peeking(c, now)) {  // status peek overlay
     gfx::fillRect(50, 16, 106, 50, C_STRIP); gfx::frameRect(50, 16, 106, 50, C_BORDER);
@@ -28,7 +25,8 @@ void drawHome(AppContext& c, uint32_t now) {
     drawPips(54, 53, art::glyph_moon, c.pet->s.energy, "energy");
   }
   drawToast(c, now);
-  if (c.pet->s.dormant) softKeys(c, "Nuzzle", "Tea", "Brush");
+  if (c.anim == Anim::Farewell) softKeys(c, "", "", "");  // no input until the new Dewstone
+  else if (c.pet->s.dormant) softKeys(c, "Nuzzle", "Tea", "Brush");
   else softKeys(c, c.nuzzling ? "Nuzzle" : peeking(c, now) ? "Hide" : "Look", bubbleAction(c), "Menu");
 }
 
@@ -281,7 +279,8 @@ void finishSendOff(AppContext& c, uint32_t now) {
   s = pet::graduatedState(s, c.pet->packMotifHead(), c.pet->dominant());
   c.pet->seed((uint64_t(esp_random()) << 32) | esp_random(), (uint64_t(esp_random()) << 32) | esp_random());
   s.lastSimEpoch = e;
-  c.hatchPhase = 0; c.sendOffAsked = false; c.scene = Scene::Hatch;
+  c.hatchPhase = 0; c.sendOffAsked = false;
+  setScene(c, Scene::Hatch, now, true);  // a button still held must not start the warm-up
   showToast(c, "a new Dewstone...", now, 3000);
   markDirty(true);
 }
@@ -315,8 +314,12 @@ void handleCareScene(AppContext& c, const Ev& e, uint32_t now) {
     case Scene::Home: handleHome(c, e, now); break;
     case Scene::SendOff:
       if (e.k != Kind::Short) break;
-      if (e.b == Btn::M) { c.scene = Scene::Home; startAnim(c, Anim::Farewell); }
-      else { c.pet->sendOffLater(); markDirty(true); c.scene = Scene::Home; showToast(c, "not yet - stay a while", now); }
+      if (e.b == Btn::M) {
+        c.scene = Scene::Home;
+        c.peekUntilMs = 0;  // the farewell takes no input that could close it
+        startAnim(c, Anim::Farewell);
+      }
+      else { c.pet->sendOffLater(); c.sendOffAsked = false; markDirty(true); c.scene = Scene::Home; showToast(c, "not yet - stay a while", now); }
       break;
     case Scene::WakeAsk:
       if (e.k != Kind::Short) break;
