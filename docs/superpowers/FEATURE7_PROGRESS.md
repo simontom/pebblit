@@ -28,8 +28,8 @@ holds the saved WiFi passwords and this repository is public. Copy it by hand be
 ## Branches
 | Branch | Holds |
 |---|---|
-| `feature/friend-visits` | the target: T1 and the finished session T2. Other sessions of the owner work there too |
-| `feature/friend-visits-b` | **everything**: T1-T10, all fixes, and the newer commits of the target. To be merged into the target |
+| `main` | the target. Since 2026-12-25 it holds T1 and T2 (pull request 1, from `feature/friend-visits`): the session, without a menu item |
+| `feature/friend-visits-b` | **everything**: T1-T10, all fixes, and `main` up to 2b3b17b. To be merged into `main` |
 | `feature/friend-visits-supper`, `-fixes`, `-docs` | done, in `-b` |
 | `feature/friend-visits-games`, `-bot`, `-sim`, `-radio`, `-view` | done, all in `-b` |
 | `wip/...` | snapshots of files that were not committed yet: **not reviewed, may not build**. Useful only if the branch of the same name does not hold that work yet |
@@ -50,7 +50,7 @@ holds the saved WiFi passwords and this repository is public. Copy it by hand be
 | Last review of the whole branch | done: 46 findings, 13 about the fixes, 51 about `FriendVisit`, see below |
 
 Order from here: the owner says yes or no to the 13 assumptions in the spec (number 11 changes a decision of 2026-12-13: Friends
-in the quiet menu); `-b` into the target when nobody else works there; flash the Pebblit and go through rows 62-72 of
+in the quiet menu); `-b` into `main`; flash the Pebblit and go through rows 62-72 of
 docs/smoke_test.md.
 
 ## Boards
@@ -74,8 +74,8 @@ docs/smoke_test.md.
 ## Review findings
 Every finding is listed, nits included. The owner decides about the open ones.
 
-**Two reviews of `FriendVisit`, 2026-12-25, 51 findings.** One compared the old code with the new (V1), one read tests, texts
-and documents (V2). No fault that costs a visit anything; the tests were the weak spot. Since then the visit was broken on
+**Two reviews of `FriendVisit`, 2026-12-25, 51 findings, and one from the bench (V3).** One compared the old code with the
+new (V1), one read tests, texts and documents (V2). No fault that costs a visit anything; the tests were the weak spot. Since then the visit was broken on
 purpose in 74 places, one at a time: 70 turn a test red. The other four were lines without any effect: one is gone, three reset
 what the way home has cleared already.
 | Severity | No. | Finding | State |
@@ -131,6 +131,7 @@ what the way home has cleared already.
 | nit | V2-I6 | Order of includes and members, a list in a comment without `one moment` | fixed |
 | nit | V2-I7 | Five places without `bitOf()` | fixed |
 | nit | V2-I8 | A blank line cut the list of known limits in two | fixed |
+| nit | V3-1 | Seen on the bench: after `party open` with a pet that has no name, the name picker keeps the strip of the leaf, `3 at the leaf` | open: only the console gets there, the picker comes before the menu |
 
 **Review of those fixes, 2026-12-25, 13 findings**
 | Severity | No. | Finding | State |

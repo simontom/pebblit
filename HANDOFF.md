@@ -37,7 +37,7 @@ powershell -ExecutionPolicy Bypass -File tools/gate.ps1   # all checks of AGENTS
 C:/Python314/python tools/gen_art.py           # regenerate all art -> src/gen/art.*, art/preview.png
 ```
 **Manual:** edit [MANUAL.md](MANUAL.md) and its print twin [docs/manual/manual.html](docs/manual/manual.html) together, then print
-the HTML to `Pebblit_Manual.pdf` (A5 from its CSS; 17 pages now; a folded booklet needs a multiple of 4, so it prints with blank pages at the end) with headless Edge, from the
+the HTML to `Pebblit_Manual.pdf` (A5 from its CSS; keep it at 16 pages so it folds into a booklet) with headless Edge, from the
 repo root. Use a fresh `--user-data-dir` and wait for the process: otherwise Edge can exit without writing anything.
 ```powershell
 $edge = "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe"; $prof = Join-Path $env:TEMP ("pe_" + (Get-Random))
