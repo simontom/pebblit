@@ -6,7 +6,11 @@ if (-not $Repo) { $Repo = (Resolve-Path "$PSScriptRoot\..\..").Path }
 $pio = "$env:USERPROFILE\.platformio\penv\Scripts\pio.exe"
 $logs = Join-Path $env:TEMP "pebblit-gate-$Id"; New-Item -ItemType Directory -Force $logs | Out-Null
 $all = Get-ChildItem "$Repo\firmware\test" -Directory | ForEach-Object Name
-if ($Suites) { $all = $Suites -split ',' }
+if ($Suites) {
+  $unknown = $Suites -split ',' | Where-Object { $_ -notin $all }
+  if ($unknown) { "GATE FAILED: no suite $($unknown -join ', ') in firmware/test"; exit 1 }  # else nothing runs, and that is green
+  $all = $Suites -split ','
+}
 $lanes = @()
 $n = [Math]::Min(2, @($all).Count)
 for ($i = 0; $i -lt $n; $i++) {
@@ -26,7 +30,8 @@ $sw = [Diagnostics.Stopwatch]::StartNew()
 foreach ($l in $lanes) {
   $l.log = Join-Path $logs "$($l.name).log"
   $bat = Join-Path $logs "$($l.name).cmd"
-  Set-Content -Encoding ascii $bat "@echo off`r`nset PLATFORMIO_WORKSPACE_DIR=%USERPROFILE%\.pio-ws\pbv-$Id-$($l.name)`r`ncd /d `"$Repo`"`r`n$($l.cmd) > `"$($l.log)`" 2>&1`r`nexit /b %ERRORLEVEL%"
+  # `||` and not a line of its own: when cmd cannot open the log it skips the command and leaves ERRORLEVEL at 0
+  Set-Content -Encoding oem $bat "@echo off`r`nset PLATFORMIO_WORKSPACE_DIR=%USERPROFILE%\.pio-ws\pbv-$Id-$($l.name)`r`ncd /d `"$Repo`"`r`n$($l.cmd) > `"$($l.log)`" 2>&1 || exit /b 1"
   $l.p = Start-Process cmd.exe -ArgumentList '/c', "`"$bat`"" -PassThru -WindowStyle Hidden
   $null = $l.p.Handle  # keeps ExitCode readable
 }
