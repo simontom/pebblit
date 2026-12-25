@@ -280,7 +280,8 @@ size_t encode(const SeatFrame& frame, uint8_t* out, size_t cap) {
 }
 
 FrameKind decode(const uint8_t* data, size_t len, const uint8_t srcMac[6], TableFrame& table, SeatFrame& seat) {
-  if (data == nullptr || len < kHeaderLen || std::memcmp(data, kWireMagic, sizeof(kWireMagic)) != 0) return FrameKind::Bad;
+  if (data == nullptr || len < kHeaderLen) return FrameKind::Bad;
+  if (std::memcmp(data, kWireMagic, sizeof(kWireMagic)) != 0) return FrameKind::Bad;
   In in{data + sizeof(kWireMagic)};
   const uint8_t version = in.u8(), type = in.u8(), flags = in.u8();
   FrameHeader head;

@@ -76,7 +76,7 @@ Every finding is listed, nits included. The owner decides about the open ones.
 
 **Two reviews of `FriendVisit`, 2026-12-25, 51 findings.** One compared the old code with the new (V1), one read tests, texts
 and documents (V2). No fault that costs a visit anything; the tests were the weak spot. Since then the visit was broken on
-purpose in 77 places, one at a time: 73 turn a test red. The other four were lines without any effect: one is gone, three reset
+purpose in 74 places, one at a time: 70 turn a test red. The other four were lines without any effect: one is gone, three reset
 what the way home has cleared already.
 | Severity | No. | Finding | State |
 |---|---|---|---|
