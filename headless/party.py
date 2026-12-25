@@ -1,8 +1,10 @@
 # Drives the headless Pebblit by the clock. OUTDIR gets log.txt, a picture for each `shot NAME`, and sheet.png with all of
 # them. A picture keeps the board busy for 1.8 s. Drive the other boards with peer_test/table.py at the same time.
+# Needs pyserial: run it with PlatformIO's own Python.
 # python headless/party.py PORT OUTDIR "SECONDS command" ...
 #   python headless/party.py COM3 out "0 party open" "3 btn m" "4 shot leaf" "12 btn m" "13 shot hello" "60 party leave"
 import sys, time, os, zlib, struct, serial
+sys.stdout.reconfigure(errors='replace')  # a board that restarts sends broken bytes
 port, out = sys.argv[1], sys.argv[2]; os.makedirs(out, exist_ok=True)
 s = serial.Serial(); s.port = port; s.baudrate = 115200; s.timeout = 0.02; s.write_timeout = 2; s.dtr = s.rts = False; s.open()
 if hasattr(s, 'set_buffer_size'): s.set_buffer_size(rx_size=65536)

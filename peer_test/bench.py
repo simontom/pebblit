@@ -2,6 +2,7 @@
 # starts with UNTIL, or for TIMEOUT seconds. Needs pyserial: run it with PlatformIO's own Python.
 # python peer_test/bench.py UNTIL TIMEOUT PORT=command [PORT=command ...]
 import sys, time, threading, serial
+sys.stdout.reconfigure(errors='replace')  # a board that restarts sends broken bytes
 until, limit = sys.argv[1], float(sys.argv[2])
 def one(port, cmd, out):
     s = serial.Serial(); s.port = port; s.baudrate = 115200; s.timeout = 0.2; s.dtr = False; s.rts = False

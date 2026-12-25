@@ -57,6 +57,13 @@ void Party::setCard(const PartyCard& card) {
 
 bool Party::leafNear(uint32_t now) const { return guestNear_ && elapsed(now, guestHeardAt_) < kLobbyExpiryMs; }
 
+uint8_t Party::seatOfMine() const {
+  for (uint8_t i = 0; i < table_.seatCount; ++i) {
+    if (table_.seats[i].state != SeatState::Empty && table_.seats[i].nonce == me_.nonce) return i;
+  }
+  return kNoSeat;
+}
+
 const SeatRecord* Party::seat(uint8_t index) const {
   if (index >= table_.seatCount || table_.seats[index].state == SeatState::Empty) return nullptr;
   return &table_.seats[index];

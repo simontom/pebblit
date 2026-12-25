@@ -309,6 +309,21 @@ void test_a_guest_asks_for_the_same_game_again() {
   TEST_ASSERT_EQUAL_UINT8(2, c.party.table().proposer);
 }
 
+// Until its results are gone a late player sees the points of its own round, and then no longer.
+void test_how_long_my_round_is_on_the_table() {
+  RoundBench b;
+  TEST_ASSERT_FALSE(b.round.mineOnTable());
+  b.play({kFern, kPip});
+  TEST_ASSERT_TRUE(b.round.mineOnTable());
+  b.round.report(3, RoundState::Playing, false);
+  b.go(kRoundMs + 100);
+  b.expectPhase(PartyPhase::Results);
+  TEST_ASSERT_TRUE(b.round.mineOnTable());
+  b.go(kResultsMs);
+  b.expectPhase(PartyPhase::Gather);
+  TEST_ASSERT_FALSE(b.round.mineOnTable());
+}
+
 // No honest host says that its results stay for ever. Whoever takes such a table over must not keep them.
 void test_results_end_under_a_new_host() {
   RoundBench b;
@@ -344,5 +359,6 @@ void run_round_results_tests() {
   RUN_TEST(test_again_is_a_new_round_of_the_same_game);
   RUN_TEST(test_again_after_a_round_without_me);
   RUN_TEST(test_a_guest_asks_for_the_same_game_again);
+  RUN_TEST(test_how_long_my_round_is_on_the_table);
   RUN_TEST(test_results_end_under_a_new_host);
 }

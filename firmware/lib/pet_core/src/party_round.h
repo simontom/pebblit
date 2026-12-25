@@ -60,6 +60,7 @@ class PartyRound {
   uint8_t commonGames() const;  // that everybody here can play, bit int(Game)
   RoundSeat of(uint8_t seat) const;
   bool playing() const { return party_->live().roundState() == RoundState::Playing; }  // my own game runs
+  bool mineOnTable() const;  // the round of my game has not been cleared away yet: its points are there to be seen
   bool waitsFor(uint8_t seat) const;  // the offer waits for its answer
   bool busy(uint8_t seat) const;  // still plays while the others have gone on: nobody asks it or waits for it
   uint16_t goal() const;

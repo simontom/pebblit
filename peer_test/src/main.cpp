@@ -155,7 +155,7 @@ void run(char* line) {
   if (!std::strcmp(cmd, "open")) Serial.println(bench::openRadio() ? "open: ready" : "open: failed");
   else if (!std::strcmp(cmd, "close")) net::stopParty(), Serial.println("close: ok");
   else if (!std::strcmp(cmd, "cycle")) cycle(arg ? std::atoi(arg) : 20);
-  else if (!std::strcmp(cmd, "ping")) ping(arg ? uint32_t(std::atoi(arg)) : 20, paceOf(how));
+  else if (!std::strcmp(cmd, "ping")) ping(arg ? uint32_t(constrain(std::atoi(arg), 1, 3600)) : 20, paceOf(how));
   else if (!std::strcmp(cmd, "stats")) printStats();
   else Serial.println("open | close | cycle [n] | ping [s] [random|fixed|listen] | stats | restart | friend <0-2> [leaf]");
 }

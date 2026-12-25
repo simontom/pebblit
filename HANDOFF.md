@@ -27,13 +27,13 @@ Tools: PlatformIO at `%USERPROFILE%\.platformio\penv\Scripts\pio.exe` (platform 
 cd D:\Work\Coding\pebblit\firmware
 pio run -e ttgo                                # build
 pio run -e ttgo -t upload --upload-port COM4   # flash (board = CP210x on COM4)
-pio test -e native                             # 960 unit tests on the PC (also on the board: pio test -e ttgo) (contracts, core, games, gestures, motion, party, rules)
+pio test -e native                             # all unit tests on the PC (contracts, core, games, gestures, motion, party, rules). On the board: pio test -e ttgo, without party (too big)
 node tools/portal_js_test.mjs                  # phone-portal page script (38 checks, same vectors as C++/Python)
-node tools/portal_page_test.mjs [<URL>]        # page glue on a fake DOM (32 checks; + typed key on the live board)
+node tools/portal_page_test.mjs [<URL>]        # page glue on a fake DOM (+ typed key on the live board)
 python tools/portal_client.py <URL>            # sealed-portal end-to-end test against the board (console `portal` prints the URL)
 python tools/qr_check.py tools/shots/<x>.png   # decode + verify a QR from a drive.py screenshot
 pio device monitor                             # serial console 115200 (type: help)
-powershell -ExecutionPolicy Bypass -File tools/gate.ps1   # all checks of AGENTS.md side by side; the unit tests in two lanes, 248 + 712
+powershell -ExecutionPolicy Bypass -File tools/gate.ps1   # all checks of AGENTS.md side by side; the unit tests in two lanes
 C:/Python314/python tools/gen_art.py           # regenerate all art -> src/gen/art.*, art/preview.png
 ```
 **Manual:** edit [MANUAL.md](MANUAL.md) and its print twin [docs/manual/manual.html](docs/manual/manual.html) together, then print
@@ -53,7 +53,7 @@ Other projects in the repo: `board_test/` (hardware test sketch, Adafruit lib), 
 - `peer_test/`: the session, the supper and the radio code with a scripted friend that also plays the games, and a bench for the radio.
   Commands: `friend <0-2> [leaf]`, `friend off`, `leave`, `back`, `mute <s>`, `sick`, `well`, `old`, `rules`, `table`, `offer <game>`, `play`, `watch`,
   `skill <0-100>`; `open`, `close`, `cycle [n]`, `ping [s] [random|fixed|listen]`, `stats`, `restart`. `table.py` drives several boards on
-  one clock, `bench.py` sends one command to several boards. Both need pyserial (PlatformIO's own Python has it).
+  one clock, `bench.py` sends one command to several boards. All three scripts need pyserial (PlatformIO's own Python has it).
 
 ## 2. Hardware facts that matter (all verified)
 | Thing | Fact |

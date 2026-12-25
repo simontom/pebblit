@@ -92,6 +92,7 @@ constexpr Entry kTexts[] = {
     {T::StillPlaying, kBox, "..."},
     {T::Rested, kBox, "rested"},
     {T::InTheMist, kBox, "in the mist"},
+    {T::YouMade, kStrip, "you made {n}!"},
 
     {T::KeyBack, kKey, "Back"},
     {T::KeyRetry, kKey, "Retry"},

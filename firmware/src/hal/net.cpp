@@ -129,7 +129,7 @@ void syncTask(void*) {
   g_syncList.clear();  // no password copy lingers in RAM
   if (e) {
     g_epoch.store(e, std::memory_order_relaxed);
-    g_lastOkMs.store(rx ? rx : 1u, std::memory_order_relaxed);
+    g_lastOkMs.store(pet::stamp(rx), std::memory_order_relaxed);
     g_state.store(State::Done, std::memory_order_release);
   } else if (cancelled()) {
     g_state.store(State::Idle, std::memory_order_release);  // gave way to a party: no failure to report

@@ -107,7 +107,8 @@ void addGestures(PartyMember& member, uint8_t seat, uint32_t now) {
 
 void addPets(uint32_t now) {
   const bool friends = atLeaf(ui.party);
-  if (!friends || ui.party.mySeat() == pet::kNoSeat) {
+  const uint8_t mine = ui.roundShow.cardUp() ? ui.party.seatOfMine() : ui.party.mySeat();
+  if (!friends || mine == pet::kNoSeat) {
     PartyMember& own = ui.view.add(0, ui.card);
     own.own = true;
     addGestures(own, pet::kNoSeat, now);
@@ -117,7 +118,7 @@ void addPets(uint32_t now) {
     if (seat == nullptr) continue;
     if (seat->state == pet::SeatState::Held && !ui.roundShow.cardUp()) continue;  // only its points are still here
     PartyMember& member = ui.view.add(i, seat->card);
-    member.own = i == ui.party.mySeat();
+    member.own = i == mine;
     member.mist = ui.moves.mist(now, i);
     addGestures(member, i, now);
     if (ui.show.on()) addPlate(member, now);

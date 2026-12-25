@@ -3,6 +3,7 @@
 # python peer_test/table.py SECONDS LOGFILE AT:PORT=command [AT:PORT=command ...]
 #   python peer_test/table.py 90 log.txt "0:COM3=friend 0 leaf" "1:COM5=friend 1" "2:COM6=friend 2" "60:COM3=leave"
 import sys, threading, time, serial
+sys.stdout.reconfigure(errors='replace')  # a board that restarts sends broken bytes
 
 limit, logfile = float(sys.argv[1]), sys.argv[2]
 plan = {}
@@ -52,6 +53,6 @@ threads = [threading.Thread(target=board, args=(p, sorted(todo, key=lambda item:
 for t in threads: t.start()
 for t in threads: t.join()
 with open(logfile, 'w', encoding='utf8') as f:
-    for at, port, text in sorted(lines):
+    for at, port, text in lines:  # in the order they came: a crash dump must stay readable
         if text: f.write(f'{at:8.3f} {port} {text}\n')
 print(open(logfile, encoding='utf8').read())

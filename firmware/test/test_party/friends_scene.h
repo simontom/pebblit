@@ -117,6 +117,7 @@ class FriendsScene {
   void endGame(uint8_t points) {
     TEST_ASSERT_TRUE_MESSAGE(round_.playing(), "no game runs");
     round_.report(points, RoundState::Done, false);
+    if (!round_.mineOnTable()) news_.say(T::YouMade, points);
   }
   SupperGain stepSupper() {
     const bool fed = fedToday(pet_, pals_);
@@ -191,7 +192,7 @@ class FriendsScene {
                    T::YouKeepLeaf, T::StayingUp, T::LeafFull, T::NoAnswer, T::Feeds, T::RiverServes, T::FavouriteDish,
                    T::BerryTreat, T::TeaFor, T::SupperJoy, T::SupperDew, T::Bye, T::ByeWithJoy, T::ByeWithDew,
                    T::CalmRiver, T::DriftsOn, T::WifiStillBusy, T::RadioFailed, T::MaybeLater, T::TooSleepy,
-                   T::GamesUpdate}) {
+                   T::GamesUpdate, T::YouMade}) {
       const bool dew = what == T::SupperDew || what == T::ByeWithDew;
       for (const char* a : kNames) {
         for (const char* b : kNames) {

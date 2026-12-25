@@ -142,6 +142,23 @@ void test_every_countdown_begins_with_three() {
 }
 
 // Somebody has my seat, and there is no other one.
+// FERN gave my seat away while the card is up. It still knows which row is mine.
+void test_my_row_is_mine_without_a_seat() {
+  ShowBench b(false);
+  b.playing(false);
+  b.results();
+  TEST_ASSERT_EQUAL_UINT8(1, b.party.seatOfMine());
+  b.leaf.seats[1].state = SeatState::Held;
+  b.tell();
+  b.step();
+  TEST_ASSERT_EQUAL_UINT8(kNoSeat, b.party.mySeat());
+  TEST_ASSERT_EQUAL_UINT8(1, b.party.seatOfMine());
+  b.leaf.seats[1] = {};
+  b.tell();
+  b.step();
+  TEST_ASSERT_EQUAL_UINT8(kNoSeat, b.party.seatOfMine());
+}
+
 void test_no_card_without_a_seat() {
   ShowBench b(false);
   b.playing(false);
@@ -454,6 +471,7 @@ void run_round_card_tests() {
   RUN_TEST(test_leaf_closes_the_card_of_this_round_only);
   RUN_TEST(test_a_new_number_or_a_new_seed_is_a_new_round);
   RUN_TEST(test_every_countdown_begins_with_three);
+  RUN_TEST(test_my_row_is_mine_without_a_seat);
   RUN_TEST(test_no_card_without_a_seat);
   RUN_TEST(test_whoever_leaves_its_game_is_back_at_the_leaf);
   RUN_TEST(test_everybody_may_press_again);

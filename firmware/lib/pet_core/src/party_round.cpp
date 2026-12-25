@@ -17,6 +17,10 @@ uint32_t leftOfRound(uint32_t now, uint32_t start) {
 
 // --- what the table and the others say
 
+bool PartyRound::mineOnTable() const {
+  return atTable() && table().phase >= PartyPhase::Countdown && table().round == party_->live().round;
+}
+
 bool PartyRound::atTable() const {
   const PartyState state = party_->state();
   return state == PartyState::Hosting || state == PartyState::Seated || state == PartyState::Rejoining;

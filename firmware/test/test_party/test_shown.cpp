@@ -109,6 +109,7 @@ constexpr Way kWays[] = {
     {T::StillPlaying, kGame, "game 1"},
     {T::Rested, kGame, "party friend 1 leave; game 1; wait 2"},
     {T::InTheMist, kGame, "party friend 1 mute 20; wait 4; game 1"},
+    {T::YouMade, kGame, "wait 100; game 8; wait 1"},  // the card was up while I still played
 
     {T::KeyBack, kOpen, ""},
     {T::KeyRetry, "party radio fail", "party open"},
