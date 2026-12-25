@@ -138,7 +138,6 @@ struct AppContext {
   uint32_t nextMomentCheckMs = 0;  // calendar moments: next gift check (0 = now)
   uint32_t greetStartMs = 0, greetEndMs = 0, lastCheckInMs = 0;
   uint32_t sweatyUntil = 0, nuzzleGlowUntil = 0;
-  bool sendOffAsked = false;
   uint32_t sendOffAskedMs = 0;
   bool wakeForFriends = false;  // Yes to "Wake it up?" goes on to Friends
   char grewUp[28] = {};         // it grew up; told and shown once no party is open
@@ -215,9 +214,9 @@ void setScene(AppContext& c, Scene next, uint32_t nowMs, bool swallowHeld = fals
 void swallowHeldButtons(AppContext& c);
 void reseedGames(AppContext& c);  // luck that nobody can know
 void useLeftHold();  // the scene used this LEFT hold: its release is not a tap as well
-void noteGrowth(AppContext& c, bool allForms);  // it has grown up: shown as soon as the player can see it
 void pushEvent(Btn b, Kind k);
 void sleepScreenNow(AppContext& c);
+void wakeScreenNow(AppContext& c, uint32_t now, bool doGreet);
 
 // chrome.cpp
 uint32_t nowEpoch();
@@ -270,6 +269,8 @@ void netStep(AppContext& c, uint32_t now);
 
 // scenes_care.cpp
 void react(AppContext& c, pet::Reaction r, Anim okAnim, uint32_t now);
+void noteGrowth(AppContext& c, bool allForms);     // it has grown up: shown as soon as the player can see it
+void showHomeNews(AppContext& c, uint32_t now);    // a growth or a find that waited
 void patPat(AppContext& c, uint32_t now);  // double-tap on the case (motion_net.cpp)
 pet::Visit currentVisit(const AppContext& c);  // visitors_view.cpp
 void drawVisitor(const AppContext& c, uint32_t now);

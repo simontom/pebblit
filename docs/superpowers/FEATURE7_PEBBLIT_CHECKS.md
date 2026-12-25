@@ -28,7 +28,7 @@ from docs/superpowers/FEATURE7_PEBBLIT_CHECKS.md"**. Write the result behind eac
 | 7 | Settings → sync now, and open Friends while it runs, once at the start and once some seconds later: "one moment", then the leaf. The clock is right afterwards, or syncs again later | needs a saved network |
 | 8 | `set stage 1`, wait until it grows at the leaf (`warp`), go Home: the celebration comes there, after "bye for now!" | only the growth itself was seen |
 | 9 | Phone portal: open it, close it at once while it still looks for networks, five times; then open it once more and add a network | the order at the end of a scan has changed |
-| 10 | Rows 21 and 27 (graduation, hatch) of smoke_test.md, from pull request 2 | not seen on the panel |
+| 10 | "Waiting for the real Pebblit" in smoke_test.md: naming, hatch, graduation, auto-rotate (pull request 2) | not seen on the panel |
 
 ## With a second board, and more
 A friend is any ESP32-S3 with `peer_test/` and the command `friend 1`, or another Pebblit.

@@ -11,7 +11,6 @@
 #include "hal/mood_light.h"
 #include "hal/net.h"
 #include "hal/save.h"
-#include "party_life.h"
 
 namespace app {
 
@@ -60,7 +59,10 @@ void pollGestures(uint32_t now) {
       case pet::Press::Long: g_ctx.midLongFired = true; pushEvent(b, Kind::Long); break;
       case pet::Press::Repeat: pushEvent(b, Kind::Repeat); break;
       case pet::Press::NuzzleStart: pushEvent(b, Kind::HoldStart); break;
-      case pet::Press::NuzzleEnd: pushEvent(b, Kind::HoldEnd); break;
+      case pet::Press::NuzzleEnd:
+        g_ctx.nuzzling = false;  // also when another scene has opened meanwhile
+        pushEvent(b, Kind::HoldEnd);
+        break;
       default: break;
     }
   }
@@ -148,16 +150,6 @@ void syncScreenOn(AppContext& c, bool on) {
   if (c.pet->s.weatherSeenMask != wm || c.pet->s.seasonSeenMask != sm) markDirty();
 }
 
-void wakeScreenNow(AppContext& c, uint32_t now, bool doGreet) {
-  c.screenOn = true;
-  motionWake(c, now);
-  display::sleep(false);
-  imu::setSleep(false);
-  c.lastInputMs = now;
-  syncScreenOn(c, true);
-  if (doGreet) greet(c, now);
-}
-
 void drainEvents(uint32_t now) {
   Ev e;
   while (popEvent(e)) {
@@ -171,42 +163,31 @@ void drainEvents(uint32_t now) {
   }
 }
 
-// Growing up is a big moment: it wakes the screen.
-void showGrownUp(uint32_t now) {
-  startAnim(g_ctx, Anim::Evolve);
-  showToast(g_ctx, g_ctx.grewUp, now, 4000);
-  g_ctx.grewUp[0] = '\0';
-  if (!g_ctx.screenOn) wakeScreenNow(g_ctx, now, false);
-}
-
-void showFind(uint32_t now) {
-  int sv = g_ctx.pet->takeSouvenir();
-  char t[36];
-  snprintf(t, sizeof(t), "found: %s!", pet::souvenirName(sv));
-  showFindToast(g_ctx, sv, t, now, 3500);
-}
-
-void showHomeNews(uint32_t now) {
-  if (g_ctx.pet->s.stage == Stage::Dewstone) g_ctx.grewUp[0] = '\0';  // that was the pet before this one
-  const pet::HomeView view = {activeDeadline(now, g_ctx.toastUntilMs), partyOpen(), g_ctx.pet->s.dormant,
-                              g_ctx.scene == Scene::Home};
-  const pet::HomeNews news = pet::nextHomeNews(view, g_ctx.grewUp[0] != '\0', g_ctx.pet->newSouvenir >= 0);
-  if (news == pet::HomeNews::Growth) showGrownUp(now);
-  if (news == pet::HomeNews::Find) showFind(now);
-}
-
 // Asks on Home whether an Elder may graduate. That is final, so a press meant for Home must not answer:
 // buttons held when the question appears, or pressed before it can be read, do not count.
 void askSendOff(uint32_t now) {
   constexpr uint32_t kReadMs = 600;
   AppContext& c = g_ctx;
   if (c.scene == Scene::SendOff && now - c.sendOffAskedMs < kReadMs) swallowHeldButtons(c);
-  if (c.scene != Scene::Home || !c.screenOn || c.sendOffAsked || c.anim != Anim::None) return;
-  if (!c.pet->sendOffOffered() || c.pet->asleep()) return;
-  c.sendOffAsked = true;
+  const bool offered = c.pet->sendOffOffered() && !c.pet->asleep();
+  if (c.scene == Scene::SendOff && !offered) setScene(c, Scene::Home, now, true);  // fell asleep: ask when it is awake
+  if (c.scene != Scene::Home || !c.screenOn || c.anim != Anim::None || !offered) return;
   c.sendOffAskedMs = now;
   c.nuzzling = false;
   setScene(c, Scene::SendOff, now, true);
+}
+
+// Returns whether the screen must stay on without input. Changes the scene, too: a warming Dewstone hatches only
+// on its own screen, so Settings (also its clock and motion pages) goes back there after 30 s without input.
+bool stepKeepAwake(const SceneTraits& tr, uint32_t now) {
+  AppContext& c = g_ctx;
+  const bool warming = c.pet->s.stage == Stage::Dewstone && c.hatchPhase >= 1;
+  if (!warming || c.scene == Scene::PhonePortal) return tr.alwaysKeepAwake;
+  if (c.scene == Scene::Hatch) return true;
+  if (now - c.lastInputMs <= kScreenOffMs) return false;
+  setScene(c, Scene::Hatch, now, true);
+  markDirty();  // a quiet hour or zone being edited applies already
+  return true;
 }
 
 void stepSimulation(uint32_t now) {
@@ -228,7 +209,7 @@ void stepSimulation(uint32_t now) {
     noteGrowth(g_ctx, wasForms < pet::rules::kAdultFormCount &&
                           g_ctx.pet->formsRaisedCount() == pet::rules::kAdultFormCount);
   }
-  showHomeNews(now);
+  showHomeNews(g_ctx, now);
 }
 
 void drawCurrentScene(uint32_t now) {
@@ -330,10 +311,14 @@ void reseedGames(AppContext& c) {
 
 void useLeftHold() { gestures.useHold(); }
 
-void noteGrowth(AppContext& c, bool allForms) {
-  const char* const form = pet::stageName(c.pet->s.stage);
-  if (allForms) snprintf(c.grewUp, sizeof(c.grewUp), "%s! 6/6 +%u dew", form, unsigned(pet::rules::kAllFormsDew));
-  else snprintf(c.grewUp, sizeof(c.grewUp), "grew into %s!", form);
+void wakeScreenNow(AppContext& c, uint32_t now, bool doGreet) {
+  c.screenOn = true;
+  motionWake(c, now);
+  display::sleep(false);
+  imu::setSleep(false);
+  c.lastInputMs = now;
+  syncScreenOn(c, true);
+  if (doGreet) greet(c, now);
 }
 
 void setScene(AppContext& c, Scene next, uint32_t nowMs, bool swallowHeld) {
@@ -406,19 +391,18 @@ void update(uint32_t now) {
   // At once, also during the greeting: Home would offer the menu and the send-off. A farewell runs to its end.
   if (g_ctx.scene == Scene::Home && g_ctx.anim != Anim::Farewell && g_ctx.pet->needsName())
     setScene(g_ctx, Scene::Name, now, true);
-  askSendOff(now);
 
   const SceneTraits tr = sceneTraits(g_ctx.scene);
   if (tr.isGame) g_ctx.pet->input();
-  stepSimulation(now);
+  if (g_ctx.anim != Anim::Farewell) stepSimulation(now);  // it must not fall asleep while it leaves
+  askSendOff(now);
 
   // screen power: off after 30 s without input (never during the hatch or a game)
-  bool busy = tr.alwaysKeepAwake || (g_ctx.scene == Scene::Hatch && g_ctx.hatchPhase >= 1);
+  const bool busy = stepKeepAwake(tr, now);
   if (busy) g_ctx.lastInputMs = now;
   const bool mustShow = g_ctx.scene == Scene::PhonePortal || g_ctx.scene == Scene::Party;  // the QR; the friends
   if (mustShow && !g_ctx.screenOn) wakeScreenNow(g_ctx, now, false);
   if (g_ctx.screenOn && !busy && now - g_ctx.lastInputMs > kScreenOffMs) {
-    if (g_ctx.scene == Scene::SendOff) g_ctx.sendOffAsked = false;  // no answer yet: ask again after waking
     // the hatch and the name picker (with the letters so far) are still there after waking
     if (g_ctx.scene != Scene::Hatch && g_ctx.scene != Scene::Name) g_ctx.scene = Scene::Home;
     sleepScreenNow(g_ctx);

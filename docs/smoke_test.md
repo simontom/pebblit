@@ -10,6 +10,19 @@ Useful: `stat`, `set full 10`, `set clean 15`, `set joy 10`, `set dormant 1`, `w
   Status, Settings, Shop, Friends.
 - Any press while the screen is off only wakes it. The screen sleeps after 30 s.
 
+## Waiting for the real Pebblit (written 2026-12-25)
+Naming, hatching, graduation and the LEFT button were tested on a bare ESP32-S3 (whole firmware, buttons held down with real
+timing, 54 checks): all OK. It has no panel, buttons, motion sensor or phone. Still to do on the Pebblit (COM4), with its pet
+backed up first (portal → "Download backup", or `save dump`). Delete each line once it passes:
+- [ ] **Phone naming:** row 3 with a real phone: `[phone]`, scan both QR codes, type a name, Save → "Name saved.", the portal
+  closes by itself after about 2 s and the pet is Home with its name. A bad name (`A1`) is refused.
+- [ ] **Fingers:** items 21 and 27 with the real buttons: hold Wait, waking with a held RIGHT, a quick press as the
+  graduation question appears, a long and then a short LEFT on Home.
+- [ ] **Shake and face down during the farewell** (item 21): nothing reacts, the screen stays on.
+- [ ] **Auto-rotate** (Settings → Rotate 180 → auto, Motion setup done): turn the board over while holding a button: it flips
+  only after the release.
+- [ ] **On the panel:** the hatch messages and "hold Wait: settings" are readable, and `perf` on Home is as before.
+
 ## Checklist
 | # | Do | Expect |
 |---|---|---|
@@ -41,7 +54,7 @@ Useful: `stat`, `set full 10`, `set clean 15`, `set joy 10`, `set dormant 1`, `w
 24. **Exercise:** R → Play → Pebble Lift: M when the white marker is in the green zone, as often as you can in 30 s (counter and seconds top right; the weight grows to a pebble at 5 and a river stone at 12; 12+ lifts win; holding M after a lift does not quit; sparkles on each lift). River Dance: press L/M/R as each note reaches the ring; the pet bounces and turns on the beat. Afterwards Health is a bit higher, Fullness/Clean a bit lower.
 25. **States:** console `set clean 50/30/15` → 1/2/3 mud spots, at 15 dust + smell; `set sick 1` → pale + drip; hungry → rumble; after a workout → sweat beads.
 26. **Reset:** Settings → Reset pet → warning; short press = "nothing was erased"; hold OK = new Dewstone.
-27. **Hatch:** a fresh Dewstone waits; Nudge/Listen/Wait start a 4:00 countdown; hold Wait = Settings (by hand; holding on does not scroll the list). With the screen off, holding RIGHT only wakes it. Let the screen turn off in Settings and wake it: the Dewstone is back. Then restart (the screen-off saved it): it is back again and waits for a press. Look and Status show the date; Life shows age + hatch date.
+27. **Hatch:** a fresh Dewstone waits; hold Wait = Settings (by hand; holding on does not scroll the list). With the screen off, holding RIGHT only wakes it. Let the screen turn off in Settings and wake it: the Dewstone is back. Then restart (the screen-off saved it): it is back again and waits. Nudge/Listen/Wait start a 4:00 countdown. While it runs, leave Settings open, then Settings → Clock: after 30 s the countdown is back each time, the screen stays on and it hatches in time. Listen and Wait show their messages. Look and Status show the date; Life shows age + hatch date.
 28. **Quiet menu:** while it sleeps, R shows only Status, Settings and Friends (toast "shh - quiet menu"), no wake question; M (Wake) still asks, and so does opening Friends.
 29. **No clock question:** straight back to the pet, time shown with "~", within about 10 minutes (plus the unplugged time), and the pet resumes from its last save (at most ~10 min old). Both are a power-on for the chip (serial: `clock: from flash`).
 30. **Easier games:** Lift starts slow with a wide green zone; Dance has 12 slow notes; presses count on button-down.

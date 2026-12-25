@@ -4,6 +4,7 @@
 #include <cstring>
 #include "hal/display.h"
 #include "hal/save.h"
+#include "party_life.h"
 
 namespace app {
 namespace {
@@ -171,7 +172,37 @@ void handleBrush(AppContext& c, const Ev& e, uint32_t now) {
   if (e.b == Btn::M) { c.scene = Scene::Home; if (c.brushSweeps && c.pet->s.clean >= 90) startAnim(c, Anim::Happy); }
 }
 
+// Growing up is a big moment: it wakes the screen.
+void showGrownUp(AppContext& c, uint32_t now) {
+  startAnim(c, Anim::Evolve);
+  showToast(c, c.grewUp, now, 4000);
+  c.grewUp[0] = '\0';
+  if (!c.screenOn) wakeScreenNow(c, now, false);
+}
+
+void showFind(AppContext& c, uint32_t now) {
+  int sv = c.pet->takeSouvenir();
+  char t[36];
+  snprintf(t, sizeof(t), "found: %s!", pet::souvenirName(sv));
+  showFindToast(c, sv, t, now, 3500);
+}
+
 }  // namespace
+
+void noteGrowth(AppContext& c, bool allForms) {
+  const char* const form = pet::stageName(c.pet->s.stage);
+  if (allForms) snprintf(c.grewUp, sizeof(c.grewUp), "%s! 6/6 +%u dew", form, unsigned(pet::rules::kAllFormsDew));
+  else snprintf(c.grewUp, sizeof(c.grewUp), "grew into %s!", form);
+}
+
+void showHomeNews(AppContext& c, uint32_t now) {
+  if (c.pet->s.stage == Stage::Dewstone) c.grewUp[0] = '\0';  // that was the pet before this one
+  const pet::HomeView view = {activeDeadline(now, c.toastUntilMs), partyOpen(), c.pet->s.dormant,
+                              c.scene == Scene::Home};
+  const pet::HomeNews news = pet::nextHomeNews(view, c.grewUp[0] != '\0', c.pet->newSouvenir >= 0);
+  if (news == pet::HomeNews::Growth) showGrownUp(c, now);
+  if (news == pet::HomeNews::Find) showFind(c, now);
+}
 
 void react(AppContext& c, pet::Reaction r, Anim okAnim, uint32_t now) {
   switch (r) {
@@ -279,7 +310,7 @@ void finishSendOff(AppContext& c, uint32_t now) {
   s = pet::graduatedState(s, c.pet->packMotifHead(), c.pet->dominant());
   c.pet->seed((uint64_t(esp_random()) << 32) | esp_random(), (uint64_t(esp_random()) << 32) | esp_random());
   s.lastSimEpoch = e;
-  c.hatchPhase = 0; c.sendOffAsked = false;
+  c.hatchPhase = 0;
   setScene(c, Scene::Hatch, now, true);  // a button still held must not start the warm-up
   showToast(c, "a new Dewstone...", now, 3000);
   markDirty(true);
@@ -299,7 +330,7 @@ void drawCareScene(AppContext& c, uint32_t now) {
       gfx::fillRect(14, 30, 132, 50, C_STRIP); gfx::frameRect(14, 30, 132, 50, C_BORDER);
       display::text(80, 38, "a long, good life...", C_TEXT, 1);
       display::text(80, 52, "graduate downriver?", C_DIM, 1);
-      display::text(80, 66, "(its Dewstone keeps its glow)", C_DIM, 1);
+      display::text(80, 66, "(its glow lives on)", C_DIM, 1);
       softKeys(c, "Not yet", "Graduate", "Not yet");
       break;
     case Scene::Carousel: drawCarousel(c, now); break;
@@ -319,7 +350,7 @@ void handleCareScene(AppContext& c, const Ev& e, uint32_t now) {
         c.peekUntilMs = 0;  // the farewell takes no input that could close it
         startAnim(c, Anim::Farewell);
       }
-      else { c.pet->sendOffLater(); c.sendOffAsked = false; markDirty(true); c.scene = Scene::Home; showToast(c, "not yet - stay a while", now); }
+      else { c.pet->sendOffLater(); markDirty(true); c.scene = Scene::Home; showToast(c, "not yet - stay a while", now); }
       break;
     case Scene::WakeAsk:
       if (e.k != Kind::Short) break;
