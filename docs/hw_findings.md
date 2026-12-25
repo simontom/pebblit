@@ -168,6 +168,26 @@ of the other rows are three virtual friends on the same board: with the radio on
 - **Not measured: any of this on the Pebblit itself.** Its ESP32 is another chip, and its panel was not on this SPI bus. Also not
   measured: a shared game with four boards, and heat with the receiver always on.
 
+## Checks of the friend visits (2026-12-25, `headless/`, three boards or virtual friends)
+| Check | Result |
+|---|---|
+| Supper with four pets and the radio, `perf` | 16.1 fps as intended, 83 to 84.5 % busy |
+| Free heap | 198 KB with four pets and the radio, 189 KB with the phone portal open |
+| Friends opened and left 20 times | heap the same to the byte: 245264 before and after. Longest loop 152 ms |
+| Phone portal opened during a visit | the visit ends, the portal opens. The first use of the portal keeps 6 KB for good |
+| `go home` and `do bed` during a visit | the visit ends, the radio is off |
+| `ntp` during a visit, with a saved network | `ntp: busy`, the visit goes on |
+| Friends opened with the screen off | the screen wakes and shows it |
+| List of games open for 40 s | the friends are still there, and the chosen game starts |
+| Growing up at the leaf | the friends stay, the pet has its new form |
+| A supper across 19:00 | goes on to its card, the pet stays up |
+| `save` ten times during a supper of three boards | nobody in the mist, 0 % lost |
+| First supper of the day | +8 Joy, +2 Bond, +3 Dew, once |
+| Second supper on the same day | nothing changes |
+| The same day after a restart | still "had it" |
+| Friends opened during a time sync, and 1.5 s after a restart | the leaf opens, the sync comes back later. The network was an invented one that is not there |
+| The host goes home, or restarts, during a game | another board keeps the leaf after 0.1 s, or 7.9 s. The points stay, the round goes on |
+
 ## Backlight - final (2026-12-12, extended 2026-12-14)
 - A minimal sketch that only blinks GPIO22 (no display init, no other pin touched) still has the backlight lit: it is powered by the board, not switched by any pin.
 - Probed both levels on 27, 4, 14, 21, 26, 32, 33 (MPU INT set to open-drain first for the HIGH probe): no effect.

@@ -1039,10 +1039,12 @@ On bare ESP32-S3 boards on one desk; all figures and how they were taken are in 
 - Radio on 15 ms (the first time after a boot up to 62 ms), off 9 ms, about 42 KB of heap while it is on.
 - A new host 100 ms after a goodbye, 7.9 s after the old one fell silent. The courses of a supper began on three boards within
   45 ms.
-- Shared games at 80 MHz: 25.0 fps, 84 to 86 % busy. These are Lift and Dance with three boards over the radio, and Lamb
-  Crossing with virtual friends and no radio. The numbers of phase 4 (24 fps, 90 % busy) are kept in these cases, but phase
-  4 asks for `party sim 3 air`, four pets and the radio together, and that was not measured. The 160 MHz fallback was not
-  built.
+- Shared games at 80 MHz: 25.0 fps. Lift and Dance are 84 to 86 % busy with three boards, and 88 to 89 % with
+  `party sim 3 air`, four pets and the radio together. The limits of phase 4 (24 fps, 90 % busy) are kept, Dance only just.
+  The 160 MHz fallback was not built.
+- The supper with `party sim 3 air`: at most 84.5 % busy. The limit is 85 %.
+- The checks of "On one board" and "On two boards" under "Tests" were done on the bench boards, but for those listed under
+  "Not tested". Their results are in docs/hw_findings.md, "Checks of the friend visits".
 
 ### Known limits
 - **R-4, a round can lose its common card.** On a bad link the next in line can miss the whole countdown of a host that is
@@ -1061,13 +1063,10 @@ On bare ESP32-S3 boards on one desk; all figures and how they were taken are in 
 - Range and walls: "a few rooms" under "Threats" is an assumption.
 - Four real boards. Four pets were only seen with virtual friends and in the tests.
 - Heat with the receiver always on.
-- A real time sync that is cancelled by a visit, and how long the lookup of a time server can block.
-- **No result is written down** for these checks of "On one board" and "On two boards" under "Tests": `perf` in the supper
-  and in Lift and Dance with `party sim 3 air`; the heap compared with the phone portal open; Friends opened and left 20
-  times (the 20 times in docs/hw_findings.md are the radio alone, in `peer_test/`); `ntp`, `portal`, `go home` and `do bed`
-  during a visit; Friends opened during a boot sync; `party open` with the screen off; the list of games open for 40 s;
-  growing up at the leaf; a supper across 19:00; 30 minutes as host with `temp`; `save` ten times during a supper; a second
-  supper on the same day on real boards.
+- A time sync that has reached its network when a visit cancels it, and how long the lookup of a time server can block. Only a
+  sync that was still looking for its network was cancelled.
+- `temp` during a visit: the bench boards have no sensor for it. Walking away with a board, to see the signal fade.
+- How the celebration of a growth looks at Home after a visit. The pet did grow at the leaf, and went Home in its new form.
 - The assumptions above are still the user's to confirm.
 
 ## Review amendments
