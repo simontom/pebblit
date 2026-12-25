@@ -96,6 +96,7 @@ void printParty(const AppContext& c) {
 // --- what only the board can do
 const char* open(AppContext& c, uint32_t now) {
   if (partyOpen()) return "party: Friends is open already";
+  if (c.anim == Anim::Farewell) return "busy: the pet is leaving, try again in a few seconds";
   c.lastInputMs = now;
   const pet::Reaction welcome = c.pet->canVisit();
   if (welcome != pet::Reaction::Ok && welcome != pet::Reaction::Asleep) return "refused";  // the hatching scene stays

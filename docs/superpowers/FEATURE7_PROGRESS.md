@@ -2,16 +2,16 @@
 
 For whoever goes on with this on another computer. The rules are in [the spec](FEATURE7_FRIEND_VISITS_SPEC.md), the
 tasks T1-T10 in [the plan](plans/2026-12-23-friend-visits.md). This file says what is done, what is not, and what was
-found on the way. Last update: 2026-12-25, midday.
+found on the way. Last update: 2026-12-25, afternoon.
 
-**The supper and the games together work, and everything is on one branch now:** `feature/friend-visits-b`. All seven
+**The supper and the games together work, and everything is in `main`.** All seven
 games have been played by three boards over ESP-NOW. The Pebblit itself still runs an older state: the menu item and the
 table, without the supper and the games. **All tasks are done and reviewed.** What is left is for the owner, see "Order from
 here", and nothing of this has been seen on the display of a Pebblit yet.
 
 ## Go on from here
 1. `git clone`, then `powershell -ExecutionPolicy Bypass -File setup.ps1` (checks), with `-Install` (installs).
-2. `git switch feature/friend-visits-b`: to play, and to go on.
+2. Work on a branch from `main`, as always.
 3. `powershell -ExecutionPolicy Bypass -File firmware/tools/gate.ps1` must end with `GATE GREEN`.
 4. Tell Claude: "Continue Feature 7 from docs/superpowers/FEATURE7_PROGRESS.md".
 
@@ -26,13 +26,8 @@ Not on GitHub: `backups/` with the full copy of the Pebblit's flash of 2026-12-2
 holds the saved WiFi passwords and this repository is public. Copy it by hand before you flash the Pebblit elsewhere.
 
 ## Branches
-| Branch | Holds |
-|---|---|
-| `main` | the target. Since 2026-12-25 it holds T1 and T2 (pull request 1, from `feature/friend-visits`): the session, without a menu item |
-| `feature/friend-visits-b` | **everything**: T1-T10, all fixes, and `main` up to 2b3b17b. To be merged into `main` |
-| `feature/friend-visits-supper`, `-fixes`, `-docs` | done, in `-b` |
-| `feature/friend-visits-games`, `-bot`, `-sim`, `-radio`, `-view` | done, all in `-b` |
-| `wip/...` | snapshots of files that were not committed yet: **not reviewed, may not build**. Useful only if the branch of the same name does not hold that work yet |
+Everything is in `main` since 2026-12-25: pull request 1 brought T1 and T2, the pull request from `feature/friend-visits-b` the
+rest. The branches `feature/friend-visits*` and `wip/friend-visits*` are deleted.
 
 ## Tasks
 | Task | State |
@@ -46,12 +41,11 @@ holds the saved WiFi passwords and this repository is public. Copy it by hand be
 | T7 console, virtual friends, manual, checks on the board | done, but for the checks on a Pebblit with a display |
 | T8 rounds of the shared games | done, reviewed, fixed |
 | T9 games on the screen | done: list, invitation, strip, card, console, virtual friends that play. The console part was reviewed with the whole branch |
-| T10 docs, "As built" | done on `-docs`; one review with 24 findings, corrected |
+| T10 docs, "As built" | done; one review with 24 findings, corrected |
 | Last review of the whole branch | done: 46 findings, 13 about the fixes, 51 about `FriendVisit`, see below |
 
 Order from here: the owner says yes or no to the 13 assumptions in the spec (number 11 changes a decision of 2026-12-13: Friends
-in the quiet menu); `-b` into `main`; flash the Pebblit and go through rows 62-72 of
-docs/smoke_test.md. **[FEATURE7_PEBBLIT_CHECKS.md](FEATURE7_PEBBLIT_CHECKS.md) lists all that waits for the Pebblit**, with the
+in the quiet menu); then the Pebblit. **[FEATURE7_PEBBLIT_CHECKS.md](FEATURE7_PEBBLIT_CHECKS.md) lists all that waits for the Pebblit**, with the
 backup and the flash command.
 
 ## Boards
@@ -150,6 +144,18 @@ what the way home has cleared already.
 | nit | F-11 | `bit()` stands in three files | fixed: `bitOf()` in `party_wire.h`, everywhere since V2-I7 |
 | nit | F-12 | `9866503` mixes a clean-up in `net.cpp` with bug fixes | open: the history stays as it is |
 | nit | F-13 | In `PartyRound::takeOver()` the variable `start` held an end | fixed |
+
+**Review of the merge with pull request 2, 2026-12-25, 16 findings.** It read what the merge changed and the check list for the
+Pebblit. Nothing was lost or doubled. The LEFT button was then tried on a bench board with timed presses, 11 cases, all right.
+| Severity | No. | Finding | State |
+|---|---|---|---|
+| minor | M-1 | The console could open Friends in the middle of a farewell | fixed |
+| nit | M-2 | LEFT held at Home while another scene opened: the pet still nuzzled afterwards | fixed: `swallowHeldButtons()` ends it |
+| nit | M-3 | The graduation question did not wait for a growth that was still to be shown (console only) | fixed |
+| nit | M-4 | The portal freed a scan that it had given up while the radio was still on | fixed, tried with a limit of 300 ms |
+| nit | M-5 | An argument alone on its line in `peer_test` | fixed |
+| minor | M-6 to M-11 | Check list: `warp` shows no growth, the Pebblit has no `ping`, 5 minutes without a press end a visit, `stat` has no uptime, a wrong name of a game, and the backup was optional without a way back | corrected |
+| nit | M-12 to M-16 | Check list: 8 s instead of 12, `Sync time`, `perf` twice, `backups` may be missing; the note about the LEFT button in smoke_test.md | corrected |
 
 **Final review of the whole branch, 2026-12-25, 46 findings.** Four reviewers, and a sceptic for each who tried to refute
 them. X1: found by the sceptic. Nothing critical.

@@ -84,6 +84,7 @@ void fallBackToDirect() {
 void stepScan(uint32_t now) {
   int n = WiFi.scanComplete();
   if (n == WIFI_SCAN_RUNNING && !pet::timeReached(now, g_deadline)) return;
+  if (n == WIFI_SCAN_RUNNING) detail::radioOff();  // given up: cacheScan() frees what the core may still be writing
   int best = cacheScan(n > 0 ? n : 0);
   if (best < 0) return fallBackToDirect();  // no saved network here: don't wait for a join
   const pet::WifiCred& c = detail::creds().items[best];

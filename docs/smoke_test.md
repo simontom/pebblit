@@ -12,7 +12,7 @@ Useful: `stat`, `set full 10`, `set clean 15`, `set joy 10`, `set dormant 1`, `w
 
 ## Waiting for the real Pebblit (written 2026-12-25)
 Naming, hatching, graduation and the LEFT button were tested on a bare ESP32-S3 (whole firmware, buttons held down with real
-timing, 54 checks): all OK. It has no panel, buttons, motion sensor or phone. Still to do on the Pebblit (COM4), with its pet
+timing, 54 checks): all OK, and the LEFT button again after its rule was merged with the one of Friends. It has no panel, buttons, motion sensor or phone. Still to do on the Pebblit (COM4), with its pet
 backed up first (portal → "Download backup", or `save dump`). Delete each line once it passes:
 - [ ] **Phone naming:** row 3 with a real phone: `[phone]`, scan both QR codes, type a name, Save → "Name saved.", the portal
   closes by itself after about 2 s and the pet is Home with its name. A bad name (`A1`) is refused.

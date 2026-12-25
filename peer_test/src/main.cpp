@@ -98,8 +98,7 @@ void count(Heard (&boards)[4], const net::PartyFrame& frame) {
 void printHeard(const Heard& b) {
   const uint32_t sent = b.total ? b.total : b.last;
   Serial.printf("ping: from ..%02X:%02X %lu of %lu frames, %s%.1f %% lost, heard %lu to %lu, %ld dBm\n", b.mac[4],
-                b.mac[5],
-                (unsigned long)b.count, (unsigned long)sent, b.total ? "" : "at least ",
+                b.mac[5], (unsigned long)b.count, (unsigned long)sent, b.total ? "" : "at least ",
                 100.0 * (sent - b.count) / sent, (unsigned long)b.first, (unsigned long)b.last,
                 b.count ? long(b.rssiSum / int32_t(b.count)) : 0L);
 }

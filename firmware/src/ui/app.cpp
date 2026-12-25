@@ -171,9 +171,8 @@ void askSendOff(uint32_t now) {
   if (c.scene == Scene::SendOff && now - c.sendOffAskedMs < kReadMs) swallowHeldButtons(c);
   const bool offered = c.pet->sendOffOffered() && !c.pet->asleep();
   if (c.scene == Scene::SendOff && !offered) setScene(c, Scene::Home, now, true);  // fell asleep: ask when it is awake
-  if (c.scene != Scene::Home || !c.screenOn || c.anim != Anim::None || !offered) return;
+  if (c.scene != Scene::Home || !c.screenOn || c.anim != Anim::None || c.grewUp[0] || !offered) return;
   c.sendOffAskedMs = now;
-  c.nuzzling = false;
   setScene(c, Scene::SendOff, now, true);
 }
 
@@ -303,6 +302,7 @@ void swallowHeldButtons(AppContext& c) {
   gestures.swallowHeld();
   c.rightDown = false;
   c.midDown = false;
+  c.nuzzling = false;  // a swallowed hold does not say when it ends
 }
 
 void reseedGames(AppContext& c) {
