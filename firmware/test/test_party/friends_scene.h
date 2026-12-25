@@ -12,6 +12,7 @@
 #include "party_life.h"
 #include "party_moves.h"
 #include "party_page.h"
+#include "round_show.h"
 #include "supper_pay.h"
 #include "supper_show.h"
 
@@ -26,13 +27,16 @@ class FriendsScene {
  public:
   explicit FriendsScene(uint32_t seed) : seed_(seed) { th::freshPet(pet_); }
 
-  // One line of the table: a console command, `btn`, or `wait <s>` for the patience of the tester.
+  // One line of the table: a console command, `btn`, `wait <s>` for the patience of the tester, or `game <points>`
+  // when my own game ends.
   void say(const char* line) {
     unsigned number = 0;
     if (std::sscanf(line, "wait %u", &number) == 1) return run(number * 1000);
     if (std::sscanf(line, "set full %u", &number) == 1) pet_.s.full = uint8_t(number);
     else if (std::sscanf(line, "set joy %u", &number) == 1) pet_.s.joy = uint8_t(number);
+    else if (std::sscanf(line, "set energy %u", &number) == 1) pet_.s.energy = uint8_t(number);
     else if (std::sscanf(line, "time %u", &number) == 1) epoch_ = number;
+    else if (std::sscanf(line, "game %u", &number) == 1) endGame(uint8_t(number));
     else if (std::strncmp(line, "btn ", 4) == 0) button(line + 4);
     else party(line);
     run(100);
@@ -73,8 +77,10 @@ class FriendsScene {
     }
     if (radioState() == RadioState::Ready) stepSession();
     if (!open_) return;
-    preparePage();
-    read();
+    if (!round_.playing()) {  // else my game is on the screen
+      preparePage();
+      read();
+    }
     const T home = patience_.step(now_, radioState(), player_);
     if (home != kNoText) goHome(home);
   }
@@ -96,8 +102,20 @@ class FriendsScene {
       takeFrames(now_, player_, frame, [this](AirFrame& next) { return crowd_->receive(now_, next); });
     }
     player_.step(now_);
-    round_.step(now_);
+    stepRound();
     stepSupper();
+  }
+  void stepRound() {
+    round_.step(now_);
+    Game game;
+    uint32_t seed, startMs;
+    bool slowDance;
+    if (open_ && round_.takeStart(game, seed, startMs, slowDance)) round_.report(0, RoundState::Playing, false);
+    roundShow_.step(now_, player_, round_);
+  }
+  void endGame(uint8_t points) {
+    TEST_ASSERT_TRUE_MESSAGE(round_.playing(), "no game runs");
+    round_.report(points, RoundState::Done, false);
   }
   SupperGain stepSupper() {
     const bool fed = fedToday(pet_, pals_);
@@ -126,13 +144,17 @@ class FriendsScene {
 
   // --- the screen
   void preparePage() {
-    page_ = show_.on() ? show_.page(player_, supper_) : lobby_.page(now_, radioState(), player_);
+    if (show_.on()) page_ = show_.page(player_, supper_);
+    else if (roundShow_.on()) page_ = roundShow_.page(now_, player_, round_);
+    else page_ = lobby_.page(now_, radioState(), player_);
     leaveBox_.cover(page_, player_);
     guard_.follow(now_, page_);
     if (!toldLate_ && atLeaf(player_) && pet_.inQuietHours(epoch_)) {
       toldLate_ = true;
       news_.say(T::StayingUp);
     }
+    const T notice = roundShow_.takeNotice();
+    if (notice != kNoText) news_.say(notice);
     news_.step(now_, player_, page_);
   }
   void read() {
@@ -147,10 +169,15 @@ class FriendsScene {
     note(cardText(cardLine()));
     if (cardLine() == CardLine::Gain) cardNamedGain_ = true;
     if (leaveBox_.open()) return;
+    if (!show_.on() && roundShow_.cardUp()) readRows();
     char line[40] = "";
     if (news_.showing()) news_.text(line, sizeof(line));
     else if (telling) show_.text(now_, line, sizeof(line));
     if (line[0] != '\0') noteLine(line);
+  }
+  void readRows() {
+    RoundRow rows[kPartyMax];
+    for (int i = 0, n = roundShow_.rows(player_, round_, rows); i < n; ++i) note(rows[i].what);
   }
   CardLine cardLine() const { return show_.cardLine(now_, supper_, pay_, pet_.s.full < rules::kCallBelow); }
   void note(T what) {
@@ -161,7 +188,8 @@ class FriendsScene {
     for (T what : {T::Joins, T::WavesGoodbye, T::MistHides, T::IsBack, T::LostSight, T::GrewUp, T::KeepsLeaf,
                    T::YouKeepLeaf, T::StayingUp, T::LeafFull, T::NoAnswer, T::Feeds, T::RiverServes, T::FavouriteDish,
                    T::BerryTreat, T::TeaFor, T::SupperJoy, T::SupperDew, T::Bye, T::ByeWithJoy, T::ByeWithDew,
-                   T::CalmRiver, T::DriftsOn, T::WifiStillBusy, T::RadioFailed}) {
+                   T::CalmRiver, T::DriftsOn, T::WifiStillBusy, T::RadioFailed, T::MaybeLater, T::TooSleepy,
+                   T::GamesUpdate}) {
       const bool dew = what == T::SupperDew || what == T::ByeWithDew;
       for (const char* a : kNames) {
         for (const char* b : kNames) {
@@ -180,12 +208,13 @@ class FriendsScene {
     TEST_ASSERT_TRUE_MESSAGE(command.verb != PartyVerb::Unknown, line);
     if (standsForKey(command.verb)) pressed();
     const char* answer =
-        runPartyCommand(now_, command, {player_, supper_, round_, crowd_ ? &*crowd_ : nullptr, page_.leaf, true});
+        runPartyCommand(now_, command, {player_, supper_, round_, crowd_ ? &*crowd_ : nullptr, page_.leaf, fit()});
     if (answer != nullptr) return TEST_ASSERT_EQUAL_STRING_MESSAGE("ok", answer, line);
     switch (command.verb) {
       case PartyVerb::Sim: crowd_.emplace(uint8_t(command.value), command.lossPercent, seed_); break;
       case PartyVerb::Open:
         open_ = true;
+        roundShow_ = RoundShow();
         request_ = RadioRequest(now_);
         lobby_ = PartyLobby(now_);
         patience_ = PartyPatience(now_);
@@ -197,6 +226,7 @@ class FriendsScene {
       default: TEST_FAIL_MESSAGE(line);
     }
   }
+  bool fit() const { return pet_.canPlay() == Reaction::Ok; }
   void pressed() {
     patience_.pressed(now_);
     supper_.pressed(now_);
@@ -214,6 +244,7 @@ class FriendsScene {
   }
   void press(T key) {
     news_.keyActs();
+    if (roundShow_.press(now_, key, player_, round_, fit())) return;
     switch (key) {
       case T::KeyNext: guard_.chose(lobby_.next(player_.leaves())); break;
       case T::KeyHome: goHome(T::Bye); break;
@@ -238,6 +269,7 @@ class FriendsScene {
   Party player_{air_};
   PartyRound round_{player_};
   Supper supper_{player_};
+  RoundShow roundShow_;
   SupperShow show_;
   SupperPay pay_;
   RadioRequest request_;

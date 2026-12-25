@@ -10,7 +10,7 @@ namespace {
 using namespace pet;
 using T = PartyText;
 
-// Console lines in order; `wait <s>` is the patience of the tester.
+// Console lines in order; `wait <s>` is the patience of the tester, `game <points>` is how my own game ended.
 struct Way {
   T what;
   const char* start;
@@ -25,6 +25,9 @@ constexpr char kItsLeaf[] = "party sim 1; party open; wait 7; party join; wait 1
 constexpr char kBring[] = "party sim 1; party open; party set; wait 5; party supper; party skip";
 constexpr char kServe[] =
     "party sim 1; party open; party set; wait 5; party supper; party skip; party skip; party skip";
+constexpr char kAsked[] = "party sim 1; party open; party set; wait 5; party friend 1 offer lift; wait 4";
+// My game runs: Play opens the list, Play again asks for the marked game.
+constexpr char kGame[] = "party sim 1; party open; party set; wait 5; btn r; btn m; wait 9";
 constexpr char kFour[] = "party sim 3; party open; party set; wait 9; party supper; party skip";  // Bring, all here
 
 // In the order of PartyText.
@@ -93,6 +96,20 @@ constexpr Way kWays[] = {
     {T::CalmRiver, kOpen, "wait 61"},
     {T::DriftsOn, kMyLeaf, "wait 301"},
 
+    {T::AskingFriends, kItsLeaf, "btn r; btn m"},
+    {T::Invitation, kAsked, ""},
+    {T::WaitingFor, "party sim 2; party open; party set; wait 7", "party friend 1 offer lift; wait 1; party yes"},
+    {T::MaybeLater, kMyLeaf, "party friend 1 watch; btn r; btn m; wait 20"},
+    {T::GameStarts, kMyLeaf, "btn r; btn m; wait 5"},
+    {T::TooSleepy, kMyLeaf, "set energy 10; btn r"},
+    {T::GamesUpdate, kMyLeaf, "party friend 1 rules; wait 1; btn r"},
+    {T::Together, kGame, "game 1"},
+    {T::WhatATeam, kGame, "game 50; wait 90"},
+    {T::LovelyRound, kGame, "game 0; wait 90"},
+    {T::StillPlaying, kGame, "game 1"},
+    {T::Rested, kGame, "party friend 1 leave; game 1; wait 2"},
+    {T::InTheMist, kGame, "party friend 1 mute 20; wait 4; game 1"},
+
     {T::KeyBack, kOpen, ""},
     {T::KeyRetry, "party radio fail", "party open"},
     {T::KeySetLeaf, kOpen, ""},
@@ -103,6 +120,7 @@ constexpr Way kWays[] = {
     {T::KeyWave, kMyLeaf, ""},
     {T::KeyGlow, kItsLeaf, ""},
     {T::KeySupper, kMyLeaf, ""},
+    {T::KeyPlay, kMyLeaf, ""},
     {T::KeyCracker, kBring, ""},
     {T::KeyDrop, kBring, ""},
     {T::KeyBerry, kBring, ""},
@@ -112,25 +130,22 @@ constexpr Way kWays[] = {
     {T::KeySplash, kServe, "party skip"},
     {T::KeyHop, kServe, "party skip"},
     {T::KeyOk, kServe, "party skip; party skip; party skip"},
+    {T::KeyUp, kMyLeaf, "btn r"},
+    {T::KeyDown, kMyLeaf, "btn r"},
+    {T::KeyWatch, kAsked, ""},
+    {T::KeyPlayToo, kAsked, ""},
+    {T::KeyAgain, kGame, "game 1; wait 90"},
+    {T::KeyLeaf, kGame, "game 1; wait 90"},
 };
 constexpr size_t kWayCount = sizeof(kWays) / sizeof(kWays[0]);
 
-// The games of Part B bring these, and the commands for them.
-bool ofTheGames(T what) {
-  if (what >= T::AskingFriends && what <= T::InTheMist) return true;
-  return what == T::KeyPlay || what >= T::KeyUp;
-}
-
 void test_every_text_has_its_line_in_the_table() {
-  size_t line = 0;
   for (unsigned i = 0; i < kPartyTexts; ++i) {
     char text[40];
     partyText(T(i), {}, text, sizeof(text));
-    if (ofTheGames(T(i))) continue;
-    TEST_ASSERT_TRUE_MESSAGE(line < kWayCount && kWays[line].what == T(i), text);
-    ++line;
+    TEST_ASSERT_TRUE_MESSAGE(i < kWayCount && kWays[i].what == T(i), text);
   }
-  TEST_ASSERT_EQUAL_UINT32(kWayCount, line);
+  TEST_ASSERT_EQUAL_UINT32(kPartyTexts, kWayCount);
 }
 
 constexpr uint32_t kEvenings = 10;

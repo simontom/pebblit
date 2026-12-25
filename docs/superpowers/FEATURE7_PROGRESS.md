@@ -51,8 +51,7 @@ holds the saved WiFi passwords and this repository is public. Copy it by hand be
 | T10 docs, "As built" | done on `-docs`; one review with 24 findings, corrected |
 | Last review of the whole branch | not started |
 
-Order from here: the lines of the game texts in `test_shown.cpp` (`ofTheGames()` leaves them out so far); the last review of the
-whole branch, the console part of T9 above all; `-b` into the target when nobody else works there.
+Order from here: the last review of the whole branch, the console part of T9 above all; `-b` into the target when nobody else works there.
 
 ## Boards
 - The Pebblit runs 735a495 since 2026-12-24, 08:13. Its start was not watched, and it needs one more flash.
