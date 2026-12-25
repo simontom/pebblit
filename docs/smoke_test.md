@@ -9,6 +9,19 @@ Useful: `stat`, `set full 10`, `set clean 15`, `set joy 10`, `set dormant 1`, `w
 - **Menu (carousel):** LEFT/RIGHT browse, MIDDLE open, MIDDLE long = back.
 - Any press while the screen is off only wakes it. The screen sleeps after 30 s.
 
+## Waiting for the real Pebblit (written 2026-12-25)
+Naming, hatching, graduation and the LEFT button were tested on a bare ESP32-S3 (whole firmware, buttons held down with real
+timing, 54 checks): all OK. It has no panel, buttons, motion sensor or phone. Still to do on the Pebblit (COM4), with its pet
+backed up first (portal → "Download backup", or `save dump`). Delete each line once it passes:
+- [ ] **Phone naming:** row 3 with a real phone: `[phone]`, scan both QR codes, type a name, Save → "Name saved.", the portal
+  closes by itself after about 2 s and the pet is Home with its name. A bad name (`A1`) is refused.
+- [ ] **Fingers:** items 21 and 27 with the real buttons: hold Wait, waking with a held RIGHT, a quick press as the
+  graduation question appears, a long and then a short LEFT on Home.
+- [ ] **Shake and face down during the farewell** (item 21): nothing reacts, the screen stays on.
+- [ ] **Auto-rotate** (Settings → Rotate 180 → auto, Motion setup done): turn the board over while holding a button: it flips
+  only after the release.
+- [ ] **On the panel:** the hatch messages and "hold Wait: settings" are readable, and `perf` on Home is as before.
+
 ## Checklist
 | # | Do | Expect |
 |---|---|---|
