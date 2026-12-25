@@ -2,7 +2,7 @@
 
 For whoever goes on with this on another computer. The rules are in [the spec](FEATURE7_FRIEND_VISITS_SPEC.md), the
 tasks T1-T10 in [the plan](plans/2026-12-23-friend-visits.md). This file says what is done, what is not, and what was
-found on the way. Last update: 2026-12-24, 23:50.
+found on the way. Last update: 2026-12-25, 01:30.
 
 **The supper and the games together work, and everything is on one branch now:** `feature/friend-visits-b`. All seven
 games have been played on boards: Pebble Lift, Stone Skip, Drip Catch, Three Leaves and River Dance by three boards over
@@ -29,9 +29,9 @@ holds the saved WiFi passwords and this repository is public. Copy it by hand be
 | Branch | Holds |
 |---|---|
 | `feature/friend-visits` | the target: T1 and the finished session T2. Other sessions of the owner work there too |
-| `feature/friend-visits-b` | **everything**: T1-T9, the fixes, and the newer commits of the target. To be merged into the target |
-| `feature/friend-visits-supper` | the open S findings are being fixed there. Then into `-b` |
-| `feature/friend-visits-fixes` | more tests for the Friends scene (SC-18). Then into `-b` |
+| `feature/friend-visits-b` | **everything**: T1-T10, all fixes, and the newer commits of the target. To be merged into the target |
+| `feature/friend-visits-supper` | done, in `-b` (up to `bbb26e1`; look for newer commits, only tests were still being tried) |
+| `feature/friend-visits-fixes`, `-docs` | done, in `-b` |
 | `feature/friend-visits-docs` | T10: the manual with its PDF, the smoke test, the measured figures, the spec "As built". Then into `-b` |
 | `feature/friend-visits-games`, `-bot`, `-sim`, `-radio`, `-view` | done, all in `-b` |
 | `wip/...` | snapshots of files that were not committed yet: **not reviewed, may not build**. Useful only if the branch of the same name does not hold that work yet |
@@ -51,7 +51,8 @@ holds the saved WiFi passwords and this repository is public. Copy it by hand be
 | T10 docs, "As built" | done on `-docs`; one review with 24 findings, corrected |
 | Last review of the whole branch | not started |
 
-Order from here: `-supper` and `-fixes` into `-b`, each with a green gate; `-docs` into `-b`; the last review; `-b` into the target.
+Order from here: the lines of the game texts in `test_shown.cpp` (`ofTheGames()` leaves them out so far); the last review of the
+whole branch, the console part of T9 above all; `-b` into the target when nobody else works there.
 
 ## Boards
 - The Pebblit runs 735a495 since 2026-12-24, 08:13. Its start was not watched, and it needs one more flash.
@@ -87,24 +88,28 @@ Every finding is listed, nits included. The owner decides about the open ones.
 | nit | R-13 | Three test loops without a limit | fixed |
 | nit | R-14, R-15 | Two comments, one wrong, one in the wrong place | fixed |
 | important | S-1 | `peer_test/` did not compile | fixed |
-| minor | S-2 | A guest that comes late reads "the river serves PIP" in its own words | open |
+| minor | S-2 | A guest that comes late reads "the river serves PIP" in its own words | fixed: the show asks the supper who was served |
 | minor | S-3 | An older copy of the table thanked and served again | fixed on `-fixes` |
-| minor | S-4 | 31 of 39 changes of `supper_show.cpp` are not noticed by any test | open |
-| nit | S-5 | The card of the last supper may show at the next visit | open |
-| nit | S-6 | The Supper key does nothing right after OK on the card | open |
-| nit | S-7 | The card first says "what a lovely evening", then what was really reached | open |
-| nit | S-8 | "one leaf, 1 stones" | open |
-| nit | S-9 | Paid, but not told, when the seat is lost just then | open |
-| nit | S-10 | The time bar also shows while only watching | open |
-| nit | S-11 | `<` and `>` are shown when they do nothing | open |
-| nit | S-12 | A dish is shown for a pet that does not eat | open |
-| nit | S-13 | A raw time of 0 where `stamp()` belongs | open |
-| nit | S-14 | A new pet on a seat inherits the movement of the one before | open |
+| minor | S-4 | 31 of 39 changes of `supper_show.cpp` are not noticed by any test | tests added: 106 of 110 such changes are noticed now, and nobody could see the other four |
+| nit | S-5 | The card of the last supper may show at the next visit | fixed, test added |
+| nit | S-6 | The Supper key does nothing right after OK on the card | fixed |
+| nit | S-7 | The card first says "what a lovely evening", then what was really reached | fixed: the line stays empty until it is known |
+| nit | S-8 | "one leaf, 1 stones" | fixed |
+| nit | S-9 | Paid, but not told, when the seat is lost just then | fixed: the strip or the goodbye tells it |
+| nit | S-10 | The time bar also shows while only watching | fixed |
+| nit | S-11 | `<` and `>` are shown when they do nothing | fixed |
+| nit | S-12 | A dish is shown for a pet that does not eat | fixed |
+| nit | S-13 | A raw time of 0 where `stamp()` belongs | fixed |
+| nit | S-14 | A new pet on a seat inherits the movement of the one before | fixed |
 | nit | S-15 to S-19 | Small things of `peer_test/` and its scripts | fixed |
-| nit | S-20 | Spec and code differ on the seat of a board that restarted | fixed: Part B brought the rule of the spec into the code, with tests (`test_held.cpp`) |
+| nit | S-20 | Spec and code differ on the seat of a board that restarted | fixed |
 
-**First review of supper, scene and wiring, 49 findings (SL, SC, W, listed below):** all are fixed by now, on `-b` and
-`-fixes`, but for these: SL-2 (more seeds not tried), SL-11 (large stack frames in tests), SC-18 (tests), W-14.
+**First review of supper, scene and wiring, 49 findings (SL, SC, W, listed below):** all are fixed, but for these: SL-2, no fault
+found in 3500 evenings (ten rare ones end without a finale, because the host vanished before anybody had heard of the
+supper); SL-11, large stack frames in tests; W-14, only about the history.
+
+**Reviews of the last fixes, 15 + 9 findings, and 24 on the documents:** all closed. The supper ones changed what the player
+reads, the scene ones only added tests.
 
 **Design:** 78 findings (23 major, 36 minor, 19 nits), in the spec under "Review amendments". 77 applied, 1 in part.
 
