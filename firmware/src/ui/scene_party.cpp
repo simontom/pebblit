@@ -91,7 +91,7 @@ void preparePage(AppContext& c, uint32_t now) {
   else ui.page = ui.lobby.page(now, radioState(now), ui.party);
   ui.leaveBox.cover(ui.page, ui.party);
   if (ui.guard.follow(now, ui.page)) swallowHeldButtons(c);
-  if (!ui.toldLate && atLeaf(ui.party) && c.pet->inQuietHours(nowEpoch())) {
+  if (!ui.toldLate && ui.party.atLeaf() && c.pet->inQuietHours(nowEpoch())) {
     ui.toldLate = true;
     ui.news.say(T::StayingUp);
   }
@@ -106,7 +106,7 @@ void addGestures(PartyMember& member, uint8_t seat, uint32_t now) {
 }
 
 void addPets(uint32_t now) {
-  const bool friends = atLeaf(ui.party);
+  const bool friends = ui.party.atLeaf();
   const uint8_t mine = ui.roundShow.cardUp() ? ui.party.seatOfMine() : ui.party.mySeat();
   if (!friends || mine == pet::kNoSeat) {
     PartyMember& own = ui.view.add(0, ui.card);
@@ -193,7 +193,7 @@ void showLeaf(AppContext& c, uint32_t now) {
 }
 
 bool partyGlows(const AppContext& c, uint32_t now) {
-  return c.scene == Scene::Party && atLeaf(ui.party) &&
+  return c.scene == Scene::Party && ui.party.atLeaf() &&
          pet::motifAt(ui.card.motif, msSince(now, glowStart(ui.party.mySeat()))).on;
 }
 
@@ -264,7 +264,7 @@ void handleParty(AppContext& c, const Ev& e, uint32_t now) {
 
 void drawFriends(AppContext& c, uint32_t now) {
   ui.view.clear();
-  ui.view.leafOut = atLeaf(ui.party);
+  ui.view.leafOut = ui.party.atLeaf();
   ui.view.need = c.pet->topNeed();
   ui.view.wornOut = c.pet->s.energy == 0;
   addPets(now);

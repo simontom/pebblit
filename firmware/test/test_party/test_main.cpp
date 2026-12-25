@@ -36,7 +36,9 @@ PET_TEST_MAIN {
   run_round_air_tests();
   run_round_crowd_tests();
   run_round_show_tests();
+  run_round_countdown_tests();
   run_round_card_tests();
+  run_round_rows_tests();
   run_page_tests();
   run_supper_show_tests();
   run_supper_told_tests();

@@ -4,13 +4,14 @@
 #include <iterator>
 
 namespace pet {
-namespace {
-
-constexpr uint8_t bit(uint8_t seat) { return uint8_t(1u << seat); }
 
 Dish favouriteDish(const PartyCard& card) {
   return card.favourite == Food::Raindrop ? Dish::Raindrop : Dish::Cracker;
 }
+
+namespace {
+
+constexpr uint8_t bit(uint8_t seat) { return uint8_t(1u << seat); }
 
 // Numbers of suppers wrap, and 0 means "none yet": nobody eats a supper with that number.
 bool newer(uint8_t a, uint8_t b) { return a != 0 && (b == 0 || int8_t(a - b) > 0); }
@@ -53,21 +54,16 @@ void Supper::step(uint32_t now) {
 
 // --- what the table says
 
-bool Supper::atTable() const {
-  const PartyState state = party_->state();
-  return state == PartyState::Hosting || state == PartyState::Seated || state == PartyState::Rejoining;
-}
-
 bool Supper::in(Course course) const {
   const TableFrame& t = party_->table();
-  return atTable() && t.phase == PartyPhase::Supper && t.course == course;
+  return party_->atLeaf() && t.phase == PartyPhase::Supper && t.course == course;
 }
 
 const PartyLive& Supper::liveOf(uint8_t seat) const {
   return seat == party_->mySeat() ? party_->live() : party_->seat(seat)->live;
 }
 
-bool Supper::eating() const { return atTable() && atSupper(party_->table(), party_->live()); }
+bool Supper::eating() const { return party_->atLeaf() && atSupper(party_->table(), party_->live()); }
 
 bool Supper::eats(uint8_t seat) const {
   return party_->seat(seat) != nullptr && atSupper(party_->table(), liveOf(seat));
@@ -76,7 +72,7 @@ bool Supper::eats(uint8_t seat) const {
 // Numbers of suppers and seats belong to a table: what I ate or served at another one means nothing here. This has to
 // be gone before I sit down, because the host does not listen to a pet that says it has served its own seat.
 void Supper::followTable() {
-  const uint32_t table = atTable() ? party_->table().head.table : 0;
+  const uint32_t table = party_->atLeaf() ? party_->table().head.table : 0;
   if (table == table_) return;
   table_ = table;
   party_->live().supper = 0;
@@ -117,7 +113,8 @@ void Supper::followCourse(uint32_t now) {
     courseAt_ = pressedAt_ = gatherAt_ = now;
   }
   const bool inTime = t.phase == PartyPhase::Supper && t.course < Course::Serve;
-  if (atTable() && inTime && party_->mySeat() != kNoSeat && newer(t.supper, party_->live().supper)) joinSupper(now);
+  const bool seated = party_->atLeaf() && party_->mySeat() != kNoSeat;
+  if (seated && inTime && newer(t.supper, party_->live().supper)) joinSupper(now);
 }
 
 void Supper::joinSupper(uint32_t now) {
@@ -212,7 +209,7 @@ bool Supper::takeSettlement() {
 }
 
 bool Supper::cardUp() const {
-  if (!atTable()) return false;
+  if (!party_->atLeaf()) return false;
   return party_->table().phase == PartyPhase::Supper ? in(Course::Card) : cardMissed_;
 }
 

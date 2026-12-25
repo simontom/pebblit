@@ -13,18 +13,7 @@ constexpr int kScreenWide = 160, kLetterWide = 6;
 constexpr uint8_t bit(uint8_t place) { return uint8_t(1u << place); }
 
 // A guest that has lost its seat for a moment still sees its table.
-bool atTable(const Party& party) {
-  const PartyState state = party.state();
-  return state == PartyState::Hosting || state == PartyState::Seated || state == PartyState::Rejoining;
-}
-
 bool answered(RoundState state) { return state == RoundState::Ready || state == RoundState::Watch; }
-
-void setKeys(PartyPage& page, T left, T middle, T right) {
-  page.keys[0] = left;
-  page.keys[1] = middle;
-  page.keys[2] = right;
-}
 
 void nameOf(const Party& party, uint8_t seat, char out[kCardNameLen + 1]) {
   const SeatRecord* const record = party.seat(seat);
@@ -79,7 +68,7 @@ void RoundShow::look(const Party& party, PartyRound& round) {
 }
 
 RoundShow::View RoundShow::viewOf(const Party& party, const PartyRound& round) const {
-  if (!atTable(party) || round.playing()) return View::Leaf;
+  if (!party.atLeaf() || round.playing()) return View::Leaf;
   const TableFrame& t = party.table();
   const RoundState mine = round.of(party.mySeat()).state;
   switch (t.phase) {
@@ -106,7 +95,7 @@ RoundShow::View RoundShow::viewOf(const Party& party, const PartyRound& round) c
 void RoundShow::tellTheEnd(const Party& party, const PartyRound& round) {
   const PartyPhase phase = party.table().phase;
   if (!hoping_ || round.asking() || phase == PartyPhase::Offer || phase == PartyPhase::Countdown) return;
-  if (phase == PartyPhase::Gather && atTable(party) && !round.playing()) notice_ = T::MaybeLater;
+  if (phase == PartyPhase::Gather && party.atLeaf() && !round.playing()) notice_ = T::MaybeLater;
   hoping_ = false;
 }
 
@@ -177,7 +166,7 @@ bool RoundShow::press(uint32_t now, T key, const Party& party, PartyRound& round
 // --- the list of games
 
 void RoundShow::openList(const Party& party, PartyRound& round, bool fit) {
-  if (!atTable(party) || party.table().phase != PartyPhase::Gather || party.hereCount() < 2) return;
+  if (!party.atLeaf() || party.table().phase != PartyPhase::Gather || party.hereCount() < 2) return;
   if (!round.rulesMatch()) {
     notice_ = T::GamesUpdate;
   } else if (!fit) {

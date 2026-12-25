@@ -5,12 +5,6 @@ namespace {
 
 using T = PartyText;
 
-void setKeys(PartyPage& page, PartyText left, PartyText middle, PartyText right = kNoText) {
-  page.keys[0] = left;
-  page.keys[1] = middle;
-  page.keys[2] = right;
-}
-
 PartyPage message(PartyText line1, PartyText line2, PartyText middle, PartyText right = kNoText) {
   PartyPage page;
   page.line1 = line1;
@@ -69,17 +63,19 @@ PartyPage tablePage(uint32_t now, const Party& party) {
 
 }  // namespace
 
-bool atLeaf(const Party& party) {
-  return party.state() > PartyState::Joining && party.state() < PartyState::Parting;
+void setKeys(PartyPage& page, PartyText left, PartyText middle, PartyText right) {
+  page.keys[0] = left;
+  page.keys[1] = middle;
+  page.keys[2] = right;
 }
 
 bool LeaveBox::ask(const Party& party) {
-  open_ = atLeaf(party);
+  open_ = party.atLeaf();
   return open_;
 }
 
 void LeaveBox::cover(PartyPage& page, const Party& party) {
-  if (!atLeaf(party)) open_ = false;
+  if (!party.atLeaf()) open_ = false;
   if (!open_) return;
   page.line1 = T::LeaveAsk;
   page.line2 = kNoText;

@@ -50,7 +50,7 @@ void PartyMoves::follow(uint32_t now, Seat& seat, uint32_t nonce, const PartyLiv
 }
 
 void PartyMoves::step(uint32_t now, Party& party) {
-  if (atLeaf(party)) follow(now, own_, kMe, party.live());
+  if (party.atLeaf()) follow(now, own_, kMe, party.live());
   else own_ = {};
   for (uint8_t i = 0; i < kWireSeats; ++i) {
     Seat& seat = seats_[i];

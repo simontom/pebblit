@@ -252,16 +252,16 @@ void bubbleAct(AppContext& c, uint32_t now) {
     default:  // nothing needed: say hi to a visitor, or a hop and its glow motif
       if (greetVisitor(c, now)) break;
       startAnim(c, Anim::Hi);
-      c.greetStartMs = c.greetEndMs = now;
-      for (int i = 0; i < 5; ++i) c.greetEndMs += c.pet->motif(i).len * 100u;
+      c.greetStartMs = now;
+      c.greetEndMs = now + pet::motifLengthMs(*c.pet);
       break;
   }
 }
 
 void greet(AppContext& c, uint32_t now) {
   if (c.pet->s.stage == Stage::Dewstone || c.pet->s.dormant) return;
-  c.greetStartMs = c.greetEndMs = now + 300;
-  for (int i = 0; i < 5; ++i) c.greetEndMs += c.pet->motif(i).len * 100u;
+  c.greetStartMs = now + 300;
+  c.greetEndMs = c.greetStartMs + pet::motifLengthMs(*c.pet);
   if (!c.pet->asleep()) {
     if (c.pet->s.bond >= 60) startAnim(c, Anim::Happy);  // happy hop
     if (c.pet->s.bond > 150) c.greetEndMs += 600;        // seam flares a little longer

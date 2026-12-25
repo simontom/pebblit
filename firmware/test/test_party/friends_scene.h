@@ -152,7 +152,7 @@ class FriendsScene {
     else page_ = lobby_.page(now_, radioState(), player_);
     leaveBox_.cover(page_, player_);
     guard_.follow(now_, page_);
-    if (!toldLate_ && atLeaf(player_) && pet_.inQuietHours(epoch_)) {
+    if (!toldLate_ && player_.atLeaf() && pet_.inQuietHours(epoch_)) {
       toldLate_ = true;
       news_.say(T::StayingUp);
     }

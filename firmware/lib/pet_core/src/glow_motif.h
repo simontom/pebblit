@@ -25,4 +25,10 @@ constexpr MotifGlow motifAt(const Pet::MotifStep (&motif)[kMotifSteps], uint32_t
   return {};
 }
 
+inline uint32_t motifLengthMs(const Pet& pet) {
+  uint32_t length = 0;
+  for (int i = 0; i < kMotifSteps; ++i) length += pet.motif(i).len * kMotifUnitMs;
+  return length;
+}
+
 }  // namespace pet

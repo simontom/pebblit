@@ -28,7 +28,7 @@ struct PartyPage {
 };
 
 // Is my pet at the leaf, on the screen? Also while it knocks for a seat that it has lost.
-bool atLeaf(const Party& party);
+void setKeys(PartyPage& page, PartyText left, PartyText middle, PartyText right = kNoText);
 
 // The box "leave the leaf?" over the page of the leaf. It closes by itself when my pet is there no more.
 class LeaveBox {

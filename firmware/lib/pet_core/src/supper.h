@@ -22,6 +22,7 @@ struct CourseTime {
   uint32_t minMs, maxMs;  // it ends at the first when everybody has acted, and in any case at the last
 };
 CourseTime courseTime(Course course, uint8_t pets);
+Dish favouriteDish(const PartyCard& card);
 
 // The line about the own pet. NotYet: it has eaten along for less than 20 s, so nobody can say yet what it gets.
 // StillHungry may follow (SupperShow::cardLine()): that is not for the table to know.
@@ -65,7 +66,6 @@ class Supper {
     bool tea = false;
   };
 
-  bool atTable() const;
   bool in(Course course) const;
   const PartyLive& liveOf(uint8_t seat) const;  // of a taken seat; my own is newer than what the host says
   bool hungry(uint8_t seat) const;              // here, eats along, and nobody has served it yet

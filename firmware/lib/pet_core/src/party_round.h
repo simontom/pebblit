@@ -77,7 +77,6 @@ class PartyRound {
   };
 
   const TableFrame& table() const { return party_->table(); }
-  bool atTable() const;
   bool isHere(uint8_t seat) const;
   bool isThere(uint8_t seat) const;  // here or in the mist
   const PartyLive* liveOf(uint8_t seat) const;  // nullptr: nobody there. My own is newer than what the host says

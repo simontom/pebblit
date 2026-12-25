@@ -78,6 +78,7 @@ class Party {
   bool leafNear(uint32_t now) const;  // a guest of some leaf is heard: its host will be listed soon
   const TableFrame& table() const { return table_; }
   const SeatRecord* seat(uint8_t index) const;  // nullptr: there is no such seat, or nobody on it
+  bool atLeaf() const;                          // mine or a friend's, also while I knock again for a lost seat
   uint8_t mySeat() const { return mySeat_; }    // kNoSeat: not at a table
   uint8_t seatOfMine() const;  // also while I knock again and the host still holds my points; kNoSeat: none
   uint8_t gamesRev() const { return gamesRev_; }

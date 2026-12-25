@@ -18,17 +18,12 @@ uint32_t leftOfRound(uint32_t now, uint32_t start) {
 // --- what the table and the others say
 
 bool PartyRound::mineOnTable() const {
-  return atTable() && table().phase >= PartyPhase::Countdown && table().round == party_->live().round;
-}
-
-bool PartyRound::atTable() const {
-  const PartyState state = party_->state();
-  return state == PartyState::Hosting || state == PartyState::Seated || state == PartyState::Rejoining;
+  return party_->atLeaf() && table().phase >= PartyPhase::Countdown && table().round == party_->live().round;
 }
 
 bool PartyRound::isHere(uint8_t seat) const {
   const SeatRecord* const record = party_->seat(seat);
-  return atTable() && record != nullptr && record->state == SeatState::Here;
+  return party_->atLeaf() && record != nullptr && record->state == SeatState::Here;
 }
 
 bool PartyRound::isThere(uint8_t seat) const {
@@ -92,7 +87,7 @@ uint16_t PartyRound::total() const {
 }
 
 bool PartyRound::rulesMatch() const {
-  if (!atTable()) return true;
+  if (!party_->atLeaf()) return true;
   if (!party_->hosting() && table().gamesRev != party_->gamesRev()) return false;
   for (uint8_t i = 0; i < kPartyMax; ++i) {
     if (isHere(i) && party_->seat(i)->card.games == 0) return false;  // the host puts it so, see Party::onGuest()
@@ -101,7 +96,7 @@ bool PartyRound::rulesMatch() const {
 }
 
 uint8_t PartyRound::commonGames() const {
-  if (!atTable() || !rulesMatch()) return 0;
+  if (!party_->atLeaf() || !rulesMatch()) return 0;
   uint8_t games = kAllGames;
   for (uint8_t i = 0; i < kPartyMax; ++i) {
     if (isHere(i)) games &= party_->seat(i)->card.games;
@@ -236,7 +231,7 @@ void PartyRound::step(uint32_t now) {
 // What I said about a round ends with it, but not a game that still runs. A result stays until I hear of another round:
 // perhaps only my own copy of the table is through with this one, and my friends still play.
 void PartyRound::followTable() {
-  const uint32_t id = atTable() ? table().head.table : 0;
+  const uint32_t id = party_->atLeaf() ? table().head.table : 0;
   const bool moved = id != table_;
   table_ = id;
   const RoundState state = party_->live().roundState();

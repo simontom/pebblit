@@ -141,4 +141,10 @@ struct ShowBench : RoundBench {
   const bool host;
 };
 
+// The card with the results.
+inline void expectResults(const ShowBench& b, T verdict) {
+  TEST_ASSERT_TRUE(b.show.cardUp());
+  b.expectPage(kNo, T::Together, verdict, T::KeyAgain, T::KeyLeaf, kNo);
+}
+
 }  // namespace bench

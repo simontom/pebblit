@@ -351,7 +351,7 @@ struct Guest : Player {
 void test_a_pet_that_lost_its_seat_is_still_at_the_leaf() {
   Guest g;
   g.loseSeat();
-  TEST_ASSERT_TRUE(atLeaf(g.party));
+  TEST_ASSERT_TRUE(g.party.atLeaf());
   g.expectPage(T::AtTheLeaf, kNo, kNo, T::KeyWave, kNo, T::KeyGlow);
   TEST_ASSERT_EQUAL_UINT8(3, g.page().n);  // the two that the host names, and mine
 }
@@ -419,7 +419,7 @@ void test_a_visit_that_waits_for_the_goodbye_listens() {
   p.party.open(p.now, Player::identity(0x900), cardOf(kMe));
   TEST_ASSERT_TRUE(p.party.state() == PartyState::Parting);
   p.expectPage(kNo, T::Listening, kNo, T::KeyBack, kNo, kNo);
-  TEST_ASSERT_FALSE(atLeaf(p.party));
+  TEST_ASSERT_FALSE(p.party.atLeaf());
   p.run(300);
   p.expectPage(kNo, T::Listening, kNo, T::KeyBack, T::KeySetLeaf, kNo);
   p.party.leave(p.now);

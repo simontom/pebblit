@@ -13,7 +13,7 @@ constexpr uint32_t kHungryLineMs = 3000;  // the card first says what the supper
 
 constexpr uint8_t bit(uint8_t seat) { return uint8_t(1u << seat); }
 
-bool atTable(const Party& party) { return atLeaf(party) && party.mySeat() != kNoSeat; }
+bool seated(const Party& party) { return party.atLeaf() && party.mySeat() != kNoSeat; }
 
 const PartyLive& liveOf(Party& party, uint8_t seat, const SeatRecord& record) {
   return seat == party.mySeat() ? party.live() : record.live;  // mine is newer than the host's word
@@ -31,7 +31,7 @@ uint8_t friendsToServe(const Party& party, const Supper& supper) {
 }
 
 bool isFavourite(const PartyCard& card, Dish dish) {
-  return dish == (card.favourite == Food::Raindrop ? Dish::Raindrop : Dish::Cracker);
+  return dish == favouriteDish(card);
 }
 
 T tasteOf(const PartyCard& guest, Dish dish) {
@@ -72,12 +72,6 @@ T stripOf(Course course, uint8_t kinds) {
   return T::CardTitle;
 }
 
-void setKeys(PartyPage& page, T left, T middle, T right) {
-  page.keys[0] = left;
-  page.keys[1] = middle;
-  page.keys[2] = right;
-}
-
 }  // namespace
 
 void SupperShow::step(uint32_t time, Party& party, const Supper& supper) {
@@ -89,7 +83,7 @@ void SupperShow::step(uint32_t time, Party& party, const Supper& supper) {
 
 void SupperShow::followCourse(uint32_t now, const Party& party, const Supper& supper) {
   const TableFrame& t = party.table();
-  const bool dining = atTable(party) && t.phase == PartyPhase::Supper && t.course != Course::Card;
+  const bool dining = seated(party) && t.phase == PartyPhase::Supper && t.course != Course::Card;
   if (!supper.cardUp()) closed_ = false;
   card_ = supper.cardUp() && !closed_;
   const bool wasOn = on_;
