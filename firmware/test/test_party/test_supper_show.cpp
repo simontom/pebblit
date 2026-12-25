@@ -202,6 +202,27 @@ void test_the_choice_leaves_a_friend_that_goes() {
   TEST_ASSERT_EQUAL_UINT8(2, t.show.picked());
 }
 
+// Serve would feed somebody else now, and no press of mine has done that.
+void test_a_choice_that_jumps_is_something_new() {
+  Theatre t;
+  t.begin({kFern, kPip, kOlga});
+  t.reach(Course::Serve);
+  const uint32_t before = t.show.page(t.party, t.supper).about;
+  t.show.pick(t.party, t.supper, 1);
+  t.go(10);
+  TEST_ASSERT_EQUAL_UINT8(2, t.show.picked());
+  TEST_ASSERT_EQUAL_UINT32(before, t.show.page(t.party, t.supper).about);
+  TEST_ASSERT_TRUE(t.supper.serve(t.now, 2));  // then it goes on to the next hungry one
+  t.go(10);
+  TEST_ASSERT_EQUAL_UINT32(before, t.show.page(t.party, t.supper).about);
+  const uint8_t next = t.show.picked();
+  t.friends[next == 1 ? kFern : kOlga].want = SeatWant::Leave;
+  t.guest(next == 1 ? kFern : kOlga, SeatWant::Leave);
+  t.go(10);
+  TEST_ASSERT_TRUE(t.show.picked() != next);
+  TEST_ASSERT_TRUE(before != t.show.page(t.party, t.supper).about);
+}
+
 void test_the_choice_leaves_a_friend_that_goes_when_all_are_served() {
   Theatre t;
   t.begin({kFern, kPip, kOlga});
@@ -418,6 +439,7 @@ void run_supper_show_tests() {
   RUN_TEST(test_the_choice_stays_until_i_serve);
   RUN_TEST(test_nobody_can_choose_a_friend_in_the_mist);
   RUN_TEST(test_the_choice_leaves_a_friend_that_goes);
+  RUN_TEST(test_a_choice_that_jumps_is_something_new);
   RUN_TEST(test_the_choice_leaves_a_friend_that_goes_when_all_are_served);
   RUN_TEST(test_the_bar_runs_down_with_the_course);
   RUN_TEST(test_who_comes_in_the_middle_of_a_course_sees_that);

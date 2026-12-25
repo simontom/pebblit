@@ -134,7 +134,6 @@ void test_every_countdown_begins_with_three() {
   });
 }
 
-// Somebody has my seat, and there is no other one.
 // FERN gave my seat away while the card is up. It still knows which row is mine.
 void test_my_row_is_mine_without_a_seat() {
   ShowBench b(false);
@@ -152,6 +151,7 @@ void test_my_row_is_mine_without_a_seat() {
   TEST_ASSERT_EQUAL_UINT8(kNoSeat, b.party.seatOfMine());
 }
 
+// Somebody has my seat, and there is no other one.
 void test_no_card_without_a_seat() {
   ShowBench b(false);
   b.playing(false);
@@ -218,9 +218,11 @@ void test_everybody_may_press_again() {
 void test_again_needs_games_with_the_same_rules() {
   ShowBench b(false);
   b.playing(false);
+  b.friendSays(kFern, RoundState::Done);
   b.results();
   b.leaf.seats[2].card.games = 0;
   b.tell();
+  TEST_ASSERT_EQUAL_INT(int(T::KeyAgain), int(b.page().keys[0]));  // it is there to say why not
   TEST_ASSERT_TRUE(b.press(T::KeyAgain));
   b.expectNotice(T::GamesUpdate);
   TEST_ASSERT_TRUE(b.show.cardUp());
@@ -237,6 +239,29 @@ void test_no_again_when_somebody_cannot_play_it() {
   b.tell();
   b.step();
   TEST_ASSERT_EQUAL_INT(int(kNo), int(b.page().keys[0]));
+}
+
+// The results of the other half of a split table take the place of mine, and Again would ask for their game.
+void test_the_results_of_another_round_are_something_new() {
+  ShowBench b(false);
+  b.playing(false);
+  b.friendSays(kFern, RoundState::Done);
+  b.results();
+  const uint32_t before = b.page().about;
+  ++b.leaf.seed;
+  b.tell();
+  b.step();
+  TEST_ASSERT_TRUE(b.show.cardUp());
+  TEST_ASSERT_TRUE(before != b.page().about);
+}
+
+void test_the_card_counts_one_as_one() {
+  ShowBench b(true);
+  b.playing(false);
+  b.friendSays(kFern, RoundState::Done, 1);
+  b.friendSays(kPip, RoundState::Done, 0);
+  b.results();
+  b.expectWords("together 1 skip");
 }
 
 // My clock is a little ahead: my game is over while the others still count down.
@@ -289,6 +314,8 @@ void run_round_card_tests() {
   RUN_TEST(test_everybody_may_press_again);
   RUN_TEST(test_again_needs_games_with_the_same_rules);
   RUN_TEST(test_no_again_when_somebody_cannot_play_it);
+  RUN_TEST(test_the_results_of_another_round_are_something_new);
+  RUN_TEST(test_the_card_counts_one_as_one);
   RUN_TEST(test_no_countdown_after_my_own_game);
   RUN_TEST(test_an_again_that_comes_too_late);
 }

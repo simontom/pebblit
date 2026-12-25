@@ -232,7 +232,7 @@ Nobody can hold it up: **7 s without a press and the pet acts by itself**.
 | Finale | `thank you, river!` | - / - / - | 8 s | six lights rise in the pets' colours |
 | Card | see below | - / OK / - | 6 s | |
 
-Whoever sat down after Bring only watches. During Serve and Thanks its strip says `next supper is yours`, and its keys are
+Whoever sat down once Serve had begun only watches. During Serve and Thanks its strip says `next supper is yours`, and its keys are
 Wave and Glow. Whoever is alone at the end still reads its card for the full 6 s.
 
 Two pets need 30.5 to 48.5 s before the card, four pets 38.5 to 60.5 s.
@@ -251,7 +251,8 @@ Rules of the table:
   only if the pet is sick, not dormant and has had no tea yet, and at most once per supper. It still needs its rest.
 - The dishes are pictures. No pantry stock is used and Fullness does not change, so the supper replaces no meal.
 - After a pick the side keys become Wave / Glow until the course ends.
-- **Whenever a key label changes for any reason, or Join comes to mean another leaf, presses are ignored for 400 ms and
+- **Whenever a key label changes for any reason, or the same keys come to mean something else without a press of mine (Join
+  another leaf, Play or Again another game, Serve another friend), presses are ignored for 400 ms and
   held buttons are swallowed.** A press that begins in that time does not count when it ends later either. One rule
   (`KeyGuard` in `party_life.h`), so another board's action never changes what a finger is about to do.
 - Whoever sits down **before Serve starts** eats along. Later arrivals watch and get the next supper.
@@ -823,8 +824,8 @@ as they are.
 
 **Result card**: title at y 14, one row per player from y 25 in table order, never sorted by score. A row says the
 score, `...` (still playing), `rested` (left the game) or `in the mist`; a sparkle marks a personal best. Then the
-goal bar, `together 31 skips`, and `what a team!` or `a lovely round!`. There is no loser's text. Whoever finishes after the
-card is gone reads `you made 12!` in the strip, and a game that ended after 30 s without a press says `rested`. Units: leaves,
+goal bar, `together 31 skips`, and `what a team!` or `a lovely round!`. There is no loser's text. Whoever finishes when the
+card is up already, or gone, reads `you made 12!` in the strip, and a game that ended after 30 s without a press says `rested`. Units: leaves,
 glows, lifts, steps, drips, skips, crossings, all in `party_text`.
 
 ## Round rules

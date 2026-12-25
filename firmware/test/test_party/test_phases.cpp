@@ -100,7 +100,6 @@ void test_a_new_host_first_hears_everybody_or_waits_a_second() {
   TEST_ASSERT_TRUE(d.party.readyToStart(d.now));
 }
 
-// The new host missed the last supper and the last round. A friend tells it, or two of them would share a number.
 // The board stood still for 3 s, so nobody is confirmed. Nobody waits for that at my own leaf, also not after 25 days.
 void test_the_owner_of_a_leaf_never_waits_for_a_guest() {
   Bench b;
@@ -112,6 +111,7 @@ void test_the_owner_of_a_leaf_never_waits_for_a_guest() {
   TEST_ASSERT_TRUE(b.party.readyToStart(b.now));
 }
 
+// The new host missed the last supper and the last round. A friend tells it, or two of them would share a number.
 void test_no_number_is_used_twice() {
   Bench b;
   TableFrame t = tableOf({kFern, kMe, kPip});
@@ -318,7 +318,6 @@ void test_the_earliest_end_of_a_course_counts() {
   TEST_ASSERT_FALSE(b.party.deadline(end));
 }
 
-// The numbers belong to a table. My own leaf begins with 1, whatever I saw at another one.
 // FERN gave my seat away while I heard nothing, and the table went on without me. Then I sit there again.
 void test_the_end_of_an_older_course_does_not_come_back_with_my_seat() {
   Bench b;
@@ -342,6 +341,7 @@ void test_the_end_of_an_older_course_does_not_come_back_with_my_seat() {
   TEST_ASSERT_UINT32_WITHIN(200, b.now + 17800, endOf(b));
 }
 
+// The numbers belong to a table. My own leaf begins with 1, whatever I saw at another one.
 void test_another_table_has_numbers_of_its_own() {
   Bench b;
   TableFrame t = tableOf({kFern, kMe});

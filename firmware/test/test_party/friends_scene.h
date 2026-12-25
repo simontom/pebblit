@@ -1,6 +1,7 @@
 // The Friends scene without its pictures: what a tester with a serial console and three keys gets to read. It drives
-// the same pure code as scene_party.cpp and scene_supper.cpp, in the same order. No test builds those two files:
-// stepSession(), stepSupper(), goHome(), preparePage(), read() and press() are copies, so change both together.
+// the same pure code as scene_party.cpp, scene_supper.cpp and party_games.cpp, in the same order. No test builds
+// those files: stepSession(), stepSupper(), stepRound(), endGame(), goHome(), preparePage(), read() and press() are
+// copies, so change both together.
 #pragma once
 #include <unity.h>
 
@@ -28,11 +29,12 @@ class FriendsScene {
  public:
   explicit FriendsScene(uint32_t seed) : seed_(seed) { th::freshPet(pet_); }
 
-  // One line of the table: a console command, `btn`, `wait <s>` for the patience of the tester, or `game <points>`
-  // when my own game ends.
+  // One line of the table: a console command, `btn`, `wait <s>` for the patience of the tester, `tap <s>` when it
+  // presses in my own game meanwhile, or `game <points>` when that ends.
   void say(const char* line) {
     unsigned number = 0;
     if (std::sscanf(line, "wait %u", &number) == 1) return run(number * 1000);
+    if (std::sscanf(line, "tap %u", &number) == 1) return tap(number);
     if (std::sscanf(line, "set full %u", &number) == 1) pet_.s.full = uint8_t(number);
     else if (std::sscanf(line, "set joy %u", &number) == 1) pet_.s.joy = uint8_t(number);
     else if (std::sscanf(line, "set energy %u", &number) == 1) pet_.s.energy = uint8_t(number);
@@ -112,12 +114,23 @@ class FriendsScene {
     uint32_t seed, startMs;
     bool slowDance;
     if (open_ && round_.takeStart(game, seed, startMs, slowDance)) round_.report(0, RoundState::Playing, false);
+    if (round_.rested(now_)) {
+      round_.report(0, RoundState::Left, false);
+      roundShow_.iLeft();
+      news_.say(T::Rested);
+    }
     roundShow_.step(now_, player_, round_);
+  }
+  void tap(unsigned seconds) {
+    for (unsigned i = 0; i < seconds; ++i) {
+      round_.pressed(now_);
+      run(1000);
+    }
   }
   void endGame(uint8_t points) {
     TEST_ASSERT_TRUE_MESSAGE(round_.playing(), "no game runs");
     round_.report(points, RoundState::Done, false);
-    if (!round_.mineOnTable()) news_.say(T::YouMade, points);
+    if (round_.missesCard()) news_.say(T::YouMade, points);
   }
   SupperGain stepSupper() {
     const bool fed = fedToday(pet_, pals_);
@@ -192,7 +205,7 @@ class FriendsScene {
                    T::YouKeepLeaf, T::StayingUp, T::LeafFull, T::NoAnswer, T::Feeds, T::RiverServes, T::FavouriteDish,
                    T::BerryTreat, T::TeaFor, T::SupperJoy, T::SupperDew, T::Bye, T::ByeWithJoy, T::ByeWithDew,
                    T::CalmRiver, T::DriftsOn, T::WifiStillBusy, T::RadioFailed, T::MaybeLater, T::TooSleepy,
-                   T::GamesUpdate, T::YouMade}) {
+                   T::GamesUpdate, T::YouMade, T::OneMoment, T::Rested}) {
       const bool dew = what == T::SupperDew || what == T::ByeWithDew;
       for (const char* a : kNames) {
         for (const char* b : kNames) {

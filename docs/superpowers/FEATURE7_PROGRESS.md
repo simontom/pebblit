@@ -74,6 +74,23 @@ docs/smoke_test.md.
 ## Review findings
 Every finding is listed, nits included. The owner decides about the open ones.
 
+**Review of those fixes, 2026-12-25, 13 findings**
+| Severity | No. | Finding | State |
+|---|---|---|---|
+| minor | F-1 | `mineOnTable()` compared only the number of the round. After a split table came together, a late player saw the points of the other half and never read its own | fixed |
+| nit | F-2 | On the card my name still stood on the row of seat 0 when the table had no record of me | fixed |
+| nit | F-3 | Whoever finished late in the 8 s of the results saw its points for a moment only | fixed |
+| nit | F-4 | `PartyPage::about` was missing for Again on the card and for Serve, when the marked friend goes into the mist | fixed |
+| nit | F-5 | Six parts of the fixes were noticed by no test | five have a test now. Open: the reward line of the card after a split table (SUPPER-4) |
+| nit | F-6 | The header of `friends_scene.h` left out `party_games.cpp`, and the scene did not know two of the news | fixed |
+| nit | F-7 | Five comments stood over the wrong function | fixed |
+| nit | F-8 | `party_ui.h` did not name `chrome.cpp` | fixed |
+| nit | F-9 | An include in `party_moves.cpp` that nobody needs | fixed |
+| nit | F-10 | The spec said two things about who eats along, and did not name all cases of the 400 ms rule | fixed |
+| nit | F-11 | `bit()` stands in three files | open: one line each |
+| nit | F-12 | `9866503` mixes a clean-up in `net.cpp` with bug fixes | open: the history stays as it is |
+| nit | F-13 | In `PartyRound::takeOver()` the variable `start` held an end | fixed |
+
 **Final review of the whole branch, 2026-12-25, 46 findings.** Four reviewers, and a sceptic for each who tried to refute
 them. X1: found by the sceptic. Nothing critical.
 | Severity | No. | Finding | State |
@@ -96,10 +113,10 @@ them. X1: found by the sceptic. Nothing critical.
 | nit | ENGINE-8 | The bench command 'ping' takes a negative number and then practically never ends. | fixed |
 | nit | ENGINE-9 | The bench friend empties the radio ring in an open 'while'. The firmware takes at most 16 frames per loop with pet::takeFrames(). | refuted |
 | nit | SUPPER-3 | News that arrives while the box 'leave the leaf?' is open is thrown away. preparePage() lets each line run its 2.5 s (line 100), but writeWords() returns before it shows it. | fixed |
-| nit | SUPPER-4 | What the card says is forgotten as soon as the supper is off the screen for one loop, not when a new supper begins. When a split table heals during the card, the same first supper then says 'happy all over again' instead of '+8 joy +3 dew'. | fixed |
+| nit | SUPPER-4 | What the card says is forgotten as soon as the supper is off the screen for one loop, not when a new supper begins. When a split table heals during the card, the same first supper then says 'happy all over again' instead of '+8 joy +3 dew'. | fixed. No test notices it: it is in the part that only `src/ui` has |
 | nit | SUPPER-5 | Whoever came too late and only watches still reads orders that it cannot follow: 'serve your friends!' and 'how to say thank you?', with only Wave and Glow as keys. | fixed |
 | nit | SUPPER-6 | The hand-over file does not tell the true state in two places. S-10 'The time bar also shows while only watching' is marked fixed, but the bar still shows. And 38 lines of the lists SC, W and SL still say 'being fixed', although the text above them says that nearly all are fixed. | fixed |
-| nit | GAMES-1 | A player who finishes after the 90 s cap and the 8 s of results never reads its score, nor that it was a new best. | fixed |
+| nit | GAMES-1 | A player who finishes after the 90 s cap and the 8 s of results never reads its score, nor that it was a new best. | fixed for the score. That it was a new best is still not told then |
 | nit | GAMES-2 | The strip over a game that still runs goes empty when the round is over, and then shows the points and the goal of another round without me. | fixed |
 | nit | GAMES-3 | The key Play at the leaf does nothing and says nothing while the only friend still plays after the cap. | fixed |
 | nit | GAMES-5 | Again on the result card is a dead key when somebody has joined who cannot play that game. | fixed |
@@ -118,7 +135,7 @@ them. X1: found by the sceptic. Nothing critical.
 | nit | RELEASE-7 | party.py needs pyserial but does not say so. Its header and HANDOFF.md line 51 show `python headless/party.py ...`. The two scripts of peer_test/ do say that they need PlatformIO's own Python. | fixed |
 | nit | RELEASE-8 | The bench scripts can end with a UnicodeEncodeError when their output goes into a pipe or a file. They decode serial data with `replace`, which makes U+FFFD, and then print it. On Windows a pipe uses cp1252, which does not have that character. | fixed |
 | nit | RELEASE-9 | Four of about 100 small changes to the new code are noticed by no test. Only the first one is something a player could see. | fixed for the two that a player or tester could notice |
-| nit | RELEASE-10 | Small helpers exist two or three times, against the rule `no copies of logic` in docs/clean_code.md. | fixed |
+| nit | RELEASE-10 | Small helpers exist two or three times, against the rule `no copies of logic` in docs/clean_code.md. | fixed, but for the one-line `bit()` |
 | nit | RELEASE-11 | The length of the glow motif is added up twice with bare numbers (`i < 5`, `* 100u`), although this change adds glow_motif.h with kMotifUnitMs and kMotifSteps for just that. | fixed |
 | nit | RELEASE-12 | The comment on PartyPatience::step() is wrong. It says `Each loop, outside a game`, but the scene calls it in every loop, also during a game. | fixed |
 | nit | RELEASE-13 | `the longest new test file has 474` lines is out of date. It is test_page.cpp with 466. That is above the 450 lines of AGENTS.md, and no reason is given. | fixed |

@@ -10,7 +10,8 @@ namespace {
 using namespace pet;
 using T = PartyText;
 
-// Console lines in order; `wait <s>` is the patience of the tester, `game <points>` is how my own game ended.
+// Console lines in order; `wait <s>` is the patience of the tester, `tap <s>` presses in my
+// own game meanwhile, and `game <points>` is how it ended.
 struct Way {
   T what;
   const char* start;
@@ -109,7 +110,7 @@ constexpr Way kWays[] = {
     {T::StillPlaying, kGame, "game 1"},
     {T::Rested, kGame, "party friend 1 leave; game 1; wait 2"},
     {T::InTheMist, kGame, "party friend 1 mute 20; wait 4; game 1"},
-    {T::YouMade, kGame, "wait 100; game 8; wait 1"},  // the card was up while I still played
+    {T::YouMade, kGame, "tap 100; game 8; wait 1"},  // the card was up while I still played
 
     {T::KeyBack, kOpen, ""},
     {T::KeyRetry, "party radio fail", "party open"},
@@ -171,10 +172,19 @@ void test_the_way_in_the_table_shows_the_text() {
 void test_a_reward_that_came_during_my_game_is_told_after_it() {
   scene::FriendsScene s(1);
   s.play(kGame);
-  s.play("wait 100; party supper; wait 60");
+  s.play("tap 100; party supper; tap 60");
   TEST_ASSERT_FALSE(s.shown(T::SupperJoy) || s.cardNamedGain());
   s.play("game 3; wait 1");
   TEST_ASSERT_TRUE(s.shown(T::SupperJoy));
+}
+
+void test_a_game_without_a_press_ends_and_says_why() {
+  scene::FriendsScene s(1);
+  s.play(kGame);
+  s.play("tap 40");
+  TEST_ASSERT_FALSE(s.shown(T::Rested));
+  s.play("wait 31");
+  TEST_ASSERT_TRUE(s.shown(T::Rested));
 }
 
 void test_news_is_read_while_the_box_asks() {
@@ -191,5 +201,6 @@ void run_shown_tests() {
   RUN_TEST(test_every_text_has_its_line_in_the_table);
   RUN_TEST(test_the_way_in_the_table_shows_the_text);
   RUN_TEST(test_a_reward_that_came_during_my_game_is_told_after_it);
+  RUN_TEST(test_a_game_without_a_press_ends_and_says_why);
   RUN_TEST(test_news_is_read_while_the_box_asks);
 }

@@ -1,5 +1,5 @@
 // What the Friends scene keeps while friends are visited (Feature 7). Only scene_party.cpp, scene_supper.cpp,
-// party_games.cpp, party_round_view.cpp and the console look in here.
+// party_games.cpp, party_round_view.cpp, the strip in chrome.cpp and the console look in here.
 #pragma once
 #include "party.h"
 #include "party_life.h"

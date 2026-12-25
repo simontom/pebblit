@@ -62,6 +62,7 @@ class SupperShow {
   uint32_t courseAt_ = 0;
   uint32_t lengthMs_ = 0;
   uint8_t picked_ = kNoSeat;
+  uint32_t jumps_ = 0;  // of the choice, by itself: the friend has gone
   uint8_t myServes_ = 0;
   SupperActs acts_[kPartyMax] = {};
   Seen seen_[kPartyMax] = {};

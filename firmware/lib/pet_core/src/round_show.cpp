@@ -12,7 +12,6 @@ constexpr int kScreenWide = 160, kLetterWide = 6;
 
 constexpr uint8_t bit(uint8_t place) { return uint8_t(1u << place); }
 
-// A guest that has lost its seat for a moment still sees its table.
 bool answered(RoundState state) { return state == RoundState::Ready || state == RoundState::Watch; }
 
 void nameOf(const Party& party, uint8_t seat, char out[kCardNameLen + 1]) {
@@ -136,6 +135,7 @@ PartyPage RoundShow::page(uint32_t, const Party& party, const PartyRound& round)
       page.n = t.phase == PartyPhase::Countdown ? std::max<uint8_t>(1, seconds_) : uint8_t(1);
       break;
     case View::Card:
+      page.about = t.seed;
       page.line1 = T::Together;
       page.line2 = verdict(round);
       page.word = unitName(t.game, round.total());

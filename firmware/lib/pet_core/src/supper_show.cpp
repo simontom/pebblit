@@ -186,6 +186,7 @@ void SupperShow::keepPick(const Party& party, const Supper& supper) {
   const bool served = serves != myServes_;
   myServes_ = serves;
   if (picked_ != kNoSeat && !served && servable(party, supper, picked_)) return;
+  if (picked_ != kNoSeat && !served) ++jumps_;
   const uint8_t from = picked_ == kNoSeat ? party.mySeat() : picked_;
   const uint8_t hungry = supper.nextUnserved(from);
   if (hungry != kNoSeat) {
@@ -213,6 +214,7 @@ PartyPage SupperShow::page(Party& party, const Supper& supper) const {
       break;
     case Course::Serve:
       if (picked_ == kNoSeat) break;
+      page.about = jumps_;
       if (friendsToServe(party, supper) > 1) setKeys(page, T::KeyLeft, T::KeyServe, T::KeyRight);
       else setKeys(page, kNoText, T::KeyServe, kNoText);
       break;

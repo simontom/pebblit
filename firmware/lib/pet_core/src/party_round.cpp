@@ -17,8 +17,10 @@ uint32_t leftOfRound(uint32_t now, uint32_t start) {
 
 // --- what the table and the others say
 
+bool PartyRound::missesCard() const { return !mineOnTable() || table().phase == PartyPhase::Results; }
+
 bool PartyRound::mineOnTable() const {
-  return party_->atLeaf() && table().phase >= PartyPhase::Countdown && table().round == party_->live().round;
+  return party_->atLeaf() && table().phase >= PartyPhase::Countdown && mine_ == thisRound();
 }
 
 bool PartyRound::isHere(uint8_t seat) const {
@@ -287,7 +289,8 @@ void PartyRound::takeOver(uint32_t now) {
   if (phase == PartyPhase::Offer || (phase == PartyPhase::Countdown && !tooLate)) {
     party_->setPhase(now, PartyPhase::Gather, 0);
   }
-  const bool ends = party_->deadline(start) && timeReached(now + kResultsMs, start);
+  uint32_t end = 0;
+  const bool ends = party_->deadline(end) && timeReached(now + kResultsMs, end);
   if (phase == PartyPhase::Results && !ends) party_->setPhase(now, phase, kResultsMs);  // no honest host said that
 }
 

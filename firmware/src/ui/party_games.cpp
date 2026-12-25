@@ -70,8 +70,7 @@ void partyGameEnded(AppContext& c, const pet::games::GameOutcome& out, uint32_t 
   const uint8_t score = uint8_t(std::min<uint16_t>(out.score, 255));
   if (out.aborted) finishMine(c, myPoints(c), RoundState::Left, false);
   else finishMine(c, score, RoundState::Done, payGame(c, out, now));
-  const bool cardIsGone = !partyUi().round.mineOnTable();  // the others have gone on without me
-  if (!out.aborted && cardIsGone) partyUi().news.say(pet::PartyText::YouMade, score);
+  if (!out.aborted && partyUi().round.missesCard()) partyUi().news.say(pet::PartyText::YouMade, score);
   showLeaf(c, now);
 }
 

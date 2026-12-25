@@ -108,7 +108,7 @@ void addGestures(PartyMember& member, uint8_t seat, uint32_t now) {
 void addPets(uint32_t now) {
   const bool friends = ui.party.atLeaf();
   const uint8_t mine = ui.roundShow.cardUp() ? ui.party.seatOfMine() : ui.party.mySeat();
-  if (!friends || mine == pet::kNoSeat) {
+  if (!friends || (mine == pet::kNoSeat && !ui.roundShow.cardUp())) {  // the card shows players only
     PartyMember& own = ui.view.add(0, ui.card);
     own.own = true;
     addGestures(own, pet::kNoSeat, now);

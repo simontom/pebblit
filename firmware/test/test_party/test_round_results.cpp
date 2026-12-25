@@ -324,21 +324,51 @@ void test_how_long_my_round_is_on_the_table() {
   TEST_ASSERT_FALSE(b.round.mineOnTable());
 }
 
-// No honest host says that its results stay for ever. Whoever takes such a table over must not keep them.
-void test_results_end_under_a_new_host() {
+// Two halves of a table have each played a round with the same number, and they are together again.
+void test_the_round_of_the_other_half_is_not_mine() {
   RoundBench b;
   b.sit({kFern, kMe, kPip}, 7);
-  b.leaf.phase = PartyPhase::Results;
-  b.leaf.left10ms = kNoLimit;
-  b.hear(kFern, b.leaf);
+  b.accept(7);
+  b.go(kCountdownMs);
+  b.tell(PartyPhase::Playing, kRoundMs);
+  TEST_ASSERT_TRUE(b.round.mineOnTable());
+  ++b.leaf.seed;
+  b.tell();
   b.step();
-  b.guest = false;
-  b.hear(kFern, goodbye(b.leaf));
-  b.go(200);
-  TEST_ASSERT_TRUE(b.party.hosting());
+  TEST_ASSERT_EQUAL_UINT8(b.party.table().round, b.mine().round);
+  TEST_ASSERT_FALSE(b.round.mineOnTable());
+}
+
+// The card is up for 8 s at the most. Whoever ends its game during them reads its points in the strip as well.
+void test_who_misses_the_card() {
+  RoundBench b;
+  b.play({kFern, kPip});
+  b.round.report(3, RoundState::Playing, false);
+  TEST_ASSERT_FALSE(b.round.missesCard());
+  b.go(kRoundMs + 100);
   b.expectPhase(PartyPhase::Results);
+  TEST_ASSERT_TRUE(b.round.missesCard());
   b.go(kResultsMs);
-  b.expectPhase(PartyPhase::Gather);
+  TEST_ASSERT_TRUE(b.round.missesCard());
+}
+
+// No honest host says that its results stay for minutes, or for ever. A new host must not keep such an end.
+void test_results_end_under_a_new_host() {
+  for (const uint16_t left : {kNoLimit, uint16_t(kNoLimit - 1)}) {
+    RoundBench b;
+    b.sit({kFern, kMe, kPip}, 7);
+    b.leaf.phase = PartyPhase::Results;
+    b.leaf.left10ms = left;
+    b.hear(kFern, b.leaf);
+    b.step();
+    b.guest = false;
+    b.hear(kFern, goodbye(b.leaf));
+    b.go(200);
+    TEST_ASSERT_TRUE(b.party.hosting());
+    b.expectPhase(PartyPhase::Results);
+    b.go(kResultsMs);
+    b.expectPhase(PartyPhase::Gather);
+  }
 }
 
 }  // namespace
@@ -360,5 +390,7 @@ void run_round_results_tests() {
   RUN_TEST(test_again_after_a_round_without_me);
   RUN_TEST(test_a_guest_asks_for_the_same_game_again);
   RUN_TEST(test_how_long_my_round_is_on_the_table);
+  RUN_TEST(test_the_round_of_the_other_half_is_not_mine);
+  RUN_TEST(test_who_misses_the_card);
   RUN_TEST(test_results_end_under_a_new_host);
 }
