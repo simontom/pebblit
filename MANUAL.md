@@ -202,12 +202,13 @@ editing, LEFT/RIGHT change it, MIDDLE saves. Summer time, Pause and Rotate switc
 - The page shows its needs, Warmth, calls, personality, riverbank, Memories, Souvenirs, Forms and the Journal of past stones.
 - **WiFi networks:** the page lists the networks Pebblit knows (up to **5**, for home, work, a cottage...).
   To add one, **tap it in the list of nearby networks** (strongest first, with a lock for networks that need
-  a password, "saved" for ones it knows), type the password and press **Save network**. For a hidden
-  network type its name instead. **Search again** (at a place it knows) looks for networks once more.
-  **Forget** removes one. Passwords stay on the device and are never shown again. WiFi
-  needs WPA2 or newer (very old WPA/TKIP-only routers do not work). Pebblit uses the networks to fetch the
-  exact time at power-on and once a day (after a failure it tries again at most once an hour), and switches
-  WiFi off in between. If your router uses MAC filtering, press MIDDLE on Settings → About to see Pebblit's **MAC address**.
+  a password, "saved" for ones it knows), type the password (tick **Show password** to check it) and press
+  **Save network**. For a hidden network type its name instead. **Search again** (at a place it knows) looks
+  for networks once more. **Forget** removes one. Saved passwords stay on the device and are never shown
+  again. WiFi needs WPA2 or newer (very old WPA/TKIP-only routers do not work). Pebblit uses the networks to
+  fetch the exact time at power-on and once a day (after a failure it tries again at most once an hour), and
+  switches WiFi off in between. If your router uses MAC filtering, press MIDDLE on Settings → About to see
+  Pebblit's **MAC address**.
 - **Backup:** tap **Download backup (.pblt)**, or copy the backup text into a note. Downloads usually need
   your normal browser (the WiFi sign-in sheet some phones show may block them).
 - **Restore:** pick a `.pblt` file (or paste the backup text), tick the confirm box and send it. Nothing

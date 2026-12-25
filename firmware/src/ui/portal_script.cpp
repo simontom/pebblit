@@ -84,14 +84,22 @@ function send(k,inner,retries){retries=retries||0;ctr=Math.min(ctr+1,4294967295)
     if(r.status===401)throw new Error('key');
     if(r.status!==200)throw new Error('http');
     return r.arrayBuffer().then(function(a){var o=PB.open(k,req,new Uint8Array(a));if(!o)throw new Error('seal');return o;});});}
-function show(o){if(o.status===2){say('Pebblit could not do that. Try again.');return;}
+// Shows or hides the password being typed; the box always says which.
+function reveal(on){var p=document.getElementById('wp'),b=document.getElementById('ps');
+  if(p)p.type=on?'text':'password';if(b)b.checked=on;}
+// `sent`: the request this answers. The answer to /wifi/add starts with empty fields; anything else keeps them.
+function show(o,sent){if(o.status===2){say('Pebblit could not do that. Try again.');return;}
   if(o.status===1){var u=URL.createObjectURL(new Blob([o.content],{type:'application/octet-stream'})),
   a=document.createElement('a');a.href=u;a.download='pebblit.pblt';document.body.appendChild(a);a.click();a.remove();
   setTimeout(function(){URL.revokeObjectURL(u);},5000);return;}
-  // A pet's name being typed survives the redraw (another button, a poll that was already out).
-  var q=document.getElementById('nm'),v=q?q.value:'',f=q&&document.activeElement===q;
+  // What is being typed survives the redraw (another button, a poll that was already out).
+  var ids=sent.indexOf('/wifi/add\n')?['nm','ws','wp']:['nm'],b=document.getElementById('ps'),on=!!(b&&b.checked),
+  old=ids.map(function(i){var q=document.getElementById(i);
+    return q&&{v:q.value,h:q.placeholder,f:document.activeElement===q};});
   m.innerHTML=new TextDecoder().decode(o.content);
-  q=document.getElementById('nm');if(q){q.value=v;if(f)q.focus();}
+  if(ids.length>1&&on)reveal(true);
+  ids.forEach(function(i,n){var q=document.getElementById(i),w=old[n];
+    if(q&&w){q.value=w.v;q.placeholder=w.h;if(w.f)q.focus();}});
   scanPoll();}
 // While the board searches for networks (#scan), ask again shortly (one timer, at most 6 asks). It waits
 // while a form is half filled or another request is out, so it never replaces what the user did.
@@ -106,7 +114,7 @@ function scanPoll(){clearTimeout(poll);if(!document.getElementById('scan')){poll
 function go(inner){if(!keys)return;
   if(PB.utf8(inner).length>1400){say('That is too large to be a Pebblit backup.');return;}
   if(busy){pending=inner;return;}
-  busy=true;var k=keys;send(k,inner).then(function(o){if(k===keys)show(o);},function(e){
+  busy=true;var k=keys;send(k,inner).then(function(o){if(k===keys)show(o,inner);},function(e){
   if(k!==keys)return;
   if(e.message==='key')askKey('That key does not match the Pebblit. Scan the QR code again or type the key under it.');
   else if(e.message==='seal')say('The reply was damaged on the way. Try again.');
@@ -117,13 +125,21 @@ function done(){busy=false;if(pending&&keys){var p=pending;pending=null;go(p);}}
 document.addEventListener('submit',function(e){e.preventDefault();var f=e.target;
   if(f.id==='kf'){var t=document.getElementById('kt').value;if(useKey(t))go('/page\n');
     else say('A key has 16 letters and digits, like ABCD-EFGH-JKMN-PQRS.');return;}
-  var x=f.getAttribute('data-x');if(x)go(x+'\n'+new URLSearchParams(new FormData(f)).toString());});
+  var x=f.getAttribute('data-x');if(!x)return;
+  var d=new URLSearchParams(new FormData(f)).toString();if(x==='/wifi/add')reveal(false);go(x+'\n'+d);});
+// Tapping Show password while typing: the focus goes back to the password, so the phone keyboard stays.
+var typing=false;
+document.addEventListener('mousedown',function(e){var p=document.getElementById('wp'),
+    t=e.target.closest&&e.target.closest('[data-keep]');
+  typing=!!(t&&p&&document.activeElement===p);if(typing)e.preventDefault();});
 document.addEventListener('click',function(e){var t=e.target.closest&&e.target.closest('[data-pick]');
   if(t){var n=document.getElementById('ws'),p=document.getElementById('wp');n.value=t.getAttribute('data-pick');
-    p.value='';p.placeholder=t.hasAttribute('data-open')?'No password: it is an open network':'Password';p.focus();return;}
+    reveal(false);p.value='';p.placeholder=t.hasAttribute('data-open')?'No password: it is an open network':'Password';p.focus();return;}
   var b=e.target.closest&&e.target.closest('[data-get]');
   if(b){e.preventDefault();go(b.getAttribute('data-get')+'\n');}});
-document.addEventListener('change',function(e){var f=e.target;if(f.id!=='f'||!f.files[0])return;var r=new FileReader();
+document.addEventListener('change',function(e){var f=e.target;
+  if(f.id==='ps'){reveal(f.checked);if(typing)document.getElementById('wp').focus();typing=false;}
+  if(f.id!=='f'||!f.files[0])return;var r=new FileReader();
   r.onload=function(){var b=new Uint8Array(r.result),t='';
     if(b[0]===80&&b[1]===66&&b[2]===76&&b[3]===84){for(var i=0;i<b.length;i++)t+=(b[i]<16?'0':'')+b[i].toString(16);}
     else t=new TextDecoder().decode(b);document.getElementById('h').value=t.trim();};

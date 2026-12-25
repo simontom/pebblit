@@ -29,14 +29,14 @@ pio run -e ttgo                                # build
 pio run -e ttgo -t upload --upload-port COM4   # flash (board = CP210x on COM4)
 pio test -e native                             # 275 unit tests on the PC (also on the board: pio test -e ttgo) (contracts, core, games, gestures, motion, rules)
 node tools/portal_js_test.mjs                  # phone-portal page script (38 checks, same vectors as C++/Python)
-node tools/portal_page_test.mjs [<URL>]        # page glue on a fake DOM (32 checks; + typed key on the live board)
+node tools/portal_page_test.mjs [<URL>]        # page glue on a fake DOM (52 checks; + typed key on the live board)
 python tools/portal_client.py <URL>            # sealed-portal end-to-end test against the board (console `portal` prints the URL)
 python tools/qr_check.py tools/shots/<x>.png   # decode + verify a QR from a drive.py screenshot
 pio device monitor                             # serial console 115200 (type: help)
 C:/Python314/python tools/gen_art.py           # regenerate all art -> src/gen/art.*, art/preview.png
 ```
 **Manual:** edit [MANUAL.md](MANUAL.md) and its print twin [docs/manual/manual.html](docs/manual/manual.html) together, then print
-the HTML to `Pebblit_Manual.pdf` (A5 from its CSS; keep it at 16 pages so it folds into a booklet) with headless Edge, from the
+the HTML to `Pebblit_Manual.pdf` (A5 from its CSS; 17 pages now; a folded booklet needs a multiple of 4, so it prints with blank pages at the end) with headless Edge, from the
 repo root. Use a fresh `--user-data-dir` and wait for the process: otherwise Edge can exit without writing anything.
 ```powershell
 $edge = "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe"; $prof = Join-Path $env:TEMP ("pe_" + (Get-Random))

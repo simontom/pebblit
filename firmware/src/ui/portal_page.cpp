@@ -34,6 +34,7 @@ textarea,input,button{width:100%;margin:6px 0;border-radius:8px;border:0;padding
 textarea{height:72px;font-family:monospace;font-size:11px}
 button{background:#ffd678;color:#2c2650;font-weight:bold;display:block;text-align:center;padding:10px;border-radius:8px}
 .k{display:flex;align-items:center;gap:8px;font-size:14px}.k input,.k button{width:auto;margin:0}.k span{flex:1}
+label.k{min-height:44px}.k [type=checkbox]{width:20px;height:20px}
 h3{font-size:13px;margin:12px 0 4px;color:#b9b0d6;text-transform:uppercase;letter-spacing:1px}
 label{display:block;font-size:13px;color:#b9b0d6;margin-top:6px}
 .w{display:flex;justify-content:space-between;gap:8px;background:#2c2650;color:#f4f0fa;font-weight:normal;text-align:left;margin:4px 0}
@@ -52,14 +53,17 @@ const char kKeyCard[] PROGMEM = R"HTML(<div class=c><h2>Pair with your Pebblit</
 <form id=kf><input id=kt autocomplete=off autocapitalize=characters spellcheck=false maxlength=24
 placeholder="XXXX-XXXX-XXXX-XXXX" disabled><button id=kb disabled>Open the Journal</button></form></div>)HTML";
 
-// ws/wp: the page script fills them when a network in the list is tapped.
+// ws/wp: the page script fills them when a network in the list is tapped. ps shows wp as it is typed; it has
+// no name, so it is never sent. wp needs the keyboard attributes for when it is plain text: no capitals, no
+// autocorrect. data-keep: a tap there leaves the focus (and the phone keyboard) where it is.
 const char kWifiAdd[] PROGMEM = R"HTML(<form data-x=/wifi/add>
 <label>Network name<input name=ssid id=ws maxlength=32 required autocomplete=off autocapitalize=off
-spellcheck=false placeholder="Tap one above, or type it"></label>
-<label>Password<input name=pass id=wp type=password maxlength=64 autocomplete=off
-placeholder="Leave empty for an open network"></label>
+autocorrect=off spellcheck=false placeholder="Tap one above, or type it"></label>
+<label>Password<input name=pass id=wp type=password minlength=8 maxlength=64 autocomplete=off
+autocapitalize=off autocorrect=off spellcheck=false placeholder="Leave empty for an open network"></label>
+<label class=k data-keep><input type=checkbox id=ps> Show password</label>
 <button>Save network</button></form><p class=d>For a hidden network, type its name. Up to 5 networks;
-Pebblit joins the strongest one it can see. Passwords stay on the Pebblit and are never shown again.</p>)HTML";
+Pebblit joins the strongest one it can see. Saved passwords stay on the Pebblit and are never shown again.</p>)HTML";
 
 const char kDirectHint[] PROGMEM = R"HTML(<p class=d>Open 192.168.4.1 in your normal browser (not the WiFi
 sign-in sheet) to download.</p>)HTML";
