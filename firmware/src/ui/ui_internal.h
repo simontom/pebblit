@@ -136,6 +136,7 @@ struct AppContext {
   uint32_t greetStartMs = 0, greetEndMs = 0, lastCheckInMs = 0;
   uint32_t sweatyUntil = 0, nuzzleGlowUntil = 0;
   bool sendOffAsked = false;
+  uint32_t sendOffAskedMs = 0;
   char toast[40] = {};
   int8_t toastIcon = -1;  // souvenir picture shown left of the toast (-1 none)
   uint32_t greetedVisitSlot = 0;  // the visit already greeted with Hi!

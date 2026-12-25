@@ -373,7 +373,11 @@ void handleSetupScene(AppContext& c, const Ev& e, uint32_t now) {
       if (e.b == Btn::M && e.k == Kind::Long && c.nameLen) c.nameBuf[--c.nameLen] = 0;
       break;
     case Scene::Hatch:
-      if (e.b == Btn::R && e.k == Kind::Long) { enterSettings(c); break; }
+      if (e.b == Btn::R && (e.k == Kind::Repeat || e.k == Kind::Long)) {  // a held RIGHT sends Repeat
+        enterSettings(c);
+        swallowHeldButtons(c);  // still held: it must not scroll the list
+        break;
+      }
       if (e.k != Kind::Short) break;
       if (c.hatchPhase == 0) { c.hatchPhase = 1; c.hatchStartMs = now; }
       if (e.b != Btn::R) { uint32_t w = now + 500; c.hatchWobbleUntil = w ? w : 1u; }

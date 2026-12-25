@@ -16,9 +16,6 @@ using pet::Weather;
 bool peeking(AppContext& c, uint32_t now) { return activeDeadline(now, c.peekUntilMs); }
 
 void drawHome(AppContext& c, uint32_t now) {
-  if (!c.sendOffAsked && c.anim == Anim::None && c.pet->sendOffOffered() && !c.pet->asleep()) {
-    c.sendOffAsked = true; c.scene = Scene::SendOff;
-  }
   drawStage(c, now); drawBubble(c, now); statusStrip(c);
   if (peeking(c, now)) {  // status peek overlay
     gfx::fillRect(50, 16, 106, 50, C_STRIP); gfx::frameRect(50, 16, 106, 50, C_BORDER);
@@ -300,11 +297,10 @@ void handleCareScene(AppContext& c, const Ev& e, uint32_t now) {
       if (e.k != Kind::Short) break;
       if (e.b == Btn::M) {
         c.scene = Scene::Home;
-        c.nuzzling = false;  // the farewell takes no input that could end these
-        c.peekUntilMs = 0;
+        c.peekUntilMs = 0;  // the farewell takes no input that could close it
         startAnim(c, Anim::Farewell);
       }
-      else { c.pet->sendOffLater(); markDirty(true); c.scene = Scene::Home; showToast(c, "not yet - stay a while", now); }
+      else { c.pet->sendOffLater(); c.sendOffAsked = false; markDirty(true); c.scene = Scene::Home; showToast(c, "not yet - stay a while", now); }
       break;
     case Scene::WakeAsk:
       if (e.k != Kind::Short) break;

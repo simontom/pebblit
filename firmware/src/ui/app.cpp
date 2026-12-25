@@ -162,10 +162,25 @@ void drainEvents(uint32_t now) {
     g_ctx.lastInputMs = now;
     if (!g_ctx.screenOn) {  // a press while the screen is off only wakes it
       wakeScreenNow(g_ctx, now, true);
+      swallowHeldButtons(g_ctx);  // still held: it must not act as well
       continue;
     }
     handle(e, now);
   }
+}
+
+// Asks on Home whether an Elder may graduate. That is final, so a press meant for Home must not answer:
+// buttons held when the question appears, or pressed before it can be read, do not count.
+void askSendOff(uint32_t now) {
+  constexpr uint32_t kReadMs = 600;
+  AppContext& c = g_ctx;
+  if (c.scene == Scene::SendOff && now - c.sendOffAskedMs < kReadMs) swallowHeldButtons(c);
+  if (c.scene != Scene::Home || !c.screenOn || c.sendOffAsked || c.anim != Anim::None) return;
+  if (!c.pet->sendOffOffered() || c.pet->asleep()) return;
+  c.sendOffAsked = true;
+  c.sendOffAskedMs = now;
+  c.nuzzling = false;
+  setScene(c, Scene::SendOff, now, true);
 }
 
 void stepSimulation(uint32_t now) {
@@ -362,6 +377,7 @@ void update(uint32_t now) {
   // At once, also during the greeting: Home would offer the menu and the send-off. A farewell runs to its end.
   if (g_ctx.scene == Scene::Home && g_ctx.anim != Anim::Farewell && g_ctx.pet->needsName())
     setScene(g_ctx, Scene::Name, now, true);
+  askSendOff(now);
 
   const SceneTraits tr = sceneTraits(g_ctx.scene);
   if (tr.isGame) g_ctx.pet->input();
