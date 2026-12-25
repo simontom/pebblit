@@ -132,7 +132,7 @@ void writeWords(uint32_t now) {
   if (page.line2 != pet::kNoText) say(ui.view.box[1], page.line2, page.args());
   for (int i = 0; i < 3; ++i)
     if (keys[i] != pet::kNoText) say(ui.view.keys[i], keys[i]);
-  if (ui.leaveBox.open()) return;
+  if (ui.leaveBox.open() && ui.news.aboutMyKnock()) return;  // the box asks something else
   if (!ui.news.showing()) {
     if (ui.show.on() && ui.show.telling(now)) ui.show.text(now, ui.view.strip, sizeof(ui.view.strip));
     return;

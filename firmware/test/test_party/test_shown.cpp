@@ -166,10 +166,29 @@ void test_the_way_in_the_table_shows_the_text() {
   }
 }
 
+// My game goes on after the others have stopped waiting for it, and the river feeds my pet meanwhile.
+void test_a_reward_that_came_during_my_game_is_told_after_it() {
+  scene::FriendsScene s(1);
+  s.play(kGame);
+  s.play("wait 100; party supper; wait 60");
+  TEST_ASSERT_FALSE(s.shown(T::SupperJoy) || s.cardNamedGain());
+  s.play("game 3; wait 1");
+  TEST_ASSERT_TRUE(s.shown(T::SupperJoy));
+}
+
+void test_news_is_read_while_the_box_asks() {
+  scene::FriendsScene s(1);
+  s.play(kMyLeaf);
+  s.play("btn m long; party friend 1 leave; wait 5");
+  TEST_ASSERT_TRUE(s.shown(T::WavesGoodbye));
+}
+
 }  // namespace
 
 void run_shown_tests() {
   UnitySetTestFile(__FILE__);
   RUN_TEST(test_every_text_has_its_line_in_the_table);
   RUN_TEST(test_the_way_in_the_table_shows_the_text);
+  RUN_TEST(test_a_reward_that_came_during_my_game_is_told_after_it);
+  RUN_TEST(test_news_is_read_while_the_box_asks);
 }

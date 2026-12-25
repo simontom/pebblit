@@ -212,6 +212,7 @@ PartyPage SupperShow::page(Party& party, const Supper& supper) const {
   page.n = party.hereCount();
   setKeys(page, T::KeyWave, kNoText, T::KeyGlow);
   const bool eating = supper.eating();
+  if (!eating && (course_ == Course::Serve || course_ == Course::Thanks)) page.strip = T::NextIsYours;
   switch (course_) {
     case Course::Bring:
       if (eating && party.live().brought() == Dish::None) setKeys(page, T::KeyCracker, T::KeyDrop, T::KeyBerry);

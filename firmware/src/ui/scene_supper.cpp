@@ -28,9 +28,9 @@ void writeCard(const AppContext& c, uint32_t now) {
 pet::SupperGain stepSupper(AppContext& c, uint32_t now) {
   PartyUi& ui = partyUi();
   const bool fed = pet::fedToday(*c.pet, ui.pals);
-  if (!ui.show.on()) ui.pay = {false, fed, {}};
   ui.supper.setFedToday(fed);
   ui.supper.step(now);
+  if (!ui.supper.settled()) ui.pay = {false, fed, {}};
   if (ui.supper.takeTea() && c.pet->friendTea()) markDirty();
   pet::SupperGain gain;
   if (ui.supper.takeSettlement()) {
@@ -39,7 +39,8 @@ pet::SupperGain stepSupper(AppContext& c, uint32_t now) {
     if (ui.pay.paid) forceSave();  // the stamp is stored already: a power cut from here on costs at most the reward
   }
   ui.show.step(now, ui.party, ui.supper);
-  const bool told = !ui.open || cardLine(c, now) == pet::CardLine::Gain;  // by the goodbye, or by the card
+  const bool cardSaysIt = !partyGameRuns(c) && cardLine(c, now) == pet::CardLine::Gain;
+  const bool told = !ui.open || cardSaysIt;  // !open: the goodbye says it
   if (!told) ui.news.say(gain);
   return gain;
 }

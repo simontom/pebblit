@@ -1,5 +1,6 @@
 // The Friends scene without its pictures: what a tester with a serial console and three keys gets to read. It drives
-// the same pure code as scene_party.cpp and scene_supper.cpp, in the same order.
+// the same pure code as scene_party.cpp and scene_supper.cpp, in the same order. No test builds those two files:
+// stepSession(), stepSupper(), goHome(), preparePage(), read() and press() are copies, so change both together.
 #pragma once
 #include <unity.h>
 
@@ -119,16 +120,17 @@ class FriendsScene {
   }
   SupperGain stepSupper() {
     const bool fed = fedToday(pet_, pals_);
-    if (!show_.on()) pay_ = {false, fed, {}};
     supper_.setFedToday(fed);
     supper_.step(now_);
+    if (!supper_.settled()) pay_ = {false, fed, {}};
     SupperGain gain;
     if (supper_.takeSettlement()) {
       pay_ = paySupper(pet_, pals_, paying_ ? [](const Pals&) { return true; } : [](const Pals&) { return false; });
       gain = pay_.gain;
     }
     show_.step(now_, player_, supper_);
-    const bool told = !open_ || cardLine() == CardLine::Gain;
+    const bool cardSaysIt = !round_.playing() && cardLine() == CardLine::Gain;
+    const bool told = !open_ || cardSaysIt;
     if (!told) news_.say(gain);
     return gain;
   }
@@ -168,7 +170,7 @@ class FriendsScene {
     }
     note(cardText(cardLine()));
     if (cardLine() == CardLine::Gain) cardNamedGain_ = true;
-    if (leaveBox_.open()) return;
+    if (leaveBox_.open() && news_.aboutMyKnock()) return;
     if (!show_.on() && roundShow_.cardUp()) readRows();
     char line[40] = "";
     if (news_.showing()) news_.text(line, sizeof(line));

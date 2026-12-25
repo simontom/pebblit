@@ -308,6 +308,29 @@ void test_the_earliest_end_of_a_course_counts() {
 }
 
 // The numbers belong to a table. My own leaf begins with 1, whatever I saw at another one.
+// FERN gave my seat away while I heard nothing, and the table went on without me. Then I sit there again.
+void test_the_end_of_an_older_course_does_not_come_back_with_my_seat() {
+  Bench b;
+  TableFrame t = tableOf({kFern, kMe, kPip});
+  t.phase = PartyPhase::Supper;
+  t.course = Course::Bring;
+  t.left10ms = 300;
+  b.sitWithFern(t);
+  b.run(100);
+  TableFrame without = tableOf({kFern, kPip});
+  without.phase = PartyPhase::Supper;
+  without.course = Course::Serve;
+  without.left10ms = 1800;
+  b.hear(kFern, without);
+  TEST_ASSERT_TRUE(b.party.state() == PartyState::Rejoining);
+  b.run(200);
+  t.course = Course::Serve;
+  t.left10ms = 1780;
+  b.hear(kFern, t);
+  TEST_ASSERT_TRUE(b.party.state() == PartyState::Seated);
+  TEST_ASSERT_UINT32_WITHIN(200, b.now + 17800, endOf(b));
+}
+
 void test_another_table_has_numbers_of_its_own() {
   Bench b;
   TableFrame t = tableOf({kFern, kMe});
@@ -364,6 +387,7 @@ void run_phase_tests() {
   RUN_TEST(test_a_number_far_ahead_does_not_count);
   RUN_TEST(test_my_host_may_be_far_ahead);
   RUN_TEST(test_the_earliest_end_of_a_course_counts);
+  RUN_TEST(test_the_end_of_an_older_course_does_not_come_back_with_my_seat);
   RUN_TEST(test_another_table_has_numbers_of_its_own);
   RUN_TEST(test_my_own_leaf_goes_on_counting);
   RUN_TEST(test_the_numbers_of_my_leaf_stay_there);

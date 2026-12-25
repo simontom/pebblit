@@ -107,6 +107,7 @@ void Party::onTableAsGuest(const Rx& rx, const TableFrame& t) {
 void Party::stand(const Rx& rx, const TableFrame& t) {
   const bool knocking = state_ == PartyState::Joining || state_ == PartyState::Rejoining;
   const bool again = knocking && t.head.from == host_.nonce;
+  takeDeadline(rx, t);  // or the end of an older course would count again once I have a seat
   host_ = linkTo(rx, t);
   noteNumbers(t.head.table, t.round, t.supper, kHostAhead);
   if (!again) knockAt(rx.now, host_, state_ == PartyState::Joining ? PartyState::Joining : PartyState::Rejoining);

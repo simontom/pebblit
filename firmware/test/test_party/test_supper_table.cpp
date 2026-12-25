@@ -135,8 +135,8 @@ void vanish(uint8_t loss, uint32_t seed, Course course, uint8_t gone, bool hostT
     TEST_ASSERT_TRUE_MESSAGE(w.time - from < kLongestMs + 12000, w.label("the supper never ends"));
   }
   if (!alone && course <= Course::Thanks) TEST_ASSERT_TRUE_MESSAGE(finale, w.label("no finale"));
-  // The last one waits 11 s for the two before it, then 2.5 s for its guests, and 8 s alone.
-  if (alone) TEST_ASSERT_TRUE_MESSAGE(w.time - from < 21500 + 500, w.label("alone at a supper"));
+  // The last one waits 11 s for the two before it, then 2.5 s for its guests, and 8 s alone. Then it may read its card.
+  if (alone) TEST_ASSERT_TRUE_MESSAGE(w.time - from < 21500 + kCardMs + 500, w.label("alone at a supper"));
   if (alone) return;
   for (uint8_t i = 0; i < kPartyMax; ++i) {
     if (((stay >> i) & 1u) != 0) TEST_ASSERT_EQUAL_UINT32_MESSAGE(1, e.settled(i), w.label("it did not count"));

@@ -353,7 +353,8 @@ void Supper::hostStep(uint32_t now) {
   const PartyPhase phase = party_->table().phase;
   if (phase == PartyPhase::Gather) return waitForSupper(now);
   if (phase != PartyPhase::Supper) return;
-  if (elapsed(now, companyAt_) >= kTooFewMs) {
+  const bool tooFew = elapsed(now, companyAt_) >= kTooFewMs;
+  if (tooFew && party_->table().course != Course::Card) {  // the last one here still reads its card
     party_->setPhase(now, PartyPhase::Gather, 0);
     return followCourse(now);
   }

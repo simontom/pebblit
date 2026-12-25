@@ -55,6 +55,7 @@ class Supper {
 
   // The end. A supper is settled at its card, or on any way out before: also after Party::leave(), so step() once more.
   bool takeSettlement();  // true once per supper, when my pet has earned it: then paySupper()
+  bool settled() const { return settled_; }  // until the next one begins
   bool cardUp() const;    // the card is on the screen, also when the host's word of it was lost
   CardLine cardLine(bool fedBefore, const SupperGain& gain) const;
 

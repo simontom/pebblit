@@ -259,6 +259,24 @@ void test_the_card_says_nothing_before_the_supper_counts() {
   expectLine(d.supper, CardLine::LovelyEvening, false);
 }
 
+// What the card said about the reward counts until then, also when the table was out of sight for a moment.
+void test_a_supper_is_settled_until_the_next_one_begins() {
+  Dinner d;
+  d.invite({kFern, kPip});
+  TEST_ASSERT_FALSE(d.supper.settled());
+  d.supper.start(d.now);
+  d.reach(Course::Finale);
+  TEST_ASSERT_FALSE(d.supper.settled());
+  d.reach(Course::Card);
+  TEST_ASSERT_TRUE(d.supper.settled());
+  d.go(kCardMs + 1000);
+  TEST_ASSERT_TRUE(d.party.table().phase == PartyPhase::Gather);
+  TEST_ASSERT_TRUE(d.supper.settled());
+  d.supper.start(d.now);
+  d.go(20);
+  TEST_ASSERT_FALSE(d.supper.settled());
+}
+
 // The host has to know it when the next supper is due, so it is told at once and not only with the next beacon.
 void test_that_my_pet_has_eaten_today_is_told_at_once() {
   Dinner d;
@@ -291,5 +309,6 @@ void run_supper_tests() {
   RUN_TEST(test_there_is_no_supper_number_0);
   RUN_TEST(test_one_wrong_number_spoils_no_supper);
   RUN_TEST(test_the_card_says_nothing_before_the_supper_counts);
+  RUN_TEST(test_a_supper_is_settled_until_the_next_one_begins);
   RUN_TEST(test_that_my_pet_has_eaten_today_is_told_at_once);
 }

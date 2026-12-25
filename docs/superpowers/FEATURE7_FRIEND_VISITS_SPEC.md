@@ -232,6 +232,9 @@ Nobody can hold it up: **7 s without a press and the pet acts by itself**.
 | Finale | `thank you, river!` | - / - / - | 8 s | six lights rise in the pets' colours |
 | Card | see below | - / OK / - | 6 s | |
 
+Whoever sat down after Bring only watches. During Serve and Thanks its strip says `next supper is yours`, and its keys are
+Wave and Glow. Whoever is alone at the end still reads its card for the full 6 s.
+
 Two pets need 30.5 to 48.5 s before the card, four pets 38.5 to 60.5 s.
 
 Rules of the table:

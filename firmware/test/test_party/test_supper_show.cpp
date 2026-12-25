@@ -64,13 +64,13 @@ void test_whoever_came_too_late_watches() {
   Theatre t;
   t.visit(supperOf(tableOf({kFern, kMe, kPip}), Course::Serve));
   t.go(10);
-  t.expectPage(T::Serve, T::KeyWave, kNoText, T::KeyGlow);
+  t.expectPage(T::NextIsYours, T::KeyWave, kNoText, T::KeyGlow);  // nothing that it cannot do
   TEST_ASSERT_EQUAL_UINT8(kNoSeat, t.show.picked());
   t.show.pick(t.party, t.supper, 1);
   TEST_ASSERT_EQUAL_UINT8(kNoSeat, t.show.picked());
   t.fernSays(Course::Thanks, 5000);
   t.go(10);
-  t.expectPage(T::Thanks, T::KeyWave, kNoText, T::KeyGlow);
+  t.expectPage(T::NextIsYours, T::KeyWave, kNoText, T::KeyGlow);
 }
 
 // I ate supper 2, and a new host that is behind begins with number 1 again.

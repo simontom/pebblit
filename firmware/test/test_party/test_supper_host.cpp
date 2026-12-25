@@ -174,6 +174,21 @@ void test_a_supper_ends_when_fewer_than_two_are_here_for_8_s() {
   TEST_ASSERT_TRUE(back.party.table().phase == PartyPhase::Supper);
 }
 
+// The only friend goes home while the lights rise. I still read what the supper gave me.
+void test_the_card_stays_for_whoever_is_left_alone() {
+  Dinner d;
+  d.invite({kFern});
+  d.supper.start(d.now);
+  d.reach(Course::Finale);
+  d.friends[kFern].want = SeatWant::Leave;
+  d.reach(Course::Card);
+  d.go(kCardMs - 100);
+  TEST_ASSERT_EQUAL_UINT8(1, d.party.hereCount());
+  TEST_ASSERT_TRUE(d.supper.cardUp());
+  d.go(200);
+  TEST_ASSERT_TRUE(d.party.table().phase == PartyPhase::Gather);
+}
+
 // --- by itself
 
 // FERN sits down at my leaf. Milliseconds until a supper starts; `each` is called every 100 ms with the time so far.
@@ -325,6 +340,7 @@ void run_supper_host_tests() {
   RUN_TEST(test_the_time_of_a_course_runs_out_while_nobody_keeps_the_table);
   RUN_TEST(test_a_course_without_an_end_has_one_under_a_new_host);
   RUN_TEST(test_a_supper_ends_when_fewer_than_two_are_here_for_8_s);
+  RUN_TEST(test_the_card_stays_for_whoever_is_left_alone);
   RUN_TEST(test_a_supper_starts_60_s_after_the_last_guest_came);
   RUN_TEST(test_no_supper_starts_when_everybody_had_one_today);
   RUN_TEST(test_who_is_in_the_mist_does_not_ask_for_a_supper);
