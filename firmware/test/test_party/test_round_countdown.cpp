@@ -155,6 +155,20 @@ void test_maybe_later_when_the_host_is_deaf() {
   }
 }
 
+// The others play without me. Whoever wanted to watch knows that, and whoever wanted to play is told.
+void test_a_play_that_comes_too_late_gets_a_word() {
+  for (const T key : {T::KeyPlayToo, T::KeyWatch}) {
+    ShowBench b(false);
+    b.friendAsks(kFern, Game::Lamb);
+    TEST_ASSERT_TRUE(b.press(key));
+    b.friendSays(kPip, RoundState::Ready);
+    b.countDown(5);
+    b.begin();
+    b.go(100);
+    b.expectNotice(key == T::KeyPlayToo ? T::NextGame : kNo);
+  }
+}
+
 void test_no_word_about_a_leaf_that_i_left() {
   ShowBench b(false);
   b.friendAsks(kFern, Game::Lamb);
@@ -178,5 +192,6 @@ void run_round_countdown_tests() {
   RUN_TEST(test_no_maybe_later_when_something_else_comes);
   RUN_TEST(test_no_maybe_later_over_my_own_game);
   RUN_TEST(test_maybe_later_when_the_host_is_deaf);
+  RUN_TEST(test_a_play_that_comes_too_late_gets_a_word);
   RUN_TEST(test_no_word_about_a_leaf_that_i_left);
 }

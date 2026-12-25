@@ -733,7 +733,7 @@ frame or two is lost and the next snapshot repairs it.
 - Cosmetic randomness comes from `esp_random()` or the session's own generator, never from `PetState::rngState`.
 - The UI reads one `PartyView` (seats in order, own seat, phase, course, time left) and a fixed queue of 8 session
   events, plus the one-slot supper news. It never touches frames.
-- Static memory budget for ring, `PartyUi` and session: 10 KB.
+- Static memory budget for ring, visit and session: 10 KB.
 
 ## Console commands
 All refuse politely when they make no sense. `tools/drive.py` keeps working unchanged.
@@ -877,7 +877,7 @@ glows, lifts, steps, drips, skips, crossings, all in `party_text`.
 
 ## Files and tests for Part B
 `lib/pet_core/src/party_round.{h,cpp}` (rules above), `lib/pet_games/src/round_bot.{h,cpp}` (virtual friends that
-really play, with a skill of 0-100), `src/ui/party_games.cpp` (list, boxes, chips, card), `kGamesRev` in
+really play, with a skill of 0-100), `friend_visit` (starts and ends my game), `kGamesRev` in
 `pet_games.h` (raise it whenever a rule or the order of random draws changes), one hook in `chrome.cpp`, and in
 `scenes_games.cpp` the split above plus `playItems(mask)` and the list drawing made available to the party.
 
@@ -1038,8 +1038,9 @@ Each can be overturned without rebuilding the rest.
 around the leaf), `party_life` (when a press counts, going home by itself), `party_moves`, `party_layout`, `party_command`,
 `party_crowd` (the virtual friends as a group), `party_round`, `supper_show`, `supper_pay`, `round_show`, `name_rules.h`,
 `glow_motif.h` (which colour of its glow pattern a pet shows at a given time); in `pet_games`: `round_bot`, `round_player`,
-`crowd_player`, `points.h`, `result_text`; in `src/ui`: `scene_supper`, `party_games`, `party_radio` (radio or virtual
-friends), `party_round_view`, `party_ui.h`, `party_view_parts.h`. No new source file is above 380 lines. `app.cpp` grew from
+`crowd_player`, `points.h`, `result_text`; in `src/ui`: `party_board` (what a visit asks of the board), `party_radio` (radio
+or virtual friends), `party_round_view`, `party_ui.h`, `party_view_parts.h`. All that joins these is `friend_visit` in
+`pet_core`: one visit from the menu item until the way home. The tests play whole evenings with it (`friends_scene.h`). No new source file is above 380 lines. `app.cpp` grew from
 395 to 435 lines and `scenes_setup.cpp` from 362 to 388. The longest new test file is `test_page.cpp` with 466: one flat list of pages.
 
 **Console and benches**

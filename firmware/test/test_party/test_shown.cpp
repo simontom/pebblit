@@ -11,7 +11,8 @@ using namespace pet;
 using T = PartyText;
 
 // Console lines in order; `wait <s>` is the patience of the tester, `tap <s>` presses in my
-// own game meanwhile, and `game <points>` is how it ended.
+// own game meanwhile, `game <points>` is how it ended, and
+// `best <points>` says that it was a new best.
 struct Way {
   T what;
   const char* start;
@@ -111,6 +112,10 @@ constexpr Way kWays[] = {
     {T::Rested, kGame, "party friend 1 leave; game 1; wait 2"},
     {T::InTheMist, kGame, "party friend 1 mute 20; wait 4; game 1"},
     {T::YouMade, kGame, "tap 100; game 8; wait 1"},  // the card was up while I still played
+    {T::YouMadeBest, kGame, "tap 100; best 8; wait 1"},
+    // MOSS keeps the leaf and closes the offer while I cannot hear it. My yes comes after that.
+    {T::NextGame, "party sim 2; party open; wait 12; party join; wait 2",
+     "party friend 2 offer lift; wait 13; party friend 1 mute 4; party yes; wait 9"},
 
     {T::KeyBack, kOpen, ""},
     {T::KeyRetry, "party radio fail", "party open"},

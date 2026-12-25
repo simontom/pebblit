@@ -187,6 +187,12 @@ void PartyRound::forgetRound() {
 
 // --- my game
 
+bool PartyRound::takeTooLate() {
+  const bool late = tooLate_;
+  tooLate_ = false;
+  return late;
+}
+
 bool PartyRound::takeStart(Game& game, uint32_t& seed, uint32_t& startMs, bool& slowDance) {
   if (!due_) return false;
   due_ = false;
@@ -271,7 +277,10 @@ void PartyRound::followStart(uint32_t now) {
   const bool in = of(me).plays && mine_ == thisRound() && t.phase != PartyPhase::Results;
   if (in && !timeReached(now, start)) return;
   const uint32_t late = elapsed(now, start);
-  if (!in || late > kLateMs) return say(RoundState::Watch);
+  if (!in || late > kLateMs) {
+    tooLate_ = true;
+    return say(RoundState::Watch);
+  }
   due_ = true;
   startMs_ = late <= kOnTimeMs ? start : now;
 }

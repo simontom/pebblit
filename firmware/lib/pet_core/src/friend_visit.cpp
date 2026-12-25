@@ -175,7 +175,7 @@ bool FriendVisit::gameKey(uint32_t now) {
 
 void FriendVisit::gameEnded(uint32_t now, uint8_t points, bool best) {
   finishMine(points, RoundState::Done, best);
-  if (round_.missesCard()) news_.say(T::YouMade, points);
+  if (round_.missesCard()) news_.say(best ? T::YouMadeBest : T::YouMade, points);
   showLeaf(now);
 }
 

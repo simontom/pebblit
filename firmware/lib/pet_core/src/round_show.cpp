@@ -91,7 +91,8 @@ RoundShow::View RoundShow::viewOf(const Party& party, const PartyRound& round) c
 }
 
 // Did something come of it? Everybody hears it when the others do not want to play.
-void RoundShow::tellTheEnd(const Party& party, const PartyRound& round) {
+void RoundShow::tellTheEnd(const Party& party, PartyRound& round) {
+  if (round.takeTooLate()) notice_ = T::NextGame;
   const PartyPhase phase = party.table().phase;
   if (!hoping_ || round.asking() || phase == PartyPhase::Offer || phase == PartyPhase::Countdown) return;
   if (phase == PartyPhase::Gather && party.atLeaf() && !round.playing()) notice_ = T::MaybeLater;

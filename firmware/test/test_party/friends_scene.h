@@ -101,7 +101,8 @@ class FriendsScene {
   explicit FriendsScene(uint32_t seed) : radio(seed), seed_(seed) {}
 
   // One line of the table: a console command, `btn`, `wait <s>` for the patience of the tester, `tap <s>` when it
-  // presses in my own game meanwhile, or `game <points>` when that ends.
+  // presses in my own game meanwhile, `game <points>` when that ends, or `best <points>`
+  // when that was a new best.
   void say(const char* line) {
     unsigned number = 0;
     PetState& pet = board.own.s;
@@ -111,7 +112,8 @@ class FriendsScene {
     else if (std::sscanf(line, "set joy %u", &number) == 1) pet.joy = uint8_t(number);
     else if (std::sscanf(line, "set energy %u", &number) == 1) pet.energy = uint8_t(number);
     else if (std::sscanf(line, "time %u", &number) == 1) board.clock = number;
-    else if (std::sscanf(line, "game %u", &number) == 1) endGame(uint8_t(number));
+    else if (std::sscanf(line, "game %u", &number) == 1) endGame(uint8_t(number), false);
+    else if (std::sscanf(line, "best %u", &number) == 1) endGame(uint8_t(number), true);
     else if (std::strncmp(line, "btn ", 4) == 0) button(line + 4);
     else party(line);
     run(100);
@@ -220,9 +222,9 @@ class FriendsScene {
       run(1000);
     }
   }
-  void endGame(uint8_t points) {
+  void endGame(uint8_t points, bool best) {
     TEST_ASSERT_TRUE_MESSAGE(visit.playing(), "no game runs");
-    visit.gameEnded(now, points, false);
+    visit.gameEnded(now, points, best);
   }
 
   uint32_t seed_;

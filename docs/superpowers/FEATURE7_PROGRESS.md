@@ -81,7 +81,7 @@ Every finding is listed, nits included. The owner decides about the open ones.
 | nit | F-2 | On the card my name still stood on the row of seat 0 when the table had no record of me | fixed |
 | nit | F-3 | Whoever finished late in the 8 s of the results saw its points for a moment only | fixed |
 | nit | F-4 | `PartyPage::about` was missing for Again on the card and for Serve, when the marked friend goes into the mist | fixed |
-| nit | F-5 | Six parts of the fixes were noticed by no test | five have a test now. Open: the reward line of the card after a split table (SUPPER-4) |
+| nit | F-5 | Six parts of the fixes were noticed by no test | fixed: all six have a test now |
 | nit | F-6 | The header of `friends_scene.h` left out `party_games.cpp`, and the scene did not know two of the news | fixed |
 | nit | F-7 | Five comments stood over the wrong function | fixed |
 | nit | F-8 | `party_ui.h` did not name `chrome.cpp` | fixed |
@@ -101,7 +101,7 @@ them. X1: found by the sceptic. Nothing critical.
 | minor | ENGINE-5 | The unexplained restarts of a bench board are not in the spec's 'Known limits' or 'Not tested', nor in docs/hw_findings.md. Only the progress file has them. | fixed |
 | minor | ENGINE-X1 | A guest that comes back to its host can keep a wrong, much too early end of the phase (`party_guest.cpp`, `stand()` with `takeDeadline()`). | fixed |
 | minor | SUPPER-1 | When the supper card comes up while my own party game is still on the screen, the reward is paid but the player is never told. The code counts the card as read, although the game scene is what the player sees. | fixed |
-| minor | SUPPER-2 | The code that joins supper, reward, save and screen (scene_supper.cpp, scene_party.cpp, party_games.cpp) is not compiled by any native test. The tests run a hand-made copy of it. A fault in the real wiring turns no native test red. | open: `friends_scene.h` says now what must be changed together. A native build of `src/ui` would be a task of its own |
+| minor | SUPPER-2 | The code that joins supper, reward, save and screen (scene_supper.cpp, scene_party.cpp, party_games.cpp) is not compiled by any native test. The tests run a hand-made copy of it. A fault in the real wiring turns no native test red. | fixed: `FriendVisit` in `pet_core` decides all of it now, and the tests drive it. `src/ui` only draws and passes on |
 | minor | SUPPER-X1 | When the only friend goes home during the finale, the card with the reward is up for a moment only, and nothing says it again (`Supper::hostStep()`). | fixed |
 | minor | GAMES-4 | Another board can change the marked game in my open list, and my next press asks for that other game. The 400 ms rule does not see the change. | fixed |
 | minor | RELEASE-2 | The party tests cannot run through on the board, although HANDOFF.md line 30 (`also on the board: pio test -e ttgo`) and the spec line 910-911 (`On the board the session objects are static (the loop stack is 8 KB)`) say so. Several test functions keep whole tables on the stack. SL-11 is listed as left open, but it names only five functions with three Dinner objects; these are others and bigger. | fixed |
@@ -113,7 +113,7 @@ them. X1: found by the sceptic. Nothing critical.
 | nit | ENGINE-8 | The bench command 'ping' takes a negative number and then practically never ends. | fixed |
 | nit | ENGINE-9 | The bench friend empties the radio ring in an open 'while'. The firmware takes at most 16 frames per loop with pet::takeFrames(). | refuted |
 | nit | SUPPER-3 | News that arrives while the box 'leave the leaf?' is open is thrown away. preparePage() lets each line run its 2.5 s (line 100), but writeWords() returns before it shows it. | fixed |
-| nit | SUPPER-4 | What the card says is forgotten as soon as the supper is off the screen for one loop, not when a new supper begins. When a split table heals during the card, the same first supper then says 'happy all over again' instead of '+8 joy +3 dew'. | fixed. No test notices it: it is in the part that only `src/ui` has |
+| nit | SUPPER-4 | What the card says is forgotten as soon as the supper is off the screen for one loop, not when a new supper begins. When a split table heals during the card, the same first supper then says 'happy all over again' instead of '+8 joy +3 dew'. | fixed, with a test since `FriendVisit` |
 | nit | SUPPER-5 | Whoever came too late and only watches still reads orders that it cannot follow: 'serve your friends!' and 'how to say thank you?', with only Wave and Glow as keys. | fixed |
 | nit | SUPPER-6 | The hand-over file does not tell the true state in two places. S-10 'The time bar also shows while only watching' is marked fixed, but the bar still shows. And 38 lines of the lists SC, W and SL still say 'being fixed', although the text above them says that nearly all are fixed. | fixed |
 | nit | GAMES-1 | A player who finishes after the 90 s cap and the 8 s of results never reads its score, nor that it was a new best. | fixed for the score. That it was a new best is still not told then |

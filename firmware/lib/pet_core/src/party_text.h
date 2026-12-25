@@ -29,7 +29,7 @@ enum class PartyText : uint8_t {
   LeaveAsk, Bye, ByeWithJoy, ByeWithDew, CalmRiver, DriftsOn,
   // games together
   AskingFriends, Invitation, WaitingFor, MaybeLater, GameStarts, TooSleepy, GamesUpdate, Together, WhatATeam,
-  LovelyRound, StillPlaying, Rested, InTheMist, YouMade,
+  LovelyRound, StillPlaying, Rested, InTheMist, YouMade, YouMadeBest, NextGame,
   // keys
   KeyBack, KeyRetry, KeySetLeaf, KeyJoin, KeyNext, KeyHome, KeyStay, KeyWave, KeyGlow, KeySupper, KeyPlay, KeyCracker,
   KeyDrop, KeyBerry, KeyLeft, KeyServe, KeyRight, KeySplash, KeyHop, KeyOk, KeyUp, KeyDown, KeyWatch, KeyPlayToo,

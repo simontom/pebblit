@@ -28,7 +28,8 @@ class RoundShow {
   PartyPage page(uint32_t now, const Party& party, const PartyRound& round) const;
   // Does what a key of page() says, and Play at the leaf. false: not one of its keys. `fit`: my pet can play now.
   bool press(uint32_t now, PartyText key, const Party& party, PartyRound& round, bool fit);
-  PartyText takeNotice();  // a short message for the strip, once: too sleepy, games need an update, maybe later
+  PartyText takeNotice();  // a short message for the strip, once: too sleepy, games need an update, maybe later,
+                          // next game is yours
 
   bool listOpen() const { return view_ == View::List; }
   void closeList(PartyRound& round);  // also with a held MIDDLE
@@ -47,7 +48,7 @@ class RoundShow {
 
   View viewOf(const Party& party, const PartyRound& round) const;
   void look(const Party& party, PartyRound& round);
-  void tellTheEnd(const Party& party, const PartyRound& round);
+  void tellTheEnd(const Party& party, PartyRound& round);
   void noteSeats(const Party& party);
   void openList(const Party& party, PartyRound& round, bool fit);
   void move(int step);
