@@ -157,7 +157,7 @@ void softKeys(const AppContext& c, const char* l, const char* m, const char* r) 
   }
   // long-press fill (Home: RIGHT = screen off; elsewhere: MIDDLE = back)
   uint32_t nowMs = millis();
-  if (c.scene == Scene::Home && !c.pet->s.dormant && c.rightDown) {
+  if (c.scene == Scene::Home && !c.pet->s.dormant && c.rightDown && r && *r) {
     uint32_t t = nowMs - c.rightDownMs;
     if (t > 120) gfx::fillRect(kX[2] + 1, 124, (int)((kW[2] - 2) * (t > 400 ? 400 : t) / 400), 2, C_ACCENT);
   } else if (c.scene != Scene::Home && c.midDown && !c.midLongFired) {

@@ -77,6 +77,7 @@ bool popEvent(Ev& e) {
 
 // ---------------------------------------------------------------- scenes: input
 void handle(const Ev& e, uint32_t now) {
+  if (g_ctx.anim == Anim::Farewell) return;  // its end brings the new Dewstone: nothing may replace it
   bool inGame = sceneTraits(g_ctx.scene).isGame;
   if (e.k == Kind::Down && !inGame) return;
   if (e.k != Kind::Down) {
@@ -371,6 +372,7 @@ void update(uint32_t now) {
   if (busy) g_ctx.lastInputMs = now;
   if (g_ctx.scene == Scene::PhonePortal && !g_ctx.screenOn) wakeScreenNow(g_ctx, now, false);  // QR must show
   if (g_ctx.screenOn && !busy && now - g_ctx.lastInputMs > kScreenOffMs) {
+    if (g_ctx.scene == Scene::SendOff) g_ctx.sendOffAsked = false;  // no answer yet: ask again after waking
     // the hatch and the name picker (with the letters so far) are still there after waking
     if (g_ctx.scene != Scene::Hatch && g_ctx.scene != Scene::Name) g_ctx.scene = Scene::Home;
     sleepScreenNow(g_ctx);

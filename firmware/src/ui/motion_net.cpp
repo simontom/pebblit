@@ -220,7 +220,7 @@ void motionStep(AppContext& c, uint32_t now) {
     }
     return;
   }
-  if (c.scene != Scene::Home) return;
+  if (c.scene != Scene::Home || c.anim == Anim::Farewell) return;  // a farewell runs to its end
   handleHomeMotion(c, m, now);
 }
 
