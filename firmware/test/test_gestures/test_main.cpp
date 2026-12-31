@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "gestures.h"
+#include "home_keys.h"
 
 using namespace pet;
 
@@ -288,6 +289,51 @@ static void test_reset() {
   TEST_ASSERT_EQUAL_UINT8(0, r.g.pending());
 }
 
+// Every action on Home that one press of this button gives, from the debounced level on.
+static std::vector<HomeKey> homeActs(Button b, uint32_t ms, bool dormant) {
+  Rig r;
+  r.press(b, ms);
+  std::vector<HomeKey> acts;
+  for (const Ev& e : r.ev) {
+    const HomeKey k = homeKey(e.b, e.p, dormant);
+    if (k != HomeKey::None) acts.push_back(k);
+  }
+  return acts;
+}
+
+static void expectActs(std::vector<HomeKey> want, const std::vector<HomeKey>& got) {
+  TEST_ASSERT_EQUAL_UINT32(want.size(), got.size());
+  for (size_t i = 0; i < want.size(); ++i) TEST_ASSERT_EQUAL_UINT8(uint8_t(want[i]), uint8_t(got[i]));
+}
+
+static void test_home_right_hold_turns_the_screen_off() {
+  expectActs({HomeKey::ScreenOff}, homeActs(Button::Right, 450, false));
+}
+
+// It was dropped while the pet was exploring. It must not brush as well.
+static void test_home_right_hold_turns_the_screen_off_while_exploring() {
+  expectActs({HomeKey::ScreenOff}, homeActs(Button::Right, 450, true));
+}
+
+static void test_home_taps() {
+  expectActs({HomeKey::Look}, homeActs(Button::Left, 100, false));
+  expectActs({HomeKey::Bubble}, homeActs(Button::Mid, 100, false));
+  expectActs({HomeKey::Menu}, homeActs(Button::Right, 100, false));
+}
+
+static void test_home_taps_while_exploring_are_the_gentle_actions() {
+  expectActs({HomeKey::Nuzzle}, homeActs(Button::Left, 100, true));
+  expectActs({HomeKey::Tea}, homeActs(Button::Mid, 100, true));
+  expectActs({HomeKey::Brush}, homeActs(Button::Right, 100, true));
+}
+
+static void test_home_other_holds() {
+  expectActs({HomeKey::HoldStart, HomeKey::HoldEnd}, homeActs(Button::Left, 700, false));
+  expectActs({}, homeActs(Button::Left, 700, true));
+  expectActs({}, homeActs(Button::Mid, 700, false));
+  expectActs({}, homeActs(Button::Mid, 700, true));
+}
+
 PET_TEST_MAIN {
   UNITY_BEGIN();
   RUN_TEST(test_mid_tap_is_short);
@@ -310,5 +356,10 @@ PET_TEST_MAIN {
   RUN_TEST(test_millis_wraparound);
   RUN_TEST(test_sparse_samples_do_not_burst_repeats);
   RUN_TEST(test_reset);
+  RUN_TEST(test_home_right_hold_turns_the_screen_off);
+  RUN_TEST(test_home_right_hold_turns_the_screen_off_while_exploring);
+  RUN_TEST(test_home_taps);
+  RUN_TEST(test_home_taps_while_exploring_are_the_gentle_actions);
+  RUN_TEST(test_home_other_holds);
   return UNITY_END();
 }

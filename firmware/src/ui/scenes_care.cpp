@@ -4,6 +4,7 @@
 #include <cstring>
 #include "hal/display.h"
 #include "hal/save.h"
+#include "home_keys.h"
 #include "party_life.h"
 
 namespace app {
@@ -98,40 +99,53 @@ void drawBrush(AppContext& c, uint32_t now) {
   softKeys(c, c.brushLast == 0 ? "" : "Sweep", "Done", c.brushLast == 2 ? "" : "Sweep");
 }
 
+pet::Press pressOf(Kind k) {
+  switch (k) {
+    case Kind::Short: return pet::Press::Short;
+    case Kind::Long: return pet::Press::Long;
+    case Kind::Repeat: return pet::Press::Repeat;
+    case Kind::HoldStart: return pet::Press::NuzzleStart;
+    case Kind::HoldEnd: return pet::Press::NuzzleEnd;
+    default: return pet::Press::Down;
+  }
+}
+
+void gentleAction(AppContext& c, Reaction r, uint32_t now) {  // three of them revive
+  react(c, r, Anim::None, now);
+  if (!c.pet->s.dormant || !c.pet->s.reviveActions) return;
+  char t[24]; snprintf(t, sizeof(t), "stirring... %d/3", c.pet->s.reviveActions); showToast(c, t, now);
+}
+
+void startHold(AppContext& c, uint32_t now) {
+  c.peekUntilMs = 0;
+  if (c.pet->asleep()) {
+    c.scene = Scene::WakeAsk;
+    swallowHeldButtons(c);
+    return;
+  }
+  useLeftHold();
+  c.nuzzling = true;
+  Reaction r = c.pet->nuzzle();
+  react(c, r, Anim::None, now);
+  if (r == Reaction::Ok && c.pet->weather() == Weather::Storm && !c.pet->s.dormant) showToast(c, "safe with you", now);
+}
+
 void handleHome(AppContext& c, const Ev& e, uint32_t now) {
-  if (e.b == Btn::R && (e.k == Kind::Repeat || e.k == Kind::Long)) {  // also while it is dormant or exploring
-    sleepScreenNow(c);
-    return;
-  }
-  if (c.pet->s.dormant) {  // three gentle actions revive
-    if (e.k != Kind::Short) return;
-    if (e.b == Btn::L) react(c, c.pet->nuzzle(), Anim::None, now);
-    if (e.b == Btn::M) react(c, c.pet->mend(), Anim::None, now);
-    if (e.b == Btn::R) react(c, c.pet->brushSweep(), Anim::None, now);
-    if (c.pet->s.dormant && c.pet->s.reviveActions) {
-      char t[24]; snprintf(t, sizeof(t), "stirring... %d/3", c.pet->s.reviveActions); showToast(c, t, now);
-    }
-    return;
-  }
-  if (e.b == Btn::L && e.k == Kind::Short) { uint32_t pe = now + 4000; c.peekUntilMs = peeking(c, now) ? 0 : (pe ? pe : 1u); }
-  if (e.b == Btn::L && e.k == Kind::HoldStart) {
-    c.peekUntilMs = 0;
-    if (c.pet->asleep()) {
-      c.scene = Scene::WakeAsk;
-      swallowHeldButtons(c);
-    } else {
-      useLeftHold();
-      c.nuzzling = true;
-      Reaction r = c.pet->nuzzle();
-      react(c, r, Anim::None, now);
-      if (r == Reaction::Ok && c.pet->weather() == Weather::Storm && !c.pet->s.dormant) showToast(c, "safe with you", now);
-    }
-  }
-  if (e.b == Btn::L && e.k == Kind::HoldEnd) c.nuzzling = false;
-  if (e.b == Btn::M && e.k == Kind::Short) bubbleAct(c, now);
-  if (e.b == Btn::R && e.k == Kind::Short) {
-    if (c.pet->asleep()) { c.carouselIdx = 0; showToast(c, "shh - quiet menu", now); }
-    c.scene = Scene::Carousel; buildMenu(c);
+  using pet::HomeKey;
+  switch (pet::homeKey(pet::Button(uint8_t(e.b)), pressOf(e.k), c.pet->s.dormant)) {
+    case HomeKey::ScreenOff: sleepScreenNow(c); break;
+    case HomeKey::Nuzzle: gentleAction(c, c.pet->nuzzle(), now); break;
+    case HomeKey::Tea: gentleAction(c, c.pet->mend(), now); break;
+    case HomeKey::Brush: gentleAction(c, c.pet->brushSweep(), now); break;
+    case HomeKey::Look: { uint32_t pe = now + 4000; c.peekUntilMs = peeking(c, now) ? 0 : (pe ? pe : 1u); break; }
+    case HomeKey::HoldStart: startHold(c, now); break;
+    case HomeKey::HoldEnd: c.nuzzling = false; break;
+    case HomeKey::Bubble: bubbleAct(c, now); break;
+    case HomeKey::Menu:
+      if (c.pet->asleep()) { c.carouselIdx = 0; showToast(c, "shh - quiet menu", now); }
+      c.scene = Scene::Carousel; buildMenu(c);
+      break;
+    case HomeKey::None: break;
   }
 }
 

@@ -79,6 +79,7 @@ Other projects in the repo: `board_test/` (hardware test sketch, Adafruit lib), 
 | `lib/pet_core/src/wifi_list.*`, `portal_auth.*` | Saved WiFi list (≤ 5, most recent first, strongest-pick, NVS blob codec, resync back-off) and phone-portal Host/Origin checks, pure + tested |
 | `lib/pet_core/src/sha256.*`, `seal.*`, `pair_key.*`, `web_text.*` | Feature 5b: SHA-256/HMAC, the sealed portal protocol (protocol spec at the top of `seal.h`), pairing-key base32 + QR payloads, form decoding / HTML escaping / base64; pure + tested (FIPS/RFC vectors + golden vectors shared with the page script and `tools/seal_ref.py`) |
 | `lib/pet_core/src/gestures.*` | Button gestures (short/long/repeat/nuzzle) from debounced levels |
+| `lib/pet_core/src/home_keys.h` | What each button does on Home, also while the pet is Dormant or exploring; pure + tested (`test_gestures`) |
 | `lib/pet_core/src/visitors.*`, `http_head.*` | Riverbank visitors by local time; HTTP request-head parser for the portal gate |
 | `lib/pet_core/src/save_timer.h` | When to write the pet to flash (`SaveTimer`: routine / soon / now, game hold, retry wait), pure + tested |
 | `lib/pet_core/src/imu_power.h` | IMU sleep/wake commands (`ImuPower`: a wake counts only once the settings are in; repeat until acknowledged: every 250 ms, sleep slowing to 30 s; 35 ms settle; 250 ms pause after 3 failed reads in a row), pure + tested |
