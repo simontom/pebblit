@@ -99,6 +99,10 @@ void drawBrush(AppContext& c, uint32_t now) {
 }
 
 void handleHome(AppContext& c, const Ev& e, uint32_t now) {
+  if (e.b == Btn::R && (e.k == Kind::Repeat || e.k == Kind::Long)) {  // also while it is dormant or exploring
+    sleepScreenNow(c);
+    return;
+  }
   if (c.pet->s.dormant) {  // three gentle actions revive
     if (e.k != Kind::Short) return;
     if (e.b == Btn::L) react(c, c.pet->nuzzle(), Anim::None, now);
@@ -125,7 +129,6 @@ void handleHome(AppContext& c, const Ev& e, uint32_t now) {
   }
   if (e.b == Btn::L && e.k == Kind::HoldEnd) c.nuzzling = false;
   if (e.b == Btn::M && e.k == Kind::Short) bubbleAct(c, now);
-  if (e.b == Btn::R && (e.k == Kind::Repeat || e.k == Kind::Long)) sleepScreenNow(c);
   if (e.b == Btn::R && e.k == Kind::Short) {
     if (c.pet->asleep()) { c.carouselIdx = 0; showToast(c, "shh - quiet menu", now); }
     c.scene = Scene::Carousel; buildMenu(c);
