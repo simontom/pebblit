@@ -130,12 +130,15 @@ Until then it sent at the driver's default, the maximum. All boards on one desk;
 - Loss in the same runs: 2 to 84 % at full power, 0 to 0.2 % at 11 dBm. **This does not show that less power helps:**
   the boards were flashed and restarted in between, and bursts of heavy loss were known before.
 - On and off 20 times on both: no failure, open at most 16 ms, close at most 9 ms.
-- The first party with the Pebblit's own ESP32: a supper of four (the Pebblit, `headless/`, two `peer_test/`) up to the
+- With the Pebblit itself, which had passed a supper, a game and an hour at the leaf at full power before: a supper of four (the Pebblit, `headless/`, two `peer_test/`) up to the
   finale. The boards heard each other at -45 to -52 dBm with 0 % loss, but for the friend that was muted for 5 s: it was
   shown as away and came back. The Pebblit left during the finale, then the host, and a guest kept the leaf 0.1 s later.
 - The Pebblit had 184 KB of heap free during the visit and 217 KB before and after it.
 - The clock sync of the Pebblit right after a party still works (5.5 s).
-- Not tested at 11 dBm: range, walls, a game, an hour at the leaf, and the phone portal after a party.
+- A game of Three Leaves by `headless/` and two friends: 0 % loss from the offer to the results, and a guest kept the leaf
+  0.1 s after the host left. The heap of the host came back to the same 251440 bytes.
+- After that party the phone portal of `headless/` opens, in direct mode, as it has no saved network. No phone joined it.
+- Not tested at 11 dBm: range, walls, a game and the phone portal on the Pebblit, and an hour at the leaf.
 
 ## A leaf supper of three ESP32-S3 Super Minis (2026-12-24, `peer_test/`, commands `friend`, script `table.py`)
 Each board runs one `PartyFriend`: the session, the supper and the radio code of the firmware, with a script that
