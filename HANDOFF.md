@@ -181,12 +181,14 @@ a PC from the drawing code of Friends, before it ran on a board.
    (stats), wandering + souvenir, Elder, Status pages, Echo, Leaves, bedtime tuck. Fixed: overflowing status
    texts, z's while away, cut-off toast. The pet was then **reset to a fresh Dewstone** (user request).
    WiFi setup + NTP is verified working on the user's network; Motion setup + gestures verified on the board by the user (2026-12-19).
-1b. **Phone portal (Feature 5/5b):** scanning the on-screen QRs with a real phone works (user, 2026-12-19). Still untried:
-   a scan at an angle on the TN panel and Direct mode's captive sign-in sheet on iOS/Android (smoke 48, 50). The rest is
+1b. **Phone portal (Feature 5/5b):** scanning the on-screen QRs with a real phone works (user, 2026-12-19). At an angle
+   the phone did not recognise the QR (2027-01-01, accepted by the user). Still untried: Direct mode's captive sign-in sheet on
+   iOS/Android (smoke 48), and adding a network with a phone. The rest is
    automated (portal_client.py, portal_page_test.mjs, qr_check.py).
-1c. **Friends:** the supper and all seven games were played on bare ESP32-S3 boards (docs/hw_findings.md). **Never tested:** ESP-NOW on
-   the Pebblit's own ESP32, range, walls, four boards, heat, the real colours of the panel, a real time sync that is cancelled. Next: the
-   15 checks in docs/superpowers/FEATURE7_PEBBLIT_CHECKS.md, as soon as a Pebblit is connected. Open findings: FEATURE7_PROGRESS.md.
+1c. **Friends:** tested on the Pebblit on 2026-12-31 and 2027-01-01, also with four boards and for an hour
+   (docs/superpowers/PEBBLIT_TEST_RUN.md, figures in docs/hw_findings.md). **Still open:** range and walls (the walk), and at 11 dBm a
+   game and an hour with the Pebblit. Open findings: FEATURE7_PROGRESS.md.
+1d. **On the Pebblit, with real fingers and a phone:** graduation, hatch and naming (smoke 3, 21, 27).
 2. **Battery (M4/M7):** light/deep sleep and VBAT reading. Blocked by the always-on backlight
    (it drains the battery); needs a hardware mod (transistor on the backlight from GPIO27) or acceptance.
 3. Originality: the friend silhouette test + reverse image search (user task, now including the Elder).
