@@ -118,6 +118,8 @@ void cmdShot() {  // framebuffer as hex: "SHOT", 256 LUT rgb, then 160x128 indic
 
 void cmdWarp(AppContext& c, const char* arg) {
   long mins = std::atol(arg);
+  const pet::Stage wasStage = c.pet->s.stage;
+  const uint8_t wasForms = c.pet->formsRaisedCount();
   for (long i = 0; i < mins; ++i) {
     c.pet->tick();
     if (i % 60 == 59 || i == mins - 1) {
@@ -125,6 +127,7 @@ void cmdWarp(AppContext& c, const char* arg) {
       printStat(c);
     }
   }
+  noteGrowthSince(c, wasStage, wasForms);
   markDirty(true);
 }
 
@@ -271,8 +274,9 @@ void consoleLine(const char* line) {
   } else if (!std::strcmp(cmd, "time") && n >= 2) {
     cmdTime(c, arg);
   } else if (!std::strcmp(cmd, "led")) {
-    hal::moodLight().set(!std::strcmp(arg, "on") ? hal::MoodPattern::Test : !std::strcmp(arg, "need") ? hal::MoodPattern::NeedPulse
-                         : !std::strcmp(arg, "sick") ? hal::MoodPattern::SickPulse : hal::MoodPattern::Off);
+    c.ledTest = !std::strcmp(arg, "on") ? hal::MoodPattern::Test : !std::strcmp(arg, "need") ? hal::MoodPattern::NeedPulse
+                : !std::strcmp(arg, "sick") ? hal::MoodPattern::SickPulse : hal::MoodPattern::Off;
+    if (c.ledTest == hal::MoodPattern::Off) hal::moodLight().set(hal::MoodPattern::Off);
   } else if (!std::strcmp(cmd, "save")) {
     cmdSave(c, arg);
   } else if (!std::strcmp(cmd, "wifi")) {

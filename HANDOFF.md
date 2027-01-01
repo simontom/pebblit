@@ -161,7 +161,7 @@ Other projects in the repo: `board_test/` (hardware test sketch, Adafruit lib), 
 
 ## 6. Serial console (115200, `help`)
 `stat`, `set full|joy|clean|energy|health|bond|dew|sick|dormant|wander|stage|adultdays|bed|beds|souvenirs|forms <v>` (forms = 6-bit mask, 63 = all; stage 5 = Elder, 8 = Teen, 9 = Glint, 10 = Puddingstone), `warp <min>` (alias `ff`),
-`heap`, `perf` (frame timing since the last `perf`: fps, draw/push, late frames, busy share), `time <epoch>`, `led on|need|sick|off`, `save`, `save dump`, `hatch`, `name <letters>` (only a hatched pet without a name; an unnamed one shows the picker instead of Home), `reset` (erases the pet!),
+`heap`, `perf` (frame timing since the last `perf`: fps, draw/push, late frames, busy share), `time <epoch>`, `led on|need|sick|off` (stays until `led off`), `save`, `save dump`, `hatch`, `name <letters>` (only a hatched pet without a name; an unnamed one shows the picker instead of Home), `reset` (erases the pet!),
 `imu`, `temp` (MPU9250 die temperature: °C and raw; inside the case, no offset; screen must be on), `wifi` (list) / `wifi <ssid> [pass]` / `wifi forget <ssid|all>`, `ntp` (prints "busy" while the portal is open), `portal [open]` (opens WiFi & phone / prints the page URL with the pairing key: USB = physical access), `weather [clear|mist|rain|storm|snow|auto]`, `season [spring|summer|autumn|winter|auto]`, `moment [solstice|feast|yearsend|spring|midsummer|autumn|none|auto|reset]` (scene only, no gift; `reset` clears this year's gifts; the real gift: `time <epoch>` on the date), `go forms`,
 **test driving:** `btn l|m|r [long|hold|repeat|release]` (virtual buttons), `go home|bed|lift|dance|drip|skip|lamb|echo|leaves|status|settings|shop`, `rng <seed>`,
 `do nuzzle|pat|brush|tea|cracker|rain|read|bed`, `visit sheep|dino|none|auto`, `taplog on|off`, `shot` (framebuffer dump).
@@ -194,12 +194,6 @@ a PC from the drawing code of Friends, before it ran on a board.
 3. Originality: the friend silhouette test + reverse image search (user task, now including the Elder).
 4. Code health: `src/ui/` is modularized (target ≤ 380 lines/file, all ≤ 450), `lib/pet_core` is split into focused modules, and `lib/pet_games` holds pure mini-game engines.
 5. Save format: any new field → bump `pet::kSaveSchema` in `lib/pet_core/src/pet_save.h/.cpp` (and update `th::sameState()` + `test_save_codec.cpp`, plus `sanitize()` in `pet_restore.cpp` if the field indexes anything), gating migrations like schemas 1-11 -> 12.
-
-**Older findings from the review of df9dc1c (2027-01-01), from reading the code, not fixed:**
-- Growing up through the console `warp` is not announced: `stepSimulation()` reads the old stage after the command.
-- Console `led need` and `led sick` are overwritten by `updateLed()` before they show; `led on` needs the screen on.
-- `setScene()` ignores its `nowMs`.
-- One line in app.cpp (204) has 121 characters.
 
 ## 8. Gotchas
 - Never call `Wire.begin()`/`SPI.begin()` without explicit pins (core defaults collide with our pins).

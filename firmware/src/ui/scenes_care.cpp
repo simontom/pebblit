@@ -207,6 +207,12 @@ void noteGrowth(AppContext& c, bool allForms) {
   else snprintf(c.grewUp, sizeof(c.grewUp), "grew into %s!", form);
 }
 
+void noteGrowthSince(AppContext& c, Stage wasStage, uint8_t wasForms) {
+  if (c.pet->s.stage == wasStage || wasStage == Stage::Dewstone) return;
+  constexpr uint8_t kAll = pet::rules::kAdultFormCount;
+  noteGrowth(c, wasForms < kAll && c.pet->formsRaisedCount() == kAll);
+}
+
 void showHomeNews(AppContext& c, uint32_t now) {
   if (c.pet->s.stage == Stage::Dewstone) c.grewUp[0] = '\0';  // that was the pet before this one
   const pet::HomeView view = {activeDeadline(now, c.toastUntilMs), partyOpen(), c.pet->s.dormant,

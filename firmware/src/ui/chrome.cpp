@@ -117,11 +117,10 @@ void animateSeam(const AppContext& c, uint32_t now, uint16_t brightOverride) {
 
 void updateLed(const AppContext& c) {
   auto& ml = hal::moodLight();
+  if (c.ledTest != hal::MoodPattern::Off) return ml.set(c.ledTest);
   if (c.screenOn) {
     hal::MoodPattern cur = ml.get();
-    if (cur != hal::MoodPattern::StormPulse && cur != hal::MoodPattern::Blink && cur != hal::MoodPattern::Test) {
-      ml.set(hal::MoodPattern::Off);
-    }
+    if (cur != hal::MoodPattern::StormPulse && cur != hal::MoodPattern::Blink) ml.set(hal::MoodPattern::Off);
     return;
   }
   const auto& s = c.pet->s;

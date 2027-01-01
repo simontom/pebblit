@@ -204,10 +204,7 @@ void stepSimulation() {
     else g_ctx.saveTimer.mark(pet::SaveNeed::Routine, millis());  // an ordinary minute
   }
   if (g_ctx.pet->s.weatherSeenMask != wasWMask || g_ctx.pet->s.seasonSeenMask != wasSMask) markDirty();
-  if (g_ctx.pet->s.stage != wasStage && wasStage != Stage::Dewstone) {
-    noteGrowth(g_ctx, wasForms < pet::rules::kAdultFormCount &&
-                          g_ctx.pet->formsRaisedCount() == pet::rules::kAdultFormCount);
-  }
+  noteGrowthSince(g_ctx, wasStage, wasForms);
 }
 
 void drawCurrentScene(uint32_t now) {

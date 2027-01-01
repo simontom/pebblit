@@ -13,6 +13,7 @@
 #include "game_skip.h"
 #include "gen/art.h"
 #include "glow_motif.h"
+#include "hal/mood_light.h"
 #include "motion.h"
 #include "pcg32.h"
 #include "save_timer.h"
@@ -150,6 +151,8 @@ struct AppContext {
   bool tapLog = false;            // console `taplog on`: print every pat-pat decision
   uint16_t tapLogSeq = 0;
 
+  hal::MoodPattern ledTest = hal::MoodPattern::Off;  // console `led`: this pattern until `led off`
+
   // Held-button visual feedback
   bool midDown = false, midLongFired = false, rightDown = false;
   uint32_t midDownMs = 0, rightDownMs = 0;
@@ -272,6 +275,7 @@ void netStep(AppContext& c, uint32_t now);
 // scenes_care.cpp
 void react(AppContext& c, pet::Reaction r, Anim okAnim, uint32_t now);
 void noteGrowth(AppContext& c, bool allForms);     // it has grown up: shown as soon as the player can see it
+void noteGrowthSince(AppContext& c, pet::Stage wasStage, uint8_t wasForms);  // if it has: compares with before
 void showHomeNews(AppContext& c, uint32_t now);    // a growth or a find that waited
 void patPat(AppContext& c, uint32_t now);  // double-tap on the case (motion_net.cpp)
 pet::Visit currentVisit(const AppContext& c);  // visitors_view.cpp
