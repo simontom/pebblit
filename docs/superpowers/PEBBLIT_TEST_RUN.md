@@ -21,7 +21,8 @@ Claude types the commands and reads the console; you press, tilt, look at the pa
 
 **Prepared on 2026-12-25 (bench boards: f230c8e; the Pebblit: 89e3af1 since 2026-12-31):** the gate is green and all three programs build. The three boards were flashed with
 it and rehearsed one visit: a supper of three, a friend in the mist for 5 s and back, the host going home; 0 % lost, -48 dBm on one
-desk. If `main` has changed since, flash them again, and always send `friend 1` / `friend 2` anew after a restart.
+desk. **Since 2027-01-01 all four boards run 695be0f** (the party radio at 11 dBm); the pet as it was
+just before is in `backups/pebblit_before_11dbm_2027-01-01.bin`. If `main` has changed since, flash them again, and always send `friend 1` / `friend 2` anew after a restart.
 
 For the walk (C3), from the main folder. COM3 sets the leaf, join it with the Pebblit, then walk. One line of signal and loss every
 5 s for 4 minutes; `btn l` keeps the leaf open. Run it again for the second wall:
@@ -61,7 +62,7 @@ $walk = 0..47 | ForEach-Object { "$(10 + 5 * $_):COM3=party stat" }
 | C1 | One friend (COM6): rows 71 and 72, `party stat` | F11, F12 | |
 | C2 | `temp` after 15 minutes at the leaf, a press every few minutes | F6, second half | |
 | C3 | Walk. **Carry the Pebblit on the power bank**; COM3 stays at the PC and logs `party stat`. A `peer_test` board forgets `friend 1` when it is unplugged, and prints no dBm | F13 | |
-| C4 | All four boards: a supper and one game | F14 | |
+| C4 | All four boards: a supper and one game | F14 | supper done 2027-01-01 by console, pay off, 0 % lost; the game is open |
 | C5 | An hour at the leaf with COM6 | F15 | |
 
 ## D. The pet is changed or sent away
