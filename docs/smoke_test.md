@@ -16,12 +16,9 @@ timing, 54 checks): all OK, and the LEFT button again after its rule was merged 
 backed up first (portal → "Download backup", or `save dump`). Delete each line once it passes:
 - [ ] **Phone naming:** row 3 with a real phone: `[phone]`, scan both QR codes, type a name, Save → "Name saved.", the portal
   closes by itself after about 2 s and the pet is Home with its name. A bad name (`A1`) is refused.
-- [ ] **Fingers:** items 21 and 27 with the real buttons: hold Wait, waking with a held RIGHT, a quick press as the
-  graduation question appears, a long and then a short LEFT on Home.
+- [ ] **Fingers:** items 21 and 27 with the real buttons: hold Wait, and a quick press as the graduation question appears.
 - [ ] **Shake and face down during the farewell** (item 21): nothing reacts, the screen stays on.
-- [ ] **Auto-rotate** (Settings → Rotate 180 → auto, Motion setup done): turn the board over while holding a button: it flips
-  only after the release.
-- [ ] **On the panel:** the hatch messages and "hold Wait: settings" are readable, and `perf` on Home is as before.
+- [ ] **On the panel:** the hatch messages and "hold Wait: settings" are readable.
 
 ## Checklist
 | # | Do | Expect |
@@ -30,7 +27,7 @@ backed up first (portal → "Download backup", or `save dump`). Delete each line
 | 2 | First boot only | Dewstone in the shallows; any press = nudge + ripple; seam brightens over ~4 min; it rises, opens its eyes; name picker. |
 | 3 | Name picker | LEFT/RIGHT letters, MIDDLE adds, MIDDLE long deletes, `[done]` finishes. `[phone]` opens the portal with a name field: Close returns to the picker; saving a name closes the portal and goes Home. Left alone, the screen turns off; a press shows the picker again with the letters so far. Unplugged before naming, it asks again after the restart. Once named, the portal page (from Settings) has no name field. |
 | 4 | Menu > Pantry > cracker | Eat animation, crumbs. Feed again when nearly full -> refuses, "too full". |
-| 5 | `set clean 30` | Burrs appear in the fluff; bubble shows the brush; MIDDLE opens Brush; alternate L/R sweeps; burrs go. |
+| 5 | `set clean 20` | Burrs appear in the fluff; bubble shows the brush; MIDDLE opens Brush; alternate L/R sweeps; burrs go. |
 | 6 | `set full 10` then `set joy 10` | Bubble shows hungry first (priority), "+" dot; LED pulses softly while the screen is off. |
 | 7 | Menu > Play | Three Leaves: watch the glinting pebble, follow the swaps, pick L/M/R. 3 rounds. |
 | 8 | `set sick 1` | Shivers, tinted, seam flickers. Menu > Mend (tea), then Menu > Bed and `warp 40` -> cured. |
@@ -91,7 +88,8 @@ on-screen QR codes decode with valid format bits and Reed-Solomon), and the page
     "2/2 open" (or press RIGHT) → scan → journal (also in the captive sign-in sheet; downloads may need a browser).
 49. **Re-open:** close and reopen the portal; scan the new QR with the old tab still open → the page switches to
     the new key by itself.
-50. **QR at an angle:** the QR scans from about 30° and 45° off-axis on the TN panel.
+50. **QR at an angle:** the QR scans from about 30° and 45° off-axis on the TN panel. (2027-01-01: the phone did not
+    recognise it from the side, only straight on; the user accepts that.)
 
 ## Added 2026-12-18 (shelf, visitors, Lamb Crossing)
 51. **Souvenir shelf:** `set souvenirs 869` → Status page 5 (Souvenirs) shows 6 pictures + 4 dim outlines, the highlight names each; Journal page shows the small row; phone page Souvenirs card shows the same pictures. A Mystery Pebble find shows its picture in the toast.
@@ -125,11 +123,12 @@ on-screen QR codes decode with valid format bits and Reed-Solomon), and the page
 One board is enough for 62-70: `party sim 3` in the console, before Friends is opened, invites the virtual friends MOSS,
 FERN and WWWWWWWW. They need no radio, and they stay until `party sim off`. `party stat` shows the leaf, the supper and the
 round. So far these screens were seen on a bare ESP32-S3 without a panel (`headless/`), and only a part of 71 and 72 was done,
-with bare boards as the friends; **none of it has been done yet on a Pebblit with its display.**
+with bare boards as the friends. On the Pebblit with its display 62-72 passed on 2026-12-31 and 2027-01-01, but for the
+walk in 71; what was not seen is in [PEBBLIT_TEST_RUN.md](superpowers/PEBBLIT_TEST_RUN.md).
 62. **Menu:** the tenth entry is Friends (a note on a leaf). Asleep: the quiet menu does not have it; after M (Wake), Yes, it is there again.
 63. **Find a leaf:** `party sim 3`, Menu → Friends → "listening...", then "no leaf out yet / set one, friends can join". Wait
     3 to 6 s without a press → "MOSS set a leaf" → Join. All sit down with their own form and name; the strip changes
-    between "4 at the leaf" and "hold MIDDLE: home"; the keys are Wave / Glow / Play. `set clean 30` → the brush icon
+    between "4 at the leaf" and "hold MIDDLE: home"; the keys are Wave / Glow / Play. `set clean 20` → the brush icon
     beside the own pet only. Look at keys and icon at once: about 10 s after the last friend has sat down, MOSS starts its
     first supper by itself, and until the card is gone the keys are those of the supper and there is no icon.
 64. **Own leaf:** hold MIDDLE → Home, open Friends again, press Set leaf at once → "your leaf is set / friends: Menu >

@@ -45,10 +45,10 @@ $walk = 0..47 | ForEach-Object { "$(10 + 5 * $_):COM3=party stat" }
 | Step | Check | Source | Result |
 |---|---|---|---|
 | B1 | `temp`, before anything has used the radio | F6, first half | 2026-12-31: 38.0 °C, three readings in 20 s |
-| B2 | `perf` on Home: about 8 fps, 34 % busy | S "On the panel" | 8.0 fps, no late frame, 39.7 % busy awake, 40.5-42.3 % asleep (34 % in hw_findings; the scene of Year's End is not the reason). Readable on the panel: open |
+| B2 | `perf` on Home: about 8 fps, 34 % busy | S "On the panel" | 8.0 fps, no late frame, 39.7 % busy awake, 40.5-42.3 % asleep (34 % in hw_findings; the cause is there, "Measured again on 2027-01-01"). Readable on the panel: yes, 2027-01-01 |
 | B3 | LEFT long, then short; waking with RIGHT held | S 27, 31 ("Fingers") | passed 2027-01-01 with the real buttons, at Home |
 | B4 | Auto-rotate with a button held | S "Auto-rotate" | passed 2027-01-01: flips both ways, with LEFT held only after the release |
-| B5 | Rows 62-70 with `party sim 3`; the colours and buttons at the same time | F1, F2, F4 | console part passed, 62-70: +8 joy, +2 bond, +3 dew once a day; tea for the own sick pet, cured after `warp 40` in bed; lists of 6 and 7 games; an invitation without an answer = Watch; a game left early pays nothing; "+8 joy, bye for now!". Row 63 names a wrong value: the brush icon comes below 25, not at `set clean 30`. Not seen: "your leaf is set" (in the quiet hours "staying up for friends" is there instead), asleep 20 min after the visit. Seen on the panel 2027-01-01 at the leaf and in the games: names and labels readable, the colours easy to tell apart, also from the side (F2). Real buttons passed: LEFT held waves once, MIDDLE held asks "leave the leaf?", a press right after new labels does nothing, Echo Glow (F4) |
+| B5 | Rows 62-70 with `party sim 3`; the colours and buttons at the same time | F1, F2, F4 | console part passed, 62-70: +8 joy, +2 bond, +3 dew once a day; tea for the own sick pet, cured after `warp 40` in bed; lists of 6 and 7 games; an invitation without an answer = Watch; a game left early pays nothing; "+8 joy, bye for now!". Row 63 named a wrong value, corrected: the brush icon comes below 25. Not seen: "your leaf is set" (in the quiet hours "staying up for friends" is there instead), asleep 20 min after the visit. Seen on the panel 2027-01-01 at the leaf and in the games: names and labels readable, the colours easy to tell apart, also from the side (F2). Real buttons passed: LEFT held waves once, MIDDLE held asks "leave the leaf?", a press right after new labels does nothing, Echo Glow (F4) |
 | B6 | `perf` at the leaf, at a supper, in a game | F3 | leaf 16.1 fps, 83 % busy; supper 16.1 fps, 83 %; Pebble Lift with real friends 24.9-25.0 fps, 88 % |
 | B7 | Drip Catch with friends, by tilting | F5 | 2027-01-01: 19 drops caught by tilting only, no button; 101 of 40 points at the table. Direction and speed felt fine to the player. The other six games ran to the end, too, played through the console |
 | B8 | `party sim off`; sync time and open Friends, early and late | F7 | passed: the leaf opens 0.4 s and 3 s after the start of a sync, which comes back 4.7 s after leaving. "one moment" not seen |
@@ -78,7 +78,7 @@ $walk = 0..47 | ForEach-Object { "$(10 + 5 * $_):COM3=party stat" }
 |---|---|---|
 | E1 | F "At the end": write the copy of A1 back, then flash `main` again | done 2027-01-01, both verified by esptool |
 | E2 | `stat`: the pet of A2 is back | done: the same pet; dew 127 instead of 125, the clock runs on 20 h after the backup |
-| E3 | Figures into docs/hw_findings.md, results into F and S | |
+| E3 | Figures into docs/hw_findings.md, results into F and S | done 2027-01-01 |
 
 ## Open, but not for this session
 - Battery and sleep current (PLAN.md section 8, checks 12-15 and 19): blocked by the backlight that is always on.
