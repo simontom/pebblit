@@ -121,8 +121,21 @@ Facts verified on this exact board. Every pin-dependent decision goes through
 - The start and stop times, the heap and the bursts come from `peer_test/`. The loss per channel, the offsets and the
   other causes were measured with throwaway sketches. The boards ran at their default clock, not at the 80 MHz of the
   Pebblit.
-- Not measured: range, walls, the old ESP32 of the Pebblit, and how long the lookup of a time
+- Not measured: range, walls, and how long the lookup of a time
   server blocks when the DNS server is dead (about 14 s for two of them, by reading the library).
+
+## The party radio at 11 dBm (2027-01-01, 695be0f)
+Until then it sent at the driver's default, the maximum. All boards on one desk; the dBm above are from full power.
+- Two Super Minis, `ping 20` four times at each power: -45 to -47 dBm at full power, -52 dBm at 11 dBm.
+- Loss in the same runs: 2 to 84 % at full power, 0 to 0.2 % at 11 dBm. **This does not show that less power helps:**
+  the boards were flashed and restarted in between, and bursts of heavy loss were known before.
+- On and off 20 times on both: no failure, open at most 16 ms, close at most 9 ms.
+- The first party with the Pebblit's own ESP32: a supper of four (the Pebblit, `headless/`, two `peer_test/`) up to the
+  finale. The boards heard each other at -45 to -52 dBm with 0 % loss, but for the friend that was muted for 5 s: it was
+  shown as away and came back. The Pebblit left during the finale, then the host, and a guest kept the leaf 0.1 s later.
+- The Pebblit had 184 KB of heap free during the visit and 217 KB before and after it.
+- The clock sync of the Pebblit right after a party still works (5.5 s).
+- Not tested at 11 dBm: range, walls, a game, an hour at the leaf, and the phone portal after a party.
 
 ## A leaf supper of three ESP32-S3 Super Minis (2026-12-24, `peer_test/`, commands `friend`, script `table.py`)
 Each board runs one `PartyFriend`: the session, the supper and the radio code of the firmware, with a script that
