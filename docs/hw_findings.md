@@ -91,6 +91,16 @@ Facts verified on this exact board. Every pin-dependent decision goes through
 | Screen off (no frames) | - | - | - | - | 4.6 / 5.6 / 10.5 % |
 | Worst frame (max draw + max push) | 25 | 20.0 ms | 22.6 ms | 30.7 ms | of the 40 ms budget |
 
+- **Measured again on 2027-01-01, same board and same pet, 80 MHz:** 24655c3 gives 34.8 % on Home and 10.3 % with the
+  screen off, as in the table. 89e3af1 gives 39.6 % and 19.5 % (695be0f: 41.1 % and 19.7 %). Draw and push are unchanged: the extra time is
+  in the part of `app::update()` that runs on every loop (~500 times a second with the screen off, ~360 on Home).
+  No single new step explains it: unchanged code (the LED fade) got slower, too, so it is probably code fetched from
+  flash because the loop no longer fits the cache. Not proven. Moving all code by 5 or 10 KB changes 1-2 points.
+  Trial builds on Home / screen off: no Friends step 39.7 / 19.3 %; LED every 20 ms 36.8 / 9.4 %; simulation every
+  100 ms 35.2 / 13.4 %.
+  Since then the simulation runs every 100 ms and the LED every 20 ms (`kSimStepMs`, `kLedStepMs`): Home 34.0 %, screen
+  off 8.2 %, River Dance 80.7 % and Pebble Lift 79.1 % when played alone, all at 8 or 25 fps. With friends: not measured.
+
 - At 80 MHz every scene holds its rate (8 / 25 fps), at most one frame per window starts 5-10 ms late (once 112 ms in
   Lift: a pet save, see below; 240 MHz has the same). Worst game
   frame (max draw + max push): 17.5 + 13.2 = ~31 ms of the 40 ms budget.
@@ -181,8 +191,9 @@ of the other rows are three virtual friends on the same board: with the radio on
 - Three boards at one leaf for 25 minutes and 18 games: nobody lost, 0 % of the frames lost, nothing refused or dropped,
   longest gap between two loops 4 ms.
 - Size of the `ttgo` build with all of it: RAM 94680 bytes (28.9 %), flash 1389231 bytes (44.2 %).
-- **Not measured: any of this on the Pebblit itself.** Its ESP32 is another chip, and its panel was not on this SPI bus. Also not
-  measured: a shared game with four boards, and heat with the receiver always on.
+- On the Pebblit itself (2026-12-31, full radio power): leaf and supper 16.1 fps, 83 % busy; Pebble Lift with real friends
+  24.9-25.0 fps, 88 %, also with four boards. An hour at the leaf: heap the same from minute 3 on, 0 % lost, at most
+  46.2 °C inside (38.0 °C before), the back only warm.
 
 ## Checks of the friend visits (2026-12-25, `headless/`, three boards or virtual friends)
 | Check | Result |

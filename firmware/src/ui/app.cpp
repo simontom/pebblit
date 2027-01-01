@@ -189,7 +189,7 @@ bool stepKeepAwake(const SceneTraits& tr, uint32_t now) {
   return true;
 }
 
-void stepSimulation(uint32_t now) {
+void stepSimulation() {
   // the sim follows the wall clock (catch-up included); paused or no change -> nothing runs
   bool wasSick = g_ctx.pet->s.sick, wasDormant = g_ctx.pet->s.dormant;
   Stage wasStage = g_ctx.pet->s.stage;
@@ -208,7 +208,6 @@ void stepSimulation(uint32_t now) {
     noteGrowth(g_ctx, wasForms < pet::rules::kAdultFormCount &&
                           g_ctx.pet->formsRaisedCount() == pet::rules::kAdultFormCount);
   }
-  showHomeNews(g_ctx, now);
 }
 
 void drawCurrentScene(uint32_t now) {
@@ -394,7 +393,13 @@ void update(uint32_t now) {
 
   const SceneTraits tr = sceneTraits(g_ctx.scene);
   if (tr.isGame) g_ctx.pet->input();
-  if (g_ctx.anim != Anim::Farewell) stepSimulation(now);  // it must not fall asleep while it leaves
+  if (g_ctx.anim != Anim::Farewell) {  // it must not fall asleep while it leaves
+    if (pet::timeReached(now, g_ctx.nextSimMs)) {
+      g_ctx.nextSimMs = now + kSimStepMs;
+      stepSimulation();
+    }
+    showHomeNews(g_ctx, now);  // on every loop: before the send-off question and the moments
+  }
   askSendOff(now);
 
   // screen power: off after 30 s without input (never during the hatch or a game)
@@ -408,8 +413,11 @@ void update(uint32_t now) {
     sleepScreenNow(g_ctx);
   }
   syncScreenOn(g_ctx, g_ctx.screenOn);
-  updateLed(g_ctx);
-  hal::moodLight().update(now);
+  if (pet::timeReached(now, g_ctx.nextLedMs)) {
+    g_ctx.nextLedMs = now + kLedStepMs;
+    updateLed(g_ctx);
+    hal::moodLight().update(now);
+  }
   maybeSave(now);
 
   // held still by a reaction, it needs no fast redraws even off-centre

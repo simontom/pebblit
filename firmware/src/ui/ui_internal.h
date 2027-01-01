@@ -34,6 +34,8 @@ constexpr uint32_t kIdleFrameMs = 125, kPartyFrameMs = 62, kGameFrameMs = 40, kS
 constexpr int PET_LX = 20, PET_LY = 16;
 constexpr int stagePy(int ly) { return gfx::STAGE_Y + ly * 2; }
 
+// The simulation and the LED do not run on every loop (~500 a second): that kept the CPU busy (docs/hw_findings.md).
+constexpr uint32_t kSimStepMs = 100, kLedStepMs = 20;
 constexpr uint32_t kUiTimerMaxMs = 60000;  // activeDeadline() takes anything further ahead for a stale timer
 constexpr uint32_t kSweatyMs = 60000;      // after a workout
 static_assert(kSweatyMs <= kUiTimerMaxMs, "the sweat would vanish at once");
@@ -126,6 +128,7 @@ struct AppContext {
   // nextFrameMs paces redraws (faster while it rolls); nextTickMs paces `frame` and animations at the
   // scene's own rate, so rolling smoothly never speeds a reaction up.
   uint32_t lastInputMs = 0, frame = 0, nextFrameMs = 0, nextTickMs = 0;
+  uint32_t nextSimMs = 0, nextLedMs = 0;  // pace the simulation and the LED
   pet::SaveTimer saveTimer;
 
   // Home & reaction animations
