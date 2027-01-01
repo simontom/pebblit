@@ -21,6 +21,7 @@ using detail::g_state;
 
 constexpr uint8_t kChannel = 1;
 constexpr uint32_t kStartMs = 2000;
+constexpr wifi_power_t kTxPower = WIFI_POWER_11dBm;  // friends sit close; the default is the maximum
 constexpr uint8_t kEverybody[6] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
 
 // loop thread only
@@ -58,6 +59,8 @@ void onReceive(const esp_now_recv_info_t* info, const uint8_t* data, int len) {
 
 bool openEspNow() {
   if (esp_wifi_set_channel(kChannel, WIFI_SECOND_CHAN_NONE) != ESP_OK) return false;
+  // Only a started station takes it, and it is gone when the radio goes off. A refusal leaves a louder radio: no failure.
+  if (!WiFi.setTxPower(kTxPower)) Serial.println("party: tx power not set");
   g_espNow = esp_now_init() == ESP_OK;
   if (!g_espNow) return false;
   esp_now_peer_info_t everybody = {};  // channel 0 = the current one, not encrypted
