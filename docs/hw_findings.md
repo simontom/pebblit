@@ -148,7 +148,9 @@ Until then it sent at the driver's default, the maximum. All boards on one desk;
 - A game of Three Leaves by `headless/` and two friends: 0 % loss from the offer to the results, and a guest kept the leaf
   0.1 s after the host left. The heap of the host came back to the same 251440 bytes.
 - After that party the phone portal of `headless/` opens, in direct mode, as it has no saved network. No phone joined it.
-- Not tested at 11 dBm: range, walls, a game and the phone portal on the Pebblit, and an hour at the leaf.
+- An hour at the leaf, `headless/` and one friend: 0 % loss in all 21 samples at -45 to -50 dBm, no restart, nothing
+  dropped or refused. The free heap of the host fell once by 148 bytes, and was 148 bytes lower after the visit, too.
+- Not tested at 11 dBm: range and walls; on the Pebblit a game, the phone portal, and an hour at the leaf.
 
 ## A leaf supper of three ESP32-S3 Super Minis (2026-12-24, `peer_test/`, commands `friend`, script `table.py`)
 Each board runs one `PartyFriend`: the session, the supper and the radio code of the firmware, with a script that
