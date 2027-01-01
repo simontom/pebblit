@@ -195,9 +195,7 @@ a PC from the drawing code of Friends, before it ran on a board.
 4. Code health: `src/ui/` is modularized (target ≤ 380 lines/file, all ≤ 450), `lib/pet_core` is split into focused modules, and `lib/pet_games` holds pure mini-game engines.
 5. Save format: any new field → bump `pet::kSaveSchema` in `lib/pet_core/src/pet_save.h/.cpp` (and update `th::sameState()` + `test_save_codec.cpp`, plus `sanitize()` in `pet_restore.cpp` if the field indexes anything), gating migrations like schemas 1-11 -> 12.
 
-**Older findings from the review of df9dc1c (2027-01-01), from reading the code, none fixed:**
-- `finishRestore()` (scene_portal.cpp) does not clear `grewUp`: a "grew into ..." that still waits would be told for the
-  restored pet. The only one of these that can show in normal use.
+**Older findings from the review of df9dc1c (2027-01-01), from reading the code, not fixed:**
 - Growing up through the console `warp` is not announced: `stepSimulation()` reads the old stage after the command.
 - Console `led need` and `led sick` are overwritten by `updateLed()` before they show; `led on` needs the screen on.
 - `setScene()` ignores its `nowMs`.

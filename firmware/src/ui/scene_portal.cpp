@@ -91,6 +91,7 @@ void finishRestore(AppContext& c, uint32_t now) {
   c.animFrame = 0;
   c.nuzzling = false;
   c.peekUntilMs = 0;
+  c.grewUp[0] = '\0';  // the old pet's growth, not told yet
   clearNamePicker(c);
   c.rollPos = c.rollVel = 0.0f;
   c.rollX = 0;
