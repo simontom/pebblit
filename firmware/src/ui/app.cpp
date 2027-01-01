@@ -170,10 +170,10 @@ void askSendOff(uint32_t now) {
   AppContext& c = g_ctx;
   if (c.scene == Scene::SendOff && now - c.sendOffAskedMs < kReadMs) swallowHeldButtons(c);
   const bool offered = c.pet->sendOffOffered() && !c.pet->asleep();
-  if (c.scene == Scene::SendOff && !offered) setScene(c, Scene::Home, now, true);  // fell asleep: ask when it is awake
+  if (c.scene == Scene::SendOff && !offered) setScene(c, Scene::Home, true);  // fell asleep: ask when it is awake
   if (c.scene != Scene::Home || !c.screenOn || c.anim != Anim::None || c.grewUp[0] || !offered) return;
   c.sendOffAskedMs = now;
-  setScene(c, Scene::SendOff, now, true);
+  setScene(c, Scene::SendOff, true);
 }
 
 // Returns whether the screen must stay on without input. Changes the scene, too: a warming Dewstone hatches only
@@ -184,7 +184,7 @@ bool stepKeepAwake(const SceneTraits& tr, uint32_t now) {
   if (!warming || c.scene == Scene::PhonePortal) return tr.alwaysKeepAwake;
   if (c.scene == Scene::Hatch) return true;
   if (now - c.lastInputMs <= kScreenOffMs) return false;
-  setScene(c, Scene::Hatch, now, true);
+  setScene(c, Scene::Hatch, true);
   markDirty();  // a quiet hour or zone being edited applies already
   return true;
 }
@@ -201,7 +201,7 @@ void stepSimulation() {
     if (g_ctx.pet->s.sick != wasSick || g_ctx.pet->s.dormant != wasDormant || g_ctx.pet->s.stage != wasStage ||
         g_ctx.pet->s.wanderedOff != wasWandered) markDirty(true);
     else if (g_ctx.pet->s.ledger.unanswered != wasUnanswered) markDirty();
-    else g_ctx.saveTimer.mark(pet::SaveNeed::Routine, millis());  // an ordinary minute (fresh: `now` may predate a save)
+    else g_ctx.saveTimer.mark(pet::SaveNeed::Routine, millis());  // an ordinary minute
   }
   if (g_ctx.pet->s.weatherSeenMask != wasWMask || g_ctx.pet->s.seasonSeenMask != wasSMask) markDirty();
   if (g_ctx.pet->s.stage != wasStage && wasStage != Stage::Dewstone) {
@@ -320,9 +320,8 @@ void wakeScreenNow(AppContext& c, uint32_t now, bool doGreet) {
   if (doGreet) greet(c, now);
 }
 
-void setScene(AppContext& c, Scene next, uint32_t nowMs, bool swallowHeld) {
+void setScene(AppContext& c, Scene next, bool swallowHeld) {
   c.scene = next;
-  (void)nowMs;
   if (swallowHeld) swallowHeldButtons(c);
 }
 
@@ -385,11 +384,11 @@ void update(uint32_t now) {
   netStep(g_ctx, now);
   drainEvents(now);
   // A Dewstone hatches only in its own scene, never on Home (after a reboot, or Settings left to time out).
-  if (g_ctx.scene == Scene::Home && g_ctx.pet->s.stage == Stage::Dewstone) setScene(g_ctx, Scene::Hatch, now, true);
+  if (g_ctx.scene == Scene::Home && g_ctx.pet->s.stage == Stage::Dewstone) setScene(g_ctx, Scene::Hatch, true);
   // A pet without a name asks for one whenever it would be Home (after a reboot, a restore, a console jump).
   // At once, also during the greeting: Home would offer the menu and the send-off. A farewell runs to its end.
   if (g_ctx.scene == Scene::Home && g_ctx.anim != Anim::Farewell && g_ctx.pet->needsName())
-    setScene(g_ctx, Scene::Name, now, true);
+    setScene(g_ctx, Scene::Name, true);
 
   const SceneTraits tr = sceneTraits(g_ctx.scene);
   if (tr.isGame) g_ctx.pet->input();

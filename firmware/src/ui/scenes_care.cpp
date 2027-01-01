@@ -320,7 +320,7 @@ void finishSendOff(AppContext& c, uint32_t now) {
   c.pet->seed((uint64_t(esp_random()) << 32) | esp_random(), (uint64_t(esp_random()) << 32) | esp_random());
   s.lastSimEpoch = e;
   c.hatchPhase = 0;
-  setScene(c, Scene::Hatch, now, true);  // a button still held must not start the warm-up
+  setScene(c, Scene::Hatch, true);  // a button still held must not start the warm-up
   showToast(c, "a new Dewstone...", now, 3000);
   markDirty(true);
 }

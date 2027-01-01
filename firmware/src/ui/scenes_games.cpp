@@ -31,7 +31,7 @@ void showSoloResult(AppContext& c, const pet::games::GameOutcome& out, bool newB
 
 void finishGameOutcome(AppContext& c, const pet::games::GameOutcome& out, uint32_t now) {
   if ((out.aborted || out.finished) && partyGameRuns()) return partyGameEnded(c, out, now);
-  if (out.aborted) return setScene(c, Scene::Home, now, true);
+  if (out.aborted) return setScene(c, Scene::Home, true);
   if (out.finished) showSoloResult(c, out, payGame(c, out, now), now);
 }
 

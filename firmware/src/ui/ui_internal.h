@@ -212,7 +212,7 @@ struct StageOverride {
 
 // app.cpp core helpers
 AppContext& ctx();
-void setScene(AppContext& c, Scene next, uint32_t nowMs, bool swallowHeld = false);
+void setScene(AppContext& c, Scene next, bool swallowHeld = false);
 void swallowHeldButtons(AppContext& c);
 void reseedGames(AppContext& c);  // luck that nobody can know
 void useLeftHold();  // the scene used this LEFT hold: its release is not a tap as well

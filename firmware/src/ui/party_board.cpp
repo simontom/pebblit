@@ -22,9 +22,9 @@ class PartyBoard final : public pet::IVisitBoard {
 
   bool leafShown() const override { return ctx().scene == Scene::Party; }
   bool gameShown(Game game) const override { return ctx().scene == gameSceneOf(game); }
-  void showLeaf(uint32_t now) override { setScene(ctx(), Scene::Party, now, true); }
+  void showLeaf(uint32_t) override { setScene(ctx(), Scene::Party, true); }
   void showHome(uint32_t now, const char* goodbye) override {
-    setScene(ctx(), Scene::Home, now, true);
+    setScene(ctx(), Scene::Home, true);
     if (goodbye[0] != '\0') showToast(ctx(), goodbye, now, 2500);
   }
   void letGoOfKeys() override { swallowHeldButtons(ctx()); }
