@@ -44,40 +44,40 @@ $walk = 0..47 | ForEach-Object { "$(10 + 5 * $_):COM3=party stat" }
 ## B. The Pebblit alone, its pet stays as it is
 | Step | Check | Source | Result |
 |---|---|---|---|
-| B1 | `temp`, before anything has used the radio | F6, first half | |
-| B2 | `perf` on Home: about 8 fps, 34 % busy | S "On the panel" | |
-| B3 | LEFT long, then short; waking with RIGHT held | S 27, 31 ("Fingers") | |
-| B4 | Auto-rotate with a button held | S "Auto-rotate" | |
-| B5 | Rows 62-70 with `party sim 3`; the colours and buttons at the same time | F1, F2, F4 | |
-| B6 | `perf` at the leaf, at a supper, in a game | F3 | |
-| B7 | Drip Catch with friends, by tilting | F5 | |
-| B8 | `party sim off`; sync time and open Friends, early and late | F7 | |
-| B9 | Portal opened and closed five times, then a network added | F9 | |
-| B10 | The portal QR from about 30 and 45 degrees | S 50 | |
-| B11 | Direct mode: the sign-in sheet of the phone | S 48 | |
+| B1 | `temp`, before anything has used the radio | F6, first half | 2026-12-31: 38.0 °C, three readings in 20 s |
+| B2 | `perf` on Home: about 8 fps, 34 % busy | S "On the panel" | 8.0 fps, no late frame, 39.7 % busy awake, 40.5-42.3 % asleep (34 % in hw_findings; the scene of Year's End is not the reason). Readable on the panel: open |
+| B3 | LEFT long, then short; waking with RIGHT held | S 27, 31 ("Fingers") | passed 2027-01-01 with the real buttons, at Home |
+| B4 | Auto-rotate with a button held | S "Auto-rotate" | passed 2027-01-01: flips both ways, with LEFT held only after the release |
+| B5 | Rows 62-70 with `party sim 3`; the colours and buttons at the same time | F1, F2, F4 | console part passed, 62-70: +8 joy, +2 bond, +3 dew once a day; tea for the own sick pet, cured after `warp 40` in bed; lists of 6 and 7 games; an invitation without an answer = Watch; a game left early pays nothing; "+8 joy, bye for now!". Row 63 names a wrong value: the brush icon comes below 25, not at `set clean 30`. Not seen: "your leaf is set" (in the quiet hours "staying up for friends" is there instead), asleep 20 min after the visit. Seen on the panel 2027-01-01 at the leaf and in the games: names and labels readable, the colours easy to tell apart, also from the side (F2). Real buttons passed: LEFT held waves once, MIDDLE held asks "leave the leaf?", a press right after new labels does nothing, Echo Glow (F4) |
+| B6 | `perf` at the leaf, at a supper, in a game | F3 | leaf 16.1 fps, 83 % busy; supper 16.1 fps, 83 %; Pebble Lift with real friends 24.9-25.0 fps, 88 % |
+| B7 | Drip Catch with friends, by tilting | F5 | 2027-01-01: 19 drops caught by tilting only, no button; 101 of 40 points at the table. Direction and speed felt fine to the player. The other six games ran to the end, too, played through the console |
+| B8 | `party sim off`; sync time and open Friends, early and late | F7 | passed: the leaf opens 0.4 s and 3 s after the start of a sync, which comes back 4.7 s after leaving. "one moment" not seen |
+| B9 | Portal opened and closed five times, then a network added | F9 | passed: closed five times after 0.4-1.4 s, heap 216168 before, 216100 after; portal_client.py 40 of 40, with a network added and forgotten, again 40 of 40 on 2027-01-01. Adding a network with a phone: not done |
+| B10 | The portal QR from about 30 and 45 degrees | S 50 | 2027-01-01: NOT recognised from the side by the phone; the player finds that acceptable |
+| B11 | Direct mode: the sign-in sheet of the phone | S 48 | 2027-01-01, by console: Direct opens, both QR codes decode without an error, it closes. Joining with a phone and the sign-in sheet: open |
 
 ## C. With the bench boards
 | Step | Check | Source | Result |
 |---|---|---|---|
-| C1 | One friend (COM6): rows 71 and 72, `party stat` | F11, F12 | |
-| C2 | `temp` after 15 minutes at the leaf, a press every few minutes | F6, second half | |
-| C3 | Walk. **Carry the Pebblit on the power bank**; COM3 stays at the PC and logs `party stat`. A `peer_test` board forgets `friend 1` when it is unplugged, and prints no dBm | F13 | |
-| C4 | All four boards: a supper and one game | F14 | supper done 2027-01-01 by console, pay off, 0 % lost; the game is open |
-| C5 | An hour at the leaf with COM6 | F15 | |
+| C1 | One friend (COM6): rows 71 and 72, `party stat` | F11, F12 | passed on one desk: -47 to -50 dBm, 0 % lost, 0 dropped of 1126; ten saves during a supper, nobody in the mist; a guest keeps the leaf 0.13 s after the host went home. Restarted instead of unplugged: a guest is in the mist after 2.4 s, gone after 7.9 s, and back after `friend 1`; the host is replaced after 7.8 s, and the Pebblit keeps its seat |
+| C2 | `temp` after 15 minutes at the leaf, a press every few minutes | F6, second half | 45.5 °C after 15 min, 46.2 °C at the most in an hour (38.0 °C before the radio was used). The back is only warm: felt 2027-01-01 at 45.5 °C inside, 4 min into a visit with FERN |
+| C3 | Walk. **Carry the Pebblit on the power bank**; COM3 stays at the PC and logs `party stat`. A `peer_test` board forgets `friend 1` when it is unplugged, and prints no dBm | F13 | put off by the player on 2027-01-01 |
+| C4 | All four boards: a supper and one game | F14 | passed: game with 25.0 fps, a whole supper of four, 0 % lost in both. That was at full power; at 11 dBm a supper of four again with 0 % lost, no game with the Pebblit |
+| C5 | An hour at the leaf with COM6 | F15 | passed: no restart, heap 183292 from minute 3 to the end and 216072 after it, 0 % lost in all 22 samples; 5 min after the last press the pet went home by itself |
 
 ## D. The pet is changed or sent away
 | Step | Check | Source | Result |
 |---|---|---|---|
-| D1 | Growing up at the leaf | F8 | |
-| D2 | Graduation with real fingers; shake and face down during the farewell | S 21 | |
-| D3 | The new Dewstone: hold Wait, messages readable | S 27, "On the panel" | |
-| D4 | Naming with the phone, a bad name first | S 3, "Phone naming" | |
+| D1 | Growing up at the leaf | F8 | passed: grew within 20 s at the leaf, at Home "bye for now!", then "grew into Pebblit!" |
+| D2 | Graduation with real fingers; shake and face down during the farewell | S 21 | NOT confirmed 2027-01-01: the player reported it fine, but just before the restore `stat` still showed the Elder Kamenac, 3 min after the question was raised. To repeat |
+| D3 | The new Dewstone: hold Wait, messages readable | S 27, "On the panel" | NOT confirmed 2027-01-01: the player reported it fine, but just before the restore `stat` still showed the Elder Kamenac, 3 min after the question was raised. To repeat |
+| D4 | Naming with the phone, a bad name first | S 3, "Phone naming" | NOT confirmed 2027-01-01: the player reported it fine, but just before the restore `stat` still showed the Elder Kamenac, 3 min after the question was raised. To repeat |
 
 ## E. End
 | Step | Do | Result |
 |---|---|---|
-| E1 | F "At the end": write the copy of A1 back, then flash `main` again | |
-| E2 | `stat`: the pet of A2 is back | |
+| E1 | F "At the end": write the copy of A1 back, then flash `main` again | done 2027-01-01, both verified by esptool |
+| E2 | `stat`: the pet of A2 is back | done: the same pet; dew 127 instead of 125, the clock runs on 20 h after the backup |
 | E3 | Figures into docs/hw_findings.md, results into F and S | |
 
 ## Open, but not for this session
