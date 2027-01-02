@@ -194,6 +194,25 @@ void test_a_restarted_player_at_a_full_table_gives_its_points_up() {
 }
 
 // Out of sight it kept the other half of the table, and it comes back with a new nonce. Its game never stopped.
+void test_a_friend_gets_the_second_seat_of_a_restarted_player() {
+  Bench b;
+  playWith(b, {kFern, kPip}, 0b0111);
+  runWithout(b, kFern, 3000);
+  SeatFrame again = seatOf(kFern, SeatWant::Knock, kMyNonce, b.party.table().head.table);
+  again.head.from = 0x2FF;  // it restarted
+  b.hear(kFern, again);
+  TEST_ASSERT_EQUAL_HEX32(0x2FF, b.at(3).nonce);
+  expectSeat(b, 1, SeatState::Held, 5);
+  const Seating seats(b.party.table());
+  TEST_ASSERT_EQUAL_UINT8(1, seats.free());
+  TEST_ASSERT_FALSE(seats.fullFor(Mac(kOlga).bytes));  // so OLGA does not turn away
+  b.guest(kOlga, SeatWant::Knock);
+  TEST_ASSERT_EQUAL_HEX32(nonceOf(kOlga), b.at(1).nonce);
+  TEST_ASSERT_EQUAL_UINT8(0b0101, b.party.table().players);  // she does not play for FERN
+  b.guest(kNewcomer, SeatWant::Knock);
+  TEST_ASSERT_TRUE(Seating(b.party.table()).fullFor(Mac(kNewcomer).bytes));
+}
+
 void test_a_player_with_a_new_nonce_that_still_plays_keeps_its_seat() {
   for (RoundState state : {RoundState::Playing, RoundState::Done, RoundState::Left}) {
     for (bool seatFree : {false, true}) {
@@ -356,6 +375,7 @@ void run_held_tests() {
   RUN_TEST(test_the_seat_of_a_watcher_is_not_held);
   RUN_TEST(test_a_restarted_player_takes_a_free_seat_and_its_points_stay);
   RUN_TEST(test_a_restarted_player_at_a_full_table_gives_its_points_up);
+  RUN_TEST(test_a_friend_gets_the_second_seat_of_a_restarted_player);
   RUN_TEST(test_a_player_with_a_new_nonce_that_still_plays_keeps_its_seat);
   RUN_TEST(test_a_held_seat_does_not_come_back_beside_the_restarted_board);
   RUN_TEST(test_the_points_of_a_lost_host_stay);

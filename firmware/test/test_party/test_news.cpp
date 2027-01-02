@@ -139,14 +139,15 @@ void test_two_halves_of_a_table_meet() {
   b.hear(kFern, hers);
   b.run(150);
   b.hear(kFern, hers);
+  b.run(1000);
+  b.expectNoNews();  // I still see PIP and my own table
+  hers.seats[2] = recordOf(kPip);
+  b.hear(kPip, seatOf(kPip, SeatWant::Knock, nonceOf(kFern), hers.head.table));
+  b.hear(kFern, hers);
   b.run(10);
   b.expect(PartyEventKind::Joined, "FERN");
   b.expect(PartyEventKind::Joined, "OLGA");
   b.expect(PartyEventKind::NewHost, "FERN");
-  b.run(1000);
-  b.expectNoNews();
-  hers.seats[2] = recordOf(kPip);
-  b.hear(kFern, hers);
   b.run(8000);
   b.expect(PartyEventKind::Mist, "FERN");
   b.expectNoNews();
@@ -179,6 +180,21 @@ void test_a_host_that_goes_to_the_other_half_does_not_wave() {
     }
     if (!comes) b.expect(PartyEventKind::Left, "FERN");
     b.expectNoNews();
+  }
+}
+
+// One seat is enough for FERN, although PIP and I do not fit in with her.
+void test_a_host_may_have_gone_to_the_last_seat() {
+  for (const bool room : {true, false}) {
+    Bench b;
+    const TableFrame mine = tableOf({kFern, kMe, kPip}, 0, 5);
+    b.sitWithFern(mine);
+    b.hear(kPip, seatOf(kPip, SeatWant::Sit, nonceOf(kFern)));
+    b.hear(kOlga, room ? tableOf({kOlga, 6, 7}, 0, 5) : tableOf({kOlga, 6, 7, 8}, 0, 5));
+    b.hear(kFern, goodbye(mine));
+    b.run(50);
+    if (room) b.expectNoNews();
+    else b.expect(PartyEventKind::Left, "FERN");
   }
 }
 
@@ -342,6 +358,7 @@ void run_news_tests() {
   RUN_TEST(test_who_keeps_the_leaf_now);
   RUN_TEST(test_two_halves_of_a_table_meet);
   RUN_TEST(test_a_host_that_goes_to_the_other_half_does_not_wave);
+  RUN_TEST(test_a_host_may_have_gone_to_the_last_seat);
   RUN_TEST(test_a_guest_waves_although_another_host_is_near);
   RUN_TEST(test_a_friend_that_was_missing_can_have_changed);
   RUN_TEST(test_the_missing_are_forgotten_at_another_table);

@@ -19,6 +19,7 @@ constexpr uint32_t kJoinMs = 5000;  // give up knocking
 constexpr uint32_t kRingMs = 1000;  // hosts that knock at each other's leaf: one goes back to its own
 constexpr uint32_t kClaimMs = 100, kClaimGapMs = 1500;  // after the host's goodbye, and more for each pet before me
 constexpr uint32_t kRivalMs = 150;  // a second host of my table counts when it was heard twice, that far apart
+constexpr uint32_t kHoldSeatsMs = 4000;  // a stranger waits that long for a seat; shorter than kJoinMs, or it gives up
 constexpr uint32_t kConfirmMs = 1000;  // a new host waits that long for its guests before it starts something
 constexpr uint32_t kStallMs = 500;  // a longer gap between two calls is my own deafness, nobody else's silence
 constexpr uint32_t kPartMs = 250;  // from leave() until the radio may stop, if all goodbyes are out
@@ -119,6 +120,16 @@ class Party {
     bool gone = false;  // it said goodbye
     uint32_t goneSince = 0;
   };
+  // The other half of the table that I keep, as its host last described it.
+  struct OtherHalf {
+    Seating seating;  // nobody: I do not hear it
+    uint32_t heard = 0;
+  };
+  // A stranger that gets no seat now, because the other half needs it.
+  struct Waiting {
+    bool any = false;
+    uint32_t since = 0, heard = 0;
+  };
   // The newest numbers I know of one table. Its present host may be behind.
   struct Numbers {
     uint32_t table = 0;
@@ -151,11 +162,13 @@ class Party {
   void knockAt(uint32_t now, const HostLink& host, PartyState why);
   bool followed(uint32_t now, const TableFrame& t) const;
   bool goesWithMe(uint32_t now, uint8_t seat) const;
+  bool satDownElsewhere(uint32_t now, const SeatRecord& who) const;
   bool withOtherGuests(uint32_t now) const;
   bool roomForUs(uint32_t now, const Seating& there) const;
   const Leaf* halfForUs(uint32_t now) const;  // another host of my table with a seat for each of us
   void onTableAsGuest(const Rx& rx, const TableFrame& t);
   void stand(const Rx& rx, const TableFrame& t);
+  void onFull(uint32_t now);
   void sitDown(const Rx& rx, const TableFrame& t, uint8_t seat);
   void takeDeadline(const Rx& rx, const TableFrame& t);
 
@@ -173,6 +186,10 @@ class Party {
   void takeOver(uint32_t now);
   bool outranks(const TableFrame& t) const;
   void onRival(const Rx& rx, const TableFrame& t);
+  void noteOtherHalf(uint32_t now, const TableFrame& t);
+  bool mustWait(uint32_t now, const uint8_t mac[6]);
+  void rememberFriend(const uint8_t mac[6]);
+  bool isFriend(const uint8_t mac[6]) const;
   void becomeHost();
   void onGuest(const Rx& rx, const SeatFrame& s);
   uint8_t seatNewGuest(const Rx& rx, const SeatFrame& s);
@@ -218,10 +235,20 @@ class Party {
 
   bool tookOver_ = false;  // the table that I keep was somebody else's until tookOverAt_
   uint32_t tookOverAt_ = 0;
+  OtherHalf half_;
+  Waiting waiting_;
+  // Boards that sat at the table I keep, in any half of it. They are no strangers.
+  struct Friends {
+    uint32_t table = 0;
+    uint8_t macs[kRecent][6] = {};
+    uint8_t next = 0;
+  };
+  Friends friends_;
   uint32_t guestHeard_[kPartyMax] = {};
   uint8_t confirmed_ = 0;  // guests that have spoken to me as their host, one bit per seat
   bool timed_ = false;     // the phase ends at deadline_
   uint32_t deadline_ = 0;
+  uint32_t deadlineFrom_ = 0;  // the host that told it
 
   uint32_t awakeAt_ = 0;  // the last call
   uint32_t partingSince_ = 0;

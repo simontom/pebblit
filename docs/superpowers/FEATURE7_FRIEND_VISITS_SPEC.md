@@ -542,13 +542,13 @@ When the list is full the sender heard longest ago is replaced, never one at my 
 | Joining from an own leaf | 1 s without a seat, and my nonce is lower than every knocker's at my leaf | Hosting (own leaf) | breaks rings of any length |
 | Seated | newer TABLE from my host | Seated | adopt it |
 | Seated | my host's table no longer lists me | Rejoining | knock again at the same table |
-| Seated | host said goodbye, or silent 8 s | Hosting, if I am first in line | 100 ms or 8 s, + 1.5 s x rank; if another host of this table is audible: Rejoining there, but not to a full one while another guest stays (see "A full half") |
-| Seated | same table, higher epoch, my host gone or silent 5 s | Seated, or Rejoining if not listed | follow the new host |
+| Seated | host said goodbye, or silent 8 s | Hosting, if I am first in line | 100 ms or 8 s, + 1.5 s x rank; if another host of this table has room for all of us: Rejoining there; who would be alone also tries a full one (see "A half without room") |
+| Seated | same table, higher epoch, my host gone or silent 5 s | Seated, or Rejoining if not listed | follow the new host, but not if a friend of mine finds no seat there |
 | Seated | same table, same epoch, claimer with a lower seat lists me | Seated | follow it |
-| Rejoining | host audible, 8 s without a seat | Looking | event `LostSight` |
-| Rejoining | table full without me | Looking | event `LeafFull` |
-| Rejoining | host silent 8 s, or 100 ms after its goodbye, + 1.5 s x pets I last saw there | Hosting | keep the table alive, epoch + 1; but if another host of it is audible: knock there |
-| Hosting | Knock or Sit for my nonce | Hosting | lowest free seat; a full table ignores it |
+| Rejoining | host audible, 8 s without a seat | Looking | event `LostSight`; with a friend that is still where I come from: Hosting, as above |
+| Rejoining | table full without me | Rejoining, Hosting or Looking | another half with room; else back to the friends that are still where I come from, epoch + 1; else event `LeafFull` |
+| Rejoining | host silent 8 s, or 100 ms after its goodbye, + 1.5 s x pets I last saw there | Hosting | keep the table alive, epoch + 1, with the friends that are still where I come from; but if another host of it has room for us, or I am alone and any is audible: knock there |
+| Hosting | Knock or Sit for my nonce | Hosting | lowest free seat; a full table ignores it, and a stranger waits while the seats are kept for the other half |
 | Hosting | known MAC with a new nonce | Hosting | that board restarted: clear its seat, seat it anew |
 | Hosting | guest silent 2.5 s / 8 s | Hosting | Away / Empty (Held during a round, see Part B) |
 | Hosting | Leave from a guest | Hosting | Empty at once (Held during a round) |
@@ -575,10 +575,10 @@ When the list is full the sender heard longest ago is replaced, never one at my 
 
 ### Two hosts of one table
 Checked in this order when a host hears a rival TABLE of its own table id, not a goodbye:
-1. The rival lists my nonce and has a higher epoch, or the same epoch and a lower seat: sit down there at once.
-2. Same epoch, lists me, higher seat: ignore it, it will come to me.
-3. I took over less than 2.5 s ago: ignore it, so my guests have time to follow.
-4. It has no seat for me and for each guest that I hear: ignore it. A seat there that is still ours counts.
+1. It has no seat for me and for each guest that I hear: ignore it. A seat there that is still ours counts.
+2. The rival lists my nonce and has a higher epoch, or the same epoch and a lower seat: sit down there at once.
+3. Same epoch, lists me, higher seat: ignore it, it will come to me.
+4. I took over less than 2.5 s ago: ignore it, so my guests have time to follow.
 5. Heard twice within 3 s, at least 150 ms apart, else ignore it. From here on its round and supper numbers count.
 6. **More guests heard wins, then a game that runs (Countdown, Playing) over results, and results over any other phase,
    then the higher epoch, then the lower nonce.** A friend that was out of range has closed its own copy of the round
@@ -589,9 +589,29 @@ Checked in this order when a host hears a rival TABLE of its own table id, not a
 
 **A half without room for all of us is no place to go.** A guest whose host is gone takes no notice of another host that
 has too few seats for it and for the other guests of its half that it hears: the first in line takes over as usual, and
-the halves meet once there is room. So with five boards or more two halves can last until somebody goes home. Who would
-be alone goes for the last seat; if there is none, or it has no seat to keep, it goes back to the list and reads
-`the leaf is full`.
+the halves meet once there is room. So with five boards or more two halves can last until somebody goes home. An old seat
+of mine there changes nothing when a friend of mine has none. A friend that the other host lists as Here is no reason to
+stay: it was faster and sits there. But its own last Knock or Sit counts for more than that list, and a friend that keeps
+the other half itself may still come to us. Who would be alone goes for the last seat, at a half with room first; if
+there is none, or it has no seat to keep, it goes back to the list and reads `the leaf is full`. A *host* without guests
+stays where it is, with an empty leaf that others can find, until the other half has room.
+
+**On the way to the other half** our own table stays as it is, with its phase and its deadline, while a friend of mine is
+still there. If the other half turns out full, falls silent or does not hear me, I keep our table with that friend, with an epoch newer
+than both. I say no Leave then: it would end my nonce for that friend too. In the worst case a late Knock of mine holds a
+seat there for 8 s.
+
+**Free seats are kept for the other half.** The halves need some time to meet, and a stranger that knocks meanwhile could
+take a seat of theirs. So while a host hears the other half, and 2.5 s after its last frame or its goodbye, a stranger
+gets no seat if the boards that are Here in that half need all the free ones. It waits 4 s at most (`kHoldSeatsMs`) and
+then gets its seat, while it still knocks. Strangers share that time: one that comes right after another waits less. A board that sat at this table before, in any half that
+this host heard, is no stranger. All this is no promise: who sits down before the two hosts hear each other has its seat,
+and the lists are up to one beacon old, more when frames are lost. Simulated with a fifth board that joins within 3 s
+after the halves hear each other: at most 6 of 100 runs part an old friend, instead of up to 75. Two groups that go to
+the same host at once (six boards) can also be too many.
+
+A board that restarts during a round can have two seats until the results are over, one of them Held for its points. Who
+finds no other seat gets that one, and the points are gone: a friend counts for more.
 
 Two people who both press Set leaf get two tables. Each sees `MOSS has a leaf too` and can press Join while alone.
 
@@ -613,6 +633,7 @@ joined or set.
 | `kLostMs` | 8000 | let go; also covers the console `shot`, which stalls a board about 3.7 s |
 | `kClaimMs`, `kClaimGapMs`, `kConfirmMs` | 100, 1500, 1000 | after a goodbye; per rank; wait of a new host |
 | `kRivalMs` | 150 | a second host counts when it was heard twice, that far apart |
+| `kHoldSeatsMs` | 4000 | a stranger waits that long while the other half needs the seats; shorter than `kJoinMs` |
 | `kLobbyExpiryMs` | 3000 | list of leaves |
 | `kJoinMs`, `kRingMs` | 5000, 1000 | give up knocking; ring of Joins |
 | `kStallMs` | 500 | a longer gap between two steps is my own deafness |

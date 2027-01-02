@@ -64,8 +64,13 @@ void test_of_two_hosts_the_one_with_more_guests_stays() {
   b.expectGoesToHer();
 
   TwoHosts c({kPip, kOlga});
-  c.hearTwice(c.hers({kFern, 9}, 1));
+  c.hearTwice(c.hers({kFern, kPip}, 1));  // with the old seat of PIP there is room for the three of us
   c.expectStays();
+
+  TwoHosts d({kPip});  // the same with a guest of my own, which I take along
+  d.hearTwice(d.hers({kFern, kOlga, kPip}, -1));
+  d.expectGoesToHer();
+  TEST_ASSERT_GREATER_THAN_UINT32(0, d.goodbyes);
 }
 
 // A game that runs is not given up for a table where it is over, however new that one is. Its results come next.
@@ -269,8 +274,9 @@ void test_nothing_cuts_the_goodbye_to_my_guests() {
   TableFrame hers = c.hers({kFern, kOlga}, 1);
   c.hearTwice(hers);
   hers.seats[2] = recordOf(9);
-  hers.seats[3] = recordOf(6);
-  c.hear(kFern, hers);  // full
+  hers.seats[3] = recordOf(kPip);
+  c.hear(kPip, seatOf(kPip, SeatWant::Knock, nonceOf(kFern), hers.head.table));
+  c.hear(kFern, hers);  // full, and PIP has the last seat
   TEST_ASSERT_TRUE(c.party.state() == PartyState::Looking);
   c.run(500);
   TEST_ASSERT_EQUAL_UINT32(3, c.goodbyes);

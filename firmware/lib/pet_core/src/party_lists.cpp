@@ -51,6 +51,15 @@ int8_t SenderList::rssi(uint32_t nonce) const {
   return sender == nullptr ? int8_t(0) : sender->rssi;
 }
 
+void SenderList::noteHost(uint32_t nonce, uint32_t host) {
+  if (Sender* sender = find(nonce)) sender->host = host;
+}
+
+uint32_t SenderList::hostOf(uint32_t nonce) const {
+  const Sender* sender = find(nonce);
+  return sender == nullptr ? 0 : sender->host;
+}
+
 // A board shows up with a new nonce. False while the old one was still heard just now.
 bool SenderList::retireOldNonce(uint32_t now, const uint8_t mac[6]) {
   for (Sender& sender : senders_) {
@@ -97,17 +106,44 @@ bool SenderList::accept(uint32_t now, uint32_t rxMs, const uint8_t mac[6], const
   return true;
 }
 
+bool isSpare(const TableFrame& t, uint8_t seat) {
+  const SeatRecord& held = t.seats[seat];
+  return held.state == SeatState::Held && std::any_of(t.seats, t.seats + t.seatCount, [&held](const SeatRecord& other) {
+    return present(other) && sameMac(other.mac, held.mac);
+  });
+}
+
 Seating::Seating(const TableFrame& t) {
   for (uint8_t i = 0; i < std::min(t.seatCount, kPartyMax); ++i) {
     const SeatRecord& seat = t.seats[i];
-    if (seat.state == SeatState::Here) ++here_;
-    if (seat.state == SeatState::Empty) ++free_;
-    else std::memcpy(macs_[taken_++], seat.mac, sizeof(macs_[0]));
+    if (seat.state == SeatState::Empty || isSpare(t, i)) {
+      ++free_;
+      continue;
+    }
+    isHere_[taken_] = seat.state == SeatState::Here;
+    std::memcpy(macs_[taken_++], seat.mac, sizeof(macs_[0]));
   }
 }
 
+uint8_t Seating::here() const { return uint8_t(std::count(isHere_, isHere_ + taken_, true)); }
+
 bool Seating::has(const uint8_t mac[6]) const {
   return std::any_of(macs_, macs_ + taken_, [mac](const uint8_t(&other)[6]) { return sameMac(other, mac); });
+}
+
+bool Seating::isHere(const uint8_t mac[6]) const {
+  for (uint8_t i = 0; i < taken_; ++i) {
+    if (isHere_[i] && sameMac(macs_[i], mac)) return true;
+  }
+  return false;
+}
+
+uint8_t Seating::missingFrom(const Seating& other) const {
+  uint8_t missing = 0;
+  for (uint8_t i = 0; i < taken_; ++i) {
+    if (isHere_[i] && !other.has(macs_[i])) ++missing;
+  }
+  return missing;
 }
 
 const Leaf* LeafList::find(uint32_t table, uint32_t host) const {
@@ -115,6 +151,13 @@ const Leaf* LeafList::find(uint32_t table, uint32_t host) const {
   const Leaf* const leaf =
       std::find_if(leaves_, end, [=](const Leaf& l) { return l.table == table && l.host == host; });
   return leaf == end ? nullptr : leaf;
+}
+
+bool LeafList::deserted(const Leaf& leaf) const {
+  return std::any_of(leaves_, leaves_ + count_, [&leaf](const Leaf& other) {
+    return other.table == leaf.table && other.host != leaf.host && elapsed(other.heard, leaf.heard) > 0 &&
+           other.seating.isHere(leaf.mac);
+  });
 }
 
 void LeafList::remove(const Leaf* leaf) {

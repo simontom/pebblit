@@ -121,6 +121,7 @@ void Party::onFrame(uint32_t now, uint32_t rxMs, const uint8_t mac[6], int8_t rs
       senders_.markGone(head.from);
       return;
     }
+    senders_.noteHost(head.from, s.to);
     guestNear_ = true;
     guestHeardAt_ = rxMs;
     if (hosting()) onGuest(rx, s);
@@ -146,9 +147,10 @@ void Party::step(uint32_t now) {
   else if (state_ == PartyState::Joining) knockingStep(now);
   else if (state_ == PartyState::Seated || state_ == PartyState::Rejoining) guestStep(now);
   if (hosting() || state_ == PartyState::Seated || state_ == PartyState::Rejoining) {
-    // Where a friend may have gone that is missing here.
-    const bool rival = halfForUs(now) != nullptr;
-    news_.compare(now, table_, me_.mac, senders_, rival);
+    const Leaf* const rival = leaves_.otherHost(now, host_.table, host_.nonce, [this](const Leaf& leaf) {
+      return !leaf.seating.fullFor(news_.lastHost());
+    });
+    news_.compare(now, table_, me_.mac, senders_, rival != nullptr);
   }
   sendWhenDue(now);
   if (state_ == PartyState::Parting && farewell_.done() && elapsed(now, partingSince_) >= kPartMs) {
@@ -167,7 +169,8 @@ void Party::wake(uint32_t now) {
   if (gap <= kStallMs) return;
   senders_.moveUp(now, gap);
   leaves_.moveUp(now, gap);
-  for (uint32_t* stamp : {&guestHeardAt_, &host_.heard, &host_.goneSince, &knockingSince_}) {
+  for (uint32_t* stamp : {&guestHeardAt_, &host_.heard, &host_.goneSince, &knockingSince_, &half_.heard,
+                          &waiting_.since, &waiting_.heard}) {
     *stamp = movedUp(now, *stamp, gap);
   }
   for (uint32_t& heard : guestHeard_) heard = movedUp(now, heard, gap);

@@ -82,12 +82,23 @@ bool Party::followed(uint32_t now, const TableFrame& t) const {
   return newer && (host_.gone || elapsed(now, host_.heard) >= kQuietMs);
 }
 
-// A guest that goes where I go: one of my own, or one that loses its host together with me. Only one that I hear myself:
-// the table still shows those who went silent with the host.
+// A guest that goes where I go: one of my own, or one that loses its host together with me. Only one that I hear
+// myself: the table still shows those who went silent with the host.
 bool Party::goesWithMe(uint32_t now, uint8_t seat) const {
-  if (!hosting() && state_ != PartyState::Seated) return false;
+  if (mySeat_ == kNoSeat) return false;  // the table that I see is not mine
   const SeatRecord& other = table_.seats[seat];
-  return seat != mySeat_ && seat != table_.hostSeat && present(other) && senders_.audible(now, other.nonce);
+  const bool myHost = !hosting() && other.nonce == host_.nonce;  // or the one that I am on my way to
+  return seat != mySeat_ && !myHost && present(other) && senders_.audible(now, other.nonce) &&
+         !satDownElsewhere(now, other);
+}
+
+// It was faster than me, and another half has it now. Not when it keeps that half itself: then it may come to us. And
+// what it says itself counts for more than a list, which can be from before it came to us.
+bool Party::satDownElsewhere(uint32_t now, const SeatRecord& who) const {
+  if (senders_.hostOf(who.nonce) == table_.head.from) return false;
+  return leaves_.otherHost(now, table_.head.table, table_.head.from, [&who](const Leaf& leaf) {
+    return leaf.seating.isHere(who.mac) && !sameMac(leaf.mac, who.mac);
+  }) != nullptr;
 }
 
 // With nobody to stay for, the list of leaves is better than an empty leaf.
@@ -109,7 +120,9 @@ bool Party::roomForUs(uint32_t now, const Seating& there) const {
 
 const Leaf* Party::halfForUs(uint32_t now) const {
   return leaves_.otherHost(now, host_.table, host_.nonce,
-                           [this, now](const Leaf& leaf) { return roomForUs(now, leaf.seating); });
+                           [this, now](const Leaf& leaf) {
+                             return roomForUs(now, leaf.seating) && !leaves_.deserted(leaf);
+                           });
 }
 
 // A host speaks of the table that I knock at, sit at or go back to.
@@ -117,7 +130,7 @@ void Party::onTableAsGuest(const Rx& rx, const TableFrame& t) {
   const bool myHost = t.head.from == host_.nonce;
   if (!myHost && (t.goodbye || !followed(rx.now, t))) return;
   const uint8_t seat = mySeatAt(t);
-  if (!myHost && seat == kNoSeat && withOtherGuests(rx.now) && !roomForUs(rx.now, Seating(t))) return;
+  if (!myHost && withOtherGuests(rx.now) && !roomForUs(rx.now, Seating(t))) return;
   if (t.goodbye && state_ == PartyState::Joining) {
     host_.gone = true;
     knockingSince_ = rx.now;  // its next host gets as much time to answer
@@ -130,7 +143,7 @@ void Party::onTableAsGuest(const Rx& rx, const TableFrame& t) {
   if (t.goodbye) {
     host_.gone = true;
     host_.goneSince = rx.now;
-    clearSeat(table_.hostSeat);
+    if (table_.hostSeat != mySeat_) clearSeat(table_.hostSeat);  // mine: I kept our table until now
   }
 }
 
@@ -138,14 +151,28 @@ void Party::onTableAsGuest(const Rx& rx, const TableFrame& t) {
 void Party::stand(const Rx& rx, const TableFrame& t) {
   const bool knocking = state_ == PartyState::Joining || state_ == PartyState::Rejoining;
   const bool again = knocking && t.head.from == host_.nonce;
-  takeDeadline(rx, t);  // or the end of an older course would count again once I have a seat
+  const bool full = Seating(t).fullFor(me_.mac) && !t.goodbye;
   host_ = linkTo(rx, t);
   noteNumbers(t.head.table, t.round, t.supper, kHostAhead);
+  if (t.head.from == table_.head.from) mySeat_ = kNoSeat;  // my own host gave it away: the others there stay
   if (!again) knockAt(rx.now, host_, state_ == PartyState::Joining ? PartyState::Joining : PartyState::Rejoining);
-  if (Seating(t).fullFor(me_.mac) && !t.goodbye) return giveUp(rx.now, PartyEventKind::LeafFull);
-  if (state_ == PartyState::Joining) return;
-  table_ = t;  // the others stay in sight
-  mySeat_ = kNoSeat;
+  // Until my friends sit there too, our own table and its deadline stay: we may have to go on with them.
+  if (state_ != PartyState::Joining && !withOtherGuests(rx.now)) {
+    takeDeadline(rx, t);
+    table_ = t;  // the others stay in sight
+    mySeat_ = kNoSeat;
+  }
+  if (full) onFull(rx.now);
+}
+
+// Somebody was faster than me. Another half may have room, or friends of mine are still where I come from. I say no
+// Leave to the full one: it would end my nonce for those friends, too.
+void Party::onFull(uint32_t now) {
+  if (state_ == PartyState::Rejoining) {
+    if (const Leaf* other = halfForUs(now)) return knockAt(now, linkTo(*other), PartyState::Rejoining);
+    if (withOtherGuests(now)) return takeOver(now);
+  }
+  giveUp(now, PartyEventKind::LeafFull);
 }
 
 // Takes over what the host says about its table, now and with every newer frame.
@@ -162,10 +189,11 @@ void Party::sitDown(const Rx& rx, const TableFrame& t, uint8_t seat) {
 
 // Of one and the same course the earliest deadline counts: a delay can only make it look later than it is.
 void Party::takeDeadline(const Rx& rx, const TableFrame& t) {
-  const bool same = timed_ && t.head.from == host_.nonce && t.phase == table_.phase && t.course == table_.course &&
+  const bool same = timed_ && t.head.from == deadlineFrom_ && t.phase == table_.phase && t.course == table_.course &&
                     t.round == table_.round && t.supper == table_.supper;
   const uint32_t at = rx.at + t.left10ms * 10u;
   timed_ = t.left10ms != kNoLimit;
+  deadlineFrom_ = t.head.from;
   if (!same || !timeReached(at, deadline_)) deadline_ = at;
 }
 
@@ -183,14 +211,17 @@ uint8_t Party::petsBeforeMe() const {
 void Party::guestStep(uint32_t now) {
   const uint32_t silent = elapsed(now, host_.heard), line = petsBeforeMe() * kClaimGapMs;
   SeatRecord& host = table_.seats[table_.hostSeat];
-  if (host.state == SeatState::Here && silent >= kAwayMs) host.state = SeatState::Away;
+  if (table_.hostSeat != mySeat_ && host.state == SeatState::Here && silent >= kAwayMs) host.state = SeatState::Away;
   if (host_.gone ? elapsed(now, host_.goneSince) >= kClaimMs + line : silent >= kLostMs + line) {
-    const Leaf* other = withOtherGuests(now) ? halfForUs(now) : leaves_.otherHost(now, host_.table, host_.nonce);
+    const Leaf* other = halfForUs(now);
+    const bool together = withOtherGuests(now);
+    if (other == nullptr && !together) other = leaves_.otherHost(now, host_.table, host_.nonce);
     if (other != nullptr) knockAt(now, linkTo(*other), PartyState::Rejoining);
-    else if (state_ == PartyState::Seated) takeOver(now);
+    else if (state_ == PartyState::Seated || together) takeOver(now);
     else keepTable(host_.table, uint8_t(host_.epoch + 1));
   } else if (state_ == PartyState::Rejoining && silent < kAwayMs && elapsed(now, knockingSince_) >= kLostMs) {
-    giveUp(now, PartyEventKind::LostSight);
+    if (withOtherGuests(now)) takeOver(now);
+    else giveUp(now, PartyEventKind::LostSight);
   }
 }
 

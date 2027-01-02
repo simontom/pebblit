@@ -150,6 +150,33 @@ void test_a_listed_leaf_is_always_the_newest() {
   TEST_ASSERT_FALSE(leaf->full());
 }
 
+// Each board counts once, whatever became of it, and only an empty seat is free.
+void test_the_seats_of_a_table_are_counted() {
+  constexpr uint8_t kOther[6] = {2, 0, 0, 0, 0, 9};
+  constexpr pet::SeatState kStates[] = {pet::SeatState::Here, pet::SeatState::Away, pet::SeatState::Held};
+  pet::TableFrame t;
+  for (uint8_t i = 0; i < 3; ++i) {
+    t.seats[i].state = kStates[i];
+    t.seats[i].mac[5] = uint8_t(i + 1);
+  }
+  const pet::Seating three(t);
+  TEST_ASSERT_EQUAL_UINT8(1, three.free());
+  TEST_ASSERT_EQUAL_UINT8(1, three.here());
+  for (const pet::SeatRecord* seat = t.seats; seat < t.seats + 3; ++seat) {
+    TEST_ASSERT_TRUE(three.has(seat->mac));
+    TEST_ASSERT_EQUAL(seat == t.seats, three.isHere(seat->mac));
+  }
+  TEST_ASSERT_FALSE(three.has(kOther) || three.isHere(kOther) || three.fullFor(kOther));
+
+  t.seatCount = 3;  // a smaller table has no fourth seat
+  const pet::Seating small(t);
+  TEST_ASSERT_EQUAL_UINT8(0, small.free());
+  TEST_ASSERT_TRUE(small.fullFor(kOther));
+  TEST_ASSERT_FALSE(small.fullFor(t.seats[2].mac));
+  TEST_ASSERT_EQUAL_UINT8(0, small.missingFrom(three));
+  TEST_ASSERT_EQUAL_UINT8(1, small.missingFrom(pet::Seating()));  // only who is here
+}
+
 }  // namespace
 
 void run_leaf_tests() {
@@ -162,4 +189,5 @@ void run_leaf_tests() {
   RUN_TEST(test_the_other_host_of_a_table_must_be_audible);
   RUN_TEST(test_tables_of_other_versions_share_the_last_entry);
   RUN_TEST(test_a_listed_leaf_is_always_the_newest);
+  RUN_TEST(test_the_seats_of_a_table_are_counted);
 }

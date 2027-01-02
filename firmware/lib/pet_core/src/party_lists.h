@@ -30,6 +30,8 @@ class SenderList {
   bool audible(uint32_t now, uint32_t nonce) const;  // I hear it myself, whatever a host says about it
   uint8_t lossPercent(uint32_t nonce) const;  // from the gaps in its frame counter
   void noteSignal(uint32_t nonce, int8_t rssi);
+  void noteHost(uint32_t nonce, uint32_t host);  // a guest speaks to that host
+  uint32_t hostOf(uint32_t nonce) const;  // the last one; 0: none
   int8_t rssi(uint32_t nonce) const;  // of its last frame; 0: never heard
 
  private:
@@ -39,6 +41,7 @@ class SenderList {
     uint16_t seq = 0;    // of its newest frame
     bool gone = false;
     int8_t rssi = 0;
+    uint32_t host = 0;
     uint32_t heard = 0;
     uint32_t received = 0, missed = 0;
   };
@@ -60,20 +63,27 @@ struct LeafKey {
   bool operator!=(const LeafKey& other) const { return !(*this == other); }
 };
 
+// A board that restarted during a round and sits on another seat now. Its old one is kept for its points only, and goes
+// to somebody who finds no other.
+bool isSpare(const TableFrame& t, uint8_t seat);
+
 // Who has a seat at a table, and how many seats nobody has.
 class Seating {
  public:
   Seating() = default;
   explicit Seating(const TableFrame& t);
   uint8_t free() const { return free_; }
-  uint8_t here() const { return here_; }
+  uint8_t here() const;
   // Also one from before that board restarted or was lost: it gets that one again.
   bool has(const uint8_t mac[6]) const;
+  bool isHere(const uint8_t mac[6]) const;  // its host heard that board just now
   bool fullFor(const uint8_t mac[6]) const { return free_ == 0 && !has(mac); }
+  uint8_t missingFrom(const Seating& other) const;  // boards that are here and have no seat there
 
  private:
   uint8_t macs_[kPartyMax][6] = {};
-  uint8_t taken_ = 0, free_ = 0, here_ = 0;
+  bool isHere_[kPartyMax] = {};
+  uint8_t taken_ = 0, free_ = 0;
 };
 
 // A table near by, as its host last described it.
@@ -106,6 +116,8 @@ class LeafList {
   uint8_t size() const { return count_; }
   const Leaf* at(uint8_t index) const { return index < count_ ? &leaves_[index] : nullptr; }
   const Leaf* find(uint32_t table, uint32_t host) const;
+  // Its host went to another one without a word: that one lists it, and was heard later.
+  bool deserted(const Leaf& leaf) const;
   // A host of `table` that I can hear, other than `host`.
   const Leaf* otherHost(uint32_t now, uint32_t table, uint32_t host) const {
     return otherHost(now, table, host, [](const Leaf&) { return true; });

@@ -38,8 +38,9 @@ class PartyNews {
   void tell(PartyEventKind kind, const PartyCard& who, const LeafKey& leaf = {});
   bool poll(PartyEvent& event);  // false: no news
 
+  const uint8_t* lastHost() const { return host_; }  // the MAC of who kept the table at the last compare()
   void begin(const TableFrame& t);  // I am new at this table: what I find there is no news
-  // `me` is my MAC: I am no news to myself. `rival`: another host of this table is audible.
+  // `me` is my MAC: I am no news to myself. `rival`: lastHost() may have gone to another host.
   void compare(uint32_t now, const TableFrame& t, const uint8_t me[6], const SenderList& senders, bool rival);
 
  private:

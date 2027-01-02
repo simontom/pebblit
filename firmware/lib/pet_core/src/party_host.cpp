@@ -64,6 +64,7 @@ void Party::takeOver(uint32_t now) {
     if (senders_.gone(table_.seats[i].nonce)) clearSeat(i);
     guestHeard_[i] = now;
   }
+  if (newerEpoch(host_.epoch, table_.epoch)) table_.epoch = host_.epoch;  // I was on my way to that one
   ++table_.epoch;
   if (!roundRuns()) {
     table_.round = newest_.round;  // else the number belongs to the seed that everybody plays
@@ -79,6 +80,8 @@ void Party::becomeHost() {
   own_.epoch = table_.epoch;
   confirmed_ = 0;
   tookOver_ = false;
+  half_ = {};
+  waiting_ = {};
   table_.hostSeat = mySeat_;
   state_ = PartyState::Hosting;
   refreshMySeat();
@@ -97,13 +100,14 @@ bool Party::outranks(const TableFrame& t) const {
 
 // Another host keeps my table too. One of us goes to the other.
 void Party::onRival(const Rx& rx, const TableFrame& t) {
+  noteOtherHalf(rx.now, t);
   if (t.goodbye) return;
+  if (!roomForUs(rx.now, Seating(t))) return;  // my guests would lose me for nothing
   const uint8_t seat = mySeatAt(t);
   const bool lowerSeat = t.epoch == table_.epoch && t.hostSeat < mySeat_;
   if (seat != kNoSeat && (lowerSeat || newerEpoch(t.epoch, table_.epoch))) return sitDown(rx, t, seat);
   if (seat != kNoSeat && t.epoch == table_.epoch) return;  // it will come to me
   if (tookOver_ && elapsed(rx.now, tookOverAt_) < kAwayMs) return;  // my guests are on their way to me
-  if (!roomForUs(rx.now, Seating(t))) return;  // my guests would lose me for nothing
   const Leaf* rival = leaves_.find(t.head.table, t.head.from);
   if (rival == nullptr || elapsed(rx.at, rival->since) < kRivalMs) return;
   noteNumbers(t.head.table, t.round, t.supper);  // its guests will soon be mine, or I am one of them
@@ -116,6 +120,40 @@ void Party::onRival(const Rx& rx, const TableFrame& t) {
   stand(rx, t);
 }
 
+// Her goodbye counts too: it is then that her guests come to me.
+void Party::noteOtherHalf(uint32_t now, const TableFrame& t) {
+  half_.seating = Seating(t);
+  half_.heard = now;
+  for (const SeatRecord& seat : t.seats) {
+    if (present(seat)) rememberFriend(seat.mac);
+  }
+}
+
+// The two halves are about to meet, and need all my free seats. A stranger that is faster would part old friends. But
+// they may never come, so it gets its seat while it still knocks.
+bool Party::mustWait(uint32_t now, const uint8_t mac[6]) {
+  const Seating mine(table_);
+  if (half_.seating.missingFrom(mine) != mine.free()) return false;
+  if (mine.has(mac) || isFriend(mac)) return false;
+  if (!waiting_.any) waiting_ = {true, now, now};
+  waiting_.heard = now;
+  return elapsed(now, waiting_.since) < kHoldSeatsMs;
+}
+
+void Party::rememberFriend(const uint8_t mac[6]) {
+  if (isFriend(mac)) return;
+  if (friends_.table != table_.head.table) friends_ = {};
+  friends_.table = table_.head.table;
+  std::memcpy(friends_.macs[friends_.next], mac, sizeof(friends_.macs[0]));
+  friends_.next = uint8_t((friends_.next + 1) % kRecent);
+}
+
+bool Party::isFriend(const uint8_t mac[6]) const {
+  return friends_.table == table_.head.table &&
+         std::any_of(friends_.macs, friends_.macs + kRecent,
+                     [mac](const uint8_t(&other)[6]) { return sameMac(other, mac); });
+}
+
 bool Party::alone() const {
   return std::count_if(table_.seats, table_.seats + table_.seatCount,
                        [](const SeatRecord& seat) { return seat.state != SeatState::Empty; }) == 1;
@@ -123,6 +161,7 @@ bool Party::alone() const {
 
 // Somebody is gone. The points of a player count until the results are over, and its seat waits as long.
 void Party::clearSeat(uint8_t seat) {
+  if (present(table_.seats[seat])) rememberFriend(table_.seats[seat].mac);
   if (roundRuns() && ((table_.players >> seat) & 1u) != 0) table_.seats[seat].state = SeatState::Held;
   else table_.seats[seat] = {};
 }
@@ -133,15 +172,17 @@ void Party::clearSeat(uint8_t seat) {
 // round: it takes the Held seat only if there is no other, and its points are gone.
 uint8_t Party::seatNewGuest(const Rx& rx, const SeatFrame& s) {
   const uint8_t asker = table_.phase == PartyPhase::Offer ? table_.proposer : kNoSeat;
-  uint8_t free = kNoSeat, held = kNoSeat;
+  uint8_t free = kNoSeat, held = kNoSeat, spare = kNoSeat;
   for (uint8_t i = table_.seatCount; i-- > 0;) {
     const SeatRecord& seat = table_.seats[i];
     if (seat.state != SeatState::Empty && sameMac(seat.mac, rx.mac)) clearSeat(i);
     if (seat.state == SeatState::Empty && (i != asker || free == kNoSeat)) free = i;
     if (seat.state == SeatState::Held && sameMac(seat.mac, rx.mac)) held = i;
+    else if (isSpare(table_, i)) spare = i;
   }
   const bool goesOn = held != kNoSeat && s.live.round == table_.round && s.live.roundState() != RoundState::None;
   if (goesOn || free == kNoSeat) free = held;
+  if (free == kNoSeat) free = spare;
   if (free == kNoSeat) return kNoSeat;
   if (!goesOn) table_.players &= uint8_t(~bitOf(free));
   SeatRecord& seat = table_.seats[free];
@@ -160,6 +201,7 @@ void Party::onGuest(const Rx& rx, const SeatFrame& s) {
   });
   uint8_t i = uint8_t(known - table_.seats);
   if (i == table_.seatCount) {
+    if (mustWait(rx.now, rx.mac)) return;
     i = seatNewGuest(rx, s);
     if (i == kNoSeat) return;
     guestHeard_[i] = rx.at;
@@ -184,6 +226,8 @@ bool Party::boardIsHere(const uint8_t mac[6]) const {
 }
 
 void Party::hostStep(uint32_t now) {
+  if (elapsed(now, half_.heard) >= kAwayMs) half_.seating = {};
+  if (elapsed(now, waiting_.heard) >= kJoinMs) waiting_.any = false;  // it has given up, and the next one waits anew
   for (uint8_t i = 0; i < table_.seatCount; ++i) {
     SeatRecord& seat = table_.seats[i];
     if (i == mySeat_ || !present(seat)) continue;
