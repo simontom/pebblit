@@ -171,3 +171,6 @@ walk in 71; what was not seen is in [PEBBLIT_TEST_RUN.md](superpowers/PEBBLIT_TE
 73. **New friend:** `party friends clear`, `set souvenirs 0`, a supper with one real board → "new friend: ..." in the strip after
     the gain, and at Home the souvenir; `party stat` says "1 of 8 friends known", also after a restart. A second supper with it →
     nothing new. With two new boards: one is named at the first supper, the other at the second, also on the same day.
+    *Passed on the Pebblit on 2027-01-02 by console and `shot`, with two `peer_test` boards: as the host two friends at two
+    suppers of one day, as a guest one friend and then nothing more; known after a restart. Not done on the board: `reset`
+    forgetting the friends, and looking at it with real eyes.*
