@@ -14,9 +14,8 @@
 namespace pet {
 
 constexpr uint8_t kCrowdMax = kPartyMax - 1;
-constexpr uint8_t kExtraLeaves = 4;          // as many as the list of leaves shows
-bool isVirtualFriend(const uint8_t mac[6]);  // also of one that another crowd made
-constexpr uint32_t kHostGoneMs = 15000;      // silent for longer than the last in line waits before it takes over
+constexpr uint8_t kExtraLeaves = 4;      // as many as the list of leaves shows
+constexpr uint32_t kHostGoneMs = 15000;  // silent for longer than the last in line waits before it takes over
 
 class PartyCrowd {
  public:

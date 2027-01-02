@@ -3,14 +3,12 @@
 #include <algorithm>
 #include <cstring>
 
+#include "virtual_mac.h"
+
 namespace pet {
 namespace {
 
-struct Mac {
-  uint8_t bytes[6];
-};
 constexpr uint8_t kSkill[kCrowdMax] = {60, 40, 75};  // different, or they would play alike
-constexpr Mac macOf(uint8_t who) { return {{2, 'P', 'b', 'G', 0, who}}; }  // 2: no maker's address
 
 // A leaf that only beacons. Its pets are nobody that the player meets: they never answer.
 struct ExtraLeaf {
@@ -26,7 +24,7 @@ SeatRecord extraPet(uint8_t leaf, uint8_t seat) {
   const uint8_t number = uint8_t(kExtraMac + leaf * kPartyMax + seat);
   SeatRecord pet;
   pet.state = SeatState::Here;
-  std::memcpy(pet.mac, macOf(number).bytes, sizeof(pet.mac));
+  std::memcpy(pet.mac, virtualMac(number).bytes, sizeof(pet.mac));
   pet.nonce = kExtraNonce + number;
   pet.card = friendCard(seat);
   if (seat == 0) std::strncpy(pet.card.name, kExtra[leaf].host, kCardNameLen);
@@ -34,11 +32,6 @@ SeatRecord extraPet(uint8_t leaf, uint8_t seat) {
 }
 
 }  // namespace
-
-bool isVirtualFriend(const uint8_t mac[6]) {
-  const Mac any = macOf(0);
-  return std::memcmp(mac, any.bytes, sizeof(any.bytes) - 1) == 0;  // all but the last byte, its number
-}
 
 PartyCrowd::PartyCrowd(uint8_t friends, uint8_t lossPercent, uint32_t seed)
     : size_(friends < kCrowdMax ? friends : kCrowdMax),
@@ -78,7 +71,7 @@ void PartyCrowd::open(uint32_t now, const uint8_t playerMac[6]) {
   }
   for (uint8_t i = 0; i < size_; ++i) {
     PartyIdentity id = {};
-    std::memcpy(id.mac, macOf(i).bytes, sizeof(id.mac));
+    std::memcpy(id.mac, virtualMac(i).bytes, sizeof(id.mac));
     id.nonce = rng_.next() | 1u;  // never 0
     id.seed = rng_.next();
     air_.setBoard(uint8_t(i + 1), id.mac);
@@ -133,7 +126,7 @@ void PartyCrowd::beacon(uint32_t now, uint8_t leaf, AirFrame& out) {
 
 PartyFriend* PartyCrowd::friendWith(const uint8_t mac[6]) {
   for (uint8_t i = 0; i < size_; ++i) {
-    if (sameMac(mac, macOf(i).bytes)) return &*friends_[i];
+    if (sameMac(mac, virtualMac(i).bytes)) return &*friends_[i];
   }
   return nullptr;
 }
