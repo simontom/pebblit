@@ -282,6 +282,8 @@ another one, when the next supper has begun already, when OK closed the card bef
 says something else at that moment:
 `next supper is yours` (it belongs to a supper that my pet did not eat) or `still a little hungry`. When Joy was full,
 the toast and the strip name the dew: `+3 dew, bye for now!`, `+3 dew from the supper`.
+A new friend is named in the strip after that, for 2.5 s: `new friend: MOSS!`. Who goes home in that very moment does not
+read it. What the friend brought is told at Home, as any souvenir is.
 
 ### Leaving, losing, handing over
 - Hold MIDDLE: box `leave the leaf?`, keys Stay / Home / Stay. Then Home with the toast `bye for now!`, or
@@ -349,8 +351,22 @@ the toast and the strip name the dew: `+3 dew, bye for now!`, `+3 dew from the s
 |---|---|---|
 | first supper of the pet's day | Joy +8, Bond +2, Dew +3 (`addDew`, inside the cap), Shy -1 | same for 2, 3 or 4 pets |
 | any later supper that day | nothing | card says `happy all over again` |
+| a supper with a new friend, also a later one that day | one of the 8 souvenirs that a pet can find | see "A new friend" |
 | wave, glow, serving, being served | nothing | pure play |
 | tea from a friend while sick | `mend()` | as the menu's tea |
+
+**A new friend** (since 2027-01-02). The first supper with a board that this one has not met brings a keepsake: a
+souvenir that the pet does not have yet, as from a Mystery Pebble (`Pet::awardSouvenir()`), no new art.
+- Together for 15 s of a supper that counts, both eating (`kNewFriendMs`). Less than its 20 s, because a friend's word that
+  it eats comes a little later. Each board counts that by itself (`supper_company`), so a friend that has gone home before
+  the card counts too. A guest takes the word of its host for the other guests.
+- One per supper. Of several new friends the others stay new, and the next supper is theirs.
+- A board is known by its MAC and not by its pet: another pet on the same board is no new friend.
+- A pet that has all 8 gets nothing, but the friend is named and counts as known.
+- Eight friends are remembered and none is forgotten; a ninth brings nothing. So no more than 8 keepsakes ever come this
+  way, also from a board that makes up addresses, and one supper of 20 s is needed for each.
+- A dormant pet and a Dewstone get nothing, and the friend stays new. So it does when it cannot be stored.
+- Virtual friends are named each time, never stored, and bring nothing. `party pay off` turns keepsakes off too.
 
 - **Paid locally.** Each board pays only its own pet, and no received frame can name an amount.
 - **Earned by being there**: ate this supper, and spent 20 s of it with at least one friend whose frames were heard in
@@ -714,6 +730,7 @@ frame or two is lost and the next snapshot repairs it.
 | `lib/pet_core/src/party_text.{h,cpp}` | new | every string above, so tests can measure them | 200 |
 | `lib/pet_core/src/party_friend.{h,cpp}` | new | the scripted friend | 150 |
 | `lib/pet_core/src/pals.{h,cpp}` | new | the stored day stamp | 40 |
+| `lib/pet_core/src/known_friends.{h,cpp}`, `supper_company.{h,cpp}`, `keepsake.{h,cpp}` | new | the stored friends; who ate with my pet; what a new friend brings | 220 |
 | `src/hal/net_party.cpp` | new | above | 200 |
 | `src/hal/save.{h,cpp}` | | `loadPals()`, `storePals()` | +20 |
 | `src/ui/scene_party.cpp` | new | open, `partyStep()`, passes the keys on, the picture (reward and leaving: `friend_visit`) | 400 |
@@ -754,7 +771,8 @@ All refuse politely when they make no sense. `tools/drive.py` keeps working unch
 | `party table full` / `two` / `four` | extra leaves that only beacon, to see the list and `the leaf is full` |
 | `party radio busy` / `fail` / `ok` | the next start behaves as if the radio were taken / broken |
 | `party hostgone` | the current host falls silent, to watch the handover |
-| `party stamp clear`, `party pay off` / `on` | supper allowed again today / no reward and no stamp for a supper while testing. Games pay as always |
+| `party stamp clear`, `party pay off` / `on` | supper allowed again today / no reward, no stamp and no keepsake for a supper while testing. Games pay as always |
+| `party friends clear` | every friend is new again. `party stat` says how many are known |
 | `party stat` | mode, seat, epoch, phase, members with RSSI and loss %, the round with every player's points, frame counters, free and largest heap block, minutes until the pet's next day |
 | `party offer <game>` / `yes` / `no` | asks for a game as the list does / answers the invitation of a friend. The names: `leaves`, `echo`, `lift`, `dance`, `drip`, `skip`, `lamb` |
 | `party friend <n> offer <game>` / `play` / `watch` | that friend asks for a game / says Play! or Watch to the next invitations |
@@ -776,11 +794,15 @@ allocated per frame.
   bytes, through `bool save::loadPals(pet::Pals&)` and `bool save::storePals(const pet::Pals&)`. Append-only, as
   Feature 6 asks of every NVS format: a blob of up to 64 bytes is read and its tail ignored. A blob that does not
   decode counts as "no supper yet". An older firmware writes back 6 bytes, so anything larger gets a key of its own.
+- A second one, key `friends`: `{version u8 = 1, count u8, 8 x MAC}`, 50 bytes, free places 0 (`known_friends`). Append-only
+  too, up to 128 bytes are read. One that does not decode knows nobody. **Reset pet** and the console's `reset` erase it;
+  a Send-off keeps it, as the souvenirs stay, too. It is in no backup.
 - `supperKey = dayKey() = (tick / 1440) ^ motifSeed`, with 0 mapped to 0xFFFFFFFF, which no neighbouring day has. It
   follows the pet's own day, so a wrong clock changes nothing, and a new pet starts fresh.
-- Order: write the stamp, then pay, then save the pet at once. If the stamp cannot be written there is no reward
-  now and the next supper tries again. Power lost in between costs a reward at worst, never pays twice.
-- Restoring an old backup can bring an earlier day back and with it one more supper. Accepted; Dew's daily cap
+- Order: write the stamp, then pay, then write the new friend, then give the souvenir, then save the pet at once. If the stamp cannot be written there is no reward
+  now and the next supper tries again. Power lost in between costs the rewards at worst, never pays twice;
+  a keepsake that is lost that way does not come again.
+- Restoring an old backup can take a keepsake away, and its friend stays known. Accepted. It can also bring an earlier day back and with it one more supper. Accepted; Dew's daily cap
   behaves the same way.
 
 ---
@@ -1011,7 +1033,8 @@ Each can be overturned without rebuilding the rest. Answered on 2026-12-25: 3 st
 - 5 and 6 pets. The layouts are rendered: 5 = sides at x 0 and 120 (y 82), far row x 20, 100; 6 = the same sides, far
   row x 6, 60, 114. The wire format already allows it.
 - A friend book: who came, how often, their glow, as a Status page. It needs an NVS key of its own.
-- A small keepsake for the first supper with a new friend (six souvenir bits are free).
+- ~~A small keepsake for the first supper with a new friend.~~ *Built on 2027-01-02 with the souvenirs there are.* One of its
+  own would need art; six souvenir bits are free.
 - The mood light: breathing while a leaf waits, the finale's lights in turn.
 - Longer v2 frames, if a table ever needs more than 250 bytes.
 
@@ -1038,7 +1061,8 @@ Each can be overturned without rebuilding the rest. Answered on 2026-12-25: 3 st
 - **Again is hidden** when nobody else is free to play, and a newcomer on the seat of the friend that asked is not named as the
   one who asks.
 - The messages of a knock keep line 2 of the page and give way as soon as a key means something else.
-- Growing up is celebrated on Home in this order: goodbye, growing up, a found souvenir.
+- Growing up is celebrated on Home in this order: goodbye, growing up, a found souvenir. Only the last souvenir of a visit is
+  told: one for growing up and a keepsake are both there, but one of them without a word.
 
 **Files.** More and smaller ones than the table under "UI modules". New besides it, in `pet_core`: `party_page` (words and keys
 around the leaf), `party_life` (when a press counts, going home by itself), `party_moves`, `party_layout`, `party_command`,

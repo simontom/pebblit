@@ -138,7 +138,8 @@ walk in 71; what was not seen is in [PEBBLIT_TEST_RUN.md](superpowers/PEBBLIT_TE
     and Splash / Glow / Hop, lights over the leaf, and the card "one leaf, 4 stones" with "+8 joy  +3 dew". `stat` after it: Joy
     +8, Bond +2, Dew +3 (less if the 16 of the day are reached). No River Berry is gone (Menu > Pantry shows how many there
     are). Leave one course without a press → after 7 s the pet acts by itself.
-66. **Second supper of the day:** Supper again → the card says "happy all over again", and `stat` shows no second gain. It
+66. **Second supper of the day:** Supper again → the card says "happy all over again", and `stat` shows no second gain. The
+    strip says "new friend: MOSS!" each time, but virtual friends bring no souvenir and `party stat` says "0 of 8 friends known". It
     does not start by itself any more when all have eaten.
 67. **Tea:** `set sick 1` before a supper → "tea for ..." and a cup on its plate; afterwards Menu > Bed and `warp 40` → cured.
     `party friend 2 sick` → FERN gets the tea.
@@ -167,3 +168,6 @@ walk in 71; what was not seen is in [PEBBLIT_TEST_RUN.md](superpowers/PEBBLIT_TE
 72. **Real boards, the smaller checks:** `save` ten times during a supper → nobody goes into the mist. A second supper on the
     same day → "happy all over again", and `stat` shows no gain. `party stat` after 60 s → "dropped" is less than 1 % of
     "received". With three boards: the host goes home → within about a second one guest keeps the leaf, and the third stays.
+73. **New friend:** `party friends clear`, `set souvenirs 0`, a supper with one real board → "new friend: ..." in the strip after
+    the gain, and at Home the souvenir; `party stat` says "1 of 8 friends known", also after a restart. A second supper with it →
+    nothing new. With two new boards: one is named at the first supper, the other at the second, also on the same day.

@@ -71,6 +71,7 @@ constexpr Entry kTexts[] = {
     {T::StillHungry, kBox, "still a little hungry"},
     {T::SupperJoy, kStrip, "+{n} joy from the supper"},
     {T::SupperDew, kStrip, "+{n} dew from the supper"},
+    {T::NewFriend, kStrip, "new friend: {a}!"},
 
     {T::LeaveAsk, kBox, "leave the leaf?"},
     {T::Bye, kBox, "bye for now!"},

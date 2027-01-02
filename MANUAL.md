@@ -55,7 +55,7 @@ Elsewhere: LEFT/RIGHT move, MIDDLE chooses, **MIDDLE hold = back**.
   **little sheep** grazes on the right bank or a small round **river dino** wades on the left, for about
   12 minutes. With nothing else needed, **Hi!** says hello: Pebblit hops and gets +2 Joy and a little
   more curious (once per visit). The first time, the sheep leaves a **wool tuft** and the dino shows a
-  **fossil track**: two souvenirs you can only get from them (exploring, growing up and the Mystery Pebble find the other 8).
+  **fossil track**: two souvenirs you can only get from them (exploring, growing up, the Mystery Pebble and new friends find the other 8).
 - **Calendar moments**: six days a year the riverbank marks the date (with the exact clock set, not "~").
   The first time you look that day, Pebblit glows its pattern, beams and gets a small gift (once a year each;
   the day runs from 06:00 to 06:00, so a night belongs to its evening):
@@ -278,6 +278,11 @@ The **first supper of its day** gives +8 Joy, +2 Bond and +3 Dew (inside the dai
 day is 24 hours of its own life, not the date on the clock. More suppers on the same day are just for fun. A supper is no
 meal: it does not fill it up.
 
+A **new friend** brings a **souvenir** that your Pebblit does not have yet: after your first supper together the strip
+says "new friend: MOSS!", and back on Home you see what it was. Each friend's board counts once, and up to eight of them;
+when several are new, each needs a supper of its own, also on the same day. Once you have the 8 souvenirs that can be
+found this way, a new friend is just a new friend.
+
 **Games together:** at the leaf press **Play** and choose a game; the friends are asked and answer **Play!** or **Watch**.
 No answer within 15 seconds means Watch. Everybody plays the same round at the same time on their own board, by the rules
 of section 4; only in Three Leaves and Echo Glow everybody has their own answers. The strip at the top shows all points and
@@ -294,7 +299,9 @@ list while a Pebbling is at the leaf.
 - The board gets its exact time by WiFi later if Friends is open just then: both use the same radio.
 - While Friends is open, anybody nearby can see its name, form, glow pattern, favourite food, whether it has the Sniffles,
   and what it does at the leaf, with its points; anybody with a Pebblit could sit down there. WiFi networks, passwords and
-  the Journal are never sent. All that friends can do to your Pebblit is the supper of the day and the tea. A game starts
+  the Journal are never sent. Your board remembers the
+  radio addresses of up to eight friends; they stay on it. All that friends can do to your Pebblit is the supper of the day, the
+  tea and that one souvenir. A game starts
   only when you choose it.
 
 ## 11. Good to know

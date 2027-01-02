@@ -17,7 +17,7 @@ enum class PartyVerb : uint8_t {
   FriendBack, FriendLeave, FriendOffer, FriendMute,
   FriendSick, FriendGrow, FriendStage, FriendName, FriendOld, FriendRules,  // what it is, also between two visits
   FriendPlay, FriendWatch, FriendSkill,
-  RadioOk, RadioBusy, RadioFail, StampClear, PayOn, PayOff,
+  RadioOk, RadioBusy, RadioFail, StampClear, FriendsClear, PayOn, PayOff,
 };
 
 struct PartyCommand {

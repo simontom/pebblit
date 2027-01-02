@@ -33,6 +33,7 @@ void FriendVisit::open(uint32_t now, uint8_t gamesRev) {
   news_ = NewsLine();
   supperShow_ = SupperShow();
   board_.loadPals(pals_);  // unreadable: "no supper yet"
+  board_.loadKnown(known_);
   askForRadio(now);
   board_.showLeaf(now);
   preparePage(now);  // or the first frame would show the last page of the last visit
@@ -86,22 +87,31 @@ SupperGain FriendVisit::stepSupper(uint32_t now) {
   if (!supper_.settled()) pay_ = {false, fed, {}};
   if (supper_.takeTea() && pet.friendTea()) board_.petChanged();
   SupperGain gain;
+  Keepsake keepsake;
   if (supper_.takeSettlement()) {
     NoStamp none;
     pay_ = paySupper(pet, pals_, pays_ ? static_cast<IPalsStore&>(board_) : none);
     gain = pay_.gain;
-    if (pay_.paid) board_.savePet();  // the stamp is stored already: a power cut now costs at most the reward
+    // Also at the second supper of the day: each friend counts only once.
+    if (pays_) keepsake = meetFriend(pet, known_, supper_.settledWith(), board_);
+    if (pay_.paid || keepsake.found) board_.savePet();  // stamp and friend are stored: a power cut now costs the rewards at most
   }
   supperShow_.step(now, party_, supper_);
   const bool cardSaysIt = !playing() && cardLine(now) == CardLine::Gain;
   const bool told = !open_ || cardSaysIt;  // !open_: the goodbye says it
   if (!told) news_.say(gain);
+  if (keepsake.from[0] != '\0') news_.sayAbout(T::NewFriend, keepsake.from);  // the souvenir itself is told at Home
   return gain;
 }
 
 bool FriendVisit::forgetSupper() {
   pals_ = {};
   return board_.storePals(pals_);
+}
+
+bool FriendVisit::forgetFriends() {
+  known_ = {};
+  return board_.storeKnown(known_);
 }
 
 // ---------------------------------------------------------------- the way home

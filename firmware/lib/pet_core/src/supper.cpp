@@ -127,6 +127,7 @@ void Supper::joinSupper(uint32_t now) {
   mealTable_ = table_;
   meal_ = mine.supper;
   sharedMs_ = 0;
+  company_ = {};
   settled_ = false;
   teaCame_ = teaWaits_ = false;
 }
@@ -188,7 +189,13 @@ bool Supper::takeTea() {
 void Supper::countTime(uint32_t now) {
   const uint32_t gap = elapsed(now, steppedAt_);
   steppedAt_ = now;
-  if (eating() && gap <= kStallMs && party_->confirmedFriends(now) > 0) sharedMs_ += gap;
+  if (eating() && gap <= kStallMs && party_->confirmedFriends(now) > 0) {
+    sharedMs_ += gap;
+    for (uint8_t i = 0; i < kPartyMax; ++i) {
+      const SeatRecord* const seat = party_->seat(i);
+      if (i != party_->mySeat() && eats(i) && seat->state == SeatState::Here) company_.add(*seat, gap);
+    }
+  }
   if (elapsed(now, settledAt_) >= kCardMs) cardMissed_ = false;
 }
 
@@ -196,6 +203,7 @@ void Supper::settle(uint32_t now) {
   const bool over = !eating() || in(Course::Card);
   if (!over || settled_ || sharedMs_ < kSharedSupperMs) return;
   settled_ = settlementWaits_ = true;
+  settledWith_ = company_;
   settledAt_ = now;
   cardMissed_ = !in(Course::Card);
 }

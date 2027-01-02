@@ -24,7 +24,7 @@ enum class PartyText : uint8_t {
   // the supper
   Hello, Bring, LookAlike, LookTwo, LookThree, Serve, Feeds, RiverServes, FavouriteDish, BerryTreat, TeaFor, Thanks,
   Finale, CardTitle, CardAlone, LovelyEvening, HappyAgain, NextIsYours, StillHungry, SupperJoy,
-  SupperDew,
+  SupperDew, NewFriend,
   // going home
   LeaveAsk, Bye, ByeWithJoy, ByeWithDew, CalmRiver, DriftsOn,
   // games together

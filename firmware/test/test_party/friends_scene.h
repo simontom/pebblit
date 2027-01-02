@@ -93,6 +93,12 @@ struct Board final : IVisitBoard {
     return storeWorks;
   }
 
+  void loadKnown(KnownFriends& out) override { out = known; }
+  bool storeKnown(const KnownFriends& now) override {
+    if (storeWorks) known = now;
+    return storeWorks;
+  }
+
   bool leafShown() const override { return screen == Screen::Leaf; }
   bool gameShown(Game game) const override { return screen == Screen::Game && game == mine.game; }
   void showLeaf(uint32_t) override { screen = Screen::Leaf; }
@@ -112,6 +118,7 @@ struct Board final : IVisitBoard {
 
   Pet own;
   Pals stored;
+  KnownFriends known;
   uint32_t clock = th::kStart;
   Screen screen = Screen::Home;
   MyGame mine;

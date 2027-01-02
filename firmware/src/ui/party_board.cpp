@@ -19,6 +19,8 @@ class PartyBoard final : public pet::IVisitBoard {
   void savePet() override { forceSave(); }
   void loadPals(pet::Pals& out) override { save::loadPals(out); }
   bool storePals(const pet::Pals& pals) override { return save::storePals(pals); }
+  void loadKnown(pet::KnownFriends& out) override { save::loadKnown(out); }
+  bool storeKnown(const pet::KnownFriends& known) override { return save::storeKnown(known); }
 
   bool leafShown() const override { return ctx().scene == Scene::Party; }
   bool gameShown(Game game) const override { return ctx().scene == gameSceneOf(game); }

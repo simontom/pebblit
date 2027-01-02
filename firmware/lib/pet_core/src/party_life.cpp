@@ -1,6 +1,7 @@
 #include "party_life.h"
 
 #include <algorithm>
+#include <cstdio>
 #include <cstring>
 #include <iterator>
 
@@ -98,9 +99,17 @@ HomeNews nextHomeNews(const HomeView& view, bool grew, bool found) {
   return found && view.onHome ? HomeNews::Find : HomeNews::None;
 }
 
-void NewsLine::say(PartyText own, uint8_t number) {
+void NewsLine::wait(const Own& news) {
   Own* const last = std::end(own_) - 1;
-  *std::find_if(own_, last, [own](const Own& o) { return o.what == kNoText || o.what == own; }) = {own, number};
+  *std::find_if(own_, last, [&news](const Own& o) { return o.what == kNoText || o.what == news.what; }) = news;
+}
+
+void NewsLine::say(PartyText own, uint8_t number) { wait({own, number, ""}); }
+
+void NewsLine::sayAbout(PartyText own, const char* name) {
+  Own news = {own, 0, ""};
+  std::snprintf(news.name, sizeof(news.name), "%s", name);
+  wait(news);
 }
 
 void NewsLine::say(const SupperGain& gain) {
@@ -123,6 +132,7 @@ void NewsLine::takeNext(uint32_t now, Party& party) {
   since_ = now;
   what_ = own_[0].what;
   number_ = own_[0].number;
+  std::copy(std::begin(own_[0].name), std::end(own_[0].name), name_);
   *std::move(own_ + 1, std::end(own_), own_) = {};
   knock_ = false;
   PartyEvent event;

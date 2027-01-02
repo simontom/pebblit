@@ -4,6 +4,7 @@
 #pragma once
 #include <cstdint>
 
+#include "keepsake.h"
 #include "party.h"
 #include "party_command.h"
 #include "party_life.h"
@@ -39,13 +40,14 @@ struct MyGame {
   bool slowDance = false;
 };
 
-class IVisitBoard : public IPalsStore {
+class IVisitBoard : public IPalsStore, public IKnownStore {
  public:
   virtual Pet& pet() = 0;
   virtual uint32_t epoch() const = 0;  // the clock on the wall
   virtual void petChanged() = 0;       // save it some time
   virtual void savePet() = 0;          // save it now
   virtual void loadPals(Pals& out) = 0;
+  virtual void loadKnown(KnownFriends& out) = 0;
 
   // --- the screen
   virtual bool leafShown() const = 0;
@@ -123,6 +125,7 @@ class FriendVisit {
   bool pays() const { return pays_; }
   void setPays(bool on) { pays_ = on; }
   bool forgetSupper();  // the pet may be paid again today. false: that could not be stored
+  bool forgetFriends();  // each friend is new again. false: as above
 
  private:
   struct Play {
@@ -174,7 +177,8 @@ class FriendVisit {
   Supper supper_{party_};
   SupperShow supperShow_;
   Pals pals_;         // the day of the last paid supper
-  bool pays_ = true;  // the console can switch the reward off
+  KnownFriends known_;  // who has brought a keepsake
+  bool pays_ = true;  // the console can switch the rewards off
   SupperPay pay_;     // what the supper on the screen has brought
   PartyRound round_{party_};
   RoundShow roundShow_;

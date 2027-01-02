@@ -105,6 +105,18 @@ bool storePals(const pet::Pals& pals) {
   return n && prefs.putBytes("pals", raw, n) == n;
 }
 
+bool loadKnown(pet::KnownFriends& out) {
+  uint8_t raw[128];  // as for `pals`
+  const size_t n = prefs.getBytes("friends", raw, sizeof(raw));
+  return pet::decodeKnown(raw, n, out);
+}
+
+bool storeKnown(const pet::KnownFriends& known) {
+  uint8_t raw[pet::kKnownBytes];
+  const size_t n = pet::encodeKnown(known, raw, sizeof(raw));
+  return n && prefs.putBytes("friends", raw, n) == n;
+}
+
 void mergeJournalForms(pet::PetState& st) {
   char past[400];
   readPast(past, sizeof(past));
@@ -114,6 +126,7 @@ void mergeJournalForms(pet::PetState& st) {
 void erase() {
   prefs.remove("petA");
   prefs.remove("petB");
+  prefs.remove("friends");  // `pals` may stay: another pet has other days
   g_seq = 0;
   g_nextIsA = true;
 }

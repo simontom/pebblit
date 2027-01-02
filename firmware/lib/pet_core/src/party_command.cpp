@@ -55,7 +55,7 @@ constexpr Form kForms[] = {
     {"skip", "", V::Skip},           {"hostgone", "", V::HostGone},   {"sim", "off", V::SimOff},
     {"yes", "", V::Yes},             {"no", "", V::No},
     {"radio", "ok", V::RadioOk},     {"radio", "busy", V::RadioBusy}, {"radio", "fail", V::RadioFail},
-    {"stamp", "clear", V::StampClear}, {"pay", "on", V::PayOn},       {"pay", "off", V::PayOff},
+    {"stamp", "clear", V::StampClear}, {"friends", "clear", V::FriendsClear}, {"pay", "on", V::PayOn},       {"pay", "off", V::PayOff},
 };
 constexpr Form kFriendForms[] = {
     {"back", "", V::FriendBack}, {"leave", "", V::FriendLeave}, {"sick", "", V::FriendSick},
@@ -225,7 +225,7 @@ const char* runForFriend(uint32_t now, const PartyCommand& command, const PartyD
 const char* const kPartyUsage =
     "party open|set|join|supper|skip|leave|stat|hostgone | sim off|<1-3> [loss %] [air] | table full|two|four |"
     " offer <game>|yes|no | skill <n> <0-100> |"
-    " radio busy|fail|ok | stamp clear | pay on|off |"
+    " radio busy|fail|ok | stamp clear | friends clear | pay on|off |"
     " friend <n> back|leave|mute <s>|sick|grow|stage <1-10>|name <letters or ->|old|rules|offer <game>|play|watch";
 
 bool standsForKey(PartyVerb verb) { return verb >= V::SetLeaf && verb <= V::No; }

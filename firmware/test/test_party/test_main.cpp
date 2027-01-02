@@ -53,6 +53,8 @@ PET_TEST_MAIN {
   run_supper_table_tests();
   run_supper_reward_tests();
   run_supper_gain_tests();
+  run_company_tests();
+  run_keepsake_tests();
   run_friend_tests();
   run_friend_round_tests();
   run_crowd_tests();

@@ -32,6 +32,7 @@ void test_every_command_of_the_spec_is_known() {
   expectVerb("party radio fail", V::RadioFail);
   expectVerb("party radio ok", V::RadioOk);
   expectVerb("party stamp clear", V::StampClear);
+  expectVerb("party friends clear", V::FriendsClear);
   expectVerb("party pay on", V::PayOn);
   expectVerb("party pay off", V::PayOff);
   expectVerb("party friend 1 back", V::FriendBack);
@@ -100,7 +101,7 @@ void test_the_games_have_their_short_names() {
 void test_a_slip_is_no_command() {
   for (const char* line :
        {"party opne", "party sim", "party sim 0", "party sim 4", "party sim 2 101", "party sim 2 x", "party sim 2 -5",
-        "party sim 1x", "party table", "party table three", "party radio", "party pay", "party stamp", "party friend",
+        "party sim 1x", "party table", "party table three", "party radio", "party pay", "party stamp", "party friends", "party friend",
         "party friend 1", "party friend 0 back", "party friend 4 back", "party friend 1 mute", "party friend 1 mute 0",
         "party friend 1 stage 0", "party friend 1 stage 11", "party friend 1 name", "party friend 1 name R2",
         "party friend 1 sick 5", "party friend 1 jump", "party open now", "party friend 1 mute 99999999999",
@@ -391,7 +392,7 @@ void test_the_board_does_the_rest_itself() {
   Board& b = fresh(1);
   Console c(b);
   for (const char* line : {"party", "party open", "party leave", "party sim 2", "party sim off", "party radio busy",
-                           "party stamp clear", "party pay off", "party what"}) {
+                           "party stamp clear", "party friends clear", "party pay off", "party what"}) {
     TEST_ASSERT_NULL_MESSAGE(c.say(line), line);
   }
 }

@@ -89,8 +89,11 @@ void printParty(const AppContext& c) {
   printCounters(radio);
   pet::Pals stored;
   save::loadPals(stored);
-  Serial.printf("  supper today: %s, the next day of the pet in %d min\n",
-                pet::fedToday(*c.pet, stored) ? "had it" : "not yet", c.pet->minutesToNextDay());
+  pet::KnownFriends known;
+  save::loadKnown(known);
+  Serial.printf("  supper today: %s, the next day of the pet in %d min, %d of %d friends known\n",
+                pet::fedToday(*c.pet, stored) ? "had it" : "not yet", c.pet->minutesToNextDay(), known.count(),
+                pet::kKnownMax);
 }
 
 // --- what only the board can do
@@ -128,6 +131,7 @@ const char* runOnBoard(AppContext& c, const pet::PartyCommand& command, uint32_t
     case PartyVerb::RadioBusy: radio.pretend(PartyRadio::Pretend::Taken); return "ok";
     case PartyVerb::RadioFail: radio.pretend(PartyRadio::Pretend::Broken); return "ok";
     case PartyVerb::StampClear: return visit.forgetSupper() ? "ok" : "party: the stamp could not be stored";
+    case PartyVerb::FriendsClear: return visit.forgetFriends() ? "ok" : "party: that could not be stored";
     case PartyVerb::PayOn: visit.setPays(true); return "ok";
     case PartyVerb::PayOff: visit.setPays(false); return "ok";
     default: return pet::kPartyUsage;

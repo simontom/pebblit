@@ -129,6 +129,20 @@ void test_news_can_name_a_number() {
   r.expectLine("+5 joy from the supper");
 }
 
+void test_news_of_my_own_pet_can_name_a_friend() {
+  Reader r;
+  r.host({kFern});
+  r.news.say(T::SupperJoy, 8);
+  r.news.sayAbout(T::NewFriend, "WWWWWWWW");
+  r.step(10);
+  r.expectLine("+8 joy from the supper");
+  r.step(2510);
+  r.expectLine("new friend: WWWWWWWW!");
+  TEST_ASSERT_FALSE(r.news.aboutMyKnock());
+  r.step(2510);
+  r.expectLine("FERN joins the leaf!");
+}
+
 // At bedtime a supper can count in the same loop. The same words wait only once, with the newest number.
 void test_news_of_my_own_pet_wait_in_a_row() {
   Reader r;
@@ -305,6 +319,7 @@ void run_news_line_tests() {
   RUN_TEST(test_news_of_my_own_pet_wait_until_those_of_a_friend_have_been_read);
   RUN_TEST(test_after_the_end_of_a_knock_other_news_are_in_the_strip_again);
   RUN_TEST(test_news_can_name_a_number);
+  RUN_TEST(test_news_of_my_own_pet_can_name_a_friend);
   RUN_TEST(test_news_of_my_own_pet_wait_in_a_row);
   RUN_TEST(test_the_newest_of_too_many_news_is_told);
   RUN_TEST(test_a_knock_that_came_to_nothing_is_told_in_the_box);

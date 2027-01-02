@@ -6,6 +6,7 @@
 #include <cstdint>
 
 #include "party.h"
+#include "supper_company.h"
 
 namespace pet {
 
@@ -57,6 +58,7 @@ class Supper {
   // The end. A supper is settled at its card, or on any way out before: also after Party::leave(), so step() once more.
   bool takeSettlement();  // true once per supper, when my pet has earned it: then paySupper()
   bool settled() const { return settled_; }  // until the next one begins
+  const Company& settledWith() const { return settledWith_; }  // who ate along at the last one that was settled
   bool cardUp() const;    // the card is on the screen, also when the host's word of it was lost
   CardLine cardLine(bool fedBefore, const SupperGain& gain) const;
 
@@ -111,6 +113,7 @@ class Supper {
   uint32_t mealTable_ = 0;
   uint8_t meal_ = 0;
   uint32_t steppedAt_ = 0, sharedMs_ = 0;
+  Company company_, settledWith_;  // a settled one is read when the next supper has begun already
   bool settled_ = false, settlementWaits_ = false;
   bool cardMissed_ = false;  // it was settled without a card: shown for a while from settledAt_ on
   uint32_t settledAt_ = 0;

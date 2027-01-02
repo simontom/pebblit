@@ -35,6 +35,11 @@ SeatRecord extraPet(uint8_t leaf, uint8_t seat) {
 
 }  // namespace
 
+bool isVirtualFriend(const uint8_t mac[6]) {
+  const Mac any = macOf(0);
+  return std::memcmp(mac, any.bytes, sizeof(any.bytes) - 1) == 0;  // all but the last byte, its number
+}
+
 PartyCrowd::PartyCrowd(uint8_t friends, uint8_t lossPercent, uint32_t seed)
     : size_(friends < kCrowdMax ? friends : kCrowdMax),
       lossPercent_(lossPercent),
