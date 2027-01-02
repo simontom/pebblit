@@ -57,8 +57,8 @@ PartyPage tablePage(uint32_t now, const Party& party) {
     setKeys(page, T::KeyWave, free ? T::KeySupper : kNoText, free ? T::KeyPlay : T::KeyGlow);
   } else {
     setKeys(page, T::KeyWave, free ? T::KeyGlow : kNoText, free ? T::KeyPlay : T::KeyGlow);
-    if (now % (kHereMs + kHoldHomeMs) >= kHereMs) page.strip = T::HoldHome;
   }
+  if (now % (kHereMs + kHoldHomeMs) >= kHereMs) page.strip = T::HoldHome;
   return page;
 }
 

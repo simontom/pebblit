@@ -276,10 +276,9 @@ void test_a_host_with_friends_can_start_the_supper() {
   p.host({kFern, kPip});
   p.expectPage(T::AtTheLeaf, kNo, kNo, T::KeyWave, T::KeySupper, T::KeyPlay);
   TEST_ASSERT_EQUAL_UINT8(3, p.page().n);
-  for (int second = 0; second < 8; ++second) {  // only a guest is told how to go home
-    TEST_ASSERT_TRUE(p.page().strip == T::AtTheLeaf);
-    p.run(1000);
-  }
+  int home = 0;  // no key says how to go home
+  for (int second = 0; second < 8; ++second, p.run(1000)) home += p.page().strip == T::HoldHome;
+  TEST_ASSERT_INT_WITHIN(1, 2, home);
 }
 
 // Back at the leaf while the others still eat or play, or somebody comes in the middle of it.

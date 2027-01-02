@@ -197,7 +197,7 @@ The top strip becomes one centred line with a 2 px time bar under it (y 10-11).
 |---|---|---|
 | host, alone | `your leaf is set`, box: `friends: Menu > Friends` | Wave / Home / - |
 | host, alone, another leaf has room | `MOSS has a leaf too`, box: `2 of 4 here`; it stays the same leaf while that has room | Wave / Join / - |
-| host, friends here | `3 at the leaf` | Wave / Supper / Play |
+| host, friends here | `3 at the leaf`, every few seconds `hold MIDDLE: home` | Wave / Supper / Play |
 | guest | `3 at the leaf`, every few seconds `hold MIDDLE: home` | Wave / Glow / Play |
 
 While my pet has no seat or is on its way to another host, or nobody else is here, RIGHT is Glow and MIDDLE of a guest is empty: there is no game then.
@@ -1166,7 +1166,7 @@ player rules.
 | 63 | U | minor | The automatic supper collides with games | applied | 60 s restart in Gather and on Play; waits up to 20 s for a chooser |
 | 64 | U | minor | Need calls during a visit are unspecified | applied | need icon at the leaf, no ageing, `still a little hungry` |
 | 65 | U | minor | An Energy 0 pet dozes off again every minute | applied | no nap while keeping company |
-| 66 | U | minor | There is no visible way out at the leaf | applied | Home key when alone, `hold MIDDLE: home` for guests |
+| 66 | U | minor | There is no visible way out at the leaf | applied | Home key when alone, `hold MIDDLE: home` for guests, and since 2027-01-02 for a host with friends |
 | 67 | U | minor | An unnamed own pet is asked "what will a friend bring?" | applied | `what will you bring?`; unnamed friends show their form |
 | 68 | U | minor | Friend colours clash with the mood colours | applied | four seat colours, seams amber, check on the panel |
 | 69 | U | minor | The toast covers the first line of Finding | applied | messages take line 1; no toasts in the party |

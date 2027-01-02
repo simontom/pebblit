@@ -132,7 +132,8 @@ walk in 71; what was not seen is in [PEBBLIT_TEST_RUN.md](superpowers/PEBBLIT_TE
     beside the own pet only. Look at keys and icon at once: about 10 s after the last friend has sat down, MOSS starts its
     first supper by itself, and until the card is gone the keys are those of the supper and there is no icon.
 64. **Own leaf:** hold MIDDLE → Home, open Friends again, press Set leaf at once → "your leaf is set / friends: Menu >
-    Friends", then "MOSS joins the leaf!" and the others; the keys become Wave / Supper / Play.
+    Friends", then "MOSS joins the leaf!" and the others; the keys become Wave / Supper / Play,
+    and the strip changes between "4 at the leaf" and "hold MIDDLE: home".
 65. **Supper:** `party stamp clear`, `set joy 50`, `stat`; Supper → "a supper for 4!", then Cracker / Drop / Berry, `<` Serve `>`,
     and Splash / Glow / Hop, lights over the leaf, and the card "one leaf, 4 stones" with "+8 joy  +3 dew". `stat` after it: Joy
     +8, Bond +2, Dew +3 (less if the 16 of the day are reached). No River Berry is gone (Menu > Pantry shows how many there
