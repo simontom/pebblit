@@ -91,6 +91,7 @@ class LeafList {
   const Leaf* find(uint32_t table, uint32_t host) const;
   // A host of `table` that I can hear, other than `host`.
   const Leaf* otherHost(uint32_t now, uint32_t table, uint32_t host) const;
+  const Leaf* otherHostWithRoom(uint32_t now, uint32_t table, uint32_t host) const;  // the same, with a seat for me
 
  private:
   Leaf* entry(uint32_t table, uint32_t host) { return const_cast<Leaf*>(find(table, host)); }

@@ -200,7 +200,7 @@ The top strip becomes one centred line with a 2 px time bar under it (y 10-11).
 | host, friends here | `3 at the leaf` | Wave / Supper / Play |
 | guest | `3 at the leaf`, every few seconds `hold MIDDLE: home` | Wave / Glow / Play |
 
-While my pet has no seat, or nobody else is here, RIGHT is Glow and MIDDLE of a guest is empty: there is no game then.
+While my pet has no seat or is on its way to another host, or nobody else is here, RIGHT is Glow and MIDDLE of a guest is empty: there is no game then.
 
 - **Wave**: the pet rocks and sends a ripple over the water (`splash0/1`). No limbs, per the art rules.
 - **Glow**: the pet plays its own five-step glow motif. Its colours are shown only while the motif plays.
@@ -569,6 +569,10 @@ Checked in this order when a host hears a rival TABLE of its own table id, not a
    frame with my own is dropped.) If the winner still has my seat I sit down there with my nonce: with a new one my own
    old seat could fill the table and keep me out. Else I move to Rejoining there, and if I hear guests of my own I say
    goodbye first and take a new nonce, so they follow without waiting 8 s.
+
+**A full half is no place to go.** A guest whose host is gone takes no notice of another host that has no seat for it, as
+long as another guest is left at its own half: the first in line takes over as usual, and the halves meet once there is
+room. Who would be alone, or has no seat, goes back to the list and reads `the leaf is full`.
 
 Two people who both press Set leaf get two tables. Each sees `MOSS has a leaf too` and can press Join while alone.
 

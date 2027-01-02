@@ -120,6 +120,14 @@ const Leaf* LeafList::otherHost(uint32_t now, uint32_t table, uint32_t host) con
   return leaf == end ? nullptr : leaf;
 }
 
+const Leaf* LeafList::otherHostWithRoom(uint32_t now, uint32_t table, uint32_t host) const {
+  const Leaf* const end = leaves_ + count_;
+  const Leaf* const leaf = std::find_if(leaves_, end, [=](const Leaf& l) {
+    return !l.full && l.table == table && l.host != host && elapsed(now, l.heard) < kAwayMs;
+  });
+  return leaf == end ? nullptr : leaf;
+}
+
 void LeafList::remove(const Leaf* leaf) {
   std::copy(leaves_ + (leaf - leaves_) + 1, leaves_ + count_, leaves_ + (leaf - leaves_));
   --count_;

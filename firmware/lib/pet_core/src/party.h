@@ -148,6 +148,7 @@ class Party {
   HostLink linkTo(const Rx& rx, const TableFrame& t) const;
   void knockAt(uint32_t now, const HostLink& host, PartyState why);
   bool followed(uint32_t now, const TableFrame& t) const;
+  bool withOtherGuests() const;
   void onTableAsGuest(const Rx& rx, const TableFrame& t);
   void stand(const Rx& rx, const TableFrame& t);
   void sitDown(const Rx& rx, const TableFrame& t, uint8_t seat);

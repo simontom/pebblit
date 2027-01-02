@@ -23,6 +23,7 @@ PET_TEST_MAIN {
   run_leaving_tests();
   run_handover_tests();
   run_two_host_tests();
+  run_full_half_tests();
   run_stall_tests();
   run_link_tests();
   run_consent_tests();
