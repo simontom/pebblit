@@ -51,8 +51,7 @@ PartyPage tablePage(uint32_t now, const Party& party) {
   page.strip = T::AtTheLeaf;
   page.n = uint8_t(party.hereCount() + (party.mySeat() == kNoSeat ? 1 : 0));  // my pet stays while it knocks again
   // With a friend, a seat that is sure, and no supper or game under way.
-  const bool sits = party.hosting() || (party.state() == PartyState::Seated && party.mySeat() != kNoSeat);
-  const bool free = party.hereCount() > 1 && sits && party.table().phase == PartyPhase::Gather;
+  const bool free = party.hereCount() > 1 && party.seatIsSure() && party.table().phase == PartyPhase::Gather;
   if (party.hosting()) {
     setKeys(page, T::KeyWave, free ? T::KeySupper : kNoText, free ? T::KeyPlay : T::KeyGlow);
   } else {

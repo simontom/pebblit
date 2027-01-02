@@ -161,10 +161,12 @@ void test_news_of_my_own_pet_wait_in_a_row() {
 
 void test_the_newest_of_too_many_news_is_told() {
   Reader r;
-  for (T what : {T::SupperJoy, T::StayingUp, T::KeepsLeaf, T::YouKeepLeaf}) r.news.say(what);
+  for (T what : {T::SupperJoy, T::StayingUp, T::Rested, T::KeepsLeaf, T::YouKeepLeaf}) r.news.say(what);
   r.step(10);
   r.step(2510);
   r.expectLine("staying up for friends");
+  r.step(2510);
+  r.expectLine("rested");
   r.step(2510);
   r.expectLine("you keep the leaf now");
   r.step(2510);

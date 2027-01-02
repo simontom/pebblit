@@ -121,6 +121,7 @@ void PartyRound::choosing(bool open) {
 }
 
 bool PartyRound::mayPropose() const {
+  if (!party_->seatIsSure()) return false;  // the list may be open still
   const uint8_t me = party_->mySeat();
   if (!isHere(me) || busy(me) || table().phase != PartyPhase::Gather || party_->live().proposal != 0) return false;
   return somebodyFree() && commonGames() != 0;

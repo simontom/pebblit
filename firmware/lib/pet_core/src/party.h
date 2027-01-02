@@ -81,6 +81,8 @@ class Party {
   const TableFrame& table() const { return table_; }
   const SeatRecord* seat(uint8_t index) const;  // nullptr: there is no such seat, or nobody on it
   bool atLeaf() const;                          // mine or a friend's, also while I knock again for a lost seat
+  // I keep the leaf, or sit at it with a host. Not on the way to another one, when the table still shows my old seat.
+  bool seatIsSure() const { return hosting() || (state_ == PartyState::Seated && mySeat_ != kNoSeat); }
   uint8_t mySeat() const { return mySeat_; }    // kNoSeat: not at a table
   uint8_t seatOfMine() const;  // also while I knock again and the host still holds my points; kNoSeat: none
   uint8_t gamesRev() const { return gamesRev_; }
@@ -148,7 +150,7 @@ class Party {
   HostLink linkTo(const Rx& rx, const TableFrame& t) const;
   void knockAt(uint32_t now, const HostLink& host, PartyState why);
   bool followed(uint32_t now, const TableFrame& t) const;
-  bool withOtherGuests() const;
+  bool withOtherGuests(uint32_t now) const;
   void onTableAsGuest(const Rx& rx, const TableFrame& t);
   void stand(const Rx& rx, const TableFrame& t);
   void sitDown(const Rx& rx, const TableFrame& t, uint8_t seat);

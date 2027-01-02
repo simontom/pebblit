@@ -118,6 +118,7 @@ void setup() {
     thePet.s = pet::PetState();
     thePet.seed((uint64_t(esp_random()) << 32) | esp_random(), (uint64_t(esp_random()) << 32) | esp_random());
     thePet.s.lastSimEpoch = kDefaultEpoch;
+    if (lr == save::LoadResult::Corrupt) save::forgetKnown();  // its souvenirs are gone: friends may bring some again
   }
   if (havePet && thePet.s.stage != pet::Stage::Dewstone) {  // a pet from before personalities: give it a leaning
     bool neutral = true;

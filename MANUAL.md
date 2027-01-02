@@ -150,7 +150,7 @@ bests start over. Raise all six adult forms over the generations for a one-time 
   rolls off downstream to explore. All you see is the **note it left on its stone**, a leaf held down by a
   pebble, and the bubble says "exploring – call it home". The same **three gentle actions call it home**,
   and it brings you a **souvenir** (river glass, snail shell, heron feather, acorn cap, smooth twig, shiny
-  pebble, seed pod or dragonfly wing). You also earn souvenirs by reaching adulthood, becoming an Elder, or opening a **Mystery Pebble** in the Dew Shop (these find the first 8; the fossil track and the wool tuft are gifts from the riverbank visitors, see section 2). When it finds one, its picture shows with the message. Collect all 10 on the **Souvenirs** shelf (Status page 5) or on the phone page!
+  pebble, seed pod or dragonfly wing). You also earn souvenirs by reaching adulthood, becoming an Elder, opening a **Mystery Pebble** in the Dew Shop, or from a new friend (section 10) (these find the first 8; the fossil track and the wool tuft are gifts from the riverbank visitors, see section 2). When it finds one, its picture shows with the message. Collect all 10 on the **Souvenirs** shelf (Status page 5) or on the phone page!
 
 ## 7. Personality
 
@@ -184,7 +184,7 @@ editing, LEFT/RIGHT change it, MIDDLE saves. Summer time, Pause and Rotate switc
 | Sync time | Fetch the time now; shows when it last synced. |
 | Motion setup | Teach it which way is down (lay flat, tilt left, tilt right, face down). Needed for tilting, face-down to bed, rocking to sleep, Rotate auto and tilting in Drip Catch. |
 | Rotate 180 | **off** / **on** / **auto** (uses Motion setup to flip automatically when you turn the board upside down). Also swaps LEFT/RIGHT buttons and tilt direction so it stays natural. |
-| **Reset pet** | **Erases your Pebblit for good** and starts a new Dewstone. A warning screen asks "Really reset?": you must **hold MIDDLE** to erase; any short press cancels. Its souvenirs, Dew and shop items go with it, and time zone, summer time, quiet hours, pause and Rotate go back to their defaults; the clock, the Journal of past stones, WiFi networks and Motion setup are kept. |
+| **Reset pet** | **Erases your Pebblit for good** and starts a new Dewstone. A warning screen asks "Really reset?": you must **hold MIDDLE** to erase; any short press cancels. Its souvenirs, Dew and shop items go with it, and so do the friends it has met (each may bring a souvenir again), and time zone, summer time, quiet hours, pause and Rotate go back to their defaults; the clock, the Journal of past stones, WiFi networks and Motion setup are kept. |
 | About | Version (v0.9); MIDDLE shows the WiFi MAC address for 5 s. |
 
 **WiFi & phone (the phone portal):** choose it and Pebblit looks for a WiFi network it knows.
@@ -299,10 +299,9 @@ list while a Pebbling is at the leaf.
 - The board gets its exact time by WiFi later if Friends is open just then: both use the same radio.
 - While Friends is open, anybody nearby can see its name, form, glow pattern, favourite food, whether it has the Sniffles,
   and what it does at the leaf, with its points; anybody with a Pebblit could sit down there. WiFi networks, passwords and
-  the Journal are never sent. Your board remembers the
-  radio addresses of up to eight friends; they stay on it. All that friends can do to your Pebblit is the supper of the day, the
-  tea and that one souvenir. A game starts
-  only when you choose it.
+  the Journal are never sent. Your board remembers the radio addresses of up to eight friends; they stay on it. All that
+  friends can do to your Pebblit is the supper of the day, the tea and that one souvenir. A game starts only when you
+  choose it.
 
 ## 11. Good to know
 

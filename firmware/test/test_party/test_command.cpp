@@ -101,7 +101,8 @@ void test_the_games_have_their_short_names() {
 void test_a_slip_is_no_command() {
   for (const char* line :
        {"party opne", "party sim", "party sim 0", "party sim 4", "party sim 2 101", "party sim 2 x", "party sim 2 -5",
-        "party sim 1x", "party table", "party table three", "party radio", "party pay", "party stamp", "party friends", "party friend",
+        "party sim 1x", "party table", "party table three", "party radio", "party pay", "party stamp", "party friends",
+        "party friend",
         "party friend 1", "party friend 0 back", "party friend 4 back", "party friend 1 mute", "party friend 1 mute 0",
         "party friend 1 stage 0", "party friend 1 stage 11", "party friend 1 name", "party friend 1 name R2",
         "party friend 1 sick 5", "party friend 1 jump", "party open now", "party friend 1 mute 99999999999",

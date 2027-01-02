@@ -39,6 +39,11 @@ bool SenderList::gone(uint32_t nonce) const {
   return sender != nullptr && sender->gone;
 }
 
+bool SenderList::audible(uint32_t now, uint32_t nonce) const {
+  const Sender* sender = find(nonce);
+  return sender != nullptr && !sender->gone && elapsed(now, sender->heard) < kAwayMs;
+}
+
 uint8_t SenderList::lossPercent(uint32_t nonce) const {
   const Sender* sender = find(nonce);
   return sender == nullptr ? 0 : uint8_t(uint64_t(sender->missed) * 100u / (sender->missed + sender->received));
@@ -112,18 +117,10 @@ const Leaf* LeafList::find(uint32_t table, uint32_t host) const {
   return leaf == end ? nullptr : leaf;
 }
 
-const Leaf* LeafList::otherHost(uint32_t now, uint32_t table, uint32_t host) const {
+const Leaf* LeafList::otherHost(uint32_t now, uint32_t table, uint32_t host, bool room) const {
   const Leaf* const end = leaves_ + count_;
   const Leaf* const leaf = std::find_if(leaves_, end, [=](const Leaf& l) {
-    return l.table == table && l.host != host && elapsed(now, l.heard) < kAwayMs;
-  });
-  return leaf == end ? nullptr : leaf;
-}
-
-const Leaf* LeafList::otherHostWithRoom(uint32_t now, uint32_t table, uint32_t host) const {
-  const Leaf* const end = leaves_ + count_;
-  const Leaf* const leaf = std::find_if(leaves_, end, [=](const Leaf& l) {
-    return !l.full && l.table == table && l.host != host && elapsed(now, l.heard) < kAwayMs;
+    return l.table == table && l.host != host && elapsed(now, l.heard) < kAwayMs && !(room && l.full);
   });
   return leaf == end ? nullptr : leaf;
 }

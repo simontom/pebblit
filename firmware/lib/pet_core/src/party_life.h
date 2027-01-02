@@ -92,7 +92,7 @@ class NewsLine {
   void wait(const Own& news);
   void takeNext(uint32_t now, Party& party);
 
-  Own own_[3];
+  Own own_[4];
   PartyText what_ = kNoText;
   uint8_t number_ = 0;
   char name_[kCardNameLen + 1] = "";

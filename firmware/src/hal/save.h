@@ -29,6 +29,7 @@ bool storePals(const pet::Pals& pals);
 // `friends` (friend visits): the boards that have brought a keepsake
 bool loadKnown(pet::KnownFriends& out);  // false: nothing readable there, `out` knows nobody
 bool storeKnown(const pet::KnownFriends& known);
+void forgetKnown();
 // adds the adult forms named in `past` to the Forms collection (after a boot load or a phone restore)
 void mergeJournalForms(pet::PetState& st);
 

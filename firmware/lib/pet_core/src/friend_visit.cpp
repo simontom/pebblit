@@ -94,7 +94,8 @@ SupperGain FriendVisit::stepSupper(uint32_t now) {
     gain = pay_.gain;
     // Also at the second supper of the day: each friend counts only once.
     if (pays_) keepsake = meetFriend(pet, known_, supper_.settledWith(), board_);
-    if (pay_.paid || keepsake.found) board_.savePet();  // stamp and friend are stored: a power cut now costs the rewards at most
+    // Stamp and friend are stored already: a power cut now costs the rewards at most.
+    if (pay_.paid || keepsake.found) board_.savePet();
   }
   supperShow_.step(now, party_, supper_);
   const bool cardSaysIt = !playing() && cardLine(now) == CardLine::Gain;

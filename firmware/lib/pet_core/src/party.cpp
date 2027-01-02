@@ -146,7 +146,8 @@ void Party::step(uint32_t now) {
   else if (state_ == PartyState::Joining) knockingStep(now);
   else if (state_ == PartyState::Seated || state_ == PartyState::Rejoining) guestStep(now);
   if (hosting() || state_ == PartyState::Seated || state_ == PartyState::Rejoining) {
-    const bool rival = leaves_.otherHost(now, host_.table, host_.nonce) != nullptr;
+    // Where a friend may have gone that is missing here.
+    const bool rival = leaves_.otherHost(now, host_.table, host_.nonce, true) != nullptr;
     news_.compare(now, table_, me_.mac, senders_, rival);
   }
   sendWhenDue(now);

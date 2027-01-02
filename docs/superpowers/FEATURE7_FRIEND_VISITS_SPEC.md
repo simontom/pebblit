@@ -363,10 +363,11 @@ souvenir that the pet does not have yet, as from a Mystery Pebble (`Pet::awardSo
 - One per supper. Of several new friends the others stay new, and the next supper is theirs.
 - A board is known by its MAC and not by its pet: another pet on the same board is no new friend.
 - A pet that has all 8 gets nothing, but the friend is named and counts as known.
-- Eight friends are remembered and none is forgotten; a ninth brings nothing. So no more than 8 keepsakes ever come this
+- Eight friends are remembered and none is forgotten. From then on nobody is named as new any more, and nobody brings
+  anything. So no more than 8 keepsakes ever come this
   way, also from a board that makes up addresses, and one supper of 20 s is needed for each.
 - A dormant pet and a Dewstone get nothing, and the friend stays new. So it does when it cannot be stored.
-- Virtual friends are named each time, never stored, and bring nothing. `party pay off` turns keepsakes off too.
+- Virtual friends are named each time (as long as fewer than eight real ones are known), never stored, and bring nothing. `party pay off` turns keepsakes off too.
 
 - **Paid locally.** Each board pays only its own pet, and no received frame can name an amount.
 - **Earned by being there**: ate this supper, and spent 20 s of it with at least one friend whose frames were heard in
@@ -541,7 +542,7 @@ When the list is full the sender heard longest ago is replaced, never one at my 
 | Joining from an own leaf | 1 s without a seat, and my nonce is lower than every knocker's at my leaf | Hosting (own leaf) | breaks rings of any length |
 | Seated | newer TABLE from my host | Seated | adopt it |
 | Seated | my host's table no longer lists me | Rejoining | knock again at the same table |
-| Seated | host said goodbye, or silent 8 s | Hosting, if I am first in line | 100 ms or 8 s, + 1.5 s x rank; if another host of this table is audible: Rejoining there |
+| Seated | host said goodbye, or silent 8 s | Hosting, if I am first in line | 100 ms or 8 s, + 1.5 s x rank; if another host of this table is audible: Rejoining there, but not to a full one while another guest stays (see "A full half") |
 | Seated | same table, higher epoch, my host gone or silent 5 s | Seated, or Rejoining if not listed | follow the new host |
 | Seated | same table, same epoch, claimer with a lower seat lists me | Seated | follow it |
 | Rejoining | host audible, 8 s without a seat | Looking | event `LostSight` |
@@ -587,8 +588,9 @@ Checked in this order when a host hears a rival TABLE of its own table id, not a
    goodbye first and take a new nonce, so they follow without waiting 8 s.
 
 **A full half is no place to go.** A guest whose host is gone takes no notice of another host that has no seat for it, as
-long as another guest is left at its own half: the first in line takes over as usual, and the halves meet once there is
-room. Who would be alone, or has no seat, goes back to the list and reads `the leaf is full`.
+long as it hears another guest of its own half: the first in line takes over as usual, and the halves meet once there is
+room. Who would be alone, or has no seat, goes back to the list and reads `the leaf is full`. "Room" is one free seat:
+when more guests go over than there are seats, the last of them still end at the list. That takes at least five boards.
 
 Two people who both press Set leaf get two tables. Each sees `MOSS has a leaf too` and can press Join while alone.
 
@@ -795,15 +797,15 @@ allocated per frame.
   Feature 6 asks of every NVS format: a blob of up to 64 bytes is read and its tail ignored. A blob that does not
   decode counts as "no supper yet". An older firmware writes back 6 bytes, so anything larger gets a key of its own.
 - A second one, key `friends`: `{version u8 = 1, count u8, 8 x MAC}`, 50 bytes, free places 0 (`known_friends`). Append-only
-  too, up to 128 bytes are read. One that does not decode knows nobody. **Reset pet** and the console's `reset` erase it;
-  a Send-off keeps it, as the souvenirs stay, too. It is in no backup.
+  too, up to 128 bytes are read. One that does not decode knows nobody. **Reset pet** and the console's `reset` erase it,
+  and so does a start that finds no readable pet, since its souvenirs are gone; a Send-off keeps it, as the souvenirs stay, too. It is in no backup.
 - `supperKey = dayKey() = (tick / 1440) ^ motifSeed`, with 0 mapped to 0xFFFFFFFF, which no neighbouring day has. It
   follows the pet's own day, so a wrong clock changes nothing, and a new pet starts fresh.
-- Order: write the stamp, then pay, then write the new friend, then give the souvenir, then save the pet at once. If the stamp cannot be written there is no reward
-  now and the next supper tries again. Power lost in between costs the rewards at worst, never pays twice;
-  a keepsake that is lost that way does not come again.
-- Restoring an old backup can take a keepsake away, and its friend stays known. Accepted. It can also bring an earlier day back and with it one more supper. Accepted; Dew's daily cap
-  behaves the same way.
+- Order: write the stamp, then pay, then write the new friend, then give the souvenir, then save the pet at once. If the
+  stamp cannot be written there is no reward now and the next supper tries again. Power lost in between costs the rewards
+  at worst, never pays twice; a keepsake that is lost that way does not come again.
+- Restoring an old backup can bring an earlier day back and with it one more supper. Accepted; Dew's daily cap behaves the
+  same way. It can also take a keepsake away while its friend stays known. Accepted.
 
 ---
 

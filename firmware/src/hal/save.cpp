@@ -117,6 +117,8 @@ bool storeKnown(const pet::KnownFriends& known) {
   return n && prefs.putBytes("friends", raw, n) == n;
 }
 
+void forgetKnown() { prefs.remove("friends"); }
+
 void mergeJournalForms(pet::PetState& st) {
   char past[400];
   readPast(past, sizeof(past));
@@ -126,7 +128,7 @@ void mergeJournalForms(pet::PetState& st) {
 void erase() {
   prefs.remove("petA");
   prefs.remove("petB");
-  prefs.remove("friends");  // `pals` may stay: another pet has other days
+  forgetKnown();  // `pals` may stay: another pet has other days
   g_seq = 0;
   g_nextIsA = true;
 }

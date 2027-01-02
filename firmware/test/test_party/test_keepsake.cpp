@@ -256,6 +256,22 @@ void test_who_goes_home_in_the_middle_keeps_the_keepsake() {
   TEST_ASSERT_TRUE(e.board.own.newSouvenir >= 0);
 }
 
+// FERN is known already, and PIP sits down to eat for the last 10 s.
+void test_ten_seconds_together_make_no_friend() {
+  Evening e;
+  e.eat();
+  e.backAtTheLeaf();
+  ++e.leaf.supper;
+  e.leaf.seats[0].live.supper = e.leaf.supper;
+  e.course(Course::Bring, 40000);
+  e.go(12000);
+  e.leaf.seats[2].live.supper = e.leaf.supper;
+  e.go(10000);
+  e.course(Course::Card, 6000);
+  TEST_ASSERT_FALSE(e.reads("new friend: PIP!", 4000));
+  TEST_ASSERT_EQUAL_INT(1, souvenirs(e.board.own));
+}
+
 void test_pay_off_brings_no_keepsake() {
   Evening e;
   e.visit.setPays(false);
@@ -306,6 +322,7 @@ void run_keepsake_tests() {
   RUN_TEST(test_the_strip_names_the_new_friend_and_the_pet_is_saved);
   RUN_TEST(test_the_second_supper_of_the_day_can_bring_a_friend_too);
   RUN_TEST(test_who_goes_home_in_the_middle_keeps_the_keepsake);
+  RUN_TEST(test_ten_seconds_together_make_no_friend);
   RUN_TEST(test_pay_off_brings_no_keepsake);
   RUN_TEST(test_the_console_can_forget_the_friends);
   RUN_TEST(test_an_evening_with_virtual_friends_changes_no_collection);

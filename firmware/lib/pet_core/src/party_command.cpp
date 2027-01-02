@@ -55,7 +55,8 @@ constexpr Form kForms[] = {
     {"skip", "", V::Skip},           {"hostgone", "", V::HostGone},   {"sim", "off", V::SimOff},
     {"yes", "", V::Yes},             {"no", "", V::No},
     {"radio", "ok", V::RadioOk},     {"radio", "busy", V::RadioBusy}, {"radio", "fail", V::RadioFail},
-    {"stamp", "clear", V::StampClear}, {"friends", "clear", V::FriendsClear}, {"pay", "on", V::PayOn},       {"pay", "off", V::PayOff},
+    {"stamp", "clear", V::StampClear}, {"friends", "clear", V::FriendsClear},
+    {"pay", "on", V::PayOn},         {"pay", "off", V::PayOff},
 };
 constexpr Form kFriendForms[] = {
     {"back", "", V::FriendBack}, {"leave", "", V::FriendLeave}, {"sick", "", V::FriendSick},
