@@ -176,7 +176,7 @@ void test_a_host_with_friends_takes_them_along() {
   TwoHosts b({kPip});
   const uint32_t table = b.party.table().head.table;
   const uint32_t before = b.sent;
-  b.hearTwice(b.hers({kFern, kOlga, 9}));
+  b.hearTwice(b.hers({kFern, kOlga}, 1));
   TEST_ASSERT_TRUE(b.party.state() == PartyState::Rejoining);
   b.table = {};
   b.run(130, 1);  // three goodbyes from the table that I kept, even when I get a seat meanwhile
@@ -258,7 +258,7 @@ void test_a_table_that_i_keep_again_starts_afresh() {
 // I gave the table up, and something ends that very moment. My guests still need all my goodbyes, or they wait 8 s.
 void test_nothing_cuts_the_goodbye_to_my_guests() {
   TwoHosts b({kPip});
-  b.hearTwice(b.hers({kFern, kOlga, 9}));
+  b.hearTwice(b.hers({kFern, kOlga}, 1));
   b.party.leave(b.now);
   b.run(500);
   TEST_ASSERT_EQUAL_UINT32(3, b.goodbyes);
@@ -266,8 +266,9 @@ void test_nothing_cuts_the_goodbye_to_my_guests() {
   TEST_ASSERT_TRUE(b.party.state() == PartyState::Off);
 
   TwoHosts c({kPip});
-  TableFrame hers = c.hers({kFern, kOlga, 9});
+  TableFrame hers = c.hers({kFern, kOlga}, 1);
   c.hearTwice(hers);
+  hers.seats[2] = recordOf(9);
   hers.seats[3] = recordOf(6);
   c.hear(kFern, hers);  // full
   TEST_ASSERT_TRUE(c.party.state() == PartyState::Looking);

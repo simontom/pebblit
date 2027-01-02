@@ -103,7 +103,7 @@ void Party::onRival(const Rx& rx, const TableFrame& t) {
   if (seat != kNoSeat && (lowerSeat || newerEpoch(t.epoch, table_.epoch))) return sitDown(rx, t, seat);
   if (seat != kNoSeat && t.epoch == table_.epoch) return;  // it will come to me
   if (tookOver_ && elapsed(rx.now, tookOverAt_) < kAwayMs) return;  // my guests are on their way to me
-  if (seat == kNoSeat && fullFor(me_.mac, t)) return;
+  if (!roomForUs(rx.now, Seating(t))) return;  // my guests would lose me for nothing
   const Leaf* rival = leaves_.find(t.head.table, t.head.from);
   if (rival == nullptr || elapsed(rx.at, rival->since) < kRivalMs) return;
   noteNumbers(t.head.table, t.round, t.supper);  // its guests will soon be mine, or I am one of them

@@ -2,8 +2,6 @@
 
 #include <algorithm>
 
-#include "time_math.h"
-
 namespace pet {
 namespace {
 
@@ -105,23 +103,25 @@ bool SenderList::accept(uint32_t now, uint32_t rxMs, const uint8_t mac[6], const
 }
 
 bool fullFor(const uint8_t mac[6], const TableFrame& t) {
-  return std::none_of(t.seats, t.seats + t.seatCount, [mac](const SeatRecord& seat) {
-    return seat.state == SeatState::Empty || sameMac(seat.mac, mac);
-  });
+  const Seating seating(t);
+  return seating.free() == 0 && !seating.has(mac);
+}
+
+Seating::Seating(const TableFrame& t) {
+  for (uint8_t i = 0; i < std::min(t.seatCount, kPartyMax); ++i) {
+    if (t.seats[i].state == SeatState::Empty) ++free_;
+    else std::memcpy(macs_[taken_++], t.seats[i].mac, sizeof(macs_[0]));
+  }
+}
+
+bool Seating::has(const uint8_t mac[6]) const {
+  return std::any_of(macs_, macs_ + taken_, [mac](const uint8_t(&other)[6]) { return sameMac(other, mac); });
 }
 
 const Leaf* LeafList::find(uint32_t table, uint32_t host) const {
   const Leaf* const end = leaves_ + count_;
   const Leaf* const leaf =
       std::find_if(leaves_, end, [=](const Leaf& l) { return l.table == table && l.host == host; });
-  return leaf == end ? nullptr : leaf;
-}
-
-const Leaf* LeafList::otherHost(uint32_t now, uint32_t table, uint32_t host, bool room) const {
-  const Leaf* const end = leaves_ + count_;
-  const Leaf* const leaf = std::find_if(leaves_, end, [=](const Leaf& l) {
-    return l.table == table && l.host != host && elapsed(now, l.heard) < kAwayMs && !(room && l.full);
-  });
   return leaf == end ? nullptr : leaf;
 }
 
@@ -193,6 +193,7 @@ void LeafList::note(uint32_t now, uint32_t rxMs, const uint8_t mac[6], int8_t rs
   leaf->guests = t.guestsHeard;
   leaf->here = countSeats(t, SeatState::Here);
   leaf->full = fullFor(me_, t);
+  leaf->seating = Seating(t);
   sortIn(leaf);
 }
 

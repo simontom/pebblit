@@ -82,16 +82,34 @@ bool Party::followed(uint32_t now, const TableFrame& t) const {
   return newer && (host_.gone || elapsed(now, host_.heard) >= kQuietMs);
 }
 
-// Does another guest lose its host together with me? Then a full half is no place to go: we stay together, and the
-// first of us keeps this half. With nobody to stay for, the list of leaves is better than an empty leaf, so only a guest
-// counts that I hear myself: the table still shows those who went silent with the host.
+// A guest that goes where I go: one of my own, or one that loses its host together with me. Only one that I hear myself:
+// the table still shows those who went silent with the host.
+bool Party::goesWithMe(uint32_t now, uint8_t seat) const {
+  if (!hosting() && state_ != PartyState::Seated) return false;
+  const SeatRecord& other = table_.seats[seat];
+  return seat != mySeat_ && seat != table_.hostSeat && present(other) && senders_.audible(now, other.nonce);
+}
+
+// With nobody to stay for, the list of leaves is better than an empty leaf.
 bool Party::withOtherGuests(uint32_t now) const {
-  if (state_ != PartyState::Seated) return false;
   for (uint8_t i = 0; i < table_.seatCount; ++i) {
-    const SeatRecord& seat = table_.seats[i];
-    if (i != mySeat_ && i != table_.hostSeat && present(seat) && senders_.audible(now, seat.nonce)) return true;
+    if (goesWithMe(now, i)) return true;
   }
   return false;
+}
+
+// A half without a seat for each of us is no place to go: we stay together, and the first of us keeps this half.
+bool Party::roomForUs(uint32_t now, const Seating& there) const {
+  uint8_t needed = there.has(me_.mac) ? 0 : 1;
+  for (uint8_t i = 0; i < table_.seatCount; ++i) {
+    if (goesWithMe(now, i) && !there.has(table_.seats[i].mac)) ++needed;
+  }
+  return needed <= there.free();
+}
+
+const Leaf* Party::halfForUs(uint32_t now) const {
+  return leaves_.otherHost(now, host_.table, host_.nonce,
+                           [this, now](const Leaf& leaf) { return roomForUs(now, leaf.seating); });
 }
 
 // A host speaks of the table that I knock at, sit at or go back to.
@@ -99,7 +117,7 @@ void Party::onTableAsGuest(const Rx& rx, const TableFrame& t) {
   const bool myHost = t.head.from == host_.nonce;
   if (!myHost && (t.goodbye || !followed(rx.now, t))) return;
   const uint8_t seat = mySeatAt(t);
-  if (!myHost && seat == kNoSeat && fullFor(me_.mac, t) && withOtherGuests(rx.now)) return;
+  if (!myHost && seat == kNoSeat && withOtherGuests(rx.now) && !roomForUs(rx.now, Seating(t))) return;
   if (t.goodbye && state_ == PartyState::Joining) {
     host_.gone = true;
     knockingSince_ = rx.now;  // its next host gets as much time to answer
@@ -167,7 +185,7 @@ void Party::guestStep(uint32_t now) {
   SeatRecord& host = table_.seats[table_.hostSeat];
   if (host.state == SeatState::Here && silent >= kAwayMs) host.state = SeatState::Away;
   if (host_.gone ? elapsed(now, host_.goneSince) >= kClaimMs + line : silent >= kLostMs + line) {
-    const Leaf* other = leaves_.otherHost(now, host_.table, host_.nonce, withOtherGuests(now));
+    const Leaf* other = withOtherGuests(now) ? halfForUs(now) : leaves_.otherHost(now, host_.table, host_.nonce);
     if (other != nullptr) knockAt(now, linkTo(*other), PartyState::Rejoining);
     else if (state_ == PartyState::Seated) takeOver(now);
     else keepTable(host_.table, uint8_t(host_.epoch + 1));

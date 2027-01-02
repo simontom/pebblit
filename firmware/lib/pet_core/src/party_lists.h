@@ -5,6 +5,7 @@
 #include <utility>
 
 #include "party_wire.h"
+#include "time_math.h"
 
 namespace pet {
 
@@ -59,6 +60,20 @@ struct LeafKey {
   bool operator!=(const LeafKey& other) const { return !(*this == other); }
 };
 
+// Who has a seat at a table, and how many seats nobody has.
+class Seating {
+ public:
+  Seating() = default;
+  explicit Seating(const TableFrame& t);
+  uint8_t free() const { return free_; }
+  // Also one from before that board restarted or was lost: it gets that one again.
+  bool has(const uint8_t mac[6]) const;
+
+ private:
+  uint8_t macs_[kPartyMax][6] = {};
+  uint8_t taken_ = 0, free_ = 0;
+};
+
 // A table near by, as its host last described it.
 struct Leaf {
   uint32_t table = 0, host = 0;
@@ -69,12 +84,13 @@ struct Leaf {
   uint8_t here = 0, seats = 0;  // "3 of 4 here"
   uint8_t guests = 0;           // that the host hears
   bool full = false;            // for me
+  Seating seating;
   bool otherVersion = false;  // one entry for all of them, and nothing else is known
   int8_t rssi = 0;
   uint32_t since = 0, heard = 0;  // its first and its last frame
 };
 
-// No free seat for that board, and none that was its own before it restarted or was lost: that one it gets again.
+// No free seat for that board, and none of its own.
 bool fullFor(const uint8_t mac[6], const TableFrame& t);
 
 // The list of leaves, most guests first.
@@ -91,8 +107,18 @@ class LeafList {
   const Leaf* at(uint8_t index) const { return index < count_ ? &leaves_[index] : nullptr; }
   const Leaf* find(uint32_t table, uint32_t host) const;
   // A host of `table` that I can hear, other than `host`.
-  // With `room` only one that has a seat for me.
-  const Leaf* otherHost(uint32_t now, uint32_t table, uint32_t host, bool room = false) const;
+  const Leaf* otherHost(uint32_t now, uint32_t table, uint32_t host) const {
+    return otherHost(now, table, host, [](const Leaf&) { return true; });
+  }
+  // The first of them that `fits`.
+  template <class Fits>
+  const Leaf* otherHost(uint32_t now, uint32_t table, uint32_t host, Fits fits) const {
+    for (uint8_t i = 0; i < count_; ++i) {
+      const Leaf& leaf = leaves_[i];
+      if (leaf.table == table && leaf.host != host && elapsed(now, leaf.heard) < kAwayMs && fits(leaf)) return &leaf;
+    }
+    return nullptr;
+  }
 
  private:
   Leaf* entry(uint32_t table, uint32_t host) { return const_cast<Leaf*>(find(table, host)); }

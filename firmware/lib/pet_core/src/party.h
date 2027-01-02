@@ -150,7 +150,10 @@ class Party {
   HostLink linkTo(const Rx& rx, const TableFrame& t) const;
   void knockAt(uint32_t now, const HostLink& host, PartyState why);
   bool followed(uint32_t now, const TableFrame& t) const;
+  bool goesWithMe(uint32_t now, uint8_t seat) const;
   bool withOtherGuests(uint32_t now) const;
+  bool roomForUs(uint32_t now, const Seating& there) const;
+  const Leaf* halfForUs(uint32_t now) const;  // another host of my table with a seat for each of us
   void onTableAsGuest(const Rx& rx, const TableFrame& t);
   void stand(const Rx& rx, const TableFrame& t);
   void sitDown(const Rx& rx, const TableFrame& t, uint8_t seat);

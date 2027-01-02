@@ -578,7 +578,7 @@ Checked in this order when a host hears a rival TABLE of its own table id, not a
 1. The rival lists my nonce and has a higher epoch, or the same epoch and a lower seat: sit down there at once.
 2. Same epoch, lists me, higher seat: ignore it, it will come to me.
 3. I took over less than 2.5 s ago: ignore it, so my guests have time to follow.
-4. It is full without me: ignore it.
+4. It has no seat for me and for each guest that I hear: ignore it. A seat there that is still ours counts.
 5. Heard twice within 3 s, at least 150 ms apart, else ignore it. From here on its round and supper numbers count.
 6. **More guests heard wins, then a game that runs (Countdown, Playing) over results, and results over any other phase,
    then the higher epoch, then the lower nonce.** A friend that was out of range has closed its own copy of the round
@@ -587,10 +587,11 @@ Checked in this order when a host hears a rival TABLE of its own table id, not a
    old seat could fill the table and keep me out. Else I move to Rejoining there, and if I hear guests of my own I say
    goodbye first and take a new nonce, so they follow without waiting 8 s.
 
-**A full half is no place to go.** A guest whose host is gone takes no notice of another host that has no seat for it, as
-long as it hears another guest of its own half: the first in line takes over as usual, and the halves meet once there is
-room. Who would be alone, or has no seat, goes back to the list and reads `the leaf is full`. "Room" is one free seat:
-when more guests go over than there are seats, the last of them still end at the list. That takes at least five boards.
+**A half without room for all of us is no place to go.** A guest whose host is gone takes no notice of another host that
+has too few seats for it and for the other guests of its half that it hears: the first in line takes over as usual, and
+the halves meet once there is room. So with five boards or more two halves can last until somebody goes home. Who would
+be alone goes for the last seat; if there is none, or it has no seat to keep, it goes back to the list and reads
+`the leaf is full`.
 
 Two people who both press Set leaf get two tables. Each sees `MOSS has a leaf too` and can press Join while alone.
 
