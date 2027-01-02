@@ -142,16 +142,16 @@ bool Party::mustWait(uint32_t now, const uint8_t mac[6]) {
 
 void Party::rememberFriend(const uint8_t mac[6]) {
   if (isFriend(mac)) return;
-  if (friends_.table != table_.head.table) friends_ = {};
-  friends_.table = table_.head.table;
-  std::memcpy(friends_.macs[friends_.next], mac, sizeof(friends_.macs[0]));
-  friends_.next = uint8_t((friends_.next + 1) % kRecent);
+  Friend& place = friends_[nextFriend_];
+  nextFriend_ = uint8_t((nextFriend_ + 1) % kRecent);
+  place.table = table_.head.table;
+  std::memcpy(place.mac, mac, sizeof(place.mac));
 }
 
 bool Party::isFriend(const uint8_t mac[6]) const {
-  return friends_.table == table_.head.table &&
-         std::any_of(friends_.macs, friends_.macs + kRecent,
-                     [mac](const uint8_t(&other)[6]) { return sameMac(other, mac); });
+  return std::any_of(friends_, friends_ + kRecent, [this, mac](const Friend& known) {
+    return known.table == table_.head.table && sameMac(known.mac, mac);
+  });
 }
 
 bool Party::alone() const {

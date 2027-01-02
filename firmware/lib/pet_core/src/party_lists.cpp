@@ -153,13 +153,6 @@ const Leaf* LeafList::find(uint32_t table, uint32_t host) const {
   return leaf == end ? nullptr : leaf;
 }
 
-bool LeafList::deserted(const Leaf& leaf) const {
-  return std::any_of(leaves_, leaves_ + count_, [&leaf](const Leaf& other) {
-    return other.table == leaf.table && other.host != leaf.host && elapsed(other.heard, leaf.heard) > 0 &&
-           other.seating.isHere(leaf.mac);
-  });
-}
-
 void LeafList::remove(const Leaf* leaf) {
   std::copy(leaves_ + (leaf - leaves_) + 1, leaves_ + count_, leaves_ + (leaf - leaves_));
   --count_;

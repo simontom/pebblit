@@ -165,6 +165,7 @@ class Party {
   bool satDownElsewhere(uint32_t now, const SeatRecord& who) const;
   bool withOtherGuests(uint32_t now) const;
   bool roomForUs(uint32_t now, const Seating& there) const;
+  bool deserted(const Leaf& leaf) const;
   const Leaf* halfForUs(uint32_t now) const;  // another host of my table with a seat for each of us
   void onTableAsGuest(const Rx& rx, const TableFrame& t);
   void stand(const Rx& rx, const TableFrame& t);
@@ -237,13 +238,13 @@ class Party {
   uint32_t tookOverAt_ = 0;
   OtherHalf half_;
   Waiting waiting_;
-  // Boards that sat at the table I keep, in any half of it. They are no strangers.
-  struct Friends {
+  // A board that sat at that table, in any half of it. It is no stranger there.
+  struct Friend {
     uint32_t table = 0;
-    uint8_t macs[kRecent][6] = {};
-    uint8_t next = 0;
+    uint8_t mac[6] = {};
   };
-  Friends friends_;
+  Friend friends_[kRecent] = {};
+  uint8_t nextFriend_ = 0;
   uint32_t guestHeard_[kPartyMax] = {};
   uint8_t confirmed_ = 0;  // guests that have spoken to me as their host, one bit per seat
   bool timed_ = false;     // the phase ends at deadline_

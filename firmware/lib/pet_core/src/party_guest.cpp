@@ -118,10 +118,16 @@ bool Party::roomForUs(uint32_t now, const Seating& there) const {
   return needed <= there.free();
 }
 
+// Its host went to another one without a word, and speaks to that one now.
+bool Party::deserted(const Leaf& leaf) const {
+  const uint32_t host = senders_.hostOf(leaf.host);
+  return host != 0 && host != leaf.host;
+}
+
 const Leaf* Party::halfForUs(uint32_t now) const {
   return leaves_.otherHost(now, host_.table, host_.nonce,
                            [this, now](const Leaf& leaf) {
-                             return roomForUs(now, leaf.seating) && !leaves_.deserted(leaf);
+                             return roomForUs(now, leaf.seating) && !deserted(leaf);
                            });
 }
 

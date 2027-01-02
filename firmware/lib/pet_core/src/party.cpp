@@ -115,13 +115,13 @@ void Party::onFrame(uint32_t now, uint32_t rxMs, const uint8_t mac[6], int8_t rs
   if (sameMac(mac, me_.mac) || head.from == me_.nonce) return;  // an echo or a replay of my own
   if (!senders_.accept(now, rxMs, mac, head, table_.seats)) return;
   senders_.noteSignal(head.from, rssi);
+  senders_.noteHost(head.from, kind == FrameKind::Seat ? s.to : head.from);
   const Rx rx = {now, rxMs, mac};
   if (kind == FrameKind::Seat) {
     if (s.want == SeatWant::Leave) {
       senders_.markGone(head.from);
       return;
     }
-    senders_.noteHost(head.from, s.to);
     guestNear_ = true;
     guestHeardAt_ = rxMs;
     if (hosting()) onGuest(rx, s);

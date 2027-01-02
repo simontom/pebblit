@@ -30,7 +30,7 @@ class SenderList {
   bool audible(uint32_t now, uint32_t nonce) const;  // I hear it myself, whatever a host says about it
   uint8_t lossPercent(uint32_t nonce) const;  // from the gaps in its frame counter
   void noteSignal(uint32_t nonce, int8_t rssi);
-  void noteHost(uint32_t nonce, uint32_t host);  // a guest speaks to that host
+  void noteHost(uint32_t nonce, uint32_t host);  // a guest speaks to that host; a host is its own
   uint32_t hostOf(uint32_t nonce) const;  // the last one; 0: none
   int8_t rssi(uint32_t nonce) const;  // of its last frame; 0: never heard
 
@@ -116,8 +116,6 @@ class LeafList {
   uint8_t size() const { return count_; }
   const Leaf* at(uint8_t index) const { return index < count_ ? &leaves_[index] : nullptr; }
   const Leaf* find(uint32_t table, uint32_t host) const;
-  // Its host went to another one without a word: that one lists it, and was heard later.
-  bool deserted(const Leaf& leaf) const;
   // A host of `table` that I can hear, other than `host`.
   const Leaf* otherHost(uint32_t now, uint32_t table, uint32_t host) const {
     return otherHost(now, table, host, [](const Leaf&) { return true; });

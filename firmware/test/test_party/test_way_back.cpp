@@ -163,6 +163,7 @@ void test_nobody_knocks_at_a_leaf_that_is_deserted() {
   b.sitWithFern(two);
   b.hear(9, tableOf({9}, 0, 5));
   b.run(20);
+  b.hear(9, seatOf(9, SeatWant::Knock, nonceOf(kOlga)));
   b.hear(kOlga, tableOf({kOlga, 6, 7, 9}, 0, 5));
   b.hear(kFern, goodbye(two));
   b.run(110);
@@ -170,19 +171,18 @@ void test_nobody_knocks_at_a_leaf_that_is_deserted() {
   TEST_ASSERT_TRUE(b.party.state() == PartyState::Looking);
 }
 
-// The same list, but 9 was heard after it, or sits there in the mist only: it still keeps its leaf.
-void test_a_leaf_that_speaks_is_not_deserted() {
-  TableFrame mist = tableOf({kOlga, 6, 7, 9}, 0, 5);
-  mist.seats[3].state = SeatState::Away;
-  for (const bool later : {true, false}) {
+// 9 was a guest of OLGA until a moment ago. Her list still says so, but 9 keeps a leaf now.
+void test_a_list_that_is_old_makes_no_leaf_deserted() {
+  for (const bool listLast : {true, false}) {
     Bench b;
-    const TableFrame two = tableOf({kFern, kMe}, 0, 5);
+    const TableFrame two = tableOf({kFern, kMe}, 0, 5), old = tableOf({kOlga, 6, 7, 9}, 0, 5);
     b.sitWithFern(two);
-    if (!later) b.hear(9, tableOf({9}, 0, 5));
+    b.hear(9, seatOf(9, SeatWant::Sit, nonceOf(kOlga)));
+    if (!listLast) b.hear(kOlga, old);
     b.run(20);
-    b.hear(kOlga, later ? tableOf({kOlga, 6, 7, 9}, 0, 5) : mist);
+    b.hear(9, tableOf({9}, 0, 5));
     b.run(20);
-    if (later) b.hear(9, tableOf({9}, 0, 5));
+    if (listLast) b.hear(kOlga, old);
     b.hear(kFern, goodbye(two));
     b.run(110);
     TEST_ASSERT_TRUE(b.party.state() == PartyState::Rejoining);
@@ -277,6 +277,29 @@ void test_my_former_host_is_a_guest_like_any_other() {
   TEST_ASSERT_EQUAL_UINT8(2, b.party.hereCount());
 }
 
+// 9 is a friend of my own leaf. I visit FERN meanwhile, come home, and it is still one.
+void test_a_friend_of_my_leaf_stays_one_while_i_visit_another() {
+  Bench b;
+  b.host({9});
+  const uint32_t home = b.party.table().head.table;
+  b.run(8200);  // 9 is lost
+  const TableFrame two = tableOf({kFern, kMe}, 0, 5);
+  b.sitWithFern(two);
+  b.hear(kFern, goodbye(two));
+  b.hear(kOlga, tableOf({kOlga, 6, 7, 8}, 0, 6));
+  TEST_ASSERT_TRUE(b.party.state() == PartyState::Looking);
+  b.party.setLeaf(b.now);
+  b.run(400);  // first the three Leaves, then my table with my new nonce
+  TEST_ASSERT_EQUAL_HEX32(home, b.party.table().head.table);
+  TableFrame other = tableOf({kPip, 6, 7}, 0, 1);
+  other.head.table = home;
+  b.hear(kPip, other);
+  for (const uint8_t board : {8, 9}) {
+    b.hear(board, seatOf(board, SeatWant::Knock, b.party.table().head.from, home));
+    TEST_ASSERT_EQUAL(board == 9, Seating(b.party.table()).has(Mac(board).bytes));
+  }
+}
+
 }  // namespace
 
 void run_way_back_tests() {
@@ -289,12 +312,13 @@ void run_way_back_tests() {
   RUN_TEST(test_a_half_that_does_not_hear_me_sends_me_back_to_my_friend);
   RUN_TEST(test_a_host_on_its_way_stays_on_its_own_seat);
   RUN_TEST(test_the_host_that_i_go_to_is_nobody_to_wait_for);
-  RUN_TEST(test_a_leaf_that_speaks_is_not_deserted);
+  RUN_TEST(test_a_list_that_is_old_makes_no_leaf_deserted);
   RUN_TEST(test_nobody_knocks_at_a_leaf_that_is_deserted);
   RUN_TEST(test_a_seat_that_is_given_away_is_not_shown_as_mine);
   RUN_TEST(test_a_newcomer_does_not_go_on_to_another_half);
   RUN_TEST(test_a_friend_that_speaks_to_my_host_is_with_us);
   RUN_TEST(test_a_friend_with_a_seat_in_the_mist_elsewhere_is_with_us);
   RUN_TEST(test_a_friend_that_keeps_a_half_by_mistake_is_not_left);
+  RUN_TEST(test_a_friend_of_my_leaf_stays_one_while_i_visit_another);
   RUN_TEST(test_my_former_host_is_a_guest_like_any_other);
 }
