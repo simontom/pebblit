@@ -66,12 +66,14 @@ class Seating {
   Seating() = default;
   explicit Seating(const TableFrame& t);
   uint8_t free() const { return free_; }
+  uint8_t here() const { return here_; }
   // Also one from before that board restarted or was lost: it gets that one again.
   bool has(const uint8_t mac[6]) const;
+  bool fullFor(const uint8_t mac[6]) const { return free_ == 0 && !has(mac); }
 
  private:
   uint8_t macs_[kPartyMax][6] = {};
-  uint8_t taken_ = 0, free_ = 0;
+  uint8_t taken_ = 0, free_ = 0, here_ = 0;
 };
 
 // A table near by, as its host last described it.
@@ -81,17 +83,15 @@ struct Leaf {
   uint8_t mac[6] = {};           // of the host
   PartyCard card;                // of the host
   uint8_t epoch = 0;
-  uint8_t here = 0, seats = 0;  // "3 of 4 here"
-  uint8_t guests = 0;           // that the host hears
-  bool full = false;            // for me
+  uint8_t seats = 0;
+  uint8_t guests = 0;  // that the host hears
   Seating seating;
+  bool mine = false;  // one of the seats is
+  bool full() const { return seating.free() == 0 && !mine; }  // for me
   bool otherVersion = false;  // one entry for all of them, and nothing else is known
   int8_t rssi = 0;
   uint32_t since = 0, heard = 0;  // its first and its last frame
 };
-
-// No free seat for that board, and none of its own.
-bool fullFor(const uint8_t mac[6], const TableFrame& t);
 
 // The list of leaves, most guests first.
 class LeafList {

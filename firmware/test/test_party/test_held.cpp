@@ -330,7 +330,7 @@ void test_a_full_table_with_my_old_seat_has_a_place_for_me() {
     t.seats[2].state = old;
     t.seats[2].nonce = 0x900;
     b.hear(kFern, t);
-    TEST_ASSERT_FALSE(b.party.leaves().at(0)->full);
+    TEST_ASSERT_FALSE(b.party.leaves().at(0)->full());
     TEST_ASSERT_TRUE(b.party.join(b.now, 0));
     b.run(300);
     b.hear(kFern, t);
@@ -340,7 +340,7 @@ void test_a_full_table_with_my_old_seat_has_a_place_for_me() {
     t.seats[2].nonce = 0x901;
     b.hear(kFern, t);
     TEST_ASSERT_TRUE(b.party.state() == PartyState::Looking);
-    TEST_ASSERT_TRUE(b.party.leaves().at(0)->full);
+    TEST_ASSERT_TRUE(b.party.leaves().at(0)->full());
   }
 }
 

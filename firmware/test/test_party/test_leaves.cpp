@@ -39,9 +39,9 @@ void test_a_leaf_is_listed_while_its_host_is_heard() {
   const pet::Leaf* leaf = l.list.at(0);
   TEST_ASSERT_NOT_NULL(leaf);
   TEST_ASSERT_EQUAL_STRING("MOSS", leaf->card.name);
-  TEST_ASSERT_EQUAL_UINT8(3, leaf->here);
+  TEST_ASSERT_EQUAL_UINT8(3, leaf->seating.here());
   TEST_ASSERT_EQUAL_UINT8(4, leaf->seats);
-  TEST_ASSERT_FALSE(leaf->full);
+  TEST_ASSERT_FALSE(leaf->full());
   TEST_ASSERT_NULL(l.list.at(1));
   l.now += 2999;
   l.list.expire(l.now);
@@ -69,7 +69,7 @@ void test_most_guests_come_first() {
   l.hear(leafOf(2, 20, 3));
   l.hear(leafOf(3, 30, 1));
   TEST_ASSERT_EQUAL_UINT32(2, l.list.at(0)->table);
-  TEST_ASSERT_TRUE(l.list.at(0)->full);
+  TEST_ASSERT_TRUE(l.list.at(0)->full());
   TEST_ASSERT_EQUAL_UINT32(1, l.list.at(1)->table);  // among equals the one listed first
   TEST_ASSERT_EQUAL_UINT32(3, l.list.at(2)->table);
   l.hear(leafOf(3, 30, 2));
@@ -146,8 +146,8 @@ void test_a_listed_leaf_is_always_the_newest() {
   TEST_ASSERT_EQUAL_UINT8(1, l.list.size());
   TEST_ASSERT_EQUAL_STRING("MOSSY", leaf->card.name);
   TEST_ASSERT_EQUAL_UINT8(9, leaf->epoch);
-  TEST_ASSERT_EQUAL_UINT8(2, leaf->here);
-  TEST_ASSERT_FALSE(leaf->full);
+  TEST_ASSERT_EQUAL_UINT8(2, leaf->seating.here());
+  TEST_ASSERT_FALSE(leaf->full());
 }
 
 }  // namespace

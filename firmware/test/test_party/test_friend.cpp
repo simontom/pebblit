@@ -164,7 +164,7 @@ void test_the_first_friend_sets_a_leaf_when_there_is_none() {
   Shore& v = shore(3, 5);
   const uint32_t took = v.until(9000, [&v] { return v.player.leaves().size() > 0; });
   TEST_ASSERT_TRUE(took >= 3000);
-  v.until(9000, [&v] { return v.leaf().here == 3; });
+  v.until(9000, [&v] { return v.leaf().seating.here() == 3; });
   TEST_ASSERT_TRUE(v.buddy[0]->party().hosting());
   TEST_ASSERT_EQUAL_STRING("MOSS", v.leaf().card.name);
   TEST_ASSERT_TRUE(v.player.join(v.now, 0));

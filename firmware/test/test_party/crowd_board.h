@@ -59,7 +59,7 @@ struct Board {
   }
   // Until the player sits at the leaf that MOSS has set, as the last one to come.
   void sitWithMoss() {
-    until(20000, [this] { return player.leaves().size() > 0 && leaf(0).here == crowd.size(); });
+    until(20000, [this] { return player.leaves().size() > 0 && leaf(0).seating.here() == crowd.size(); });
     TEST_ASSERT_TRUE(player.join(now, 0));
     untilHere(uint8_t(crowd.size() + 1));
   }

@@ -10,11 +10,6 @@ bool atTable(const SeatRecord* seats, uint32_t nonce) {
                      [nonce](const SeatRecord& seat) { return seat.state != SeatState::Empty && seat.nonce == nonce; });
 }
 
-uint8_t countSeats(const TableFrame& t, SeatState state) {
-  return uint8_t(std::count_if(t.seats, t.seats + t.seatCount,
-                               [state](const SeatRecord& seat) { return seat.state == state; }));
-}
-
 }  // namespace
 
 const SenderList::Sender* SenderList::find(uint32_t nonce) const {
@@ -102,15 +97,12 @@ bool SenderList::accept(uint32_t now, uint32_t rxMs, const uint8_t mac[6], const
   return true;
 }
 
-bool fullFor(const uint8_t mac[6], const TableFrame& t) {
-  const Seating seating(t);
-  return seating.free() == 0 && !seating.has(mac);
-}
-
 Seating::Seating(const TableFrame& t) {
   for (uint8_t i = 0; i < std::min(t.seatCount, kPartyMax); ++i) {
-    if (t.seats[i].state == SeatState::Empty) ++free_;
-    else std::memcpy(macs_[taken_++], t.seats[i].mac, sizeof(macs_[0]));
+    const SeatRecord& seat = t.seats[i];
+    if (seat.state == SeatState::Here) ++here_;
+    if (seat.state == SeatState::Empty) ++free_;
+    else std::memcpy(macs_[taken_++], seat.mac, sizeof(macs_[0]));
   }
 }
 
@@ -191,9 +183,8 @@ void LeafList::note(uint32_t now, uint32_t rxMs, const uint8_t mac[6], int8_t rs
   leaf->epoch = t.epoch;
   leaf->seats = t.seatCount;
   leaf->guests = t.guestsHeard;
-  leaf->here = countSeats(t, SeatState::Here);
-  leaf->full = fullFor(me_, t);
   leaf->seating = Seating(t);
+  leaf->mine = leaf->seating.has(me_);
   sortIn(leaf);
 }
 

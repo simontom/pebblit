@@ -24,7 +24,7 @@ PartyPage radioPage(RadioState radio) {
 
 void describe(PartyPage& page, const Leaf& leaf, uint8_t index) {
   friendName(leaf.card, page.name);
-  page.n = leaf.here;
+  page.n = leaf.seating.here();
   page.m = leaf.seats;
   page.leaf = index;
   page.key = leaf.key();
@@ -33,7 +33,7 @@ void describe(PartyPage& page, const Leaf& leaf, uint8_t index) {
 PartyPage leafPage(const Leaf& leaf, uint8_t index) {
   PartyPage page;
   if (leaf.otherVersion) page = message(T::OtherTime, T::NeedsVersion, kNoText, T::KeyNext);
-  else if (leaf.full) page = message(T::SetByFriend, T::LeafFull, kNoText, T::KeyNext);
+  else if (leaf.full()) page = message(T::SetByFriend, T::LeafFull, kNoText, T::KeyNext);
   else page = message(T::SetByFriend, T::HereOf, T::KeyJoin, T::KeyNext);
   describe(page, leaf, index);
   return page;
@@ -104,7 +104,7 @@ LeafKey PartyLobby::next(const LeafList& leaves) {
 const Leaf* PartyLobby::leafWithRoom(const Party& party, uint8_t& index) {
   const Leaf* best = nullptr;
   for (uint8_t i = 0; const Leaf* leaf = party.leaves().at(i); ++i) {
-    if (leaf->full || leaf->otherVersion || leaf->table == party.table().head.table) continue;
+    if (leaf->full() || leaf->otherVersion || leaf->table == party.table().head.table) continue;
     if (best != nullptr && leaf->key() != offered_) continue;
     best = leaf;
     index = i;

@@ -8,7 +8,7 @@ namespace pet {
 bool Party::join(uint32_t now, uint8_t listIndex) {
   const Leaf* leaf = leaves_.at(listIndex);
   const bool free = state_ == PartyState::Looking || (hosting() && alone());
-  if (!free || leaf == nullptr || leaf->full || leaf->otherVersion) return false;
+  if (!free || leaf == nullptr || leaf->full() || leaf->otherVersion) return false;
   ownLeafWaits_ = hosting();
   lowestKnocker_ = 0;
   forgetTable();
@@ -142,7 +142,7 @@ void Party::stand(const Rx& rx, const TableFrame& t) {
   host_ = linkTo(rx, t);
   noteNumbers(t.head.table, t.round, t.supper, kHostAhead);
   if (!again) knockAt(rx.now, host_, state_ == PartyState::Joining ? PartyState::Joining : PartyState::Rejoining);
-  if (fullFor(me_.mac, t) && !t.goodbye) return giveUp(rx.now, PartyEventKind::LeafFull);
+  if (Seating(t).fullFor(me_.mac) && !t.goodbye) return giveUp(rx.now, PartyEventKind::LeafFull);
   if (state_ == PartyState::Joining) return;
   table_ = t;  // the others stay in sight
   mySeat_ = kNoSeat;

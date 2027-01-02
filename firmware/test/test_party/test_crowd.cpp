@@ -146,7 +146,7 @@ void test_a_second_time_it_is_the_new_host() {
 // The guest of a host that I cannot hear any more: a leaf is near.
 void test_the_host_of_a_leaf_that_i_only_see_falls_silent() {
   Board& b = fresh(2);
-  b.until(20000, [&b] { return b.player.leaves().size() > 0 && b.leaf(0).here == 2; });
+  b.until(20000, [&b] { return b.player.leaves().size() > 0 && b.leaf(0).seating.here() == 2; });
   TEST_ASSERT_TRUE(b.crowd.hostGone(b.now, b.player));
   b.until(4000, [&b] { return b.player.leaves().size() == 0; });
   TEST_ASSERT_TRUE(b.player.leafNear(b.now));
@@ -167,8 +167,8 @@ void test_a_full_leaf() {
   b.crowd.setLeaves(1, true);
   b.run(1000);
   TEST_ASSERT_EQUAL_UINT8(1, b.player.leaves().size());
-  TEST_ASSERT_TRUE(b.leaf(0).full);
-  TEST_ASSERT_EQUAL_UINT8(4, b.leaf(0).here);
+  TEST_ASSERT_TRUE(b.leaf(0).full());
+  TEST_ASSERT_EQUAL_UINT8(4, b.leaf(0).seating.here());
   TEST_ASSERT_FALSE(b.player.join(b.now, 0));
 }
 
@@ -196,7 +196,7 @@ void test_two_and_four_leaves() {
   b.run(1000);
   TEST_ASSERT_EQUAL_UINT8(4, b.player.leaves().size());
   for (uint8_t i = 0; i < 4; ++i) {
-    TEST_ASSERT_FALSE(b.leaf(i).full);
+    TEST_ASSERT_FALSE(b.leaf(i).full());
     for (uint8_t k = 0; k < i; ++k) TEST_ASSERT_TRUE(std::strcmp(b.leaf(i).card.name, b.leaf(k).card.name) != 0);
   }
   b.crowd.setLeaves(2, false);
